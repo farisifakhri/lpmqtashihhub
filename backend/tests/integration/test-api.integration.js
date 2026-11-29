@@ -528,9 +528,10 @@ async function runTests() {
       console.error('Fatal test runner error:', err);
       process.exitCode = 1;
     } finally {
-      server.close();
+      await new Promise((resolve, reject) => {
+        server.close(error => error ? reject(error) : resolve());
+      });
       await prisma.$disconnect();
-      setTimeout(() => process.exit(process.exitCode || 0), 500);
     }
   });
 }
