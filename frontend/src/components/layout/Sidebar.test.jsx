@@ -99,9 +99,12 @@ describe('Helper Admin navigation', () => {
   });
   it('keeps SUPERADMIN navigation available', () => {
     show('SUPERADMIN');
-    for (const path of ['/internal/verifications', '/internal/distributions', '/internal/tashih', '/internal/documents', '/internal/settings', '/internal/users', '/publisher']) {
+    for (const path of ['/internal/verifications', '/internal/distributions', '/internal/tashih', '/internal/documents', '/internal/settings', '/internal/users']) {
       expect(document.querySelector(`a[href*="${path}"]`)).not.toBeNull();
     }
+    // Menu simulasi "Dashboard Penerbit" sudah dihapus dari sidebar Superadmin.
+    expect(document.querySelector('a[href="/publisher"]')).toBeNull();
+    expect(screen.queryByText('Dashboard Penerbit')).toBeNull();
   });
   it('menampilkan menu Survei bertingkat dengan 7 sub-menu untuk SUPERADMIN', () => {
     show('SUPERADMIN');

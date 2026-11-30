@@ -647,17 +647,6 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                     },
                 ],
             },
-            {
-                title: "PORTAL PENERBIT (SIMULASI)",
-                items: [
-                    {
-                        label: "Dashboard Penerbit",
-                        path: "/publisher",
-                        icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
-                        description: "Perspektif pemohon naskah",
-                    },
-                ],
-            },
         ];
     };
 
