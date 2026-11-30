@@ -135,6 +135,31 @@ describe('DokumentatorArchivePage Component', () => {
     });
   });
 
+  it('Distributor hanya melihat detail (tanpa formulir arsip) dan error detail tampil dengan tombol Coba Lagi', async () => {
+    AuthContextModule.useAuth.mockReturnValue({
+      currentUser: { id: 'dist-1', name: 'Distributor', role: 'DISTRIBUTOR', roles: ['DISTRIBUTOR'] },
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/internal/documents?id=reg-001']}>
+        <DokumentatorArchivePage />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText(/Pencatatan arsip dilakukan oleh Dokumentator/i)).toBeInTheDocument();
+    expect(screen.queryByText(/1\. Apakah dokumentasi terhadap mushaf master ini sudah ada\?/i)).not.toBeInTheDocument();
+    unmount();
+
+    DocumentationApiModule.documentationApi.getDocumentationDetail.mockRejectedValueOnce(new Error('Akses ditolak.'));
+    render(
+      <MemoryRouter initialEntries={['/internal/documents?id=reg-001']}>
+        <DokumentatorArchivePage />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Akses ditolak.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Coba Lagi/i }));
+    expect(await screen.findByText(/Pencatatan arsip dilakukan oleh Dokumentator/i)).toBeInTheDocument();
+  });
+
   it('dapat mengisi survei mutu fisik standar Tashih.go.id dan menyimpan arsip dokumentasi', async () => {
     render(
       <MemoryRouter initialEntries={['/internal/documents?id=reg-001']}>
