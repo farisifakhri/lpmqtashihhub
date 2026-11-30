@@ -14,7 +14,7 @@ export const InspectionDialogs = ({
       {/* Return Modal (Kepala LPMQ) */}
       {returnModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-line">
+          <div className="bg-white rounded-xl max-w-lg w-full max-h-[90dvh] overflow-y-auto overscroll-contain p-6 space-y-4 shadow-xl border border-line">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2 text-civic-danger font-bold text-sm">
                 <AlertTriangle className="w-5 h-5 text-civic-danger" />
@@ -91,7 +91,7 @@ export const InspectionDialogs = ({
       {/* Modal Serah-Terima Master Fisik ke Distributor (Langkah 7 SOP) */}
       {handoverModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-line">
+          <div className="bg-white rounded-xl max-w-lg w-full max-h-[90dvh] overflow-y-auto overscroll-contain p-6 space-y-4 shadow-xl border border-line">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center gap-2 text-brand-900 font-bold text-sm">
                 <PackageCheck className="w-5 h-5 text-brand-700" />
