@@ -751,6 +751,34 @@ export const VerificationInspectionPage = () => {
     return f.file_name || 'PDF Berkas';
   };
 
+  const openWorkbenchTab = (tab, focusId) => {
+    setActiveWorkbenchTab(tab);
+    setActiveMobileTab(tab);
+    // Tunggu tab tampil dulu sebelum menggulir/memfokus elemen di dalamnya.
+    setTimeout(() => {
+      const target = (focusId && document.getElementById(focusId)) || document.getElementById('inspection-workbench');
+      target?.scrollIntoView?.({ behavior: 'smooth', block: focusId ? 'center' : 'start' });
+      if (focusId) target?.focus?.();
+    }, 50);
+  };
+
+  // Tombol banner "Lengkapi pemeriksaan" menunjuk halaman ini sendiri; arahkan ke prasyarat pengajuan
+  // pertama yang belum terpenuhi (urutan sama dengan validateForm), atau buka konfirmasi bila semua lengkap.
+  const goToPendingWork = () => {
+    if (checklist.some((item) => item.result === 'TIDAK_SESUAI' && !item.notes?.trim())) return openWorkbenchTab('checklist');
+    if (decision === 'PASSED' && (billingNo || '').trim().length < 3) return openWorkbenchTab('hasil', 'verification-billing-no');
+    if (decision === 'PASSED' && !billingFileId) return openWorkbenchTab('hasil', 'verification-billing-file');
+    if ((decision === 'REVISION_REQUIRED' && !notes?.trim()) || (letterText || '').trim().length < 20) return openWorkbenchTab('hasil');
+    return handleOpenSubmitConfirm();
+  };
+
+  const bannerDirectAction = (() => {
+    if (workflowVm?.operationalState === 'READY_FOR_PHYSICAL_HANDOVER') return () => setHandoverModalOpen(true);
+    if (isAssigned) return handleStartVerification;
+    if (canVerifierWork) return goToPendingWork;
+    return undefined;
+  })();
+
   const renderNextStepButton = (from) => {
     const next = NEXT_WORKBENCH_STEP[from];
     return (
@@ -926,14 +954,7 @@ export const VerificationInspectionPage = () => {
 
       {/* Workflow Ownership Banner */}
       {workflowVm && (
-        <WorkflowOwnershipBanner
-          viewModel={workflowVm}
-          onDirectAction={
-            workflowVm.operationalState === 'READY_FOR_PHYSICAL_HANDOVER'
-              ? () => setHandoverModalOpen(true)
-              : undefined
-          }
-        />
+        <WorkflowOwnershipBanner viewModel={workflowVm} onDirectAction={bannerDirectAction} />
       )}
 
       {/* Workflow Stepper */}
