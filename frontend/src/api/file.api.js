@@ -14,6 +14,35 @@ const errorMessage = async response => {
   return data?.message || data?.error?.message || statusMessageMap[response.status] || 'Berkas belum dapat diproses. Silakan coba kembali.';
 };
 
+const fetchProtectedBlob = async (path, { requirePdf = false } = {}) => {
+  const response = await fetch(`${base}${path}`, {
+    headers: { Authorization: `Bearer ${getAuthToken()}` },
+  });
+  if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
+  if (requirePdf && !response.headers.get('content-type')?.includes('application/pdf')) {
+    throw new Error('Server tidak mengembalikan PDF resmi. Silakan hubungi pengelola layanan.');
+  }
+  return response.blob();
+};
+
+const openBlobInNewTab = (blob) => {
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener,noreferrer');
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return url;
+};
+
+const triggerBlobDownload = (blob, filename) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename.replace(/[\\/:*?"<>|]/g, '-');
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
 export const fileApi = {
   upload: async file => {
     const response = await fetch(`${base}/uploads`, { method: 'POST', headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name), Authorization: `Bearer ${getAuthToken()}` }, body: file });
@@ -21,50 +50,28 @@ export const fileApi = {
     return (await response.json()).data;
   },
   viewPrivateFile: async (id) => {
-    const response = await fetch(`${base}/uploads/${encodeURIComponent(id)}?inline=true`, {
-      headers: { Authorization: `Bearer ${getAuthToken()}` },
-    });
-    if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    window.open(url, '_blank');
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    return url;
+    const blob = await fetchProtectedBlob(`/uploads/${encodeURIComponent(id)}?inline=true`);
+    return openBlobInNewTab(blob);
   },
   downloadPrivateFile: async (id, filename = 'dokumen') => {
-    const response = await fetch(`${base}/uploads/${encodeURIComponent(id)}`, {
-      headers: { Authorization: `Bearer ${getAuthToken()}` },
-    });
-    if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename.replace(/[\\/:*?"<>|]/g, '-');
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const blob = await fetchProtectedBlob(`/uploads/${encodeURIComponent(id)}`);
+    triggerBlobDownload(blob, filename);
+  },
+  viewOfficialDocument: async (id) => {
+    const blob = await fetchProtectedBlob(`/official-documents/${encodeURIComponent(id)}/pdf`, { requirePdf: true });
+    return openBlobInNewTab(blob);
   },
   downloadDocument: async (id, filename = 'Surat-Tanda-Tashih.pdf') => {
     // ?download=1 menandai permintaan unduhan; peninjauan PDF tidak memakai penanda ini.
-    const response = await fetch(`${base}/official-documents/${encodeURIComponent(id)}/pdf?download=1`, { headers: { Authorization: `Bearer ${getAuthToken()}` } });
-    if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
-    if (!response.headers.get('content-type')?.includes('application/pdf')) throw new Error('Server tidak mengembalikan PDF resmi. Silakan hubungi pengelola layanan.');
-    const url = URL.createObjectURL(await response.blob());
-    const link = document.createElement('a');
-    link.href = url; link.download = filename.replace(/[\\/:*?"<>|]/g, '-');
-    document.body.appendChild(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const blob = await fetchProtectedBlob(`/official-documents/${encodeURIComponent(id)}/pdf?download=1`, { requirePdf: true });
+    triggerBlobDownload(blob, filename);
+  },
+  viewVerificationDocument: async (id) => {
+    const blob = await fetchProtectedBlob(`/verification-documents/${encodeURIComponent(id)}/pdf`, { requirePdf: true });
+    return openBlobInNewTab(blob);
   },
   downloadVerificationDocument: async (id, filename = 'Surat-Hasil-Verifikasi.pdf') => {
-    const response = await fetch(`${base}/verification-documents/${encodeURIComponent(id)}/pdf`, { headers: { Authorization: `Bearer ${getAuthToken()}` } });
-    if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
-    if (!response.headers.get('content-type')?.includes('application/pdf')) throw new Error('Server tidak mengembalikan PDF resmi. Silakan hubungi pengelola layanan.');
-    const url = URL.createObjectURL(await response.blob());
-    const link = document.createElement('a');
-    link.href = url; link.download = filename.replace(/[\\/:*?"<>|]/g, '-');
-    document.body.appendChild(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const blob = await fetchProtectedBlob(`/verification-documents/${encodeURIComponent(id)}/pdf`, { requirePdf: true });
+    triggerBlobDownload(blob, filename);
   },
 };

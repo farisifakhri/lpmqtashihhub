@@ -25,7 +25,7 @@ export function formatIndonesianDate(d) {
   return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-export const createDocument = (id, data, user) => prisma.$transaction(async tx => {
+export const createDocument = (id, data, user, req = null) => prisma.$transaction(async tx => {
   requireRole(user, ['ADMIN_INTERNAL', 'DISTRIBUTOR', 'DOKUMENTATOR', 'SUPERADMIN']);
   const reg = await registration(tx, id);
   // Surat revisi/dumi hanya terbit dari keputusan sidang yang diparaf 2 Pemaraf dan disahkan Kepala LPMQ.
@@ -102,7 +102,7 @@ export const createDocument = (id, data, user) => prisma.$transaction(async tx =
     registration_id: id, document_type: data.document_type, document_no: `DRAFT-${randomUUID()}`,
     version: (last?.version || 0) + 1, content_snapshot: JSON.parse(JSON.stringify(snapshot)),
   } });
-  await audit(tx, user, 'CREATE_DOCUMENT_DRAFT', 'OfficialDocument', document.id, document);
+  await audit(tx, user, 'CREATE_DOCUMENT_DRAFT', 'OfficialDocument', document.id, document, req);
   return document;
 }, { isolationLevel: 'ReadCommitted' });
 
@@ -656,8 +656,8 @@ export const sendDraftToDistributor = (documentId, user, req) => prisma.$transac
         title: 'Draf STT Siap untuk Pengesahan TU',
         payload: {
           document_id: doc.id,
-          link: `/internal/documents`,
-          message: 'Admin telah menyelesaikan draf STT. Silakan teruskan ke Tata Usaha (TU).',
+          link: `/internal/documents?id=${doc.registration_id}`,
+          message: 'Admin telah menyelesaikan draf STT. Silakan teruskan ke Pemaraf.',
         },
       },
     });
