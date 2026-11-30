@@ -117,6 +117,26 @@ export async function getDocument(id, user) {
   return document;
 }
 
+// Membungkus teks per kata dan mengembalikan y baris berikutnya, agar paragraf panjang tidak menimpa
+// baris di bawahnya (maxWidth bawaan pdf-lib membungkus tanpa memberi tahu jumlah barisnya).
+// Tidak memakai wrapText surat master karena fungsi itu membuang huruf non-ASCII (mis. "é") yang sah di WinAnsi.
+export function drawWrappedText(page, text, { x, y, font, size, width, lineHeight, color }) {
+  const lines = [];
+  let line = '';
+  for (const word of String(text).split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && font.widthOfTextAtSize(candidate, size) > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  lines.forEach((text, index) => page.drawText(text, { x, y: y - index * lineHeight, font, size, color }));
+  return y - Math.max(lines.length, 1) * lineHeight;
+}
+
 export async function renderSttPdf(document, { draft = false } = {}) {
   let initialSnap = document.content_snapshot;
   if (!initialSnap && document.registration_id) {
@@ -244,9 +264,7 @@ export async function renderSttPdf(document, { draft = false } = {}) {
 
   y -= 22;
   const introText = "Lajnah Pentashihan Mushaf Al-Qur'an Kementerian Agama Republik Indonesia, setelah memeriksa dan meneliti naskah master mushaf Al-Qur'an berdasarkan permohonan dari:";
-  page.drawText(introText, { x: margin, y, font, size: 8.5, color: black, maxWidth: contentWidth });
-
-  y -= 20;
+  y = drawWrappedText(page, introText, { x: margin, y, font, size: 8.5, width: contentWidth, lineHeight: 11, color: black }) - 6;
   const nomorNaskah = snap.nomor_naskah || snap.registration_no || '-';
   const tanggalNaskah = snap.tanggal_naskah || formatIndonesianDate(document.created_at);
   const namaPengirim = snap.nama_pengirim || snap.publisher || 'Pimpinan Penerbit';
@@ -265,17 +283,15 @@ export async function renderSttPdf(document, { draft = false } = {}) {
   for (const [k, v] of metaRows) {
     page.drawText(k, { x: margin + 10, y, font: bold, size: 8.5, color: black });
     page.drawText(':', { x: margin + 130, y, font: bold, size: 8.5, color: black });
-    page.drawText(String(v), { x: margin + 140, y, font, size: 8.5, color: black, maxWidth: 350 });
-    y -= 13;
+    const after = drawWrappedText(page, v, { x: margin + 140, y, font, size: 8.5, width: contentWidth - 140, lineHeight: 11, color: black });
+    y = Math.min(y - 13, after - 2);
   }
 
   y -= 4;
   page.drawText('MEMUTUSKAN DAN MENETAPKAN:', { x: margin, y, font: bold, size: 8.5, color: black });
   y -= 13;
   const penetapanText = "Master naskah mushaf Al-Qur'an tersebut di atas dinyatakan TELAH DITASHIH dan diberikan izin penerbitan/pencetakan dengan ketentuan sebagai berikut:";
-  page.drawText(penetapanText, { x: margin, y, font, size: 8.5, color: black, maxWidth: contentWidth });
-
-  y -= 16;
+  y = drawWrappedText(page, penetapanText, { x: margin, y, font, size: 8.5, width: contentWidth, lineHeight: 11, color: black }) - 5;
   const validFrom = formatIndonesianDate(document.issued_at || document.created_at || new Date());
   const validUntil = formatIndonesianDate(document.valid_until || new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000));
 
@@ -288,8 +304,7 @@ export async function renderSttPdf(document, { draft = false } = {}) {
   ];
 
   for (const term of terms) {
-    page.drawText(term, { x: margin + 10, y, font, size: 7.8, color: black, maxWidth: 485, lineHeight: 10.5 });
-    y -= 19;
+    y = drawWrappedText(page, term, { x: margin + 10, y, font, size: 7.8, width: contentWidth - 10, lineHeight: 10.5, color: black }) - 3;
   }
 
   y -= 6;

@@ -1,35 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ShieldCheck, CheckCircle2, Award, Calendar, Building2, ArrowLeft, AlertTriangle, RefreshCw, FileText, FileSearch } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, Award, Calendar, Building2, ArrowLeft, AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { publicApi } from '@/api/public.api';
+import { OriginalLetterViewer } from './OriginalLetterViewer';
+import { LetterCompare } from './LetterDiffReport';
+
+const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 export const PublicDocumentVerification = () => {
   const { token } = useParams();
   const [loading, setLoading] = useState(true);
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState(null);
-  const [opening, setOpening] = useState(false);
-  const [fileError, setFileError] = useState(null);
-
-  // Pratinjau/unduh STT asli dari arsip (issue log #40).
-  const openOriginal = async () => {
-    const preview = window.open('', '_blank');
-    setOpening(true);
-    setFileError(null);
-    try {
-      const blob = await publicApi.getOriginalSttFile(token);
-      const url = URL.createObjectURL(blob);
-      if (preview) preview.location.href = url;
-      else window.location.href = url;
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (err) {
-      preview?.close();
-      setFileError(err.message);
-    } finally {
-      setOpening(false);
-    }
-  };
+  const [original, setOriginal] = useState(null);
 
   useEffect(() => {
     const checkToken = async () => {
@@ -153,25 +137,6 @@ export const PublicDocumentVerification = () => {
               </div>
             )}
 
-            {doc?.originalAvailable && (
-              <div className="mb-6 p-4 rounded-lg border border-line bg-canvas space-y-2 relative z-10">
-                <p className="text-xs text-ink-muted">
-                  Bandingkan surat yang Anda pegang dengan STT asli dari arsip LPMQ. Yang berlaku adalah isi STT asli.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="primary" size="sm" onClick={openOriginal} disabled={opening} icon={<FileText className="w-4 h-4" />}>
-                    {opening ? 'Membuka…' : 'Lihat / Unduh STT Asli'}
-                  </Button>
-                  <Link to="/cek-dokumen">
-                    <Button type="button" variant="outline" size="sm" icon={<FileSearch className="w-4 h-4" />}>
-                      Cocokkan PDF yang Anda miliki
-                    </Button>
-                  </Link>
-                </div>
-                {fileError && <p role="alert" className="text-xs text-civic-danger">{fileError}</p>}
-              </div>
-            )}
-
             {/* Detail Surat Tanda Tashih */}
             <div className="space-y-4 text-sm relative z-10">
               <div className="text-center py-2">
@@ -239,6 +204,21 @@ export const PublicDocumentVerification = () => {
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* STT asli langsung di halaman tujuan QR (bukan tab blob yang tampil putih di ponsel). */}
+        {doc?.originalAvailable && (
+          <div className="bg-white rounded-xl shadow-lg border border-line p-5 sm:p-6 space-y-6">
+            <p className="text-sm text-ink-muted">
+              Di bawah ini STT asli dari arsip LPMQ. Yang berlaku adalah isi STT asli; unggah surat yang Anda pegang untuk melihat bagian yang berbeda.
+            </p>
+            {original && <LetterCompare original={original} />}
+            <OriginalLetterViewer
+              src={`${API_BASE}/public/verify-document/${encodeURIComponent(token)}/file`}
+              title="STT asli dari arsip LPMQ"
+              onLoad={setOriginal}
+            />
           </div>
         )}
 
