@@ -5,9 +5,11 @@ import PublicLetterPage from './PublicLetterPage';
 
 const extractPdfLines = vi.fn();
 const comparePdfVisual = vi.fn();
+const renderPdfPreview = vi.fn();
 vi.mock('@/lib/pdf-qr', () => ({
   extractPdfLines: (...args) => extractPdfLines(...args),
   comparePdfVisual: (...args) => comparePdfVisual(...args),
+  renderPdfPreview: (...args) => renderPdfPreview(...args),
 }));
 
 const show = () => render(
@@ -51,11 +53,12 @@ describe('PublicLetterPage (tujuan QR surat)', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('menampilkan surat asli dari tautan QR', async () => {
+  it('menampilkan surat asli dari tautan QR sebagai gambar halaman', async () => {
     const fetchMock = vi.fn().mockResolvedValue(pdfResponse());
     vi.stubGlobal('fetch', fetchMock);
+    renderPdfPreview.mockResolvedValue(['data:image/png;base64,SURAT']);
     show();
-    expect(await screen.findByTitle('Surat asli dari sistem LPMQ')).toHaveAttribute('src', 'blob:surat');
+    expect(await screen.findByAltText('Surat asli dari sistem LPMQ, halaman 1')).toHaveAttribute('src', 'data:image/png;base64,SURAT');
     expect(screen.getByRole('link', { name: /Unduh/ })).toHaveAttribute('download', 'BAST-1.pdf');
     expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/public\/surat\/bast\.h1\.sig$/));
   });

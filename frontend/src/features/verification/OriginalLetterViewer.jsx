@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, ExternalLink } from 'lucide-react';
 
-/** Menampilkan PDF surat asli dari endpoint publik (dipakai oleh semua tautan QR surat). */
+/**
+ * Menampilkan PDF surat asli dari endpoint publik (dipakai oleh semua tautan QR surat).
+ * Halaman dirender menjadi gambar karena peramban ponsel (Chrome Android, sebagian Safari) tidak dapat
+ * menampilkan PDF di dalam iframe/tab blob dan hanya menampilkan halaman putih. Iframe hanya cadangan.
+ */
 export function OriginalLetterViewer({ src, title = 'Surat asli dari sistem LPMQ', onLoad }) {
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
@@ -22,9 +26,13 @@ export function OriginalLetterViewer({ src, title = 'Surat asli dari sistem LPMQ
         }
         const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || 'surat.pdf';
         const blob = await response.blob();
+        // Gagal merender gambar tidak menggagalkan tampilan: jatuh ke iframe.
+        const pages = await import('@/lib/pdf-qr')
+          .then(async (lib) => lib.renderPdfPreview(new Uint8Array(await blob.arrayBuffer()), { maxPages: 10 }))
+          .catch(() => []);
         url = URL.createObjectURL(blob);
         if (!cancelled) {
-          setFile({ url, name });
+          setFile({ url, name, pages });
           onLoadRef.current?.(blob);
         }
       })
@@ -48,7 +56,15 @@ export function OriginalLetterViewer({ src, title = 'Surat asli dari sistem LPMQ
           </a>
         </div>
       </div>
-      <iframe title={title} src={file.url} className="h-[70vh] w-full rounded-xl border border-line bg-white" />
+      {file.pages.length ? (
+        <div className="space-y-3 rounded-xl border border-line bg-canvas p-2 sm:p-3">
+          {file.pages.map((page, index) => (
+            <img key={index} src={page} alt={`${title}, halaman ${index + 1}`} className="w-full rounded-md bg-white shadow-sm" />
+          ))}
+        </div>
+      ) : (
+        <iframe title={title} src={file.url} className="h-[70vh] w-full rounded-xl border border-line bg-white" />
+      )}
     </section>
   );
 }
