@@ -187,15 +187,15 @@ export const WorkflowStepper = ({
                     className={clsx(
                       'w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-200 select-none shadow-2xs',
                       isPast &&
-                        'bg-brand-700 text-white shadow-brand-950/20 border-2 border-brand-700 hover:scale-105',
+                      'bg-brand-700 text-white shadow-brand-950/20 border-2 border-brand-700 hover:scale-105',
                       isCurrent && !isRevision && !isCancelled &&
-                        'bg-brand-800 text-white ring-4 ring-civicGold-500/40 border-2 border-civicGold-500 shadow-xs scale-105',
+                      'bg-brand-800 text-white ring-4 ring-civicGold-500/40 border-2 border-civicGold-500 shadow-xs scale-105',
                       isCurrent && isRevision &&
-                        'bg-civic-warning text-white ring-4 ring-civic-warning/30 border-2 border-civic-warning shadow-xs scale-105',
+                      'bg-civic-warning text-white ring-4 ring-civic-warning/30 border-2 border-civic-warning shadow-xs scale-105',
                       isCurrent && isCancelled &&
-                        'bg-civic-danger text-white ring-4 ring-civic-danger/30 border-2 border-civic-danger shadow-xs scale-105',
+                      'bg-civic-danger text-white ring-4 ring-civic-danger/30 border-2 border-civic-danger shadow-xs scale-105',
                       isFuture &&
-                        'bg-surface text-ink-muted border-2 border-line-strong group-hover:border-line group-hover:text-ink'
+                      'bg-surface text-ink-muted border-2 border-line-strong group-hover:border-line group-hover:text-ink'
                     )}
                   >
                     {isPast ? (
