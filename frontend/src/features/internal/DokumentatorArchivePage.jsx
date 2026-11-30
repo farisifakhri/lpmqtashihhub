@@ -11,8 +11,6 @@ import {
   AlertCircle,
   FolderArchive,
   Check,
-  Download,
-  ExternalLink,
   BookOpen,
   MapPin,
   ClipboardList,
@@ -28,14 +26,13 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { registrationApi } from '@/api/registration.api';
 import { documentationApi } from '@/api/documentation.api';
 import { sttParafProgress } from '@/lib/stt-paraf';
-import { fileApi } from '@/api/file.api';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { showToast } from '@/components/ui/toast';
 import { TashihLoader } from '@/components/ui/TashihLoader';
-import { formatDocumentType, formatDocumentStatus } from '@/lib/glossary';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
-import { latestManuscriptFiles } from '@/lib/manuscript-files';
+import { DokumentatorDocumentsPanel } from './components/DokumentatorDocumentsPanel';
+import { DokumentatorHistoryModal } from './components/DokumentatorHistoryModal';
 
 const QUALITY_OPTIONS = [
   { value: 'SANGAT_BAIK', label: 'Sangat Baik' },
@@ -57,13 +54,17 @@ const TABS = [
   { key: 'STT_ISSUED', label: 'STT Terbit' },
   { key: 'PENDING', label: 'Belum Arsip' },
   { key: 'ARCHIVED', label: 'Arsip Rapi' },
+  { key: 'COMPLETED', label: 'Selesai' },
 ];
 
 const matchesTab = (reg, tab) => {
   const sttDoc = getSttDoc(reg);
   const isArchived = Boolean(getArchiveCode(reg));
   if (tab === 'READY_FOR_STT') return reg.status === 'READY_FOR_STT' && !sttDoc;
-  if (tab === 'WAITING_TU') return Boolean(sttDoc) && sttDoc.status !== 'ISSUED' && reg.status !== 'STT_ISSUED';
+  if (tab === 'WAITING_TU') {
+    return Boolean(sttDoc) && sttDoc.status !== 'ISSUED'
+      && !['STT_ISSUED', 'DOCUMENTATION_IN_PROGRESS', 'COMPLETED'].includes(reg.status);
+  }
   if (tab === 'STT_ISSUED') return reg.status === 'STT_ISSUED' || reg.status === 'DOCUMENTATION_IN_PROGRESS';
   if (tab === 'COMPLETED') return reg.status === 'COMPLETED';
   if (tab === 'ARCHIVED') return isArchived;
@@ -218,12 +219,12 @@ export const DokumentatorArchivePage = () => {
         setHasMasterDoc(Boolean(existingArchive.has_master_documentation));
         setHas5Exemplars(Boolean(existingArchive.has_received_5_exemplars));
         setCabinet(existingArchive.storage_location?.cabinet || '');
-        setShelf(existingArchive.storage_location?.shelf || '');
-        setArchiveCode(existingArchive.storage_location?.archive_code || '');
+        setShelf(existingArchive.storage_location?.shelf || existingArchive.storage_location?.rack || '');
+        setArchiveCode(existingArchive.storage_location?.archive_code || existingArchive.storage_location?.archive_box || '');
         setStorageNotes(existingArchive.storage_location?.notes || '');
         if (existingArchive.survey) {
           setSurvey({
-            print_quality: existingArchive.survey.print_quality || 'BAIK',
+            print_quality: existingArchive.survey.print_quality || existingArchive.survey.mushaf_print_quality || 'BAIK',
             paper_quality: existingArchive.survey.paper_quality || 'BAIK',
             binding_quality: existingArchive.survey.binding_quality || 'BAIK',
             font_clarity: existingArchive.survey.font_clarity || 'BAIK',
@@ -258,11 +259,30 @@ export const DokumentatorArchivePage = () => {
   };
 
   useEffect(() => {
+    if (selectedParamId && selectedParamId !== selectedId) {
+      setSelectedId(selectedParamId);
+    }
+  }, [selectedParamId]);
+
+  useEffect(() => {
     if (selectedId) {
       loadDetail(selectedId);
-      setSearchParams({ id: selectedId });
+      if (selectedParamId !== selectedId) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.set('id', selectedId);
+        setSearchParams(nextParams, { replace: true });
+      }
     }
   }, [selectedId]);
+
+  const availableYears = useMemo(() => {
+    const years = new Set([new Date().getFullYear().toString()]);
+    for (const reg of registrations) {
+      const yr = reg.created_at ? new Date(reg.created_at).getFullYear() : NaN;
+      if (Number.isFinite(yr)) years.add(String(yr));
+    }
+    return [...years].sort((a, b) => Number(b) - Number(a));
+  }, [registrations]);
 
   // Pencarian + filter dropdown; filter tab diterapkan terpisah agar jumlah per tab ikut filter dropdown
   const baseFilteredRegistrations = useMemo(() => {
@@ -376,11 +396,24 @@ export const DokumentatorArchivePage = () => {
       await documentationApi.saveDocumentationArchive(selectedId, {
         has_master_documentation: hasMasterDoc,
         has_received_5_exemplars: has5Exemplars,
-        storage_cabinet: cabinet.trim(),
-        storage_shelf: shelf.trim(),
-        archive_code: archiveCode.trim(),
-        storage_notes: storageNotes.trim(),
-        survey,
+        ...(isBothYes
+          ? {
+              storage_location: {
+                cabinet: cabinet.trim(),
+                shelf: shelf.trim(),
+                archive_code: archiveCode.trim(),
+                ...(storageNotes.trim() ? { notes: storageNotes.trim() } : {}),
+              },
+            }
+          : {}),
+        survey: {
+          print_quality: survey.print_quality,
+          paper_quality: survey.paper_quality,
+          binding_quality: survey.binding_quality,
+          font_clarity: survey.font_clarity,
+          cover_finishing: survey.cover_finishing,
+          ...(survey.notes?.trim() ? { notes: survey.notes.trim() } : {}),
+        },
       });
 
       showToast('Dokumentasi arsip dan survei mutu mushaf berhasil disimpan!', 'success');
@@ -468,9 +501,9 @@ export const DokumentatorArchivePage = () => {
                   className={FILTER_SELECT}
                 >
                   <option value="ALL">Semua Tahun</option>
-                  <option value="2026">2026</option>
-                  <option value="2025">2025</option>
-                  <option value="2024">2024</option>
+                  {availableYears.map((yr) => (
+                    <option key={yr} value={yr}>{yr}</option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -574,7 +607,7 @@ export const DokumentatorArchivePage = () => {
             {/* Registration Cards */}
             {loadingList ? (
               <div className="py-12 flex justify-center">
-                <TashihLoader text="Memuat naskah..." />
+                <TashihLoader label="Memuat naskah..." />
               </div>
             ) : filteredRegistrations.length === 0 ? (
               <div className="py-12 px-6 text-center">
@@ -702,7 +735,7 @@ export const DokumentatorArchivePage = () => {
         <div className="lg:col-span-7 space-y-6">
           {loadingDetail ? (
             <div className="bg-surface rounded-2xl shadow-sm border border-line p-12 flex justify-center">
-              <TashihLoader text="Menyiapkan berkas dan lembar arsip dokumentator..." />
+              <TashihLoader label="Menyiapkan berkas dan lembar arsip dokumentator..." />
             </div>
           ) : detailError ? (
             <div role="alert" className="bg-surface rounded-2xl shadow-sm border border-line px-6 py-14 text-center">
@@ -730,8 +763,8 @@ export const DokumentatorArchivePage = () => {
             <>
               {/* Registration Header Banner */}
               <div className="bg-surface rounded-xl shadow-sm border border-line p-5">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-line pb-4">
-                  <div>
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-line pb-4">
+                  <div className="min-w-0">
                     <span className="font-mono text-xs font-bold text-brand-fg bg-brand-50 px-2 py-0.5 rounded">
                       {detail.registration.registration_no}
                     </span>
@@ -750,8 +783,17 @@ export const DokumentatorArchivePage = () => {
                       </span>
                     </div>
                   </div>
-                  <div>
+                  <div className="flex flex-col sm:items-end gap-2 shrink-0">
                     <StatusBadge status={detail.registration.status} size="md" />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setHistoryModalReg(detail.registration)}
+                      className={CARD_BUTTON}
+                    >
+                      <History className="w-3.5 h-3.5" />
+                      Riwayat Dokumen
+                    </Button>
                   </div>
                 </div>
 
@@ -764,7 +806,7 @@ export const DokumentatorArchivePage = () => {
                         Naskah Master & Eksemplar Telah Diarsipkan
                       </div>
                       <div className="text-xs text-civic-success mt-1">
-                        Kode Berkas: <strong>{detail.documentation_archive.storage_location.archive_code}</strong> | Lokasi: <strong>{detail.documentation_archive.storage_location.cabinet} / {detail.documentation_archive.storage_location.shelf}</strong>
+                        Kode Berkas: <strong>{detail.documentation_archive.storage_location.archive_code || detail.documentation_archive.storage_location.archive_box}</strong> | Lokasi: <strong>{detail.documentation_archive.storage_location.cabinet} / {detail.documentation_archive.storage_location.shelf || detail.documentation_archive.storage_location.rack}</strong>
                         {detail.documentation_archive.recorded_by && ` • Dicatat oleh: ${detail.documentation_archive.recorded_by.name}`}
                       </div>
                     </div>
@@ -784,115 +826,8 @@ export const DokumentatorArchivePage = () => {
                 )}
               </div>
 
-              {/* SECTION 1: Kumpulan Berkas Pengajuan & Hasil Tashih */}
-              <div className="bg-surface rounded-xl shadow-sm border border-line overflow-hidden">
-                <div className="bg-surface-subtle/75 px-5 py-3.5 border-b border-line flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <FolderArchive className="w-4 h-4 text-brand-fg" />
-                    <h3 className="font-bold text-sm text-ink">
-                      Kumpulan Berkas Pengajuan & Dokumen Hasil Tashih (Berkas Siap Arsip)
-                    </h3>
-                  </div>
-                  <span className="text-xs text-ink-muted font-medium">
-                    Total Berkas: {latestManuscriptFiles(detail.manuscript_files).length + (detail.official_documents?.length || 0)}
-                  </span>
-                </div>
-
-                <div className="p-5 space-y-4">
-                  {/* Master Fisik Intake Info */}
-                  {detail.physical_intake && (
-                    <div className="p-3 bg-surface-subtle border border-line rounded-lg text-xs space-y-1">
-                      <div className="font-semibold text-ink flex items-center justify-between">
-                        <span>Penerimaan Master Fisik:</span>
-                        <span className="font-mono text-ink-muted">{detail.physical_intake.receipt_no}</span>
-                      </div>
-                      <div className="text-ink-muted flex flex-wrap gap-4">
-                        <span>Kondisi: <strong>{detail.physical_intake.condition || 'BAIK'}</strong></span>
-                        <span>Jumlah Jilid: <strong>{detail.physical_intake.volume_count}</strong></span>
-                        <span>Diterima: <strong>{new Date(detail.physical_intake.received_at).toLocaleDateString('id-ID')}</strong></span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Official Documents List */}
-                  <div>
-                    <h4 className="text-xs font-semibold text-ink uppercase tracking-wider mb-2">
-                      Dokumen Resmi & Surat Keputusan
-                    </h4>
-                    {detail.official_documents && detail.official_documents.length > 0 ? (
-                      <div className="divide-y divide-line border border-line rounded-lg overflow-hidden">
-                        {detail.official_documents.map((doc) => (
-                          <div key={doc.id} className="p-3 flex items-center justify-between hover:bg-surface-subtle text-xs">
-                            <div className="flex items-center gap-2.5">
-                              <FileText className="w-4 h-4 text-brand-fg shrink-0" />
-                              <div>
-                                <div className="font-medium text-ink">
-                                  {formatDocumentType(doc.document_type)}
-                                </div>
-                                <div className="text-ink-muted font-mono text-[11px]">
-                                  {doc.document_no} (v{doc.version}) • Status: {formatDocumentStatus(doc.status)}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <a
-                                href={`/api/v1/official-documents/${doc.id}/pdf`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-brand-fg bg-brand-50 rounded hover:bg-brand-100 transition-colors"
-                              >
-                                <ExternalLink className="w-3.5 h-3.5" />
-                                Lihat PDF
-                              </a>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-xs text-ink-muted italic p-3 bg-surface-subtle rounded-lg border border-dashed border-line">
-                        Belum ada dokumen resmi yang diterbitkan untuk naskah ini.
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Manuscript Files */}
-                  <div>
-                    <h4 className="text-xs font-semibold text-ink uppercase tracking-wider mb-2">
-                      Berkas Naskah Digital Pemohon
-                    </h4>
-                    {latestManuscriptFiles(detail.manuscript_files).length > 0 ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {latestManuscriptFiles(detail.manuscript_files).map((file) => (
-                          <div key={file.id} className="p-2.5 border border-line rounded-lg flex items-center justify-between hover:bg-surface-subtle text-xs">
-                            <div className="truncate pr-2">
-                              <div className="font-medium text-ink truncate">
-                                {`Berkas ${file.type}`}
-                              </div>
-                              <div className="text-ink-muted text-[11px]">
-                                Tipe: {file.type} • {(file.file_size ? `${Math.round(file.file_size / 1024)} KB` : 'PDF')}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => fileApi.downloadPrivateFile(file.file_id, `${detail.registration_no}-${file.type}-v${file.version || 1}.pdf`)
-                                .catch((err) => showToast(err.message || 'Gagal mengunduh berkas.', 'error'))}
-                              className="text-ink-muted hover:text-brand-fg p-1 rounded cursor-pointer"
-                              title="Unduh Berkas"
-                              aria-label={`Unduh berkas ${file.type}`}
-                            >
-                              <Download className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-xs text-ink-muted italic p-3 bg-surface-subtle rounded-lg border border-dashed border-line">
-                        Tidak ada berkas digital terlampir.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
+              {/* SECTION 1: Kumpulan Dokumen Resmi, Verifikasi, Berkas Pemohon, & Laporan Cetak */}
+              <DokumentatorDocumentsPanel detail={detail} />
 
               {/* SECTION 2 & 3: Formulir Dokumentasi, Lokasi Arsip, dan Survei */}
               {!canRecordArchive ? (
@@ -1174,15 +1109,17 @@ export const DokumentatorArchivePage = () => {
       {/* Modal: Buat Draf STT (Paket B-11) */}
       {createDraftModalReg && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-line">
+          <div className="bg-surface rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-line">
             <div className="flex items-center justify-between border-b border-line pb-3">
-              <div className="flex items-center gap-2 text-brand-950 font-bold text-sm">
+              <div className="flex items-center gap-2 text-ink font-bold text-sm">
                 <FileCheck2 className="w-5 h-5 text-brand-700" />
                 Buat Draf Surat Tanda Tashih (STT)
               </div>
               <button
+                type="button"
                 onClick={() => setCreateDraftModalReg(null)}
-                className="text-ink-muted hover:text-ink p-1 rounded-lg"
+                aria-label="Tutup modal buat draf STT"
+                className="text-ink-muted hover:text-ink p-1 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1193,21 +1130,21 @@ export const DokumentatorArchivePage = () => {
             </p>
 
             <div className="p-3 bg-canvas border border-line rounded-lg text-xs space-y-1.5">
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-ink-muted">Nomor Registrasi:</span>
                 <strong className="font-mono text-ink">{createDraftModalReg.registration_no}</strong>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-ink-muted">Judul Naskah:</span>
                 <strong className="text-ink text-right">{createDraftModalReg.title}</strong>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-ink-muted">Penerbit:</span>
-                <strong className="text-ink">{createDraftModalReg.publisher?.legal_name}</strong>
+                <strong className="text-ink text-right">{createDraftModalReg.publisher?.legal_name}</strong>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-ink-muted">Layanan / Standar:</span>
-                <strong className="text-ink">{createDraftModalReg.service_type?.name}</strong>
+                <strong className="text-ink text-right">{createDraftModalReg.service_type?.name}</strong>
               </div>
             </div>
 
@@ -1234,72 +1171,12 @@ export const DokumentatorArchivePage = () => {
         </div>
       )}
 
-      {/* Modal: Riwayat Dokumen Lengkap (Paket B-11) */}
-      {historyModalReg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-xl max-w-xl w-full p-6 space-y-4 shadow-xl border border-line max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <div className="flex items-center gap-2 text-brand-950 font-bold text-sm">
-                <History className="w-5 h-5 text-brand-700" />
-                Riwayat Dokumen Resmi & Arsip Naskah
-              </div>
-              <button
-                onClick={() => setHistoryModalReg(null)}
-                className="text-ink-muted hover:text-ink p-1 rounded-lg"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-3 bg-canvas border border-line rounded-lg text-xs space-y-1">
-              <p>Nomor Registrasi: <strong className="font-mono text-ink">{historyModalReg.registration_no}</strong></p>
-              <p>Judul: <strong className="text-ink">{historyModalReg.title}</strong></p>
-            </div>
-
-            <div className="overflow-y-auto space-y-2 flex-1 pr-1 text-xs">
-              <h5 className="font-bold text-ink uppercase tracking-wider text-[11px]">Daftar Dokumen Resmi:</h5>
-              {historyModalReg.official_documents && historyModalReg.official_documents.length > 0 ? (
-                <div className="divide-y divide-line border border-line rounded-lg overflow-hidden">
-                  {historyModalReg.official_documents.map((doc) => (
-                    <div key={doc.id} className="p-2.5 flex items-center justify-between hover:bg-canvas">
-                      <div className="flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-brand-700 shrink-0" />
-                        <div>
-                          <div className="font-bold text-ink">{doc.document_no || `DOC-${doc.id.slice(0, 6)}`}</div>
-                          <div className="text-[11px] text-ink-muted">
-                            {formatDocumentType(doc.document_type)} · Versi {doc.version} · {formatDocumentStatus(doc.status)}
-                          </div>
-                        </div>
-                      </div>
-                      <a
-                        href={`/api/v1/official-documents/${doc.id}/pdf`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded border border-line text-brand-800 font-semibold hover:bg-brand-50"
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                        Lihat PDF
-                      </a>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-ink-muted italic p-3 bg-canvas rounded-lg">Belum ada dokumen resmi yang diterbitkan untuk naskah ini.</p>
-              )}
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-line">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setHistoryModalReg(null)}
-              >
-                Tutup
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Modal: Riwayat Dokumen & Tahapan Proses */}
+      <DokumentatorHistoryModal
+        registration={historyModalReg}
+        initialDetail={detail}
+        onClose={() => setHistoryModalReg(null)}
+      />
     </div>
   );
 };

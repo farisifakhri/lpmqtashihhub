@@ -10,7 +10,12 @@ import {
   parafDocument,
   signDocument,
 } from '../../src/services/official-document.service.js';
-import { recordDocumentationArchive } from '../../src/services/documentation.service.js';
+import {
+  recordDocumentationArchive,
+  getDocumentationDetail,
+  createPrintingReport,
+} from '../../src/services/documentation.service.js';
+import { documentationArchiveSchema } from '../../src/validators/workflow.validator.js';
 import { prisma } from '../../src/config/database.js';
 
 test('B18-01: Transisi READY_FOR_STT ke STT_ISSUED via generic transition ditolak (penegakan domainAction: true)', async () => {
@@ -276,6 +281,147 @@ test('B18-07: Dokumentator mencatat penerimaan 5 eksemplar fisik dan kode rak ar
     assert.ok(result);
     assert.equal(savedArchiveMeta.documentation_archive.storage_location.archive_code, 'ARSIP-LPMQ-2026-0099');
     assert.equal(regUpdatedStatus, 'COMPLETED', 'Status registrasi harus otomatis beralih ke COMPLETED');
+  } finally {
+    prisma.$transaction = origTx;
+  }
+});
+
+test('documentationArchiveSchema menerima payload frontend (shelf/archive_code + 5 indikator survei) dan alias rack/archive_box', () => {
+  const frontendPayload = {
+    has_master_documentation: true,
+    has_received_5_exemplars: true,
+    storage_location: {
+      cabinet: 'Lemari A',
+      shelf: 'Rak 2',
+      archive_code: 'ARSIP-2026-001',
+      notes: 'Boks 1',
+    },
+    survey: {
+      print_quality: 'SANGAT_BAIK',
+      paper_quality: 'BAIK',
+      binding_quality: 'BAIK',
+      font_clarity: 'SANGAT_BAIK',
+      cover_finishing: 'BAIK',
+      notes: 'Cetak bersih',
+    },
+  };
+  const parsed = documentationArchiveSchema.body.safeParse(frontendPayload);
+  assert.equal(parsed.success, true);
+
+  const legacyAliasPayload = {
+    has_master_documentation: true,
+    has_received_5_exemplars: true,
+    storage_location: {
+      cabinet: 'Lemari B',
+      rack: 'Rak 1',
+      archive_box: 'BOX-12',
+    },
+  };
+  assert.equal(documentationArchiveSchema.body.safeParse(legacyAliasPayload).success, true);
+
+  const missingCodePayload = {
+    has_master_documentation: true,
+    has_received_5_exemplars: true,
+    storage_location: {
+      cabinet: 'Lemari B',
+    },
+  };
+  assert.equal(documentationArchiveSchema.body.safeParse(missingCodePayload).success, false);
+});
+
+test('getDocumentationDetail mengembalikan dokumen verifikasi, status_histories, audit_logs, dan ringkasan cetak', async () => {
+  const regId = 'reg-dok-detail-1';
+  const origFindUnique = prisma.registration.findUnique;
+  const origAuditFindMany = prisma.auditLog.findMany;
+
+  prisma.registration.findUnique = async () => ({
+    id: regId,
+    registration_no: 'REG-2026-DOK-1',
+    title: 'Mushaf Uji Detail',
+    status: 'STT_ISSUED',
+    registration_type: 'BARU',
+    stage_entered_at: new Date('2026-11-10T08:00:00Z'),
+    created_at: new Date('2026-11-01T08:00:00Z'),
+    publisher: { id: 'pub-1', legal_name: 'PT Penerbit Uji', user: { email: 'pub@test.id' } },
+    service_type: { id: 'svc-1', name: 'Mushaf Standar Usmani', duration_initial: 30 },
+    manuscript_files: [{ id: 'mf-1', type: 'COVER', file_id: 'f-1', file_size: 1024, version: 2, mime_type: 'application/pdf', created_at: new Date() }],
+    physical_master_intake: null,
+    verification_documents: [{ id: 'vd-1', document_type: 'SURAT_HASIL_VERIFIKASI', document_no: 'B-01/LPMQ.01', version: 1, status: 'ISSUED' }],
+    official_documents: [{ id: 'od-1', document_type: 'SURAT_TANDA_TASHIH', document_no: 'STT/LPMQ/2026/001', version: 1, status: 'ISSUED', content_snapshot: { total_oplah: 5000 } }],
+    documentation_items: [],
+    status_histories: [{ id: 'sh-1', from_status: 'READY_FOR_STT', to_status: 'STT_ISSUED', changed_at: new Date(), notes: 'Terbit', actor: { id: 'k-1', name: 'Kepala' } }],
+    foreign_metadata: {
+      printing_reports: [{ id: 'pr-1', batch_no: 1, print_date: '2026-11-11', oplah_printed: 2000, printer_name: 'Percetakan A', printer_location: 'Jakarta', exemplar_sent: true, exemplar_tracking_no: 'RESI-777' }],
+    },
+  });
+  prisma.auditLog.findMany = async () => ([
+    { id: 'al-1', action: 'SIGN_OFFICIAL_DOCUMENT', subject_type: 'OfficialDocument', subject_id: 'od-1', after_json: { document_no: 'STT/LPMQ/2026/001' }, actor: { id: 'k-1', name: 'Kepala' }, created_at: new Date() },
+  ]);
+
+  try {
+    const detail = await getDocumentationDetail(regId, { id: 'dok-1', roles: ['DOKUMENTATOR'] });
+    assert.equal(detail.verification_documents.length, 1);
+    assert.equal(detail.status_histories.length, 1);
+    assert.equal(detail.audit_logs.length, 1);
+    assert.equal(detail.audit_logs[0].document_no, 'STT/LPMQ/2026/001');
+    assert.equal(detail.printing_reports.length, 1);
+    assert.equal(detail.printing_summary.total_oplah_printed, 2000);
+    assert.equal(detail.printing_summary.exemplar_delivery_status, 'SENT');
+  } finally {
+    prisma.registration.findUnique = origFindUnique;
+    prisma.auditLog.findMany = origAuditFindMany;
+  }
+});
+
+test('createPrintingReport mengirim tautan notifikasi ke /internal/documents?id=<id>', async () => {
+  const regId = 'reg-pr-notif-1';
+  const createdNotifs = [];
+  const mockTx = {
+    $queryRaw: async () => [{ id: regId }],
+    registration: {
+      findUnique: async () => ({ id: regId, registration_no: 'REG-PR-1', status: 'STT_ISSUED', publisher_id: 'pub-1', foreign_metadata: {} }),
+      update: async () => ({ id: regId }),
+    },
+    officialDocument: {
+      findFirst: async () => ({ id: 'stt-1', status: 'ISSUED' }),
+    },
+    documentationItem: {
+      findFirst: async () => null,
+      create: async ({ data }) => ({ id: 'di-1', ...data }),
+    },
+    userRole: {
+      findMany: async () => [{ user_id: 'dok-1' }],
+    },
+    notification: {
+      create: async ({ data }) => {
+        createdNotifs.push(data);
+        return data;
+      },
+    },
+    auditLog: {
+      create: async () => ({ id: 'audit-pr-1' }),
+    },
+  };
+
+  const origTx = prisma.$transaction;
+  prisma.$transaction = async (fn) => fn(mockTx);
+
+  try {
+    await createPrintingReport(
+      regId,
+      {
+        batch_no: 1,
+        print_date: '2026-11-12',
+        oplah_printed: 1000,
+        printer_name: 'Percetakan B',
+        printer_location: 'Kudus',
+        exemplar_sent: true,
+        exemplar_tracking_no: 'JNE-123',
+      },
+      { id: 'pub-user-1', name: 'Penerbit Uji', roles: ['PENERBIT'], publisherId: 'pub-1' }
+    );
+    assert.equal(createdNotifs.length, 1);
+    assert.equal(createdNotifs[0].payload.link, `/internal/documents?id=${regId}`);
   } finally {
     prisma.$transaction = origTx;
   }
