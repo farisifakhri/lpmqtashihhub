@@ -6,6 +6,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { publicApi } from '@/api/public.api';
 import { sttTokenFromText } from '@/lib/stt-token';
+import { LetterDiffReport } from './LetterDiffReport';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const NO_PREVIEW = { uploaded: [], original: [] };
@@ -179,6 +180,15 @@ export const SttAuthenticityCheck = () => {
   const verdict = result && verdictOf(result);
   const tone = verdict && TONES[verdict.tone];
   const VerdictIcon = verdict?.Icon;
+  const downloadOriginal = result && originalUrl && (
+    <a
+      href={originalUrl}
+      download={`${(result.document_no || 'STT').replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`}
+      className="inline-flex items-center gap-1 rounded-md text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+    >
+      <Download className="h-4 w-4" /> Unduh STT asli
+    </a>
+  );
 
   return (
     <main className="min-h-screen bg-surface-subtle text-ink">
@@ -332,23 +342,26 @@ export const SttAuthenticityCheck = () => {
               ))}
             </dl>
 
-            <div className="grid gap-4 lg:grid-cols-2">
-              <PreviewPanel title="Berkas yang Anda unggah" pages={previews.uploaded} />
-              <PreviewPanel
-                title="STT asli dari arsip LPMQ"
-                pages={previews.original}
-                emptyText={originalBlob ? undefined : 'Berkas asli STT ini belum dapat ditampilkan untuk publik.'}
-                action={originalUrl && (
-                  <a
-                    href={originalUrl}
-                    download={`${(result.document_no || 'STT').replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`}
-                    className="inline-flex items-center gap-1 rounded-md text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
-                  >
-                    <Download className="h-4 w-4" /> Unduh STT asli
-                  </a>
-                )}
-              />
-            </div>
+            {result.checked_file_integrity === 'MISMATCH' && originalBlob ? (
+              // Checksum beda bisa berarti isi diubah atau hanya disimpan ulang; rincian ini menunjukkan yang mana.
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">Rincian perbedaan isi dengan STT asli</h3>
+                  {downloadOriginal}
+                </div>
+                <LetterDiffReport original={originalBlob} uploaded={file} autoFocus={false} />
+              </section>
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-2">
+                <PreviewPanel title="Berkas yang Anda unggah" pages={previews.uploaded} />
+                <PreviewPanel
+                  title="STT asli dari arsip LPMQ"
+                  pages={previews.original}
+                  emptyText={originalBlob ? undefined : 'Berkas asli STT ini belum dapat ditampilkan untuk publik.'}
+                  action={downloadOriginal}
+                />
+              </div>
+            )}
           </section>
         )}
 

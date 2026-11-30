@@ -1143,6 +1143,7 @@ export async function getPublisherCertificatePdf(idOrCode, user = null) {
   const nipNumber = reg.nomor_induk_penerbit || reg.publisher?.nomor_induk_penerbit || '31.74.26.10.19.001';
 
   const pdfBytes = await renderPublisherCertificatePdf({
+    id: reg.id,
     name: reg.name,
     address: reg.address,
     pic_phone: reg.pic_phone,

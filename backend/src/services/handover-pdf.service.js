@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { drawLetterQr } from './letter-link.service.js';
 
 const logoPath = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
@@ -283,6 +284,9 @@ export async function renderHandoverPdf(handover) {
   // 6. Pengesahan Dua Belah Pihak
   const colLeftX = margin + 20;
   const colRightX = 595 - margin - 200;
+  // QR surat asli di antara dua kolom tanda tangan.
+  await drawLetterQr(pdf, page, 'bast', handover.id, { x: 262, y: y - 56, size: 46 });
+  page.drawText('Pindai: surat asli', { x: 254, y: y - 65, size: 6.5, font: italic, color: darkGray });
 
   page.drawText('PIHAK PERTAMA (Yang Menyerahkan)', {
     x: colLeftX,

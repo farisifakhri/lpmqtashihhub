@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import QRCode from 'qrcode';
+import { drawLetterQr } from './letter-link.service.js';
 import { formatOfficialDocumentNumber } from './document-number.service.js';
 import { ENV } from '../config/env.js';
 
@@ -216,18 +216,8 @@ export async function renderPublisherCertificatePdf(publisherData) {
   // QR Code Keaslian Dokumen & Alamat URL
   const qrPayload = certificateVerifyUrl(nomorInduk);
   try {
-    const qrDataUrl = await QRCode.toDataURL(qrPayload, {
-      margin: 1,
-      width: 120,
-      errorCorrectionLevel: 'M',
-    });
-    const qrImg = await pdf.embedPng(Buffer.from(qrDataUrl.split(',')[1], 'base64'));
-    page.drawImage(qrImg, {
-      x: signRightX + 25,
-      y: signY - 48,
-      width: 46,
-      height: 46,
-    });
+    // QR membuka sertifikat asli; teks alamat di kaki tetap ke halaman cek nomor induk.
+    if (publisherData.id) await drawLetterQr(pdf, page, 'sertifikat-penerbit', publisherData.id, { x: signRightX + 25, y: signY - 48, size: 46 });
   } catch (err) {
     console.warn('[Certificate PDF] Gagal membuat QR Code:', err.message);
   }

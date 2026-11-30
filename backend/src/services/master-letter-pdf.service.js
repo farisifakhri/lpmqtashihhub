@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, StandardFonts, rgb, degrees } from 'pdf-lib';
+import { drawLetterQr } from './letter-link.service.js';
 
 const logoPath = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
@@ -171,6 +172,7 @@ export async function renderMasterLetterPdf(request, { draft = !request.signed_a
       x: signX + 8, y: y - 38, font: sans, size: 7.5, color: black,
     });
     page.drawText('Layanan Tashih Online LPMQ', { x: signX + 8, y: y - 49, font: italic, size: 6.5, color: gray });
+    if (!draft) await drawLetterQr(pdf, page, 'surat-master', request.id, { x: signX - 62, y: y - boxH, size: boxH });
     y -= boxH + 16;
   } else {
     page.drawText('(menunggu tanda tangan elektronik)', { x: signX, y: y - 28, font: italic, size: 8.5, color: gray });
