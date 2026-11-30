@@ -43,32 +43,9 @@ export const setAuthToken = (token) => {
 
 export const DATA_MUTATED_EVENT = 'lpmq:data-mutated';
 
-// Jeda kirim ulang saat koneksi putus (mis. diputus gateway di depan Nginx), untuk permintaan yang aman diulang.
-export const NETWORK_RETRY_DELAYS = [1000, 3000];
-
-/**
- * fetch yang dikirim ulang hanya bila koneksi putus tanpa jawaban server (fetch melempar TypeError).
- * Jawaban server apa pun (termasuk 4xx/5xx) dan pembatalan (AbortError) tidak diulang.
- * Pakai HANYA untuk permintaan idempoten: pengulangan bisa terjadi walau permintaan pertama sudah diproses.
- */
-export async function fetchWithRetry(url, init, delays = []) {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await fetch(url, init);
-    } catch (error) {
-      if (error?.name === 'AbortError' || attempt >= delays.length) throw error;
-      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
-    }
-  }
-}
-
-/** Kegagalan karena koneksi putus (bukan jawaban server), ditandai oleh apiClient dan fileApi. */
-export const isNetworkError = (error) => error instanceof ApiError && error.network === true;
-
 export async function apiClient(endpoint, options = {}) {
   // `silent`: untuk permintaan latar belakang (mis. polling badge) agar kegagalan tidak memunculkan toast.
-  // `retryDelays`: kirim ulang saat koneksi putus; hanya untuk permintaan idempoten (lihat fetchWithRetry).
-  const { body, headers = {}, silent = false, retryDelays = [], ...customConfig } = options;
+  const { body, headers = {}, silent = false, ...customConfig } = options;
   const token = getAuthToken();
 
   const defaultHeaders = {
@@ -107,7 +84,7 @@ export async function apiClient(endpoint, options = {}) {
   const url = cleanEndpoint.startsWith('/api/') ? cleanEndpoint : `${API_BASE}${cleanEndpoint}`;
 
   try {
-    const response = await fetchWithRetry(url, config, retryDelays);
+    const response = await fetch(url, config);
     const contentType = response.headers.get('content-type');
     let data = null;
 
@@ -156,7 +133,6 @@ export async function apiClient(endpoint, options = {}) {
     }
     if (error.name === 'AbortError') throw new ApiError('Permintaan dibatalkan. Periksa hasilnya sebelum mengirim ulang.', 0);
     const networkError = new ApiError('Tidak dapat menghubungi server. Periksa koneksi internet Anda, lalu muat ulang untuk memastikan hasil permintaan sebelum mengirim ulang.', 0);
-    networkError.network = true;
     if (!silent) showToast(networkError.message);
     throw networkError;
   }

@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { masterApi } from '@/api/master.api';
 import { registrationApi } from '@/api/registration.api';
-import { isNetworkError } from '@/api/client';
 import { invalidateQueueCounts } from '@/api/queue.api';
 import { fileApi } from '@/api/file.api';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -1104,16 +1103,7 @@ export const NewRegistrationPage = () => {
       } catch {}
 
       if (isDirectSubmit) {
-        // Submit tidak diulang otomatis (bisa terkirim dua kali). Bila koneksi putus, cek status di server:
-        // permohonan yang sudah keluar dari DRAFT berarti sebenarnya sudah terkirim.
-        await registrationApi.submitRegistration(created.id).catch(async (error) => {
-          if (!isNetworkError(error)) throw error;
-          const latest = await registrationApi.getDetail(created.id).catch(() => null);
-          const status = latest?.data?.status;
-          if (!status || status === 'DRAFT') {
-            throw new Error('Koneksi ke server terputus saat mengirim permohonan dan permohonan belum tercatat terkirim. Draf Anda sudah tersimpan; periksa koneksi internet lalu tekan Kirim Permohonan sekali lagi.');
-          }
-        });
+        await registrationApi.submitRegistration(created.id);
         invalidateQueueCounts();
         setSuccessMsg(`Permohonan "${namaMushaf}" (${created.registration_no}) berhasil dikirim ke LPMQ.`);
         navigate(`/publisher/registrations/${created.id}`, { state: { showReceipt: true } });

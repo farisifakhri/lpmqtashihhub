@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiClient, isNetworkError } from './client';
+import { apiClient } from './client';
 import { subscribeToasts } from '@/components/ui/toast';
 
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
@@ -21,35 +21,6 @@ describe('pesan kesalahan API', () => {
   it('menjelaskan gangguan koneksi tanpa menampilkan Failed to fetch', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(apiClient('/test')).rejects.toMatchObject({ status: 0, message: expect.stringContaining('Periksa koneksi internet') });
-  });
-  it('kegagalan koneksi ditandai network agar pemanggil bisa membedakannya dari jawaban server', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    const error = await apiClient('/test').catch((reason) => reason);
-    expect(isNetworkError(error)).toBe(true);
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(500, { message: 'Galat server' })));
-    expect(isNetworkError(await apiClient('/test').catch((reason) => reason))).toBe(false);
-  });
-  it('retryDelays mengirim ulang hanya saat koneksi putus, bukan saat server menjawab', async () => {
-    const fetch = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(reply(200, { data: 'ok' }));
-    vi.stubGlobal('fetch', fetch);
-    await expect(apiClient('/test', { method: 'PUT', body: { a: 1 }, retryDelays: [0, 0] })).resolves.toEqual({ data: 'ok' });
-    expect(fetch).toHaveBeenCalledTimes(2);
-
-    const rejected = vi.fn().mockResolvedValue(reply(400, { message: 'Data salah' }));
-    vi.stubGlobal('fetch', rejected);
-    await expect(apiClient('/test', { method: 'PUT', body: { a: 1 }, retryDelays: [0, 0] })).rejects.toMatchObject({ status: 400 });
-    expect(rejected).toHaveBeenCalledTimes(1);
-
-    const down = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
-    vi.stubGlobal('fetch', down);
-    await expect(apiClient('/test', { method: 'PUT', body: { a: 1 }, retryDelays: [0, 0] })).rejects.toMatchObject({ status: 0 });
-    expect(down).toHaveBeenCalledTimes(3);
-  });
-  it('tanpa retryDelays permintaan tidak dikirim ulang (mis. submit)', async () => {
-    const fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
-    vi.stubGlobal('fetch', fetch);
-    await apiClient('/test', { method: 'POST' }).catch(() => {});
-    expect(fetch).toHaveBeenCalledTimes(1);
   });
   it('menggunakan pesan layanan untuk halaman error HTML dari proxy', async () => {
     const received = [];
