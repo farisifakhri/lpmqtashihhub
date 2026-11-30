@@ -165,6 +165,18 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
   });
 
+  it('tombol banner "Lengkapi pemeriksaan" membawa ke prasyarat yang belum lengkap, bukan memuat ulang halaman yang sama', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    render(<MemoryRouter initialEntries={['/internal/verifications/assign-1']}><Routes><Route path="/internal/verifications/:id" element={<VerificationInspectionPage />} /></Routes></MemoryRouter>);
+    const action = await screen.findByRole('button', { name: /Lengkapi pemeriksaan/ });
+    expect(screen.queryByRole('link', { name: /Lengkapi pemeriksaan/ })).not.toBeInTheDocument();
+    fireEvent.click(action);
+    // Checklist default sudah Sesuai, jadi prasyarat pertama yang kurang adalah kode billing di tab Hasil.
+    const billingInput = document.getElementById('verification-billing-no');
+    await waitFor(() => expect(billingInput).toHaveFocus());
+    expect(billingInput.closest('[class*="lg:block"], [class*="lg:hidden"]')).toHaveClass('lg:block');
+  });
+
   it('mengunggah PDF billing PNBP dan menyertakannya pada draf surat', async () => {
     vi.spyOn(fileApi, 'upload').mockResolvedValue({ id: '00000000-0000-0000-0000-000000000123' });
     vi.spyOn(VerificationApiModule.verificationApi, 'saveDraft').mockResolvedValue({ success: true });
