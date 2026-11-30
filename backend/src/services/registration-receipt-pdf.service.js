@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import QRCode from 'qrcode';
+import { drawLetterQr } from './letter-link.service.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -337,13 +337,8 @@ export async function renderRegistrationReceiptPdf(reg) {
     color: black,
   });
 
-  const qrDataUrl = await QRCode.toDataURL(
-    'https://tashih.kemenag.go.id/verify/' + (reg.registration_no || ''),
-    { errorCorrectionLevel: 'M', margin: 1, width: 160 }
-  );
-  const qrImage = await pdf.embedPng(Buffer.from(qrDataUrl.split(',')[1], 'base64'));
   const qrBoxX = pageWidth - margin - 150;
-  page2.drawImage(qrImage, { x: qrBoxX + 45, y: 80, width: 60, height: 60 });
+  await drawLetterQr(pdf, page2, 'bukti-daftar', reg.id, { x: qrBoxX + 45, y: 80, size: 60 });
   page2.drawText('Validasi Pendaftaran Resmi', {
     x: qrBoxX + 25,
     y: 70,

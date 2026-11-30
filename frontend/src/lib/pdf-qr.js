@@ -4,12 +4,13 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import jsQR from 'jsqr';
 import { sttTokenFromText } from './stt-token';
+import { linesFromItems, diffBlocks } from './letter-diff';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-// PDF unggahan tidak tepercaya, jadi eval font dimatikan. Di pdfjs v6 destroy() hanya ada pada loading task.
+// Di pdfjs v6 destroy() hanya ada pada loading task, bukan pada dokumen.
 const withPdf = async (bytes, use) => {
-  const task = pdfjs.getDocument({ data: bytes, isEvalSupported: false });
+  const task = pdfjs.getDocument({ data: bytes });
   try {
     return await use(await task.promise);
   } finally {
@@ -48,3 +49,50 @@ export const renderPdfPreview = (bytes, { maxPages = 5, scale = 1.5 } = {}) => w
   for (const pageNo of pageNumbers(pdf, maxPages)) pages.push((await renderPage(pdf, pageNo, scale)).toDataURL('image/png'));
   return pages;
 });
+
+/** Seluruh baris teks PDF (lintas halaman) untuk dibandingkan dengan surat asli. */
+export const extractPdfLines = (bytes, { maxPages = 20 } = {}) => withPdf(bytes, async (pdf) => {
+  const lines = [];
+  for (const pageNo of pageNumbers(pdf, maxPages)) {
+    lines.push(...linesFromItems((await (await pdf.getPage(pageNo)).getTextContent()).items));
+  }
+  return lines;
+});
+
+const pixelsOf = (canvas, width, height) => canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, width, height).data;
+
+/**
+ * Merender surat asli dan unggahan per halaman, lalu menandai area berbeda (merah) pada halaman unggahan.
+ * Halaman unggahan diskalakan ke lebar surat asli agar ukuran kertas berbeda tetap sebanding.
+ */
+// shortcut: hanya 5 halaman pertama dan bagian yang tumpang tindih; surat LPMQ umumnya 1–2 halaman.
+export const comparePdfVisual = (originalBytes, uploadedBytes, { maxPages = 5, scale = 1.5, block = 8 } = {}) =>
+  withPdf(originalBytes, (original) => withPdf(uploadedBytes, async (uploaded) => {
+    const pages = [];
+    let changedBlocks = 0;
+    let totalBlocks = 0;
+    for (const pageNo of pageNumbers(uploaded, maxPages)) {
+      if (pageNo > original.numPages) {
+        pages.push({ uploaded: (await renderPage(uploaded, pageNo, scale)).toDataURL('image/png'), original: null, changed: true });
+        continue;
+      }
+      const originalCanvas = await renderPage(original, pageNo, scale);
+      // Skala dari ukuran halaman (bukan kanvas yang sudah dibulatkan) agar halaman sama ukuran dirender identik.
+      const widthOf = async (pdf) => (await pdf.getPage(pageNo)).getViewport({ scale: 1 }).width;
+      const uploadedCanvas = await renderPage(uploaded, pageNo, scale * ((await widthOf(original)) / (await widthOf(uploaded))));
+      const width = Math.min(originalCanvas.width, uploadedCanvas.width);
+      const height = Math.min(originalCanvas.height, uploadedCanvas.height);
+      const { changed, total } = diffBlocks(pixelsOf(originalCanvas, width, height), pixelsOf(uploadedCanvas, width, height), width, height, block);
+      const ctx = uploadedCanvas.getContext('2d');
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.35)';
+      changed.forEach(([x, y]) => ctx.fillRect(x, y, block, block));
+      changedBlocks += changed.length;
+      totalBlocks += total;
+      pages.push({ uploaded: uploadedCanvas.toDataURL('image/png'), original: originalCanvas.toDataURL('image/png'), changed: changed.length > 0 });
+    }
+    return {
+      pages,
+      visualRatio: totalBlocks ? changedBlocks / totalBlocks : 0,
+      pageCountDiffers: original.numPages !== uploaded.numPages,
+    };
+  }));

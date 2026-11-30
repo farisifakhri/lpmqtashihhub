@@ -1,6 +1,7 @@
 process.env.NODE_ENV = 'test';
 import assert from 'node:assert/strict';
 import { test as nodeTest } from 'node:test';
+import { createHash } from 'node:crypto';
 import app from '../../src/app.js';
 import { prisma } from '../../src/config/database.js';
 import bcrypt from 'bcryptjs';
@@ -130,6 +131,32 @@ async function runTests() {
         publisherUser = json.data.user;
       });
 
+      // Legacy workflow fixtures reference these IDs. Keep them as real, owned
+      // StoredFile records so current submit validation can check MIME and ownership.
+      const mockRegistrationFiles = [
+        { id: 'mock-file-permohonan', file_name: 'surat-permohonan.pdf', mime_type: 'application/pdf' },
+        { id: 'mock-file-cover', file_name: 'cover.png', mime_type: 'image/png' },
+        { id: 'mock-file-contoh', file_name: 'contoh-halaman.pdf', mime_type: 'application/pdf' },
+      ];
+      for (const file of mockRegistrationFiles) {
+        await prisma.storedFile.upsert({
+          where: { id: file.id },
+          update: {
+            owner_id: publisherUser.id,
+            file_name: file.file_name,
+            mime_type: file.mime_type,
+            file_size: 1,
+            checksum: createHash('sha256').update(file.id).digest('hex'),
+          },
+          create: {
+            ...file,
+            owner_id: publisherUser.id,
+            file_size: 1,
+            checksum: createHash('sha256').update(file.id).digest('hex'),
+          },
+        });
+      }
+
       await test('Negative: Login dengan password salah ditolak (401)', async () => {
         const { status, json } = await loginAs('admin@lpmq.kemenag.go.id', 'passwordSalahTotal');
         assert.strictEqual(status, 401);
@@ -175,7 +202,14 @@ async function runTests() {
           body: JSON.stringify({
             service_type_id: selectedService.id,
             title: 'Mushaf Al-Qur\'an Standar Indonesia Uji Coba Sprint 0',
-            mushaf_details: { penanggung_jawab_produk: 'Penanggung Jawab Uji Coba' },
+            mushaf_details: {
+              penanggung_jawab_produk: 'Penanggung Jawab Uji Coba',
+              jenis_mushaf: 'Mushaf Standar Usmani',
+              sizes: [{ ukuran: 'Standar A4 (21,0 x 29,7 cm)', oplah: 1000 }],
+              surat_permohonan_file_id: 'mock-file-permohonan',
+              cover_file_id: 'mock-file-cover',
+              contoh_halaman_file_id: 'mock-file-contoh',
+            },
             registration_type: 'NEW',
           }),
         });
@@ -494,9 +528,10 @@ async function runTests() {
       console.error('Fatal test runner error:', err);
       process.exitCode = 1;
     } finally {
-      server.close();
+      await new Promise((resolve, reject) => {
+        server.close(error => error ? reject(error) : resolve());
+      });
       await prisma.$disconnect();
-      setTimeout(() => process.exit(process.exitCode || 0), 500);
     }
   });
 }

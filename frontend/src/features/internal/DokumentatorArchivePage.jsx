@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { clsx } from 'clsx';
 import {
   Archive,
   Search,
@@ -9,8 +10,6 @@ import {
   CheckCircle2,
   AlertCircle,
   FolderArchive,
-  Layers,
-  Calendar,
   Check,
   Download,
   ExternalLink,
@@ -18,14 +17,14 @@ import {
   MapPin,
   ClipboardList,
   Sparkles,
-  Filter,
   PenTool,
-  Clock,
   History,
   Send,
   X,
   FileCheck2,
+  Info,
 } from 'lucide-react';
+import { useAuth } from '@/features/auth/AuthContext';
 import { registrationApi } from '@/api/registration.api';
 import { documentationApi } from '@/api/documentation.api';
 import { sttParafProgress } from '@/lib/stt-paraf';
@@ -36,6 +35,7 @@ import { showToast } from '@/components/ui/toast';
 import { TashihLoader } from '@/components/ui/TashihLoader';
 import { formatDocumentType, formatDocumentStatus } from '@/lib/glossary';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
+import { latestManuscriptFiles } from '@/lib/manuscript-files';
 
 const QUALITY_OPTIONS = [
   { value: 'SANGAT_BAIK', label: 'Sangat Baik' },
@@ -44,7 +44,101 @@ const QUALITY_OPTIONS = [
   { value: 'KURANG', label: 'Kurang / Perlu Perhatian' },
 ];
 
+// Sama dengan authorize POST /registrations/:id/documentation di backend
+const ARCHIVE_RECORDER_ROLES = ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'];
+
+const getSttDoc = (reg) => reg.official_documents?.find((d) => d.document_type === 'SURAT_TANDA_TASHIH');
+const getArchiveCode = (reg) => reg.foreign_metadata?.documentation_archive?.storage_location?.archive_code;
+
+const TABS = [
+  { key: 'ALL', label: 'Semua' },
+  { key: 'READY_FOR_STT', label: 'Siap Draf STT' },
+  { key: 'WAITING_TU', label: 'Proses Paraf/Kepala' },
+  { key: 'STT_ISSUED', label: 'STT Terbit' },
+  { key: 'PENDING', label: 'Belum Arsip' },
+  { key: 'ARCHIVED', label: 'Arsip Rapi' },
+];
+
+const matchesTab = (reg, tab) => {
+  const sttDoc = getSttDoc(reg);
+  const isArchived = Boolean(getArchiveCode(reg));
+  if (tab === 'READY_FOR_STT') return reg.status === 'READY_FOR_STT' && !sttDoc;
+  if (tab === 'WAITING_TU') return Boolean(sttDoc) && sttDoc.status !== 'ISSUED' && reg.status !== 'STT_ISSUED';
+  if (tab === 'STT_ISSUED') return reg.status === 'STT_ISSUED' || reg.status === 'DOCUMENTATION_IN_PROGRESS';
+  if (tab === 'COMPLETED') return reg.status === 'COMPLETED';
+  if (tab === 'ARCHIVED') return isArchived;
+  if (tab === 'PENDING') return !isArchived;
+  return true;
+};
+
+const FILTER_SELECT = 'w-full h-9 px-2.5 border border-line-strong rounded-lg text-xs text-ink bg-surface focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none';
+
+const CARD_BUTTON = 'min-h-0 h-8 px-2.5 text-xs gap-1.5';
+
+const STEP_DOT = {
+  done: 'bg-civic-success border-civic-success text-white',
+  active: 'bg-civic-warningSoft border-civic-warningLine text-civic-warning',
+  todo: 'bg-surface border-line-strong text-ink-muted',
+};
+
+// Progres STT per naskah: Draf → Paraf → TTD Kepala → Arsip
+const SttProgress = ({ reg }) => {
+  const sttDoc = getSttDoc(reg);
+  const tuWorkflow = sttDoc?.content_snapshot?.tu_workflow;
+  const paraf = sttParafProgress(tuWorkflow);
+  const issued = sttDoc?.status === 'ISSUED' || reg.status === 'STT_ISSUED';
+  const archived = Boolean(getArchiveCode(reg));
+
+  const steps = [
+    { label: 'Draf STT', state: sttDoc ? 'done' : reg.status === 'READY_FOR_STT' ? 'active' : 'todo' },
+    {
+      label: sttDoc ? `Paraf ${paraf.done}/${paraf.required}` : 'Paraf',
+      state: issued || paraf.complete ? 'done' : sttDoc ? 'active' : 'todo',
+    },
+    { label: 'TTD Kepala', state: issued ? 'done' : paraf.complete ? 'active' : 'todo' },
+    { label: 'Arsip', state: archived ? 'done' : issued ? 'active' : 'todo' },
+  ];
+
+  return (
+    <ol className="flex items-start" aria-label="Progres Surat Tanda Tashih">
+      {steps.map((step, index) => (
+        <li key={step.label} className="flex-1 flex flex-col items-center text-center relative min-w-0">
+          {index > 0 && (
+            <span
+              aria-hidden="true"
+              className={clsx(
+                'absolute top-2.5 right-1/2 w-full h-0.5 -translate-y-1/2',
+                step.state === 'todo' ? 'bg-line' : 'bg-civic-success/60'
+              )}
+            />
+          )}
+          <span
+            className={clsx(
+              'relative z-10 flex items-center justify-center w-5 h-5 rounded-full border text-[10px] font-bold',
+              STEP_DOT[step.state]
+            )}
+          >
+            {step.state === 'done' ? <Check className="w-3 h-3" /> : index + 1}
+          </span>
+          <span
+            className={clsx(
+              'mt-1 text-[10.5px] leading-tight truncate max-w-full px-0.5',
+              step.state === 'todo' ? 'text-ink-muted' : 'text-ink font-semibold'
+            )}
+          >
+            {step.label}
+            <span className="sr-only">{step.state === 'done' ? ' (selesai)' : step.state === 'active' ? ' (berjalan)' : ' (belum)'}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
 export const DokumentatorArchivePage = () => {
+  const { currentUser } = useAuth();
+  const userRoles = currentUser?.roles || (currentUser?.role ? [currentUser.role] : []);
+  const canRecordArchive = userRoles.some((role) => ARCHIVE_RECORDER_ROLES.includes(role));
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedParamId = searchParams.get('id');
 
@@ -53,6 +147,7 @@ export const DokumentatorArchivePage = () => {
   const [detail, setDetail] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [detailError, setDetailError] = useState(null);
   const [sttSubmitTarget, setSttSubmitTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -112,6 +207,7 @@ export const DokumentatorArchivePage = () => {
   const loadDetail = async (id) => {
     if (!id) return;
     setLoadingDetail(true);
+    setDetailError(null);
     try {
       const res = await documentationApi.getDocumentationDetail(id);
       const data = res.data;
@@ -153,7 +249,9 @@ export const DokumentatorArchivePage = () => {
         });
       }
     } catch (err) {
-      showToast('Gagal memuat data detail arsip naskah.', 'error');
+      // Jangan biarkan detail naskah sebelumnya tampil seolah milik naskah yang baru dipilih
+      setDetail(null);
+      setDetailError(err.message || 'Gagal memuat data detail arsip naskah.');
     } finally {
       setLoadingDetail(false);
     }
@@ -166,7 +264,8 @@ export const DokumentatorArchivePage = () => {
     }
   }, [selectedId]);
 
-  const filteredRegistrations = useMemo(() => {
+  // Pencarian + filter dropdown; filter tab diterapkan terpisah agar jumlah per tab ikut filter dropdown
+  const baseFilteredRegistrations = useMemo(() => {
     return registrations.filter((reg) => {
       // Search
       if (searchQuery.trim()) {
@@ -206,20 +305,27 @@ export const DokumentatorArchivePage = () => {
         if (categoryFilter === 'LUAR_NEGERI' && !name.includes('luar negeri') && kind !== 'LUAR_NEGERI') return false;
       }
 
-      const isArchived = Boolean(reg.foreign_metadata?.documentation_archive?.storage_location?.archive_code);
-      const sttDoc = reg.official_documents?.find((d) => d.document_type === 'SURAT_TANDA_TASHIH');
-      const isTuSubmitted = Boolean(sttDoc?.content_snapshot?.tu_workflow?.submitted_at);
-
-      if (tabFilter === 'READY_FOR_STT') return reg.status === 'READY_FOR_STT' && !sttDoc;
-      if (tabFilter === 'WAITING_TU') return sttDoc && sttDoc.status !== 'ISSUED' && reg.status !== 'STT_ISSUED';
-      if (tabFilter === 'STT_ISSUED') return reg.status === 'STT_ISSUED' || reg.status === 'DOCUMENTATION_IN_PROGRESS';
-      if (tabFilter === 'COMPLETED') return reg.status === 'COMPLETED';
-      if (tabFilter === 'ARCHIVED') return isArchived;
-      if (tabFilter === 'PENDING') return !isArchived;
-
       return true;
     });
-  }, [registrations, searchQuery, yearFilter, monthFilter, standardFilter, categoryFilter, tabFilter]);
+  }, [registrations, searchQuery, yearFilter, monthFilter, standardFilter, categoryFilter]);
+
+  const tabCounts = useMemo(
+    () => Object.fromEntries(TABS.map((tab) => [tab.key, baseFilteredRegistrations.filter((reg) => matchesTab(reg, tab.key)).length])),
+    [baseFilteredRegistrations]
+  );
+
+  const filteredRegistrations = useMemo(
+    () => baseFilteredRegistrations.filter((reg) => matchesTab(reg, tabFilter)),
+    [baseFilteredRegistrations, tabFilter]
+  );
+
+  const hasActiveFilter = [yearFilter, monthFilter, standardFilter, categoryFilter].some((value) => value !== 'ALL');
+  const resetFilters = () => {
+    setYearFilter('ALL');
+    setMonthFilter('ALL');
+    setStandardFilter('ALL');
+    setCategoryFilter('ALL');
+  };
 
   const isBothYes = hasMasterDoc === true && has5Exemplars === true;
 
@@ -299,34 +405,37 @@ export const DokumentatorArchivePage = () => {
         loading={saving}
       />
       {/* Page Header */}
-      <div className="bg-surface border-b border-line -mt-6 -mx-6 px-6 py-6 sm:px-8">
+      <div className="bg-surface border-b border-line -mt-6 -mx-6 px-6 py-5 sm:px-8">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-brand-fg font-semibold text-sm mb-1">
-              <FolderArchive className="w-5 h-5 text-brand-fg" />
-              <span>Modul Pengarsipan & Verifikasi Fisik</span>
+          <div className="flex items-start gap-4">
+            <div className="hidden sm:flex w-12 h-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 border border-brand-100 text-brand-700">
+              <FolderArchive className="w-6 h-6" />
             </div>
-            <h1 className="text-2xl font-bold text-ink tracking-tight">
-              Dokumentator: Pengarsipan Naskah & Deposit Mushaf
-            </h1>
-            <p className="text-sm text-ink-muted mt-1">
-              Pencatatan berkas arsip naskah master, verifikasi tanda terima deposit 5 eksemplar, dan evaluasi mutu fisik sesuai standar Tashih.go.id.
-            </p>
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-brand-fg">
+                Modul Pengarsipan & Verifikasi Fisik
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight mt-0.5">
+                Dokumentator: Pengarsipan Naskah & Deposit Mushaf
+              </h1>
+              <p className="text-sm text-ink-muted mt-1 max-w-3xl">
+                Pencatatan berkas arsip naskah master, verifikasi tanda terima deposit 5 eksemplar, dan evaluasi mutu fisik sesuai standar Tashih.go.id.
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                fetchRegistrations();
-                if (selectedId) loadDetail(selectedId);
-              }}
-              className="flex items-center gap-1.5"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Segarkan
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              fetchRegistrations();
+              if (selectedId) loadDetail(selectedId);
+            }}
+            disabled={loadingList}
+            className="self-start md:self-center"
+          >
+            <RefreshCw className={clsx('w-4 h-4', loadingList && 'animate-spin')} />
+            Segarkan
+          </Button>
         </div>
       </div>
 
@@ -334,27 +443,29 @@ export const DokumentatorArchivePage = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Registration List / Cards per Mushaf (Paket B-11) */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-surface rounded-xl shadow-sm border border-line p-4 space-y-3">
+          <div className="bg-surface rounded-2xl shadow-sm border border-line overflow-hidden">
+           <div className="p-4 border-b border-line bg-surface-subtle/60">
             {/* Search Input */}
             <div className="relative">
               <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Cari nomor registrasi atau judul..."
+                aria-label="Cari naskah"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
+                className="w-full h-10 pl-9 pr-3 text-sm bg-surface border border-line-strong rounded-xl focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
               />
             </div>
 
             {/* Quick Filter Bar: Tahun, Bulan, Standar, Kategori (B-11) */}
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
               <div>
-                <label className="block text-[11px] font-semibold text-ink-muted mb-0.5">Tahun</label>
                 <select
+                  aria-label="Tahun"
                   value={yearFilter}
                   onChange={(e) => setYearFilter(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-line-strong rounded-md text-xs bg-surface"
+                  className={FILTER_SELECT}
                 >
                   <option value="ALL">Semua Tahun</option>
                   <option value="2026">2026</option>
@@ -363,11 +474,11 @@ export const DokumentatorArchivePage = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-ink-muted mb-0.5">Bulan</label>
                 <select
+                  aria-label="Bulan"
                   value={monthFilter}
                   onChange={(e) => setMonthFilter(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-line-strong rounded-md text-xs bg-surface"
+                  className={FILTER_SELECT}
                 >
                   <option value="ALL">Semua Bulan</option>
                   <option value="01">Januari</option>
@@ -385,11 +496,11 @@ export const DokumentatorArchivePage = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-ink-muted mb-0.5">Standar Mushaf</label>
                 <select
+                  aria-label="Standar Mushaf"
                   value={standardFilter}
                   onChange={(e) => setStandardFilter(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-line-strong rounded-md text-xs bg-surface"
+                  className={FILTER_SELECT}
                 >
                   <option value="ALL">Semua Standar</option>
                   <option value="Usmani">Usmani</option>
@@ -399,11 +510,11 @@ export const DokumentatorArchivePage = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-ink-muted mb-0.5">Kategori</label>
                 <select
+                  aria-label="Kategori"
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-line-strong rounded-md text-xs bg-surface"
+                  className={FILTER_SELECT}
                 >
                   <option value="ALL">Semua Kategori</option>
                   <option value="BARU">Mushaf Baru</option>
@@ -414,74 +525,51 @@ export const DokumentatorArchivePage = () => {
             </div>
 
             {/* Filter Tabs */}
-            <div className="flex flex-wrap border-b border-line pb-1 gap-1 text-xs font-medium">
-              <button
-                type="button"
-                onClick={() => setTabFilter('ALL')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  tabFilter === 'ALL'
-                    ? 'bg-brand-50 text-brand-800 font-bold border border-brand-200'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                Semua ({registrations.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTabFilter('READY_FOR_STT')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  tabFilter === 'READY_FOR_STT'
-                    ? 'bg-civic-warningSoft text-civic-warning font-bold border border-civic-warningLine'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                Siap Draf STT
-              </button>
-              <button
-                type="button"
-                onClick={() => setTabFilter('WAITING_TU')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  tabFilter === 'WAITING_TU'
-                    ? 'bg-civic-infoSoft text-civic-info font-bold border border-civic-infoLine'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                Proses Paraf/Kepala
-              </button>
-              <button
-                type="button"
-                onClick={() => setTabFilter('STT_ISSUED')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  tabFilter === 'STT_ISSUED'
-                    ? 'bg-brand-50 text-brand-800 font-bold border border-brand-200'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                STT Terbit
-              </button>
-              <button
-                type="button"
-                onClick={() => setTabFilter('PENDING')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  tabFilter === 'PENDING'
-                    ? 'bg-brand-50 text-brand-800 font-bold border border-brand-200'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                Belum Arsip
-              </button>
-              <button
-                type="button"
-                onClick={() => setTabFilter('ARCHIVED')}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  tabFilter === 'ARCHIVED'
-                    ? 'bg-brand-50 text-brand-800 font-bold border border-brand-200'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                Arsip Rapi
-              </button>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Tahap</span>
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="text-[11px] font-semibold text-brand-fg hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+                >
+                  Reset filter
+                </button>
+              )}
             </div>
+            <div className="mt-1.5 -mx-1 overflow-x-auto">
+              <div role="tablist" aria-label="Tahap naskah" className="flex gap-1.5 px-1 pb-0.5 min-w-max">
+                {TABS.map((tab) => {
+                  const active = tabFilter === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setTabFilter(tab.key)}
+                      className={clsx(
+                        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1',
+                        active
+                          ? 'bg-brand-700 border-brand-700 text-white shadow-2xs'
+                          : 'bg-surface border-line text-ink-muted hover:text-ink hover:border-line-strong'
+                      )}
+                    >
+                      {tab.label}
+                      <span
+                        className={clsx(
+                          'min-w-[1.25rem] rounded-full px-1.5 text-[10px] leading-4 tabular-nums',
+                          active ? 'bg-white/20 text-white' : 'bg-surface-subtle text-ink-muted'
+                        )}
+                      >
+                        {tabCounts[tab.key]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+           </div>
 
             {/* Registration Cards */}
             {loadingList ? (
@@ -489,135 +577,118 @@ export const DokumentatorArchivePage = () => {
                 <TashihLoader text="Memuat naskah..." />
               </div>
             ) : filteredRegistrations.length === 0 ? (
-              <div className="py-8 text-center text-ink-muted text-sm">
-                <Archive className="w-8 h-8 mx-auto text-line-strong mb-2" />
-                Tidak ada pengajuan ditemukan.
+              <div className="py-12 px-6 text-center">
+                <div className="w-12 h-12 mx-auto mb-3 flex items-center justify-center rounded-2xl bg-surface-subtle border border-line">
+                  <Archive className="w-6 h-6 text-ink-muted" />
+                </div>
+                <p className="text-sm font-semibold text-ink">Tidak ada pengajuan ditemukan.</p>
+                <p className="text-xs text-ink-muted mt-1">Coba ubah kata kunci, filter, atau tab tahap.</p>
               </div>
             ) : (
-              <div className="space-y-3 max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
+              <div className="space-y-3 p-3 max-h-[calc(100vh-300px)] overflow-y-auto">
                 {filteredRegistrations.map((item) => {
                   const isSelected = item.id === selectedId;
-                  const isArchived = Boolean(item.foreign_metadata?.documentation_archive?.storage_location?.archive_code);
-                  const sttDoc = item.official_documents?.find((d) => d.document_type === 'SURAT_TANDA_TASHIH');
-                  const tuWorkflow = sttDoc?.content_snapshot?.tu_workflow;
+                  const archiveCode = getArchiveCode(item);
+                  const sttDoc = getSttDoc(item);
                   // submitted_at tetap ada setelah diparaf; dokumen lama mencatat paraf di paraf_1
-                  const isTuSubmitted = Boolean(tuWorkflow?.submitted_at);
-                  const paraf = sttParafProgress(tuWorkflow);
+                  const isTuSubmitted = Boolean(sttDoc?.content_snapshot?.tu_workflow?.submitted_at);
 
                   return (
                     <div
                       key={item.id}
                       onClick={() => setSelectedId(item.id)}
-                      className={`p-3.5 rounded-xl border transition-all cursor-pointer space-y-2.5 ${
+                      className={clsx(
+                        'relative rounded-xl border bg-surface p-4 transition-all cursor-pointer',
                         isSelected
-                          ? 'border-brand-700 bg-brand-50/40 shadow-xs ring-1 ring-brand-700'
-                          : 'border-line hover:border-line-strong bg-white hover:bg-surface-subtle'
-                      }`}
+                          ? 'border-brand-700 ring-1 ring-brand-700 shadow-sm'
+                          : 'border-line hover:border-line-strong hover:shadow-sm'
+                      )}
                     >
+                      {isSelected && <span aria-hidden="true" className="absolute left-0 top-4 bottom-4 w-1 rounded-r-full bg-brand-700" />}
+
                       {/* Card Header */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-semibold text-xs text-brand-800 font-mono bg-brand-50 px-2 py-0.5 rounded border border-brand-200">
-                            {item.registration_no}
-                          </span>
-                          <span className="text-[11px] text-ink-muted font-mono">
-                            {new Date(item.created_at).toLocaleDateString('id-ID')}
-                          </span>
-                        </div>
-                        <StatusBadge status={item.status} size="xs" />
-                      </div>
-
-                      {/* Title & Publisher */}
-                      <div>
-                        <div className="font-bold text-sm text-ink line-clamp-1">
-                          {item.title}
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-ink-muted mt-0.5">
-                          <Building2 className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                          <span className="truncate max-w-[150px]">{item.publisher?.legal_name || 'Penerbit'}</span>
-                          <span>•</span>
-                          <span className="truncate">{item.service_type?.name || 'Tashih Standar'}</span>
-                        </div>
-                      </div>
-
-                      {/* STT Status & Paraf Tracking */}
-                      <div className="p-2 bg-surface-subtle rounded-md text-[11px] space-y-1 border border-line">
-                        <div className="flex items-center justify-between text-ink font-semibold">
-                          <span>Surat Tanda Tashih:</span>
-                          {sttDoc ? (
-                            <span className="font-mono text-brand-800">{sttDoc.document_no}</span>
-                          ) : item.status === 'READY_FOR_STT' ? (
-                            <span className="text-civic-warning font-bold">Siap Draf STT</span>
-                          ) : (
-                            <span className="text-ink-muted">Belum ada</span>
-                          )}
-                        </div>
-                        {sttDoc && (
-                          <div className="flex items-center gap-2 text-ink-muted pt-1 border-t border-line">
-                            <span>Paraf: <strong className={paraf.complete ? 'text-civic-success' : 'text-civic-warning'}>{paraf.complete ? '✓ ' : ''}{paraf.done}/{paraf.required}</strong></span>
-                            <span>·</span>
-                            <span>TTD: <strong className={sttDoc.status === 'ISSUED' ? 'text-civic-success' : 'text-civic-warning'}>{sttDoc.status === 'ISSUED' ? '✓ Sah' : 'Menunggu'}</strong></span>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-[11px] font-mono text-ink-muted">
+                            <span className="font-semibold text-brand-800">{item.registration_no}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{new Date(item.created_at).toLocaleDateString('id-ID')}</span>
                           </div>
-                        )}
+                          {/* Tombol agar kartu bisa dipilih lewat keyboard; klik diteruskan ke kartu */}
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            className="mt-1 block max-w-full text-left text-[15px] font-bold leading-snug text-ink line-clamp-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+                          >
+                            {item.title}
+                          </button>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-muted min-w-0">
+                            <Building2 className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">
+                              {item.publisher?.legal_name || 'Penerbit'} · {item.service_type?.name || 'Tashih Standar'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="shrink-0">
+                          <StatusBadge status={item.status} size="xs" />
+                        </div>
                       </div>
 
-                      {/* 5 Exemplar Archive status */}
-                      <div className="text-xs">
-                        {isArchived ? (
-                          <div className="flex items-center gap-1.5 text-civic-success font-medium bg-civic-successSoft px-2.5 py-1 rounded border border-civic-successLine">
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">Arsip Tersimpan ({item.foreign_metadata?.documentation_archive?.storage_location?.archive_code})</span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1.5 text-civic-warning font-medium bg-civic-warningSoft px-2.5 py-1 rounded border border-civic-warningLine">
-                            <Clock className="w-3.5 h-3.5 shrink-0" />
-                            <span>Deposit 5 Eksemplar: Belum Dicatat</span>
+                      {/* Progres STT & Arsip */}
+                      <div className="mt-3.5 rounded-lg border border-line bg-surface-subtle/70 px-2 pt-2.5 pb-2">
+                        <SttProgress reg={item} />
+                        {(sttDoc || archiveCode) && (
+                          <div className="mt-2 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[11px] font-mono text-ink-muted">
+                            {sttDoc && <span className="truncate">STT: <span className="text-brand-800">{sttDoc.document_no}</span></span>}
+                            {archiveCode && <span className="truncate text-civic-success">Arsip: {archiveCode}</span>}
                           </div>
                         )}
                       </div>
 
                       {/* Card Action Buttons */}
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-line" onClick={(e) => e.stopPropagation()}>
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                         {item.status === 'READY_FOR_STT' && !sttDoc && (
                           <Button
-                            size="xs"
+                            size="sm"
                             variant="primary"
                             onClick={() => setCreateDraftModalReg(item)}
-                            className="text-xs font-bold"
+                            className={CARD_BUTTON}
                           >
-                            <PenTool className="w-3 h-3 mr-1" />
+                            <PenTool className="w-3.5 h-3.5" />
                             Buat Draf STT
                           </Button>
                         )}
                         {sttDoc && !isTuSubmitted && sttDoc.status !== 'ISSUED' && (
                           <Button
-                            size="xs"
+                            size="sm"
                             variant="outline"
                             onClick={() => setSttSubmitTarget({ documentId: sttDoc.id, label: sttDoc.document_no })}
-                            className="text-xs font-bold text-civic-warning border-civic-warningLine hover:bg-civic-warningSoft"
+                            className={clsx(CARD_BUTTON, 'text-civic-warning border-civic-warningLine hover:bg-civic-warningSoft')}
                           >
-                            <Send className="w-3 h-3 mr-1" />
+                            <Send className="w-3.5 h-3.5" />
                             Kirim ke Pemaraf
                           </Button>
                         )}
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => setHistoryModalReg(item)}
-                          className="text-xs"
-                        >
-                          <History className="w-3 h-3 mr-1 text-ink-muted" />
-                          Riwayat
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => setSelectedId(item.id)}
-                          className="text-xs text-brand-800 border-brand-200 hover:bg-brand-50"
-                        >
-                          <MapPin className="w-3 h-3 mr-1" />
-                          Catat Arsip
-                        </Button>
+                        <div className="ml-auto flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setHistoryModalReg(item)}
+                            className={clsx(CARD_BUTTON, 'text-ink-muted')}
+                          >
+                            <History className="w-3.5 h-3.5" />
+                            Riwayat
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setSelectedId(item.id)}
+                            className={clsx(CARD_BUTTON, 'text-brand-fg hover:bg-brand-50')}
+                          >
+                            {canRecordArchive ? <MapPin className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
+                            {canRecordArchive ? 'Catat Arsip' : 'Lihat Detail'}
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -630,13 +701,30 @@ export const DokumentatorArchivePage = () => {
         {/* Right Column: Detailed Workspace */}
         <div className="lg:col-span-7 space-y-6">
           {loadingDetail ? (
-            <div className="bg-surface rounded-xl shadow-sm border border-line p-12 flex justify-center">
+            <div className="bg-surface rounded-2xl shadow-sm border border-line p-12 flex justify-center">
               <TashihLoader text="Menyiapkan berkas dan lembar arsip dokumentator..." />
             </div>
+          ) : detailError ? (
+            <div role="alert" className="bg-surface rounded-2xl shadow-sm border border-line px-6 py-14 text-center">
+              <div className="w-14 h-14 mx-auto mb-4 flex items-center justify-center rounded-2xl bg-civic-warningSoft border border-civic-warningLine">
+                <AlertCircle className="w-7 h-7 text-civic-warning" />
+              </div>
+              <h2 className="text-base font-bold text-ink">Gagal memuat data detail arsip naskah</h2>
+              <p className="text-sm text-ink-muted mt-1 max-w-md mx-auto">{detailError}</p>
+              <Button variant="outline" size="sm" className="mt-5" onClick={() => loadDetail(selectedId)}>
+                <RefreshCw className="w-4 h-4" />
+                Coba Lagi
+              </Button>
+            </div>
           ) : !detail ? (
-            <div className="bg-surface rounded-xl shadow-sm border border-line p-12 text-center text-ink-muted">
-              <FolderArchive className="w-12 h-12 mx-auto text-line-strong mb-3" />
-              Pilih salah satu pengajuan dari daftar di sebelah kiri untuk memeriksa berkas dan mengisi arsip dokumentasi.
+            <div className="bg-surface rounded-2xl shadow-sm border border-dashed border-line-strong px-6 py-16 text-center">
+              <div className="w-14 h-14 mx-auto mb-4 flex items-center justify-center rounded-2xl bg-brand-50 border border-brand-100">
+                <FolderArchive className="w-7 h-7 text-brand-700" />
+              </div>
+              <h2 className="text-base font-bold text-ink">Belum ada naskah dipilih</h2>
+              <p className="text-sm text-ink-muted mt-1 max-w-sm mx-auto">
+                Pilih salah satu pengajuan dari daftar di sebelah kiri untuk memeriksa berkas dan mengisi arsip dokumentasi.
+              </p>
             </div>
           ) : (
             <>
@@ -706,7 +794,7 @@ export const DokumentatorArchivePage = () => {
                     </h3>
                   </div>
                   <span className="text-xs text-ink-muted font-medium">
-                    Total Berkas: {(detail.manuscript_files?.length || 0) + (detail.official_documents?.length || 0)}
+                    Total Berkas: {latestManuscriptFiles(detail.manuscript_files).length + (detail.official_documents?.length || 0)}
                   </span>
                 </div>
 
@@ -772,9 +860,9 @@ export const DokumentatorArchivePage = () => {
                     <h4 className="text-xs font-semibold text-ink uppercase tracking-wider mb-2">
                       Berkas Naskah Digital Pemohon
                     </h4>
-                    {detail.manuscript_files && detail.manuscript_files.length > 0 ? (
+                    {latestManuscriptFiles(detail.manuscript_files).length > 0 ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {detail.manuscript_files.map((file) => (
+                        {latestManuscriptFiles(detail.manuscript_files).map((file) => (
                           <div key={file.id} className="p-2.5 border border-line rounded-lg flex items-center justify-between hover:bg-surface-subtle text-xs">
                             <div className="truncate pr-2">
                               <div className="font-medium text-ink truncate">
@@ -807,6 +895,17 @@ export const DokumentatorArchivePage = () => {
               </div>
 
               {/* SECTION 2 & 3: Formulir Dokumentasi, Lokasi Arsip, dan Survei */}
+              {!canRecordArchive ? (
+                <div className="bg-surface rounded-xl shadow-sm border border-line p-5 flex items-start gap-3">
+                  <Info className="w-5 h-5 text-civic-info shrink-0 mt-0.5" />
+                  <div className="text-sm">
+                    <div className="font-semibold text-ink">Pencatatan arsip dilakukan oleh Dokumentator</div>
+                    <p className="text-ink-muted mt-0.5">
+                      Formulir verifikasi deposit 5 eksemplar, lokasi arsip, dan survei mutu hanya dapat diisi akun Dokumentator atau Admin. Status arsip naskah ini tetap dapat dipantau pada ringkasan di atas.
+                    </p>
+                  </div>
+                </div>
+              ) : (
               <form onSubmit={handleSaveArchive} className="bg-surface rounded-xl shadow-sm border border-line p-5 space-y-6">
                 <div className="border-b border-line pb-3 flex items-center gap-2">
                   <ClipboardList className="w-5 h-5 text-brand-fg" />
@@ -1066,6 +1165,7 @@ export const DokumentatorArchivePage = () => {
                   </Button>
                 </div>
               </form>
+              )}
             </>
           )}
         </div>

@@ -378,8 +378,14 @@ export const ALLOWED_METADATA_KEYS = new Set([
   'penanggung_jawab_email',
   'nomor_pendaftaran_lama',
   'nomor_kode_ukuran_lama',
+  'surat_permohonan_file_id',
+  'cover_file_id',
+  'contoh_halaman_file_id',
   'surat_pernyataan_file_id',
+  'surat_pernyataan_perubahan_file_id',
   'bukti_tashih_file_id',
+  'apk_file_id',
+  'surat_rekomendasi_file_id',
   'nama_percetakan',
   'jenis_mushaf',
   'kategori_pendaftaran',
@@ -545,30 +551,231 @@ export const resolveLegacyItemsForManuscript = async (manuscriptTitle, data, ser
   });
 };
 
-export const resolveLegacyVariantsForManuscript = (data, isCetak) => {
+export const resolveLegacyVariantsForManuscript = (data) => {
   const meta = { ...(data.foreign_metadata || {}), ...(data.mushaf_details || {}) };
-  if (Array.isArray(meta.sizes) && meta.sizes.length > 0) {
-    return meta.sizes.map((s) => ({
-      ukuran: s.ukuran || 'Standar',
-      oplah: Number(s.oplah || 1000),
+  const rows = Array.isArray(meta.sizes)
+    ? meta.sizes
+    : meta.ukuran || meta.oplah
+      ? [{ ukuran: meta.ukuran, oplah: meta.oplah }]
+      : [];
+
+  return rows
+    .filter((row) => {
+      const ukuran = typeof row?.ukuran === 'string' ? row.ukuran.trim() : '';
+      const oplah = Number(String(row?.oplah ?? '').trim());
+      return ukuran.length > 0 && Number.isInteger(oplah) && oplah >= 1 && oplah <= 10_000_000;
+    })
+    .map((row) => ({
+      ukuran: stripHtmlAndScripts(row.ukuran),
+      oplah: Number(row.oplah),
     }));
-  }
-  if (meta.ukuran) {
-    return [{
-      ukuran: meta.ukuran,
-      oplah: Number(meta.oplah || 1000),
-    }];
-  }
-  if (isCetak) {
-    return [{
-      ukuran: 'Standar A4 (21,0 x 29,7 cm)',
-      oplah: 1000,
-    }];
-  }
-  return [];
 };
 
-export const createDraft = async (data, user, req) => {
+export const validateRegistrationRequiredFieldsForSubmit = (registration) => {
+  const metadata =
+    registration.foreign_metadata &&
+    typeof registration.foreign_metadata === 'object' &&
+    !Array.isArray(registration.foreign_metadata)
+      ? registration.foreign_metadata
+      : {};
+  const manuscripts = Array.isArray(registration.manuscripts) ? registration.manuscripts : [];
+  const failValidation = (message) => fail(400, message);
+  const hasText = (value) => typeof value === 'string' && value.trim().length > 0;
+  const hasMetadataOrLinkedFile = (metadataKey, fileTypes) =>
+    hasText(metadata[metadataKey]) ||
+    (registration.manuscript_files || []).some(
+      (file) => fileTypes.includes(file.type) && hasText(file.file_id)
+    );
+  const assertLinkedFileMime = (metadataKey, fileTypes, allowedMimes, label) => {
+    const linked = (registration.manuscript_files || []).find(file => fileTypes.includes(file.type));
+    const fileId = metadata[metadataKey] || linked?.file_id;
+    if (!fileId) return;
+    const stored = registration.uploaded_files_by_id?.[fileId] || linked?.uploaded_file;
+    if (registration.uploaded_files_by_id && !stored) {
+      failValidation(`${label} tidak ditemukan di penyimpanan. Unggah kembali dokumen tersebut.`);
+    }
+    const mime = stored?.mime_type || linked?.mime_type;
+    if (mime && !allowedMimes.includes(mime)) {
+      failValidation(`${label} memiliki format berkas yang tidak sesuai. Unggah berkas dengan format ${allowedMimes.join(' atau ')}.`);
+    }
+  };
+  const hasValidSize = (variant) => {
+    const amount = Number(variant?.oplah);
+    return (
+      hasText(variant?.ukuran) &&
+      Number.isInteger(amount) &&
+      amount >= 1 &&
+      amount <= 10_000_000
+    );
+  };
+
+  if (!hasText(registration.title) || registration.title.trim().length < 3) {
+    failValidation('Nama mushaf wajib diisi minimal 3 karakter.');
+  }
+  if (!hasText(metadata.penanggung_jawab_produk)) {
+    failValidation('Nama penanggung jawab produk/mushaf wajib diisi.');
+  }
+  if (!['Mushaf Standar Usmani', 'Mushaf Standar Bahriyyah', 'Mushaf Standar Braille', 'Mushaf Standar Isyarat'].includes(metadata.jenis_mushaf)) {
+    failValidation('Standar mushaf LPMQ wajib dipilih.');
+  }
+  if (!['NEW', 'EXTENSION', 'FOREIGN_MANUSCRIPT'].includes(registration.registration_category)) {
+    failValidation('Kategori pendaftaran wajib dipilih.');
+  }
+  if (
+    manuscripts.length === 0 &&
+    (!Array.isArray(metadata.jenis_naskah) || metadata.jenis_naskah.length === 0)
+  ) {
+    failValidation('Pilih minimal satu jenis naskah mushaf yang didaftarkan.');
+  }
+  if (
+    manuscripts.some(
+      (manuscript) => !Array.isArray(manuscript.items) || manuscript.items.length === 0
+    )
+  ) {
+    failValidation('Setiap naskah harus memiliki minimal satu jenis naskah.');
+  }
+
+  if (manuscripts.length > 0) {
+    if (manuscripts.some((manuscript) =>
+      !Array.isArray(manuscript.variants) ||
+      manuscript.variants.length === 0 ||
+      manuscript.variants.some((variant) => !hasValidSize(variant))
+    )) {
+      failValidation('Setiap naskah wajib memiliki ukuran dan oplah yang valid.');
+    }
+  } else {
+    const variants = resolveLegacyVariantsForManuscript({
+      mushaf_details: metadata,
+    });
+    const rawSizes = Array.isArray(metadata.sizes) ? metadata.sizes : [];
+    if (variants.length === 0 || variants.length !== rawSizes.length) {
+      failValidation('Ukuran dan oplah wajib diisi lengkap pada setiap entri.');
+    }
+  }
+
+  if (!hasMetadataOrLinkedFile('surat_permohonan_file_id', ['SURAT_PERMOHONAN'])) {
+    failValidation('Surat permohonan tanda tashih wajib diunggah.');
+  }
+  if (!hasMetadataOrLinkedFile('cover_file_id', ['COVER'])) {
+    failValidation('Gambar cover/sampul mushaf wajib diunggah.');
+  }
+  if (!hasMetadataOrLinkedFile('contoh_halaman_file_id', ['SAMPLE_PAGE_1_5', 'SAMPLE_PAGE'])) {
+    failValidation('Contoh halaman mushaf wajib diunggah.');
+  }
+  assertLinkedFileMime('surat_permohonan_file_id', ['SURAT_PERMOHONAN'], ['application/pdf'], 'Surat permohonan');
+  assertLinkedFileMime('cover_file_id', ['COVER'], ['image/png', 'image/jpeg'], 'Cover mushaf');
+  assertLinkedFileMime('contoh_halaman_file_id', ['SAMPLE_PAGE_1_5', 'SAMPLE_PAGE'], ['application/pdf'], 'Contoh halaman');
+  if (registration.registration_type === 'EXTENSION' || registration.registration_category === 'EXTENSION') {
+    assertLinkedFileMime('surat_pernyataan_file_id', ['SURAT_PERNYATAAN'], ['application/pdf'], 'Surat pernyataan');
+  }
+  if (registration.registration_type === 'FOREIGN_MANUSCRIPT' || registration.registration_category === 'FOREIGN_MANUSCRIPT') {
+    assertLinkedFileMime('bukti_tashih_file_id', ['FOREIGN_TASHIH_CERTIFICATE'], ['application/pdf'], 'Bukti tanda tashih asal');
+  }
+
+  const itemRecords = manuscripts.flatMap((manuscript) =>
+    (manuscript.items || []).map((manuscriptItem) => manuscriptItem.item || manuscriptItem)
+  );
+  const selectedTypes = Array.isArray(metadata.jenis_naskah) ? metadata.jenis_naskah : [];
+  const isDigital =
+    registration.service_type?.service_kind === 'DIGITAL' ||
+    itemRecords.some((item) => item.service_kind === 'DIGITAL') ||
+    selectedTypes.some((type) => typeof type === 'string' && type.toLowerCase().includes('digital'));
+  if (isDigital) {
+    const apkUrl = registration.apk_url || metadata.apk_url;
+    let hasHttpsUrl = false;
+    if (hasText(apkUrl)) {
+      try {
+        hasHttpsUrl = new URL(apkUrl.trim()).protocol === 'https:';
+      } catch {
+        hasHttpsUrl = false;
+      }
+    }
+    if (!hasMetadataOrLinkedFile('apk_file_id', ['APK']) && !hasHttpsUrl) {
+      failValidation('Berkas APK atau tautan unduhan HTTPS aplikasi mushaf digital wajib disediakan.');
+    }
+    assertLinkedFileMime('apk_file_id', ['APK'], ['application/vnd.android.package-archive'], 'Berkas APK');
+  }
+
+  if (registration.registration_type === 'EXTENSION' || registration.registration_category === 'EXTENSION') {
+    if (!registration.previous_registration_id && !hasText(metadata.nomor_pendaftaran_lama)) {
+      failValidation('Nomor pendaftaran lama wajib diisi untuk pengajuan perpanjangan.');
+    }
+    if (!hasMetadataOrLinkedFile('surat_pernyataan_file_id', ['SURAT_PERNYATAAN'])) {
+      failValidation('Surat pernyataan tidak ada perubahan wajib diunggah.');
+    }
+  }
+
+  if (
+    registration.registration_category === 'FOREIGN_MANUSCRIPT' ||
+    registration.registration_type === 'FOREIGN_MANUSCRIPT'
+  ) {
+    if (!hasText(metadata.country_of_origin || metadata.negara_asal_mushaf)) {
+      failValidation('Negara asal mushaf wajib diisi.');
+    }
+    if (!hasText(metadata.foreign_publisher_name || metadata.penerbit_asal_mushaf)) {
+      failValidation('Penerbit asal mushaf wajib diisi.');
+    }
+    if (!hasText(metadata.foreign_tashih_institution || metadata.lembaga_pentashih_asal_mushaf)) {
+      failValidation('Lembaga pentashih asal mushaf wajib diisi.');
+    }
+    if (!hasMetadataOrLinkedFile('bukti_tashih_file_id', ['FOREIGN_TASHIH_CERTIFICATE'])) {
+      failValidation('Bukti tanda tashih dari lembaga asal wajib diunggah.');
+    }
+  }
+};
+
+export const createDraft = async (data, user, req, registrationId = null) => {
+  let existingDraft = null;
+  if (registrationId) {
+    existingDraft = await prisma.registration.findUnique({
+      where: { id: registrationId },
+      include: {
+        manuscripts: { include: { items: { include: { item: true } }, variants: true, files: true }, orderBy: { seq_number: 'asc' } },
+        manuscript_files: true,
+        addons: true,
+      },
+    });
+    if (!existingDraft) fail(404, 'Draft permohonan tidak ditemukan.');
+    if (!user.roles.includes('SUPERADMIN') && existingDraft.publisher_id !== user.publisherId) fail(403, 'Akses ditolak. Draft ini bukan milik penerbit Anda.');
+    if (existingDraft.status !== 'DRAFT') fail(409, 'Hanya permohonan berstatus Draft yang dapat diperbarui.');
+    const oldMetadata = existingDraft.foreign_metadata || {};
+    const fileIdFor = (type, metadataKey) => {
+      if (Object.prototype.hasOwnProperty.call(data, metadataKey)) return data[metadataKey];
+      if (data.foreign_metadata?.[metadataKey] !== undefined) return data.foreign_metadata[metadataKey];
+      if (data.mushaf_details?.[metadataKey] !== undefined) return data.mushaf_details[metadataKey];
+      return oldMetadata[metadataKey] || existingDraft.manuscript_files.find(file => file.type === type)?.file_id;
+    };
+    const metadata = { ...oldMetadata, ...(data.foreign_metadata || {}), ...(data.mushaf_details || {}) };
+    for (const key of ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id']) {
+      if ((Object.prototype.hasOwnProperty.call(data, key) && data[key] === null) ||
+          data.foreign_metadata?.[key] === null || data.mushaf_details?.[key] === null) delete metadata[key];
+    }
+    data = {
+      ...data,
+      title: data.title || existingDraft.title,
+      registration_type: data.registration_type || existingDraft.registration_type,
+      registration_category: data.registration_category || existingDraft.registration_category,
+      service_type_id: data.service_type_id || existingDraft.service_type_id,
+      statement_accepted: data.statement_accepted ?? existingDraft.statement_accepted,
+      previous_registration_id: data.previous_registration_id ?? existingDraft.previous_registration_id,
+      apk_url: data.apk_url ?? existingDraft.apk_url,
+      cover_file_id: fileIdFor('COVER', 'cover_file_id'),
+      surat_permohonan_file_id: fileIdFor('SURAT_PERMOHONAN', 'surat_permohonan_file_id'),
+      contoh_halaman_file_id: fileIdFor('SAMPLE_PAGE_1_5', 'contoh_halaman_file_id'),
+      surat_pernyataan_file_id: fileIdFor('SURAT_PERNYATAAN', 'surat_pernyataan_file_id'),
+      apk_file_id: fileIdFor('APK', 'apk_file_id'),
+      bukti_tashih_file_id: fileIdFor('FOREIGN_TASHIH_CERTIFICATE', 'bukti_tashih_file_id'),
+      foreign_metadata: metadata,
+      mushaf_details: metadata,
+      manuscripts: data.manuscripts || existingDraft.manuscripts.map(m => ({
+        seq_number: m.seq_number, title: m.title,
+        items: m.items.map(item => item.item.code),
+        variants: m.variants.map(({ ukuran, oplah }) => ({ ukuran, oplah })),
+        sample_file_id: m.files.find(file => file.type === 'SAMPLE_PAGE_1_5')?.file_id || null,
+      })),
+      addon_ids: data.addon_ids || data.addons || existingDraft.addons.map(addon => addon.addon_id),
+    };
+  }
   let publisherId = user.publisherId;
   let submissionSource = 'PUBLISHER_PORTAL';
 
@@ -766,18 +973,11 @@ export const createDraft = async (data, user, req) => {
         throw error;
       }
 
-      // Validasi varian untuk media CETAK (B-01: tanpa fallback default untuk pengajuan baru)
-      const isCetak = itemRecords.some((it) => it.service_kind === 'CETAK');
       const rawVariants = Array.isArray(m.variants) ? m.variants : [];
       const variants = rawVariants.map((v) => ({
         ukuran: stripHtmlAndScripts(v.ukuran),
         oplah: Number(v.oplah),
       }));
-      if (isCetak && variants.length === 0) {
-        const error = new Error(`Naskah cetak "${mTitle}" wajib memiliki minimal satu varian ukuran dan oplah.`);
-        error.statusCode = 400;
-        throw error;
-      }
 
       if (variants.length > 10) {
         const error = new Error(`Maksimal 10 varian per naskah ("${mTitle}").`);
@@ -814,8 +1014,7 @@ export const createDraft = async (data, user, req) => {
       throw error;
     }
 
-    const isCetak = itemRecords.some((it) => it.service_kind === 'CETAK');
-    const variants = resolveLegacyVariantsForManuscript(data, isCetak);
+    const variants = resolveLegacyVariantsForManuscript(data);
     const mCalc = calculateManuscriptTarifAndSla(itemRecords);
 
     validatedManuscripts.push({
@@ -844,6 +1043,7 @@ export const createDraft = async (data, user, req) => {
     data.cover_file_id,
     data.surat_permohonan_file_id,
     data.contoh_halaman_file_id,
+    data.surat_pernyataan_file_id,
     data.surat_pernyataan_perubahan_file_id,
     data.apk_file_id,
     data.bukti_tashih_file_id,
@@ -851,12 +1051,13 @@ export const createDraft = async (data, user, req) => {
     ...validatedManuscripts.map((m) => m.sample_file_id).filter(Boolean),
   ].filter(Boolean);
 
-  if (fileIdsToCheck.length > 0 && !user.roles.includes('SUPERADMIN')) {
+  if (fileIdsToCheck.length > 0) {
     const files = await prisma.storedFile.findMany({
       where: { id: { in: fileIdsToCheck } },
-      select: { id: true, owner_id: true },
+      select: { id: true, owner_id: true, mime_type: true },
     });
     const foundIds = new Set(files.map((f) => f.id));
+    const filesById = new Map(files.map(file => [file.id, file]));
     for (const fId of fileIdsToCheck) {
       if (!foundIds.has(fId)) {
         const error = new Error(`Berkas lampiran dengan ID ${fId} tidak ditemukan di sistem.`);
@@ -865,11 +1066,25 @@ export const createDraft = async (data, user, req) => {
       }
     }
     for (const f of files) {
-      if (f.owner_id !== user.id) {
+      if (!user.roles.includes('SUPERADMIN') && f.owner_id !== user.id) {
         const error = new Error('Akses ditolak: Satu atau lebih berkas lampiran bukan milik akun Anda.');
         error.statusCode = 403;
         throw error;
       }
+    }
+    const typedFiles = [
+      [data.surat_permohonan_file_id, ['application/pdf'], 'Surat permohonan'],
+      [data.cover_file_id, ['image/png', 'image/jpeg'], 'Cover mushaf'],
+      [data.contoh_halaman_file_id, ['application/pdf'], 'Contoh halaman mushaf'],
+      [data.surat_pernyataan_file_id || data.surat_pernyataan_perubahan_file_id, ['application/pdf'], 'Surat pernyataan'],
+      [data.apk_file_id, ['application/vnd.android.package-archive'], 'Berkas APK'],
+      [data.bukti_tashih_file_id, ['application/pdf'], 'Bukti tanda tashih asal'],
+      ...validatedManuscripts.map(manuscript => [manuscript.sample_file_id, ['application/pdf'], 'Contoh halaman mushaf']),
+    ];
+    for (const [fileId, allowedMimes, label] of typedFiles) {
+      if (!fileId) continue;
+      const file = filesById.get(fileId);
+      if (file && !allowedMimes.includes(file.mime_type)) fail(400, `${label} harus berformat ${allowedMimes.join(' atau ')}.`);
     }
   }
 
@@ -900,7 +1115,13 @@ export const createDraft = async (data, user, req) => {
           throw error;
         }
 
-        const regNo = await generateRegistrationNo(tx);
+        if (existingDraft) {
+          const lockedDraft = await lockRegistration(tx, existingDraft.id);
+          if (lockedDraft.status !== 'DRAFT') fail(409, 'Hanya permohonan berstatus Draft yang dapat diperbarui.');
+          if (!user.roles.includes('SUPERADMIN') && lockedDraft.publisher_id !== user.publisherId) fail(403, 'Akses ditolak. Draft ini bukan milik penerbit Anda.');
+        }
+
+        const regNo = existingDraft?.registration_no || await generateRegistrationNo(tx);
 
         const combinedMetadata = {
           ...sanitizeManuscriptMetadata(data.foreign_metadata || {}),
@@ -908,7 +1129,10 @@ export const createDraft = async (data, user, req) => {
           ...(data.cover_file_id ? { cover_file_id: data.cover_file_id } : {}),
           ...(data.surat_permohonan_file_id ? { surat_permohonan_file_id: data.surat_permohonan_file_id } : {}),
           ...(data.contoh_halaman_file_id ? { contoh_halaman_file_id: data.contoh_halaman_file_id } : {}),
-          ...(data.surat_pernyataan_perubahan_file_id ? { surat_pernyataan_perubahan_file_id: data.surat_pernyataan_perubahan_file_id } : {}),
+          ...((data.surat_pernyataan_file_id || data.surat_pernyataan_perubahan_file_id) ? {
+            surat_pernyataan_file_id: data.surat_pernyataan_file_id || data.surat_pernyataan_perubahan_file_id,
+            surat_pernyataan_perubahan_file_id: data.surat_pernyataan_perubahan_file_id || data.surat_pernyataan_file_id,
+          } : {}),
           ...(data.apk_file_id ? { apk_file_id: data.apk_file_id } : {}),
           ...(data.apk_url ? { apk_url: data.apk_url } : {}),
           ...(data.bukti_tashih_file_id ? { bukti_tashih_file_id: data.bukti_tashih_file_id } : {}),
@@ -950,8 +1174,7 @@ export const createDraft = async (data, user, req) => {
           })),
         };
 
-        const createdReg = await tx.registration.create({
-          data: {
+        const registrationData = {
             registration_no: regNo,
             publisher_id: publisherId,
             service_type_id: serviceTypeId,
@@ -965,8 +1188,15 @@ export const createDraft = async (data, user, req) => {
             status: 'DRAFT',
             apk_url: data.apk_url || null,
             fee_sla_snapshot: initialFeeSlaSnapshot,
-          },
-        });
+          };
+        if (existingDraft) {
+          await tx.manuscriptFile.deleteMany({ where: { registration_id: existingDraft.id } });
+          await tx.manuscript.deleteMany({ where: { registration_id: existingDraft.id } });
+          await tx.registrationAddon.deleteMany({ where: { registration_id: existingDraft.id } });
+        }
+        const createdReg = existingDraft
+          ? await tx.registration.update({ where: { id: existingDraft.id }, data: registrationData })
+          : await tx.registration.create({ data: registrationData });
 
         const createdManuscripts = [];
 
@@ -1034,6 +1264,19 @@ export const createDraft = async (data, user, req) => {
         }
 
         // Tautkan berkas lampiran tingkat registrasi
+        if (data.surat_permohonan_file_id) {
+          try {
+            await tx.manuscriptFile.create({
+              data: {
+                registration_id: createdReg.id,
+                type: 'SURAT_PERMOHONAN',
+                file_id: data.surat_permohonan_file_id,
+                version: 1,
+              },
+            });
+          } catch {}
+        }
+
         if (data.cover_file_id) {
           try {
             await tx.manuscriptFile.create({
@@ -1056,6 +1299,33 @@ export const createDraft = async (data, user, req) => {
                 manuscript_id: createdManuscripts[0]?.id || null,
                 type: 'SAMPLE_PAGE_1_5',
                 file_id: samplePageFileId,
+                version: 1,
+              },
+            });
+          } catch {}
+        }
+
+        const pernyataanFileId = data.surat_pernyataan_file_id || data.surat_pernyataan_perubahan_file_id;
+        if (pernyataanFileId) {
+          try {
+            await tx.manuscriptFile.create({
+              data: {
+                registration_id: createdReg.id,
+                type: 'SURAT_PERNYATAAN',
+                file_id: pernyataanFileId,
+                version: 1,
+              },
+            });
+          } catch {}
+        }
+
+        if (data.apk_file_id) {
+          try {
+            await tx.manuscriptFile.create({
+              data: {
+                registration_id: createdReg.id,
+                type: 'APK',
+                file_id: data.apk_file_id,
                 version: 1,
               },
             });
@@ -1087,7 +1357,7 @@ export const createDraft = async (data, user, req) => {
           });
         }
 
-        await tx.statusHistory.create({
+        if (!existingDraft) await tx.statusHistory.create({
           data: {
             registration_id: createdReg.id,
             from_status: 'NONE',
@@ -1121,7 +1391,7 @@ export const createDraft = async (data, user, req) => {
 
       await logAudit({
         actorId: user.id,
-        action: 'CREATE_REGISTRATION_DRAFT',
+        action: existingDraft ? 'UPDATE_REGISTRATION_DRAFT' : 'CREATE_REGISTRATION_DRAFT',
         subjectType: 'Registration',
         subjectId: createdResult.registration.id,
         afterJson: primaryRegistration,
@@ -1242,13 +1512,15 @@ export const dispatchPhysical = async (id, data, user, req) => {
         registration_id: id,
         format: 'A4',
         binding_method: 'PER_JUZ',
-        volume_count: 30,
+        // Jumlah jilid dari form penerbit; 30 (standar per juz) hanya bila tidak dikirim.
+        volume_count: data.volume_count || 30,
         sent_at: dispatchDate,
         delivery_method: courier,
         notes,
         status: 'PENDING',
       },
       update: {
+        ...(data.volume_count ? { volume_count: data.volume_count } : {}),
         sent_at: dispatchDate,
         delivery_method: courier,
         notes: notes || undefined,
@@ -1398,6 +1670,19 @@ export const submitRegistration = async (id, user, req) => {
   }
 
   // Hitung snapshot tarif dan SLA (B-01 §4.3 & BR-04/05)
+  const metadataFileKeys = ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id'];
+  const metadataFileIds = metadataFileKeys.map(key => reg.foreign_metadata?.[key]).filter(value => typeof value === 'string' && value.length > 0);
+  const linkedFileIds = [...new Set([...(reg.manuscript_files || []).map(file => file.file_id), ...metadataFileIds].filter(Boolean))];
+  const storedFiles = linkedFileIds.length
+    ? await prisma.storedFile.findMany({
+        where: { id: { in: linkedFileIds } },
+        select: { id: true, file_name: true, mime_type: true, file_size: true, checksum: true },
+      })
+    : [];
+  const filesById = new Map(storedFiles.map(file => [file.id, file]));
+  reg.uploaded_files_by_id = Object.fromEntries(filesById);
+  reg.manuscript_files = (reg.manuscript_files || []).map(file => ({ ...file, uploaded_file: filesById.get(file.file_id) || null }));
+
   const manuscripts = Array.isArray(reg.manuscripts) ? reg.manuscripts : [];
   let totalBaseFee = 0;
   let maxInitial = 0;
@@ -1426,6 +1711,8 @@ export const submitRegistration = async (id, user, req) => {
         variants: (m.variants || []).map((v) => ({ ukuran: v.ukuran, oplah: v.oplah })),
       });
     }
+
+    validateRegistrationRequiredFieldsForSubmit(reg);
   } else {
     // Fallback pengajuan lama yang belum memiliki relasi manuscript
     const jenisNaskahList = [
@@ -2084,10 +2371,11 @@ export const getDetail = async (id, user) => {
     throw error;
   }
 
-  if (reg.core_team_number && !user.roles.some(role => ['ADMIN_INTERNAL', 'DOKUMENTATOR', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))
+  if (!user.roles.some(role => ['ADMIN_INTERNAL', 'DOKUMENTATOR', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))
       && reg.publisher_id !== user.publisherId
       && ![reg.core_verifier_id, reg.core_distributor_id, reg.core_documenter_id].includes(user.id)
-      && !reg.assignments.some(item => item.assignee_id === user.id)) {
+      && !reg.assignments.some(item => item.assignee_id === user.id)
+      && !reg.verification_assignments.some(item => item.verifier_id === user.id)) {
     fail(403, 'Pengajuan ini bukan tugas Anda.');
   }
 
@@ -2127,14 +2415,16 @@ export const getDetail = async (id, user) => {
   reg.sla_status = detailSla.sla_status;
   reg.sla_status_label = detailSla.status_label;
 
+  let canReadManuscriptFiles = true;
   try { await assertManuscriptAccess(reg, user); }
   catch (error) {
     if (error.statusCode !== 403) throw error;
+    canReadManuscriptFiles = false;
     reg.manuscript_files = [];
   }
   if (user.roles.includes('PENERBIT') && !user.roles.includes('SUPERADMIN')) {
     reg.official_documents = (reg.official_documents || [])
-      .filter(document => document.status === 'ISSUED')
+      .filter(document => document.status === 'ISSUED' || document.document_type === 'REVISION_RETURN_LETTER')
       .map(doc => {
         if (!doc.content_snapshot) return doc;
         let snap = doc.content_snapshot;
@@ -2200,6 +2490,26 @@ export const getDetail = async (id, user) => {
     operational_state = 'VERIFICATION_ASSIGNED';
   }
   reg.operational_state = operational_state;
+
+  const metadataFileKeys = ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id'];
+  const metadataFileIds = canReadManuscriptFiles
+    ? metadataFileKeys.map(key => reg.foreign_metadata?.[key]).filter(value => typeof value === 'string' && value.length > 0)
+    : [];
+  const linkedFileIds = canReadManuscriptFiles
+    ? [...new Set([...(reg.manuscript_files || []).map(file => file.file_id), ...metadataFileIds].filter(Boolean))]
+    : [];
+  const storedFileRecords = linkedFileIds.length
+    ? await prisma.storedFile.findMany({
+        where: { id: { in: linkedFileIds } },
+        select: { id: true, file_name: true, mime_type: true, file_size: true, created_at: true },
+      })
+    : [];
+  const storedFileById = new Map(storedFileRecords.map(file => [file.id, file]));
+  reg.manuscript_files = (reg.manuscript_files || []).map(file => ({ ...file, uploaded_file: storedFileById.get(file.file_id) || null }));
+  reg.uploaded_files = Object.fromEntries(storedFileRecords.map(file => [file.id, file]));
+  for (const manuscript of reg.manuscripts || []) {
+    manuscript.files = (manuscript.files || []).map(file => ({ ...file, uploaded_file: storedFileById.get(file.file_id) || null }));
+  }
 
   const displayLayanan =
     reg.fee_sla_snapshot?.layanan_display ||

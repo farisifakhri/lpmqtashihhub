@@ -8,6 +8,7 @@ import {
   buildUnassignedVerificationWhere
 } from './queue-filters.js';
 import { calculateDueAt } from './sla.service.js';
+import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
 
 const transactionOptions = { isolationLevel: 'ReadCommitted' };
 
@@ -44,9 +45,13 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
       requireRole(user, ['ADMIN_INTERNAL', 'SUPERADMIN']);
       const reg = await registration(tx, id);
       requireStatus(reg, ['READY_FOR_VERIFICATION', 'REVISION_REQUIRED']);
+      // Penerbit wajib mengonfirmasi pengiriman dulu (kurir + resi, atau LOKET_LPMQ untuk antar langsung).
+      if (reg.physical_dispatch_status !== 'DISPATCHED') {
+        fail(409, 'Penerbit belum mengonfirmasi pengiriman master fisik. Minta penerbit mengisi kurir dan nomor resi (atau pilih Antar ke Loket LPMQ) di portal sebelum diterima.');
+      }
       let previous = await tx.physicalMasterIntake.findUnique({ where: { registration_id: id } });
       if (!previous) {
-        // Mendukung intake langsung di loket LPMQ (walk-in) maupun melalui kurir
+        // Data lama: dispatch tercatat tetapi baris intake belum ada.
         previous = await tx.physicalMasterIntake.create({
           data: {
             registration_id: id,
@@ -58,16 +63,6 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
             delivery_method: reg.dispatch_courier || 'LOKET_LPMQ',
           },
         });
-        if (reg.physical_dispatch_status !== 'DISPATCHED') {
-          await tx.registration.update({
-            where: { id },
-            data: {
-              physical_dispatch_status: 'DISPATCHED',
-              dispatch_courier: reg.dispatch_courier || 'LOKET_LPMQ',
-              dispatch_date: reg.dispatch_date || new Date(),
-            },
-          });
-        }
       }
       if (previous.status !== 'PENDING' && previous.status !== 'RETURNED') {
         fail(409, 'Penerimaan master ini sudah diputuskan. Muat ulang status sebelum mencoba lagi.');
@@ -248,11 +243,8 @@ export const createVerificationAssignment = async (id, data, user, req) => {
           data: { core_verifier_id: targetVerifierId },
         });
       }
-      if (await tx.verificationDocument.findUnique({ where: { document_no: data.nota_no } })) {
-        fail(409, 'Nomor Nota Dinas sudah digunakan. Masukkan nomor resmi yang berbeda.');
-      }
-
       const assignedAt = new Date();
+      const notaNo = await getNextDispositionNumber(tx, assignedAt);
       const dueAt = await calculateDueAt(tx, assignedAt, 2, { applyCutoff: true });
       const previousNota = await tx.verificationDocument.findFirst({
         where: { registration_id: id, document_type: 'NOTA_DINAS_VERIFIKASI' },
@@ -272,7 +264,7 @@ export const createVerificationAssignment = async (id, data, user, req) => {
         registration_id: id,
         assignment_id: assignment.id,
         document_type: 'NOTA_DINAS_VERIFIKASI',
-        document_no: data.nota_no,
+        document_no: notaNo,
         version: (previousNota?.version || 0) + 1,
         status: 'ISSUED',
         created_by_id: user.id,
@@ -294,7 +286,7 @@ export const createVerificationAssignment = async (id, data, user, req) => {
       } });
       const fileId = await archiveVerificationPdf(tx, document, user, assignedAt, createdFiles);
       const issuedDocument = await tx.verificationDocument.update({ where: { id: document.id }, data: { file_id: fileId } });
-      await move(tx, reg, 'VERIFICATION_ASSIGNED', user, `Nota Dinas ${data.nota_no} diterbitkan untuk ${verifier.name}`, req);
+      await move(tx, reg, 'VERIFICATION_ASSIGNED', user, `Nota Dinas ${notaNo} diterbitkan untuk ${verifier.name}`, req);
       await audit(tx, user, 'CREATE_VERIFICATION_ASSIGNMENT', 'VerificationAssignment', assignment.id, assignment, req);
       await audit(tx, user, 'APPROVE_INTERNAL_VERIFICATION_MEMO', 'VerificationDocument', document.id, { file_id: fileId, approved_at: assignedAt }, req);
       await tx.notification.create({ data: {
@@ -305,7 +297,7 @@ export const createVerificationAssignment = async (id, data, user, req) => {
         payload: {
           assignment_id: assignment.id,
           link: `/internal/verifications/${assignment.id}`,
-          nota_no: data.nota_no,
+          nota_no: notaNo,
           assigned_at: assignedAt.toISOString(),
           due_at: dueAt.toISOString(),
         },
@@ -314,9 +306,19 @@ export const createVerificationAssignment = async (id, data, user, req) => {
     }, transactionOptions);
   } catch (error) {
     await cleanupGeneratedFiles(createdFiles);
-    if (error.code === 'P2002') fail(409, 'Nomor Nota Dinas atau versi dokumen sudah digunakan. Muat ulang data dan coba lagi.');
+    if (error.code === 'P2002') fail(409, 'Penerbitan disposisi berbenturan dengan transaksi lain. Muat ulang data dan coba lagi.');
     throw error;
   }
+};
+
+export const getDispositionNumberPreview = async user => {
+  requireRole(user, ['ADMIN_INTERNAL', 'SUPERADMIN']);
+  const issuedAt = new Date();
+  return {
+    document_no: await getNextDispositionNumberPreview(prisma, issuedAt),
+    issued_at: issuedAt.toISOString(),
+    is_preview: true,
+  };
 };
 
 export const getRegistrationReceipt = async (id, user) => {

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { drawLetterQr } from './letter-link.service.js';
 
 const logoPath = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
@@ -241,7 +242,8 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
   y -= 12;
 
   // 6. Pengesahan Dua Kolom (Serah Terima Resmi)
-  const currentDateIndo = new Date().toLocaleDateString('id-ID', {
+  // Tanggal tetap (bukan hari ini) agar surat yang dirender ulang lewat QR sama dengan yang dulu diunduh.
+  const currentDateIndo = new Date(intake.received_at || reg.created_at || Date.now()).toLocaleDateString('id-ID', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -250,6 +252,9 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
 
   const colLeftX = margin + 20;
   const colRightX = 595 - margin - 190;
+  // QR surat asli di antara dua kolom tanda tangan.
+  await drawLetterQr(pdf, page, 'tanda-terima-fisik', reg.id, { x: 272, y: y - 60 });
+  page.drawText('Pindai: surat asli', { x: 266, y: y - 69, size: 6.5, font: italic, color: darkGray });
 
   page.drawText('Yang menyerahkan,', {
     x: colLeftX,

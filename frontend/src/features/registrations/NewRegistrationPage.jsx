@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { masterApi } from '@/api/master.api';
 import { registrationApi } from '@/api/registration.api';
 import { invalidateQueueCounts } from '@/api/queue.api';
@@ -20,6 +20,9 @@ import {
   validateWhatsApp,
   validateEmail,
   normalizeWhatsApp,
+  isValidOplah,
+  validateSizeRows,
+  validateHttpsUrl,
 } from './steps/registration-validation';
 import {
   BookOpen,
@@ -35,6 +38,8 @@ import {
 
 // AUTOSAVE_KEY is computed per-user inside the component to prevent cross-user data leaks
 const AUTOSAVE_KEY_PREFIX = 'lpmq_registration_autosave_v2';
+const REQUIRED_FIELDS_MESSAGE =
+  'Data belum lengkap. Silakan lengkapi seluruh bagian yang wajib diisi (*) sebelum melanjutkan.';
 
 export const resolveMatchedServiceAndAddons = ({
   kategoriPendaftaran = 'Mushaf Baru',
@@ -163,12 +168,31 @@ export const resolveMatchedServiceAndAddons = ({
 
 export const NewRegistrationPage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const draftId = searchParams.get('draftId');
   const { currentUser } = useAuth();
   const AUTOSAVE_KEY = `${AUTOSAVE_KEY_PREFIX}_${currentUser?.id || 'guest'}`;
 
   // Navigation Steps
   const [currentStep, setCurrentStep] = useState(1);
   const [maxVisitedStep, setMaxVisitedStep] = useState(1);
+
+  const pendingValidationFocusRef = useRef(null);
+  const lastValidationErrorsRef = useRef({});
+
+  useEffect(() => {
+    if (pendingValidationFocusRef.current) {
+      const errors = pendingValidationFocusRef.current;
+      pendingValidationFocusRef.current = null;
+      focusFirstInvalidElement(errors);
+      return;
+    }
+
+    const scrollContainer = document.getElementById('main-content') || document.scrollingElement;
+    if (scrollContainer) {
+      scrollContainer.scrollTop = 0;
+    }
+  }, [currentStep]);
 
   // Master Data
   const [categories, setCategories] = useState([]);
@@ -219,6 +243,7 @@ export const NewRegistrationPage = () => {
   const [suratPernyataanFileId, setSuratPernyataanFileId] = useState(null);
   const [buktiTashihFile, setBuktiTashihFile] = useState(null);
   const [buktiTashihFileId, setBuktiTashihFileId] = useState(null);
+  const [storedFiles, setStoredFiles] = useState({});
 
   // Validation & Feedback States
   const [fieldErrors, setFieldErrors] = useState({});
@@ -229,6 +254,7 @@ export const NewRegistrationPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [createdReceipt, setCreatedReceipt] = useState(null);
+  const [loadingDraft, setLoadingDraft] = useState(Boolean(draftId));
   const [showReceiptDialog, setShowReceiptDialog] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
@@ -236,6 +262,73 @@ export const NewRegistrationPage = () => {
   const [hasAutosaveDraft, setHasAutosaveDraft] = useState(false);
   const isDirtyRef = useRef(false);
   const isSubmittingRef = useRef(false);
+
+  useEffect(() => {
+    if (!draftId) { setLoadingDraft(false); return; }
+    let active = true;
+    setLoadingDraft(true);
+    registrationApi.getDetail(draftId).then((response) => {
+      if (!active) return;
+      const reg = response?.data;
+      if (!reg || reg.status !== 'DRAFT') throw new Error('Permohonan ini bukan Draft yang dapat dilanjutkan.');
+      const meta = reg.foreign_metadata || {};
+      const attachmentRecords = [...(reg.manuscript_files || [])].sort((a, b) => (a.version || 0) - (b.version || 0));
+      const attached = {};
+      const attachedInfo = {};
+      for (const file of attachmentRecords) {
+        attached[file.type] = file.file_id;
+        attachedInfo[file.type] = file.uploaded_file || reg.uploaded_files?.[file.file_id] || { id: file.file_id };
+      }
+      const infoFor = (type, key) => attachedInfo[type] || reg.uploaded_files?.[meta[key]] || null;
+      const manus = [...(reg.manuscripts || [])].sort((a, b) => a.seq_number - b.seq_number);
+      const primary = manus[0];
+      setNamaMushaf(meta.nama_mushaf || primary?.title || reg.title || '');
+      setNamaPercetakan(meta.nama_percetakan || '');
+      setPenanggungJawabProduk(meta.penanggung_jawab_produk || '');
+      setPenanggungJawabWa(meta.penanggung_jawab_wa || '');
+      setPenanggungJawabEmail(meta.penanggung_jawab_email || '');
+      const restoredSizes = meta.sizes?.length
+        ? meta.sizes
+        : (primary?.variants || []).map(({ ukuran, oplah }) => ({ ukuran, oplah: String(oplah) }));
+      setSizes(restoredSizes.length ? restoredSizes : [{ ukuran: '', oplah: '' }]);
+      setJenisStandarMushaf(meta.jenis_mushaf || 'Mushaf Standar Usmani');
+      setDeskripsiMushaf(meta.deskripsi_mushaf || '');
+      setKategoriPendaftaran(meta.kategori_pendaftaran || (reg.registration_category === 'FOREIGN_MANUSCRIPT' ? 'Mushaf Luar Negeri' : reg.registration_category === 'EXTENSION' ? 'Perpanjangan' : 'Mushaf Baru'));
+      setNoPendaftaranLama(meta.nomor_pendaftaran_lama || '');
+      setNomorKodeUkuranLama(meta.nomor_kode_ukuran_lama || '');
+      setSelectedPreviousRegId(reg.previous_registration_id || '');
+      setNegaraAsalMushaf(meta.negara_asal_mushaf || meta.country_of_origin || '');
+      setPenerbitAsalMushaf(meta.penerbit_asal_mushaf || meta.foreign_publisher_name || '');
+      setLembagaPentashihAsal(meta.lembaga_pentashih_asal_mushaf || meta.foreign_tashih_institution || '');
+      setSelectedJenisNaskah(meta.jenis_naskah?.length ? meta.jenis_naskah : (primary?.items?.map(item => item.item?.name).filter(Boolean) || ["1. Al-Qur'an 30 Juz"]));
+      setSelectedMateriTambahan(meta.materi_tambahan || []);
+      setPenanggungJawabMateri(meta.penanggung_jawab_materi || meta.penanggung_jawab_materi_tambahan || '');
+      setAdditionalManuscripts(manus.slice(1).map(m => {
+        const itemCodes = m.items?.map(item => item.item?.code).filter(Boolean) || [];
+        const dasar = m.items?.find(item => item.role === 'DASAR')?.item?.code || itemCodes[0] || 'JUZ30';
+        return { id: m.id, title: m.title, itemDasar: dasar, itemsTambahan: itemCodes.filter(code => code !== dasar), variants: (m.variants || []).map(({ ukuran, oplah }) => ({ ukuran, oplah: String(oplah) })) };
+      }));
+      setSuratPermohonanFileId(attached.SURAT_PERMOHONAN || meta.surat_permohonan_file_id || null);
+      setCoverFileId(attached.COVER || meta.cover_file_id || null);
+      setContohHalamanFileId(attached.SAMPLE_PAGE_1_5 || primary?.files?.find(file => file.type === 'SAMPLE_PAGE_1_5')?.file_id || meta.contoh_halaman_file_id || null);
+      setApkFileId(attached.APK || meta.apk_file_id || null);
+      setApkUrl(reg.apk_url || meta.apk_url || '');
+      setSuratPernyataanFileId(attached.SURAT_PERNYATAAN || meta.surat_pernyataan_file_id || meta.surat_pernyataan_perubahan_file_id || null);
+      setBuktiTashihFileId(attached.FOREIGN_TASHIH_CERTIFICATE || meta.bukti_tashih_file_id || null);
+      setStoredFiles({
+        ...attachedInfo,
+        SURAT_PERMOHONAN: infoFor('SURAT_PERMOHONAN', 'surat_permohonan_file_id'),
+        COVER: infoFor('COVER', 'cover_file_id'),
+        SAMPLE_PAGE_1_5: infoFor('SAMPLE_PAGE_1_5', 'contoh_halaman_file_id'),
+        APK: infoFor('APK', 'apk_file_id'),
+        SURAT_PERNYATAAN: infoFor('SURAT_PERNYATAAN', 'surat_pernyataan_file_id') || reg.uploaded_files?.[meta.surat_pernyataan_perubahan_file_id],
+        FOREIGN_TASHIH_CERTIFICATE: infoFor('FOREIGN_TASHIH_CERTIFICATE', 'bukti_tashih_file_id'),
+      });
+      setCreatedReceipt({ id: reg.id, registration_no: reg.registration_no });
+    }).catch(err => { if (active) setError(err.message || 'Draft gagal dimuat.'); })
+      .finally(() => { if (active) setLoadingDraft(false); });
+    return () => { active = false; };
+  }, [draftId]);
 
   // Helper to clear a field error
   const clearFieldError = useCallback((fieldName) => {
@@ -565,7 +658,9 @@ export const NewRegistrationPage = () => {
   // Focus helper for the first invalid input element
   const focusFirstInvalidElement = (errors) => {
     const fieldMapping = {
+      kategoriPendaftaran: 'registration-category-select',
       namaMushaf: 'registration-mushaf-name',
+      jenisStandarMushaf: 'registration-standard-select',
       penanggungJawabProduk: 'registration-product-owner',
       penanggungJawabWa: 'registration-pj-wa',
       penanggungJawabEmail: 'registration-pj-email',
@@ -573,15 +668,30 @@ export const NewRegistrationPage = () => {
       negaraAsalMushaf: 'foreign-country-select',
       penerbitAsalMushaf: 'foreign-publisher',
       lembagaPentashihAsal: 'foreign-institution',
+      jenisNaskah: 'registration-jenis-naskah',
       suratPermohonan: 'file-surat-permohonan',
       cover: 'file-cover',
       contohHalaman: 'file-contoh-halaman',
-      apk: 'file-apk',
+      apk: isDigital && !apkFile && !apkFileId ? 'apk-download-url' : 'file-apk',
       suratPernyataan: 'file-surat-pernyataan',
       buktiTashih: 'file-bukti-tashih',
     };
 
     for (const key of Object.keys(errors)) {
+      if (key === 'sizes') {
+        const sizeError = validateSizeRows(sizes);
+        const invalidInput = sizeError
+          ? document.getElementById(`registration-size-${sizeError.index}-${sizeError.field}`)
+          : null;
+        if (invalidInput) {
+          if (typeof invalidInput.scrollIntoView === 'function') {
+            invalidInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          invalidInput.focus();
+          return;
+        }
+      }
+
       const id = fieldMapping[key];
       if (id) {
         const el = document.getElementById(id);
@@ -601,24 +711,8 @@ export const NewRegistrationPage = () => {
   // Validation for Step 1
   const validateStep1 = () => {
     const errors = {};
-    if (namaMushaf.trim().length < 3) {
-      errors.namaMushaf = 'Nama mushaf minimal 3 karakter.';
-      setNamaMushafError('Nama mushaf minimal 3 karakter.');
-    }
-    if (!penanggungJawabProduk.trim()) {
-      errors.penanggungJawabProduk = 'Nama penanggung jawab produk/mushaf wajib diisi.';
-      setPenanggungJawabError('Nama penanggung jawab produk/mushaf wajib diisi.');
-    }
-    if (penanggungJawabWa.trim()) {
-      const waError = validateWhatsApp(penanggungJawabWa);
-      if (waError) errors.penanggungJawabWa = waError;
-    }
-    if (penanggungJawabEmail.trim()) {
-      const emailError = validateEmail(penanggungJawabEmail.trim().toLowerCase());
-      if (emailError) errors.penanggungJawabEmail = emailError;
-    }
-    if (sizes.some((s) => s.ukuran.trim() && !s.oplah)) {
-      errors.sizes = 'Jika ukuran diisi, rencana oplah juga wajib diisi.';
+    if (!['Mushaf Baru', 'Perpanjangan Tanda Tashih', 'Mushaf Luar Negeri'].includes(kategoriPendaftaran)) {
+      errors.kategoriPendaftaran = 'Kategori pendaftaran wajib dipilih.';
     }
     if (isPerpanjangan && !noPendaftaranLama.trim()) {
       errors.noPendaftaranLama = 'Nomor pendaftaran mushaf lama wajib diisi.';
@@ -634,10 +728,31 @@ export const NewRegistrationPage = () => {
         errors.lembagaPentashihAsal = 'Lembaga pentashih asal mushaf wajib diisi.';
       }
     }
+    if (namaMushaf.trim().length < 3) {
+      errors.namaMushaf = 'Nama mushaf minimal 3 karakter.';
+      setNamaMushafError('Nama mushaf minimal 3 karakter.');
+    }
+    if (!['Mushaf Standar Usmani', 'Mushaf Standar Bahriyyah', 'Mushaf Standar Braille', 'Mushaf Standar Isyarat'].includes(jenisStandarMushaf)) {
+      errors.jenisStandarMushaf = 'Standar mushaf LPMQ wajib dipilih.';
+    }
+    if (!penanggungJawabProduk.trim()) {
+      errors.penanggungJawabProduk = 'Nama penanggung jawab produk/mushaf wajib diisi.';
+      setPenanggungJawabError('Nama penanggung jawab produk/mushaf wajib diisi.');
+    }
+    if (penanggungJawabWa.trim()) {
+      const waError = validateWhatsApp(penanggungJawabWa);
+      if (waError) errors.penanggungJawabWa = waError;
+    }
+    if (penanggungJawabEmail.trim()) {
+      const emailError = validateEmail(penanggungJawabEmail.trim().toLowerCase());
+      if (emailError) errors.penanggungJawabEmail = emailError;
+    }
+    const sizeError = validateSizeRows(sizes);
+    if (sizeError) errors.sizes = sizeError.message;
 
     setFieldErrors(errors);
+    lastValidationErrorsRef.current = errors;
     if (Object.keys(errors).length > 0) {
-      focusFirstInvalidElement(errors);
       return false;
     }
     return true;
@@ -650,6 +765,7 @@ export const NewRegistrationPage = () => {
       errors.jenisNaskah = 'Pilih minimal satu jenis naskah mushaf yang didaftarkan.';
     }
     setFieldErrors((prev) => ({ ...prev, ...errors }));
+    lastValidationErrorsRef.current = errors;
     if (Object.keys(errors).length > 0) {
       return false;
     }
@@ -670,6 +786,9 @@ export const NewRegistrationPage = () => {
     }
     if (isDigital && !apkFile && !apkFileId && !apkUrl.trim()) {
       errors.apk = 'File aplikasi mushaf digital (.apk) atau tautan unduhan cloud wajib disediakan.';
+    } else if (isDigital && !apkFile && !apkFileId) {
+      const urlError = validateHttpsUrl(apkUrl);
+      if (urlError) errors.apk = urlError;
     }
     if (isPerpanjangan && !suratPernyataanFile && !suratPernyataanFileId) {
       errors.suratPernyataan = 'Surat pernyataan tidak ada perubahan pada master naskah wajib diunggah.';
@@ -679,49 +798,75 @@ export const NewRegistrationPage = () => {
     }
 
     setFieldErrors((prev) => ({ ...prev, ...errors }));
+    lastValidationErrorsRef.current = errors;
     if (Object.keys(errors).length > 0) {
-      focusFirstInvalidElement(errors);
       return false;
     }
     return true;
   };
 
-  // Move forward to a step with validation
+  const reportValidationFailure = (step) => {
+    setError(REQUIRED_FIELDS_MESSAGE);
+    if (currentStep !== step) {
+      pendingValidationFocusRef.current = lastValidationErrorsRef.current;
+      setCurrentStep(step);
+    } else {
+      focusFirstInvalidElement(lastValidationErrorsRef.current);
+    }
+  };
+
+  // Move forward only after every preceding step passes validation.
   const handleGoToNextStep = (targetStep) => {
+    setError('');
     if (targetStep === 2) {
-      if (validateStep1()) {
-        setCurrentStep(2);
-        setMaxVisitedStep((prev) => Math.max(prev, 2));
+      if (!validateStep1()) {
+        reportValidationFailure(1);
+        return;
       }
+      setCurrentStep(2);
+      setMaxVisitedStep((prev) => Math.max(prev, 2));
     } else if (targetStep === 3) {
-      if (validateStep1() && validateStep2()) {
-        setCurrentStep(3);
-        setMaxVisitedStep((prev) => Math.max(prev, 3));
+      if (!validateStep1()) {
+        reportValidationFailure(1);
+        return;
       }
+      if (!validateStep2()) {
+        reportValidationFailure(2);
+        return;
+      }
+      setCurrentStep(3);
+      setMaxVisitedStep((prev) => Math.max(prev, 3));
     } else if (targetStep === 4) {
-      if (validateStep1() && validateStep2() && validateStep3()) {
-        setCurrentStep(4);
-        setMaxVisitedStep((prev) => Math.max(prev, 4));
+      if (!validateStep1()) {
+        reportValidationFailure(1);
+        return;
       }
+      if (!validateStep2()) {
+        reportValidationFailure(2);
+        return;
+      }
+      if (!validateStep3()) {
+        reportValidationFailure(3);
+        return;
+      }
+      setCurrentStep(4);
+      setMaxVisitedStep((prev) => Math.max(prev, 4));
     }
   };
 
   // Trigger modal confirmation
   const handleInitiateSubmit = () => {
     setError('');
-    const step1Ok = validateStep1();
-    if (!step1Ok) {
-      setCurrentStep(1);
+    if (!validateStep1()) {
+      reportValidationFailure(1);
       return;
     }
-    const step2Ok = validateStep2();
-    if (!step2Ok) {
-      setCurrentStep(2);
+    if (!validateStep2()) {
+      reportValidationFailure(2);
       return;
     }
-    const step3Ok = validateStep3();
-    if (!step3Ok) {
-      setCurrentStep(3);
+    if (!validateStep3()) {
+      reportValidationFailure(3);
       return;
     }
 
@@ -736,26 +881,47 @@ export const NewRegistrationPage = () => {
     setPenanggungJawabError('');
     setSuccessMsg('');
 
+    if (isDirectSubmit) {
+      if (!validateStep1()) {
+        reportValidationFailure(1);
+        return;
+      }
+      if (!validateStep2()) {
+        reportValidationFailure(2);
+        return;
+      }
+      if (!validateStep3()) {
+        reportValidationFailure(3);
+        return;
+      }
+    }
+
     // Minimal validation for draft
     if (namaMushaf.trim().length < 3) {
       setNamaMushafError('Nama mushaf minimal 3 karakter.');
-      setFieldErrors((prev) => ({ ...prev, namaMushaf: 'Nama mushaf minimal 3 karakter.' }));
-      setCurrentStep(1);
-      focusFirstInvalidElement({ namaMushaf: true });
+      lastValidationErrorsRef.current = { namaMushaf: 'Nama mushaf minimal 3 karakter.' };
+      setFieldErrors((prev) => ({ ...prev, ...lastValidationErrorsRef.current }));
+      reportValidationFailure(1);
       return;
     }
 
     if (!penanggungJawabProduk.trim()) {
       setPenanggungJawabError('Nama penanggung jawab produk/mushaf wajib diisi.');
-      setFieldErrors((prev) => ({ ...prev, penanggungJawabProduk: 'Nama penanggung jawab produk/mushaf wajib diisi.' }));
-      setCurrentStep(1);
-      focusFirstInvalidElement({ penanggungJawabProduk: true });
+      lastValidationErrorsRef.current = { penanggungJawabProduk: 'Nama penanggung jawab produk/mushaf wajib diisi.' };
+      setFieldErrors((prev) => ({ ...prev, ...lastValidationErrorsRef.current }));
+      reportValidationFailure(1);
       return;
     }
 
-    if (sizes.some((s) => s.ukuran.trim() && !s.oplah)) {
-      setError('Jika ukuran diisi, rencana oplah juga wajib diisi.');
-      setCurrentStep(1);
+    if (!isDirectSubmit && sizes.some((size) =>
+      (String(size.ukuran ?? '').trim() || String(size.oplah ?? '').trim()) &&
+      (!String(size.ukuran ?? '').trim() || !isValidOplah(size.oplah))
+    )) {
+      const sizeError = validateSizeRows(sizes);
+      const errors = { sizes: sizeError.message };
+      lastValidationErrorsRef.current = errors;
+      setFieldErrors((prev) => ({ ...prev, ...errors }));
+      reportValidationFailure(1);
       return;
     }
 
@@ -856,10 +1022,10 @@ export const NewRegistrationPage = () => {
       });
 
       const validVariantsPrimary = sizes
-        .filter((s) => s.ukuran?.trim() || s.oplah)
+        .filter((s) => typeof s.ukuran === 'string' && s.ukuran.trim() && isValidOplah(s.oplah))
         .map((s) => ({
-          ukuran: s.ukuran?.trim() || 'A4 (21,0 x 29,7 cm)',
-          oplah: Number(String(s.oplah || '').replace(/\D/g, '')) || 1000,
+          ukuran: s.ukuran.trim(),
+          oplah: Number(s.oplah),
         }));
 
       const allManuscripts = [
@@ -867,7 +1033,7 @@ export const NewRegistrationPage = () => {
           seq_number: 1,
           title: namaMushaf.trim(),
           items: primaryItems.length > 0 ? primaryItems : ['JUZ30'],
-          variants: validVariantsPrimary.length > 0 ? validVariantsPrimary : [{ ukuran: 'A4 (21,0 x 29,7 cm)', oplah: 1000 }],
+          variants: validVariantsPrimary,
           metadata: {
             ...(penanggungJawabProduk.trim() ? { penanggung_jawab_produk: penanggungJawabProduk.trim() } : {}),
             ...(penanggungJawabEmail.trim() ? { penanggung_jawab_email: penanggungJawabEmail.trim().toLowerCase() } : {}),
@@ -881,16 +1047,16 @@ export const NewRegistrationPage = () => {
         ...additionalManuscripts.map((m, idx) => {
           const mItems = [m.itemDasar || 'JUZ30', ...(m.itemsTambahan || [])];
           const mVariants = (m.variants || [])
-            .filter((v) => v.ukuran?.trim() || v.oplah)
+            .filter((v) => typeof v.ukuran === 'string' && v.ukuran.trim() && isValidOplah(v.oplah))
             .map((v) => ({
-              ukuran: v.ukuran?.trim() || 'A4 (21,0 x 29,7 cm)',
-              oplah: Number(v.oplah) || 1000,
+              ukuran: v.ukuran.trim(),
+              oplah: Number(v.oplah),
             }));
           return {
             seq_number: idx + 2,
             title: (m.title || `Naskah ${idx + 2}`).trim(),
             items: mItems,
-            variants: mVariants.length > 0 ? mVariants : [{ ukuran: 'A4 (21,0 x 29,7 cm)', oplah: 1000 }],
+            variants: mVariants,
             metadata: {},
             sample_file_id: null,
           };
@@ -914,46 +1080,20 @@ export const NewRegistrationPage = () => {
         surat_permohonan_file_id: uploadedPermohonanId,
         contoh_halaman_file_id: uploadedContohHalamanId,
         surat_pernyataan_perubahan_file_id: uploadedPernyataanId,
+        surat_pernyataan_file_id: uploadedPernyataanId,
         apk_file_id: uploadedApkId,
         apk_url: apkUrl.trim() || undefined,
         bukti_tashih_file_id: uploadedBuktiTashihId,
       };
 
-      const res = await registrationApi.createDraft(payload);
-      const created = res.data;
-
-      // Attach manuscript records with explicit error reporting
-      if (uploadedPermohonanId) {
-        try {
-          await registrationApi.addManuscript(created.id, { type: 'SURAT_PERMOHONAN', file_id: uploadedPermohonanId });
-        } catch (mErr) {
-          console.warn('Surat permohonan attachment note:', mErr);
-          if (!created.surat_permohonan_file_id && !created.foreign_metadata?.surat_permohonan_file_id) {
-            setError('Peringatan: Berkas surat permohonan belum tersambung ke permohonan: ' + mErr.message);
-          }
-        }
+      let created = createdReceipt;
+      if (created?.id) {
+        const res = await registrationApi.updateDraft(created.id, payload);
+        created = res.data || created;
+      } else {
+        const res = await registrationApi.createDraft(payload);
+        created = res.data;
       }
-      if (uploadedCoverId) {
-        try {
-          await registrationApi.addManuscript(created.id, { type: 'COVER', file_id: uploadedCoverId });
-        } catch (mErr) {
-          console.warn('Cover attachment note:', mErr);
-          if (!created.cover_file_id && !created.foreign_metadata?.cover_file_id) {
-            setError('Peringatan: Berkas sampul belum tersambung ke permohonan: ' + mErr.message);
-          }
-        }
-      }
-      if (uploadedContohHalamanId) {
-        try {
-          await registrationApi.addManuscript(created.id, { type: 'SAMPLE_PAGE_1_5', file_id: uploadedContohHalamanId });
-        } catch (mErr) {
-          console.warn('Sample page attachment note:', mErr);
-          if (!created.contoh_halaman_file_id && !created.foreign_metadata?.contoh_halaman_file_id) {
-            setError('Peringatan: Berkas contoh halaman belum tersambung ke permohonan: ' + mErr.message);
-          }
-        }
-      }
-
       setCreatedReceipt(created);
       isDirtyRef.current = false;
 
@@ -968,7 +1108,9 @@ export const NewRegistrationPage = () => {
         setSuccessMsg(`Permohonan "${namaMushaf}" (${created.registration_no}) berhasil dikirim ke LPMQ.`);
         navigate(`/publisher/registrations/${created.id}`, { state: { showReceipt: true } });
       } else {
-        setSuccessMsg(`Draf permohonan (${created.registration_no}) berhasil disimpan.`);
+        setSuccessMsg(draftId
+          ? `Draf permohonan (${created.registration_no}) berhasil diperbarui.`
+          : `Draf permohonan (${created.registration_no}) berhasil disimpan.`);
         setShowReceiptDialog(true);
       }
     } catch (err) {
@@ -980,6 +1122,8 @@ export const NewRegistrationPage = () => {
       setUploadingFiles(false);
     }
   };
+
+  if (loadingDraft) return <div role="status" className="py-16 text-center text-sm text-ink-muted">Memuat data draft permohonan…</div>;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-28 lg:pb-12 animate-fadeIn">
@@ -1188,6 +1332,7 @@ export const NewRegistrationPage = () => {
         <div className={currentStep === 3 ? 'block space-y-4' : 'hidden'}>
           <Step3Berkas
             kategoriPendaftaran={kategoriPendaftaran}
+            storedFiles={storedFiles}
             suratPermohonanFile={suratPermohonanFile}
             setSuratPermohonanFile={setSuratPermohonanFile}
             suratPermohonanFileId={suratPermohonanFileId}

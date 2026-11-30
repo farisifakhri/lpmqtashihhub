@@ -103,6 +103,7 @@ export const PublisherVerificationPage = () => {
     // Decision Form State
     const [decisionType, setDecisionType] = useState("SETUJUI");
     const [decisionReason, setDecisionReason] = useState("");
+    const [revisionDocumentTypes, setRevisionDocumentTypes] = useState([]);
     const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
     const [decisionError, setDecisionError] = useState("");
     const [showConfirmDialog, setShowConfirmDialog] = useState(false);
@@ -213,6 +214,7 @@ export const PublisherVerificationPage = () => {
         setDetailError("");
         setDecisionType("SETUJUI");
         setDecisionReason("");
+        setRevisionDocumentTypes([]);
         setDecisionError("");
         setDetailLoading(true);
 
@@ -220,6 +222,11 @@ export const PublisherVerificationPage = () => {
             const res = await publisherRegistrationApi.getAdminDetail(id);
             if (res?.success && res?.data) {
                 setDetailData(res.data);
+                setRevisionDocumentTypes(
+                    Array.isArray(res.data.dokumen_perlu_diperbaiki)
+                        ? res.data.dokumen_perlu_diperbaiki
+                        : []
+                );
             } else {
                 throw new Error(res?.message || "Gagal memuat detail pendaftaran.");
             }
@@ -234,6 +241,7 @@ export const PublisherVerificationPage = () => {
         setSelectedId(null);
         setDetailData(null);
         setPreviewDoc(null);
+        setRevisionDocumentTypes([]);
         setDecisionError("");
     };
 
@@ -258,6 +266,8 @@ export const PublisherVerificationPage = () => {
             const res = await publisherRegistrationApi.decideAdmin(detailData.id, {
                 keputusan: decisionType,
                 alasan: decisionReason.trim() || null,
+                dokumen_perlu_diperbaiki:
+                    decisionType === "PERLU_PERBAIKAN" ? revisionDocumentTypes : [],
                 versi: detailData.versi,
             });
             invalidateQueueCounts();
@@ -269,8 +279,15 @@ export const PublisherVerificationPage = () => {
                     ? "diminta perbaikan berkas"
                     : "ditolak";
 
+            const emailNotice = decisionType === "PERLU_PERBAIKAN"
+                ? res?.data?.email_status === "SENT"
+                    ? ` Email revisi berhasil dikirim ke ${res.data.email_recipient || detailData.email}.`
+                    : res?.data?.email_status === "SIMULATED"
+                        ? " Email revisi masih dalam mode simulasi dan belum dikirim ke penerbit."
+                        : " Putusan tersimpan, tetapi email revisi gagal dikirim. Terbitkan ulang tautan setelah memeriksa konfigurasi email."
+                : "";
             setSuccessMessage(
-                `Pendaftaran ${detailData.nama_penerbit} (${detailData.kode_pendaftaran}) berhasil ${decisionLabel}.`
+                `Pendaftaran ${detailData.nama_penerbit} (${detailData.kode_pendaftaran}) berhasil ${decisionLabel}.${emailNotice}`
             );
 
             // Simpan info token perbaikan jika ada
@@ -308,6 +325,8 @@ export const PublisherVerificationPage = () => {
         }
     };
 
+    const decisionRequirementsMet = decisionType === "SETUJUI" || Boolean(decisionReason.trim());
+
     const handleCopyRevisionUrl = async (url) => {
         if (!url) return;
         try {
@@ -331,7 +350,12 @@ export const PublisherVerificationPage = () => {
                     publisherName: detailData.nama_penerbit,
                     code: detailData.kode_pendaftaran,
                 });
-                setSuccessMessage(`Token perbaikan baru untuk ${detailData.nama_penerbit} berhasil diterbitkan.`);
+                const emailNotice = res.data.email_status === "SENT"
+                    ? ` Email revisi dikirim ke ${res.data.email_recipient || detailData.email}.`
+                    : res.data.email_status === "SIMULATED"
+                        ? " Email masih dalam mode simulasi dan belum dikirim ke penerbit."
+                        : " Email gagal dikirim. Tautan dapat dibagikan manual setelah konfigurasi email diperiksa.";
+                setSuccessMessage(`Token perbaikan baru untuk ${detailData.nama_penerbit} berhasil diterbitkan.${emailNotice}`);
                 openDetailModal(detailData.id);
             }
         } catch (err) {
@@ -1033,7 +1057,7 @@ export const PublisherVerificationPage = () => {
                                                     <span>Perlu Perbaikan</span>
                                                 </div>
                                                 <span className="text-[11px] text-ink-muted leading-tight">
-                                                    Kirim tautan revisi 14 hari ke email untuk mengganti dokumen.
+                                                    Tandai dokumen yang perlu direvisi sebelum mengirim tautan perbaikan.
                                                 </span>
                                             </button>
 
@@ -1055,6 +1079,72 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                             </button>
                                         </div>
+
+                                        {decisionType === "PERLU_PERBAIKAN" && (
+                                            <div className="space-y-3 rounded-xl border border-civic-warningLine bg-civic-warningSoft/30 p-3.5">
+                                                <div>
+                                                    <p className="text-xs font-bold text-ink">
+                                                        Dokumen yang perlu direvisi
+                                                    </p>
+                                                    <p className="mt-0.5 text-[11px] leading-relaxed text-ink-muted">
+                                                        Tandai hanya dokumen yang harus diperbaiki. Penerbit akan diminta mengganti dokumen yang dipilih saja.
+                                                    </p>
+                                                </div>
+                                                {detailData.dokumen?.length > 0 ? (
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                        {detailData.dokumen.map((doc) => {
+                                                            const label = DOC_TYPE_LABELS[doc.tipe] || doc.tipe;
+                                                            const checked = revisionDocumentTypes.includes(doc.tipe);
+
+                                                            return (
+                                                                <label
+                                                                    key={doc.id}
+                                                                    className={`flex items-start gap-2.5 rounded-lg border p-2.5 text-xs cursor-pointer transition-colors ${
+                                                                        checked
+                                                                            ? "border-civic-warning bg-civic-warningSoft ring-2 ring-civic-warning/30 shadow-sm"
+                                                                            : "border-line bg-surface hover:bg-surface-subtle"
+                                                                    }`}
+                                                                >
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={checked}
+                                                                        onChange={(event) => {
+                                                                            setRevisionDocumentTypes((current) =>
+                                                                                event.target.checked
+                                                                                    ? [...new Set([...current, doc.tipe])]
+                                                                                    : current.filter((type) => type !== doc.tipe)
+                                                                            );
+                                                                        }}
+                                                                        className="mt-0.5 h-4 w-4 shrink-0 accent-civic-warning"
+                                                                    />
+                                                                    <span className="min-w-0">
+                                                                        <span className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
+                                                                            {label}
+                                                                            {checked && (
+                                                                                <span className="inline-flex items-center gap-0.5 rounded-full border border-civic-warningLine bg-civic-warningSoft px-1.5 py-0.5 text-[9px] font-bold text-civic-warning">
+                                                                                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                                                                    Dipilih
+                                                                                </span>
+                                                                            )}
+                                                                        </span>
+                                                                        <span className="mt-0.5 block truncate text-[10px] text-ink-muted">
+                                                                            {doc.nama_asli}
+                                                                        </span>
+                                                                    </span>
+                                                                </label>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                ) : (
+                                                    <p className="rounded-lg border border-line bg-surface p-2.5 text-[11px] text-ink-muted">
+                                                        Tidak ada berkas terunggah. Gunakan catatan keputusan untuk menjelaskan data yang perlu diperbaiki.
+                                                    </p>
+                                                )}
+                                                <p className="text-[10px] text-ink-muted">
+                                                    Jika perbaikan hanya menyangkut data identitas atau kontak, biarkan semua dokumen tidak terpilih dan jelaskan pada catatan.
+                                                </p>
+                                            </div>
+                                        )}
 
                                         {/* Input Alasan (Wajib jika bukan SETUJUI) */}
                                         <div>
@@ -1097,16 +1187,16 @@ export const PublisherVerificationPage = () => {
                                             </Button>
 
                                             <Button
-                                                variant={
-                                                    decisionType === "TOLAK"
-                                                        ? "destructive"
+                                                variant={!decisionRequirementsMet
+                                                    ? "outline"
+                                                    : decisionType === "TOLAK"
+                                                        ? "danger"
                                                         : decisionType === "PERLU_PERBAIKAN"
-                                                        ? "warning"
-                                                        : "primary"
-                                                }
+                                                            ? "warning"
+                                                            : "primary"}
                                                 size="sm"
-                                                disabled={isSubmittingDecision}
-                                                onClick={() => setShowConfirmDialog(true)}
+                                                disabled={isSubmittingDecision || !decisionRequirementsMet}
+                                                onClick={() => decisionRequirementsMet && setShowConfirmDialog(true)}
                                                 className="cursor-pointer"
                                             >
                                                 {isSubmittingDecision ? (
@@ -1114,6 +1204,8 @@ export const PublisherVerificationPage = () => {
                                                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                                                         Memproses...
                                                     </span>
+                                                ) : !decisionRequirementsMet ? (
+                                                    <span>Isi alasan untuk mengaktifkan</span>
                                                 ) : (
                                                     <span>
                                                         Terapkan Keputusan:{" "}
@@ -1160,7 +1252,9 @@ export const PublisherVerificationPage = () => {
                     decisionType === "SETUJUI"
                         ? "Akun penerbit akan segera aktif dan dapat login untuk mengajukan permohonan pentashihan mushaf."
                         : decisionType === "PERLU_PERBAIKAN"
-                        ? "Email berisi alasan perbaikan dan tautan formulir sekali pakai (14 hari) akan otomatis dikirimkan ke email penerbit."
+                        ? revisionDocumentTypes.length > 0
+                            ? `Email berisi alasan perbaikan dan tautan formulir sekali pakai (14 hari) akan dikirim. Penerbit hanya diminta mengganti: ${revisionDocumentTypes.map((type) => DOC_TYPE_LABELS[type] || type).join(", ")}.`
+                            : "Email berisi alasan perbaikan dan tautan formulir sekali pakai (14 hari) akan dikirim. Penerbit diminta memperbaiki data sesuai catatan tanpa wajib mengganti berkas."
                         : "Permohonan akan ditolak permanen, namun identitas hukum (NPWP/NIB) akan dibebaskan sehingga penerbit dapat mendaftar baru."
                 }
                 confirmLabel={`Ya, ${
@@ -1170,7 +1264,7 @@ export const PublisherVerificationPage = () => {
                         ? "Kirim Permintaan Perbaikan"
                         : "Tolak Pendaftaran"
                 }`}
-                confirmVariant={decisionType === "TOLAK" ? "destructive" : "primary"}
+                confirmVariant={decisionType === "TOLAK" ? "danger" : "primary"}
             />
 
             {/* Modal Edit Data Super Admin */}

@@ -844,6 +844,14 @@ export async function readVerifiedPdf(document) {
   return bytes;
 }
 
+/** PDF arsip final dokumen verifikasi yang sudah diterbitkan, untuk QR publik. */
+export async function publicVerifiedPdf(token) {
+  await publicVerification(token);
+  const doc = await prisma.verificationDocument.findUnique({ where: { qr_token: token } });
+  const filename = `${doc.document_no || doc.document_type}-v${doc.version}.pdf`.replace(/[^A-Za-z0-9._-]/g, '-');
+  return { bytes: await readVerifiedPdf(doc), filename };
+}
+
 export async function publicVerification(token, candidate = null) {
   if (!/^[0-9a-f-]{36}$/i.test(token)) fail(404, 'Dokumen tidak ditemukan.');
   const doc = await prisma.verificationDocument.findUnique({ where: { qr_token: token }, include: {

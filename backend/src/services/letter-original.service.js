@@ -1,0 +1,48 @@
+// Membuka surat asli dari token QR (lihat letter-link.service.js). Surat dirender ulang dari data
+// resmi memakai loader yang sama dengan unduhan biasa; akses dibuka oleh tanda tangan token.
+import { prisma } from '../config/database.js';
+import { fail } from './workflow-utils.js';
+import { parseLetterToken } from './letter-link.service.js';
+import { generateReceiptPdf } from './registration.service.js';
+import { getPhysicalMasterReceipt } from './verification-intake.service.js';
+import { renderPhysicalMasterReceiptPdf } from './physical-master-receipt-pdf.service.js';
+import { getHandoverDetail } from './handover.service.js';
+import { renderHandoverPdf } from './handover-pdf.service.js';
+import { getInternalLetterPdf } from './master-request.service.js';
+import { getPublisherCertificatePdf } from './publisher-registration.service.js';
+
+// Token sah setara izin baca surat itu saja; loader lama mensyaratkan user, jadi pakai peran internal penuh.
+const SYSTEM = { id: null, roles: ['SUPERADMIN'], publisherId: null };
+
+const loaders = {
+  'bukti-daftar': async (id) => {
+    const { buffer, filename } = await generateReceiptPdf(id, SYSTEM);
+    return { bytes: buffer, filename };
+  },
+  'tanda-terima-fisik': async (id) => {
+    const receipt = await getPhysicalMasterReceipt(id, SYSTEM);
+    return { bytes: await renderPhysicalMasterReceiptPdf(receipt), filename: `tanda-terima-${receipt.registration_no}.pdf` };
+  },
+  bast: async (id) => {
+    const handover = await getHandoverDetail(id, SYSTEM);
+    return { bytes: await renderHandoverPdf(handover), filename: `BAST-${handover.receipt_no || handover.id}.pdf` };
+  },
+  'surat-master': async (id) => {
+    // QR hanya tercetak pada surat bertanda tangan; draf tidak boleh terbuka lewat tautan publik.
+    const signed = await prisma.masterMushafRequest.findUnique({ where: { id }, select: { signed_at: true } });
+    if (!signed?.signed_at) fail(404, 'Surat tidak ditemukan.');
+    const { content, filename } = await getInternalLetterPdf(id);
+    return { bytes: content, filename };
+  },
+  'sertifikat-penerbit': async (id) => {
+    const { content, filename } = await getPublisherCertificatePdf(id, null);
+    return { bytes: content, filename };
+  },
+};
+
+export async function openOriginalLetter(token) {
+  const parsed = parseLetterToken(token);
+  if (!parsed) fail(404, 'Surat tidak ditemukan atau kode QR tidak sah.');
+  const { bytes, filename } = await loaders[parsed.kind](parsed.id);
+  return { bytes: Buffer.from(bytes), filename: filename.replace(/[^A-Za-z0-9._-]/g, '-') };
+}

@@ -13,10 +13,44 @@ import {
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { publisherAction, dateLabel } from './publisher-status';
 import { SlaBreakdown } from '@/components/ui/SlaBreakdown';
+import { SlaIndicator } from '@/components/ui/SlaIndicator';
+
+// Tahap yang dihitung SLA verifikasi (2 HK sejak verifikator ditugaskan).
+const VERIFICATION_SLA_STATUSES = ['VERIFICATION_ASSIGNED', 'IN_VERIFICATION', 'WAITING_VERIFICATION_APPROVAL'];
 
 export function PublisherRegistrationCard({ registration }) {
   const action = publisherAction(registration);
   const status = registration.status;
+
+  if (status === 'DRAFT') {
+    return (
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-2xs flex flex-col justify-between gap-4">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-brand-900 bg-brand-50 border border-brand-200/80 px-2.5 py-0.5 rounded-lg">
+              {registration.registration_no}
+            </span>
+            <StatusBadge registration={registration} status="DRAFT" />
+          </div>
+          <div>
+            <h3 className="font-bold text-ink text-base line-clamp-2">
+              <Link to={`/publisher/registrations/${registration.id}`}>{registration.title}</Link>
+            </h3>
+            <p className="text-xs text-ink-muted mt-1">{registration.foreign_metadata?.nama_mushaf || registration.service_type?.name || 'Permohonan Tanda Tashih'}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-3">
+          <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+            <Calendar className="h-3.5 w-3.5" />
+            Diperbarui {dateLabel(registration.updated_at || registration.created_at)}
+          </span>
+          <Link to={`/publisher/new-registration?draftId=${registration.id}`} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-900 font-bold text-xs border border-brand-200 transition-colors">
+            Lanjutkan Draft <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </article>
+    );
+  }
 
   // 3-Phase Tracking Computation
   // Phase 1: Permohonan (DRAFT or SUBMITTED)
@@ -54,6 +88,9 @@ export function PublisherRegistrationCard({ registration }) {
     'READY_FOR_STT',
   ].includes(status);
 
+  const verificationDueAt = registration.verification_assignments?.[0]?.due_at;
+  const showVerificationSla = status === 'REVISION_REQUIRED' || (VERIFICATION_SLA_STATUSES.includes(status) && verificationDueAt);
+
   return (
     <article className="rounded-2xl border border-line bg-surface p-5 shadow-2xs hover:border-brand-700/40 hover:shadow-xs transition-all flex flex-col justify-between space-y-4">
       {/* Top Header: Reg No & Status Badge */}
@@ -81,7 +118,7 @@ export function PublisherRegistrationCard({ registration }) {
                 {registration.foreign_metadata.nama_mushaf}
               </span>
             )}
-            {isPhase2Active && (
+            {isPhase2Active && !showVerificationSla && (
               <SlaBreakdown
                 snapshot={registration.fee_sla_snapshot}
                 status={registration.status}
@@ -90,6 +127,19 @@ export function PublisherRegistrationCard({ registration }) {
             )}
           </div>
         </div>
+
+        {showVerificationSla && (
+          <div className="space-y-1">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi</span>
+            <SlaIndicator
+              dueAt={verificationDueAt}
+              targetDuration="2 hari kerja"
+              totalTargetHours={48}
+              showProgress={false}
+              isPaused={status === 'REVISION_REQUIRED'}
+            />
+          </div>
+        )}
       </div>
 
       {/* 3-Phase Stepper Tracker */}

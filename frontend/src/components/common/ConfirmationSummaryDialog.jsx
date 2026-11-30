@@ -73,7 +73,7 @@ export const ConfirmationSummaryDialog = ({
             <div
                 ref={dialogRef}
                 tabIndex={-1}
-                className="bg-white rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-line outline-none animate-slideUp"
+                className="bg-white rounded-xl max-w-lg w-full max-h-[90dvh] overflow-y-auto overscroll-contain p-6 space-y-4 shadow-xl border border-line outline-none animate-slideUp"
             >
                 {/* Header */}
                 <div className="flex items-start justify-between gap-3 border-b border-line pb-3">

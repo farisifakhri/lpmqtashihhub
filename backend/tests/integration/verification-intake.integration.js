@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { getNextDispositionNumber, getNextDispositionNumberPreview } from '../../src/services/document-number.service.js';
 
 export async function runVerificationIntakeTests({ test, prisma, base, loginAs, publisherToken, publisherBToken, verifikatorToken, adminToken, serviceId }) {
   const kepalaToken = (await loginAs('kepala@lpmq.kemenag.go.id')).token;
@@ -21,8 +22,33 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
   let reg;
   let notaNo;
 
+  await test('nomor disposisi yang dibuat dalam transaksi gagal tidak menghabiskan counter', async () => {
+    const issuedAt = new Date();
+    const before = await getNextDispositionNumberPreview(prisma, issuedAt);
+    const apiPreview = await expect('/verification-disposition-number-preview', adminToken);
+    assert.equal(apiPreview.is_preview, true);
+    assert.match(apiPreview.document_no, /^ND\.\d{3,}\/LPMQ\.01\/TP\.\d{2}\/\d{2}\/\d{4}$/);
+    await assert.rejects(prisma.$transaction(async tx => {
+      await getNextDispositionNumber(tx, issuedAt);
+      throw new Error('rollback disposition counter');
+    }, { isolationLevel: 'ReadCommitted' }), /rollback disposition counter/);
+    const after = await getNextDispositionNumberPreview(prisma, issuedAt);
+    assert.equal(after, before);
+  });
+
   await test('PR-VER-02: deklarasi fisik dibatasi pemilik dan bukti pendaftaran aman', async () => {
-    reg = await expect('/registrations', publisherToken, 'POST', { service_type_id: serviceId, title: 'Naskah Intake SOP Verifikasi', mushaf_details: { penanggung_jawab_produk: 'Penanggung Jawab Uji' } }, 201);
+    reg = await expect('/registrations', publisherToken, 'POST', {
+      service_type_id: serviceId,
+      title: 'Naskah Intake SOP Verifikasi',
+      mushaf_details: {
+        penanggung_jawab_produk: 'Penanggung Jawab Uji',
+        jenis_mushaf: 'Mushaf Standar Usmani',
+        sizes: [{ ukuran: 'Standar A4 (21,0 x 29,7 cm)', oplah: 1000 }],
+        surat_permohonan_file_id: 'mock-file-permohonan',
+        cover_file_id: 'mock-file-cover',
+        contoh_halaman_file_id: 'mock-file-contoh',
+      },
+    }, 201);
     await expect(`/registrations/${reg.id}/physical-master`, publisherBToken, 'PUT', declaration, 403);
     await expect(`/registrations/${reg.id}/physical-master`, publisherToken, 'PUT', { ...declaration, format: 'A5' }, 400);
     const intake = await expect(`/registrations/${reg.id}/physical-master`, publisherToken, 'PUT', declaration);
@@ -37,6 +63,26 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
     assert.equal(JSON.stringify(receipt).includes('file_id'), false);
   });
 
+  await test('Jumlah jilid dari form penerbit tersimpan saat konfirmasi pengiriman (bukan angka tetap 30)', async () => {
+    const draft = await expect('/registrations', publisherToken, 'POST', {
+      service_type_id: serviceId,
+      title: 'Naskah Jilid Dikirim Tanpa Deklarasi',
+      mushaf_details: {
+        penanggung_jawab_produk: 'Penanggung Jawab Uji',
+        jenis_mushaf: 'Mushaf Standar Usmani',
+        sizes: [{ ukuran: 'Standar A4 (21,0 x 29,7 cm)', oplah: 1000 }],
+        surat_permohonan_file_id: 'mock-file-permohonan',
+        cover_file_id: 'mock-file-cover',
+        contoh_halaman_file_id: 'mock-file-contoh',
+      },
+    }, 201);
+    await expect(`/registrations/${draft.id}/submit`, publisherToken, 'POST');
+    assert.equal((await expect(`/registrations/${draft.id}`, publisherToken)).physical_master_intake, null);
+    await expect(`/registrations/${draft.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'LOKET_LPMQ', volume_count: 25 });
+    assert.equal((await expect(`/registrations/${draft.id}`, publisherToken)).physical_master_intake.volume_count, 25);
+    await expect(`/registrations/${draft.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'LOKET_LPMQ', volume_count: 0 }, 400);
+  });
+
   await test('PR-VER-02: Admin Internal atau Superadmin dapat menugaskan verifikator aktif', async () => {
     notaNo = `ND-VER-${reg.registration_no}`;
     const assignPath = `/registrations/${reg.id}/verification-assignments`;
@@ -45,6 +91,11 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
     await expect(`/registrations/${reg.id}/physical-master/receive`, verifikatorToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${reg.registration_no}`, condition: 'Baik', volume_count: 30 }, 403);
     // KB-01: Kepala LPMQ dilarang menerima master fisik
     await expect(`/registrations/${reg.id}/physical-master/receive`, kepalaToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${reg.registration_no}`, condition: 'Baik', volume_count: 30 }, 403);
+    // Penerbit belum mengonfirmasi pengiriman: tidak tampil di antrean Intake dan tidak dapat diterima Admin.
+    assert.equal((await expect('/registrations?segment=MASTER_INTAKE&limit=100', adminToken)).some(item => item.id === reg.id), false);
+    await expect(`/registrations/${reg.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${reg.registration_no}`, condition: 'Baik', volume_count: 30 }, 409);
+    await expect(`/registrations/${reg.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'LOKET_LPMQ' });
+    assert.equal((await expect('/registrations?segment=MASTER_INTAKE&limit=100', adminToken)).some(item => item.id === reg.id), true);
     await expect(`/registrations/${reg.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${reg.registration_no}`, condition: 'Baik', volume_count: 29 }, 409);
     const received = await expect(`/registrations/${reg.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${reg.registration_no}`, condition: 'Baik', volume_count: 30 });
     assert.equal(received.status, 'RECEIVED');
@@ -92,7 +143,8 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
     const created = results.find(item => item.status === 201).json.data;
     createdNotaNo = created.nota_dinas.document_no;
     assert.equal(created.assignment.status, 'ASSIGNED');
-    assert.ok([nota1, nota2].includes(created.nota_dinas.document_no));
+    assert.match(created.nota_dinas.document_no, /^ND\.\d{3,}\/LPMQ\.01\/TP\.\d{2}\/\d{2}\/\d{4}$/);
+    assert.ok(![nota1, nota2].includes(created.nota_dinas.document_no), 'The backend must not trust a client-supplied disposition number');
     assert.equal(created.nota_dinas.status, 'ISSUED');
     assert.ok(new Date(created.assignment.due_at).getTime() > new Date(created.assignment.assigned_at).getTime());
     const assignedReg = await prisma.registration.findUnique({ where: { id: reg.id } });
@@ -121,9 +173,21 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
   });
 
   await test('PR-VER-02: master yang dikembalikan tidak dapat ditugaskan sebelum deklarasi ulang', async () => {
-    const another = await expect('/registrations', publisherToken, 'POST', { service_type_id: serviceId, title: 'Naskah Master Dikembalikan', mushaf_details: { penanggung_jawab_produk: 'Penanggung Jawab Uji' } }, 201);
+    const another = await expect('/registrations', publisherToken, 'POST', {
+      service_type_id: serviceId,
+      title: 'Naskah Master Dikembalikan',
+      mushaf_details: {
+        penanggung_jawab_produk: 'Penanggung Jawab Uji',
+        jenis_mushaf: 'Mushaf Standar Usmani',
+        sizes: [{ ukuran: 'Standar A4 (21,0 x 29,7 cm)', oplah: 1000 }],
+        surat_permohonan_file_id: 'mock-file-permohonan',
+        cover_file_id: 'mock-file-cover',
+        contoh_halaman_file_id: 'mock-file-contoh',
+      },
+    }, 201);
     await expect(`/registrations/${another.id}/physical-master`, publisherToken, 'PUT', declaration);
     await expect(`/registrations/${another.id}/submit`, publisherToken, 'POST');
+    await expect(`/registrations/${another.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'LOKET_LPMQ' });
     await expect(`/registrations/${another.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RETURNED', condition: 'Jilid rusak', volume_count: 30, notes: 'Perbaiki jilid per juz' });
     const path = `/registrations/${another.id}/verification-assignments`;
     await expect(path, adminToken, 'POST', { verifier_id: verifier.id, nota_no: notaNo }, 409);
@@ -132,8 +196,10 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
     await expect(`/registrations/${another.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${reg.registration_no}`, condition: 'Baik', volume_count: 30 }, 409);
     assert.equal((await prisma.physicalMasterIntake.findUnique({ where: { registration_id: another.id } })).status, 'PENDING');
     await expect(`/registrations/${another.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${another.registration_no}`, condition: 'Baik', volume_count: 30 });
-    await expect(path, adminToken, 'POST', { verifier_id: verifier.id, nota_no: createdNotaNo }, 409);
-    assert.equal(await prisma.verificationAssignment.count({ where: { registration_id: another.id } }), 0);
-    assert.equal((await prisma.registration.findUnique({ where: { id: another.id } })).status, 'READY_FOR_VERIFICATION');
+    const reassignment = await expect(path, adminToken, 'POST', { verifier_id: verifier.id, nota_no: createdNotaNo }, 201);
+    assert.equal(reassignment.assignment.status, 'ASSIGNED');
+    assert.notEqual(reassignment.nota_dinas.document_no, createdNotaNo);
+    assert.equal(await prisma.verificationAssignment.count({ where: { registration_id: another.id } }), 1);
+    assert.equal((await prisma.registration.findUnique({ where: { id: another.id } })).status, 'VERIFICATION_ASSIGNED');
   });
 }

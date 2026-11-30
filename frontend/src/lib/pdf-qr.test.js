@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { diffLines } from './letter-diff';
 
 const require = createRequire(import.meta.url);
 let createCanvas = null;
@@ -40,5 +41,26 @@ describe.skipIf(!createCanvas)('pdf-qr (PDF STT sungguhan)', () => {
     const pages = await lib.renderPdfPreview(await sttPdf());
     expect(pages).toHaveLength(1);
     expect(pages[0]).toMatch(/^data:image\/png;base64,/);
+  });
+
+  // stt-qr-edited.pdf = stt-qr.pdf yang ditimpa kotak putih + teks "BERLAKU SELAMANYA" (dibuat dengan pdf-lib).
+  const editedPdf = async () => new Uint8Array(await readFile(new URL('./__fixtures__/stt-qr-edited.pdf', import.meta.url)));
+
+  it('surat yang sama persis: teks dan tampilan identik', async () => {
+    const lines = await lib.extractPdfLines(await sttPdf());
+    expect(lines.length).toBeGreaterThan(5);
+    expect(diffLines(lines, await lib.extractPdfLines(await sttPdf()))).toEqual([]);
+    const visual = await lib.comparePdfVisual(await sttPdf(), await sttPdf());
+    expect(visual.visualRatio).toBe(0);
+    expect(visual.pageCountDiffers).toBe(false);
+  });
+
+  it('surat yang diedit: teks sisipan terdeteksi dan areanya ditandai', async () => {
+    const changes = diffLines(await lib.extractPdfLines(await sttPdf()), await lib.extractPdfLines(await editedPdf()));
+    expect(changes.some((change) => change.after?.includes('BERLAKU SELAMANYA'))).toBe(true);
+    const visual = await lib.comparePdfVisual(await sttPdf(), await editedPdf());
+    expect(visual.visualRatio).toBeGreaterThan(0);
+    expect(visual.pages[0].changed).toBe(true);
+    expect(visual.pages[0].uploaded).toMatch(/^data:image\/png;base64,/);
   });
 });

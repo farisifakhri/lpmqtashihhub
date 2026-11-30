@@ -24,6 +24,15 @@ const STATUS_LABELS = {
   DITOLAK: 'Ditolak',
 };
 
+const REVISION_DOCUMENT_LABELS = {
+  SURAT_PENDAFTARAN: 'Surat Permohonan Pendaftaran',
+  AKTA_NOTARIS: 'Akta Notaris & SK Kemenkumham',
+  PROFIL: 'Profil Instansi / Perusahaan',
+  NPWP: 'NPWP Badan Usaha',
+  NIB: 'Nomor Induk Berusaha (NIB)',
+  KTP_PENANGGUNG_JAWAB: 'KTP Pimpinan / Penanggung Jawab',
+};
+
 /**
  * Menghasilkan kode pendaftaran acak berentropi tinggi (REG-PUB-XXXXXXXX)
  */
@@ -66,8 +75,8 @@ export function validateRequiredDocuments(jenisPenerbit, files = {}) {
 /**
  * Kirim email notifikasi untuk 4 peristiwa pendaftaran penerbit
  */
-export async function sendPublisherRegistrationEmail(event, { email, name, code, reason, revisionToken }) {
-  const frontendUrl = ENV.PUBLIC_APP_URL || 'http://localhost:3000';
+export async function sendPublisherRegistrationEmail(event, { email, name, code, reason, revisionToken, documentsToRevise = [] }) {
+  const frontendUrl = (ENV.PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
   let subject = '';
   let template = event;
   let payload = { email, name, code };
@@ -82,7 +91,22 @@ export async function sendPublisherRegistrationEmail(event, { email, name, code,
       subject = `[LPMQ] Permintaan Perbaikan Dokumen Pendaftaran - ${code}`;
       payload.reason = reason;
       payload.revision_url = `${frontendUrl}/pendaftaran-penerbit/perbaikan?token=${revisionToken}`;
-      payload.message = `Permohonan pendaftaran ${name} memerlukan perbaikan dokumen dengan catatan: ${reason}. Silakan akses tautan berikut dalam 14 hari kalender: ${payload.revision_url}`;
+      payload.revision_documents = documentsToRevise.map(type => REVISION_DOCUMENT_LABELS[type] || type);
+      payload.message = [
+        `Halo ${name},`,
+        '',
+        'Pendaftaran akun penerbit Anda memerlukan perbaikan.',
+        `Nomor pendaftaran: ${code}`,
+        `Catatan petugas: ${reason || 'Silakan periksa kembali data pendaftaran.'}`,
+        payload.revision_documents.length
+          ? `Berkas yang perlu diperbaiki:\n- ${payload.revision_documents.join('\n- ')}`
+          : 'Berkas tertentu tidak ditandai. Perbaiki data identitas atau kontak sesuai catatan petugas.',
+        '',
+        `Buka tautan aman ini untuk memperbaiki pendaftaran: ${payload.revision_url}`,
+        'Tautan berlaku selama 14 hari dan hanya dapat digunakan satu kali.',
+        '',
+        'Simpan nomor pendaftaran ini untuk mengecek status permohonan Anda.',
+      ].join('\n');
       break;
 
     case 'PUBLISHER_REGISTRATION_APPROVED':
@@ -98,20 +122,24 @@ export async function sendPublisherRegistrationEmail(event, { email, name, code,
       break;
 
     default:
-      return;
+      return { email_status: 'SKIPPED' };
   }
 
   try {
     console.log(`[NOTIFIKASI LOKAL/DEV] ${event}: Penerbit=${name}, Email=${email}, Kode=${code}${revisionToken ? `, Token=${revisionToken}, Tautan=${payload.revision_url}` : ''}`);
-    await emailProvider.sendEmail({
+    const result = await emailProvider.sendEmail({
       to: email,
       toName: name,
       subject,
       template,
       payload,
     });
+    return {
+      email_status: ENV.MAIL_DRIVER === 'smtp' && result?.success ? 'SENT' : 'SIMULATED',
+    };
   } catch (err) {
     console.error(`Peringatan: Gagal mengirim email ${event} ke ${email}:`, err.message);
+    return { email_status: 'FAILED' };
   }
 }
 
@@ -163,12 +191,12 @@ export async function registerPublisher(body, files = {}) {
   // 5. Simpan dan periksa keamanan seluruh dokumen yang diunggah
   const processedDocs = [];
   const docMapping = [
-    { field: 'dokumen_surat_pendaftaran', type: 'SURAT_PENDAFTARAN' },
-    { field: 'dokumen_akta_notaris', type: 'AKTA_NOTARIS' },
-    { field: 'dokumen_profil', type: 'PROFIL' },
-    { field: 'dokumen_npwp', type: 'NPWP' },
-    { field: 'dokumen_nib', type: 'NIB' },
-    { field: 'dokumen_ktp', type: 'KTP_PENANGGUNG_JAWAB' },
+    { field: 'dokumen_surat_pendaftaran', type: 'SURAT_PENDAFTARAN', label: 'Surat Permohonan Pendaftaran' },
+    { field: 'dokumen_akta_notaris', type: 'AKTA_NOTARIS', label: 'Akta Notaris & SK Kemenkumham' },
+    { field: 'dokumen_profil', type: 'PROFIL', label: 'Profil Instansi / Lembaga' },
+    { field: 'dokumen_npwp', type: 'NPWP', label: 'NPWP Badan Hukum' },
+    { field: 'dokumen_nib', type: 'NIB', label: 'Nomor Induk Berusaha (NIB)' },
+    { field: 'dokumen_ktp', type: 'KTP_PENANGGUNG_JAWAB', label: 'KTP Pimpinan / Penanggung Jawab' },
   ];
 
   for (const item of docMapping) {
@@ -495,12 +523,15 @@ export async function getPublisherRegistrationRevision(rawToken) {
     npwp: reg.npwp,
     nib: reg.nib,
     alasan_perbaikan: reg.reason,
+    dokumen_perlu_diperbaiki: Array.isArray(reg.documents_to_revise) ? reg.documents_to_revise : null,
     dokumen_terunggah: reg.documents.map(d => ({
       id: d.id,
       tipe: d.document_type,
       nama_file: d.original_filename,
       ukuran_bytes: d.file_size,
-      status: 'VALID',
+      status: Array.isArray(reg.documents_to_revise)
+        ? (reg.documents_to_revise.includes(d.document_type) ? 'PERLU_DIGANTI' : 'TIDAK_PERLU_DIGANTI')
+        : 'CEK_CATATAN',
     })),
   };
 }
@@ -566,9 +597,41 @@ export async function submitPublisherRegistrationRevision(rawToken, body = {}, f
     { field: 'dokumen_ktp', type: 'KTP_PENANGGUNG_JAWAB' },
   ];
 
+  const documentTypesToRevise = Array.isArray(reg.documents_to_revise)
+    ? reg.documents_to_revise
+    : null;
+  const getUploadedFile = (field) => {
+    const raw = files[field];
+    return Array.isArray(raw) ? raw[0] : raw;
+  };
+
+  if (documentTypesToRevise) {
+    const missingTypes = documentTypesToRevise.filter((type) => {
+      const mapping = docMapping.find((item) => item.type === type);
+      const file = mapping ? getUploadedFile(mapping.field) : null;
+      return !file?.buffer;
+    });
+    if (missingTypes.length) {
+      const missingLabels = missingTypes.map((type) => docMapping.find((item) => item.type === type)?.label || type);
+      const err = new Error(`Unggah semua dokumen yang ditandai perlu revisi: ${missingLabels.join(', ')}.`);
+      err.statusCode = 400;
+      err.code = 'REVISION_DOCUMENT_REQUIRED';
+      throw err;
+    }
+
+    const unexpectedTypes = docMapping
+      .filter((item) => getUploadedFile(item.field)?.buffer && !documentTypesToRevise.includes(item.type))
+      .map((item) => item.label);
+    if (unexpectedTypes.length) {
+      const err = new Error(`Berkas ${unexpectedTypes.join(', ')} tidak ditandai untuk direvisi.`);
+      err.statusCode = 400;
+      err.code = 'REVISION_DOCUMENT_NOT_REQUESTED';
+      throw err;
+    }
+  }
+
   for (const item of docMapping) {
-    const raw = files[item.field];
-    const file = Array.isArray(raw) ? raw[0] : raw;
+    const file = getUploadedFile(item.field);
     if (file && file.buffer) {
       const savedDoc = await saveSecurePublisherDocument(
         file.buffer,
@@ -628,6 +691,7 @@ export async function submitPublisherRegistrationRevision(rawToken, body = {}, f
     const updateData = {
       status: 'DIAJUKAN',
       version: { increment: 1 },
+      documents_to_revise: [],
     };
     if (body.alamat_lengkap) updateData.address = body.alamat_lengkap.trim();
     if (coordinates.latitude !== undefined) Object.assign(updateData, coordinates);
@@ -734,6 +798,9 @@ export async function getAdminPublisherRegistrationDetail(id) {
     nib: reg.nib,
     status: reg.status,
     alasan: reg.reason,
+    dokumen_perlu_diperbaiki: Array.isArray(reg.documents_to_revise)
+      ? reg.documents_to_revise
+      : null,
     versi: reg.version,
     revision_token_info: latestRevisionToken
       ? {
@@ -791,9 +858,20 @@ export async function getAdminPublisherRegistrationDocument(id, documentId, curr
   };
 }
 
-export async function decidePublisherRegistration(id, { keputusan, alasan, versi }, currentUser, req) {
+export async function decidePublisherRegistration(id, {
+  keputusan,
+  alasan,
+  dokumen_perlu_diperbaiki = [],
+  versi,
+}, currentUser, req) {
   const reg = await prisma.publisherRegistration.findUnique({
     where: { id },
+    include: {
+      documents: {
+        where: { is_replaced: false },
+        select: { document_type: true },
+      },
+    },
   });
 
   if (!reg) {
@@ -822,6 +900,7 @@ export async function decidePublisherRegistration(id, { keputusan, alasan, versi
       newStatus = 'DISETUJUI';
       updateData.status = newStatus;
       updateData.reason = null;
+      updateData.documents_to_revise = [];
 
       // 1. Aktifkan akun User
       if (reg.user_id) {
@@ -834,30 +913,45 @@ export async function decidePublisherRegistration(id, { keputusan, alasan, versi
         const nipNumber = reg.nomor_induk_penerbit || await getNextDocumentNumber(tx, 'SERTIFIKAT_PENERBIT', new Date());
         updateData.nomor_induk_penerbit = nipNumber;
 
-        // 3. Buat profil Publisher
+        // 3. Buat atau sinkronkan profil Publisher dari data pendaftaran yang disetujui.
+        // Upsert juga memulihkan kasus lama ketika profil terlanjur dibuat lewat
+        // Identitas & Akses sebelum permohonan ini disetujui.
         const entityType = reg.publisher_type === 'PERUSAHAAN' ? 'PT' : (reg.publisher_type === 'YAYASAN' ? 'YAYASAN' : 'LEMBAGA_PEMERINTAH');
-        const pub = await tx.publisher.create({
-          data: {
-            user_id: reg.user_id,
-            legal_name: reg.name,
-            entity_type: entityType,
-            verification_status: 'VERIFIED',
-            address: reg.address,
-            latitude: reg.latitude,
-            longitude: reg.longitude,
-            phone: reg.pic_phone,
-            nomor_induk_penerbit: nipNumber,
-            npwp: reg.npwp,
-            nib: reg.nib,
-          },
+        const publisherData = {
+          legal_name: reg.name,
+          entity_type: entityType,
+          verification_status: 'VERIFIED',
+          address: reg.address,
+          latitude: reg.latitude,
+          longitude: reg.longitude,
+          phone: reg.pic_phone,
+          nomor_induk_penerbit: nipNumber,
+          npwp: reg.npwp,
+          nib: reg.nib,
+        };
+        const pub = await tx.publisher.upsert({
+          where: { user_id: reg.user_id },
+          update: publisherData,
+          create: { user_id: reg.user_id, ...publisherData },
         });
 
         updateData.publisher_id = pub.id;
       }
     } else if (keputusan === 'PERLU_PERBAIKAN') {
+      const availableTypes = new Set(reg.documents.map((doc) => doc.document_type));
+      const selectedTypes = [...new Set(dokumen_perlu_diperbaiki)];
+      const invalidTypes = selectedTypes.filter((type) => !availableTypes.has(type));
+      if (invalidTypes.length) {
+        const err = new Error('Dokumen yang dipilih untuk revisi tidak ditemukan pada pendaftaran ini.');
+        err.statusCode = 400;
+        err.code = 'REVISION_DOCUMENT_NOT_FOUND';
+        throw err;
+      }
+
       newStatus = 'PERLU_PERBAIKAN';
       updateData.status = newStatus;
       updateData.reason = alasan;
+      updateData.documents_to_revise = selectedTypes;
 
       // Buat token perbaikan sekali pakai (14 hari masa berlaku)
       revisionTokenRaw = crypto.randomBytes(32).toString('hex');
@@ -875,6 +969,7 @@ export async function decidePublisherRegistration(id, { keputusan, alasan, versi
       newStatus = 'DITOLAK';
       updateData.status = newStatus;
       updateData.reason = alasan;
+      updateData.documents_to_revise = [];
       // Bebaskan kolom pembantu NPWP & NIB agar dapat didaftarkan kembali di masa depan
       updateData.active_npwp = null;
       updateData.active_nib = null;
@@ -891,7 +986,13 @@ export async function decidePublisherRegistration(id, { keputusan, alasan, versi
       'DECIDE_PUBLISHER_REGISTRATION',
       'PublisherRegistration',
       id,
-      { keputusan, alasan, previous_status: reg.status, new_status: newStatus },
+      {
+        keputusan,
+        alasan,
+        dokumen_perlu_diperbaiki: keputusan === 'PERLU_PERBAIKAN' ? updateData.documents_to_revise : [],
+        previous_status: reg.status,
+        new_status: newStatus,
+      },
       req
     );
 
@@ -905,12 +1006,13 @@ export async function decidePublisherRegistration(id, { keputusan, alasan, versi
     TOLAK: 'PUBLISHER_REGISTRATION_REJECTED',
   };
 
-  await sendPublisherRegistrationEmail(emailEventMap[keputusan], {
+  const emailDelivery = await sendPublisherRegistrationEmail(emailEventMap[keputusan], {
     email: reg.email,
     name: reg.name,
     code: reg.registration_code,
     reason: alasan,
     revisionToken: revisionTokenRaw,
+    documentsToRevise: keputusan === 'PERLU_PERBAIKAN' ? dokumen_perlu_diperbaiki : [],
   });
 
   const frontendUrl = (ENV.PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -923,6 +1025,8 @@ export async function decidePublisherRegistration(id, { keputusan, alasan, versi
     decided_at: result.decided_at,
     revision_token: revisionTokenRaw,
     revision_url: revisionTokenRaw ? `${frontendUrl}/pendaftaran-penerbit/perbaikan?token=${revisionTokenRaw}` : null,
+    email_status: emailDelivery.email_status,
+    email_recipient: reg.email,
   };
 }
 
@@ -985,12 +1089,13 @@ export async function resendPublisherRegistrationRevisionToken(id, currentUser, 
   });
 
   // Kirim email notifikasi perbaikan dengan token baru
-  await sendPublisherRegistrationEmail('PUBLISHER_REGISTRATION_NEEDS_REVISION', {
+  const emailDelivery = await sendPublisherRegistrationEmail('PUBLISHER_REGISTRATION_NEEDS_REVISION', {
     email: reg.email,
     name: reg.name,
     code: reg.registration_code,
     reason: reg.reason,
     revisionToken: revisionTokenRaw,
+    documentsToRevise: Array.isArray(reg.documents_to_revise) ? reg.documents_to_revise : [],
   });
 
   return {
@@ -999,6 +1104,8 @@ export async function resendPublisherRegistrationRevisionToken(id, currentUser, 
     revision_token: revisionTokenRaw,
     revision_url: `${frontendUrl}/pendaftaran-penerbit/perbaikan?token=${revisionTokenRaw}`,
     expires_at: expiresAt,
+    email_status: emailDelivery.email_status,
+    email_recipient: reg.email,
   };
 }
 
@@ -1036,6 +1143,7 @@ export async function getPublisherCertificatePdf(idOrCode, user = null) {
   const nipNumber = reg.nomor_induk_penerbit || reg.publisher?.nomor_induk_penerbit || '31.74.26.10.19.001';
 
   const pdfBytes = await renderPublisherCertificatePdf({
+    id: reg.id,
     name: reg.name,
     address: reg.address,
     pic_phone: reg.pic_phone,

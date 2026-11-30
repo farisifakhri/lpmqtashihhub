@@ -3,7 +3,8 @@ import { prisma } from '../config/database.js';
 import { fail, requireRole, registration, audit, move } from './workflow-utils.js';
 
 export async function getDocumentationDetail(id, user) {
-  requireRole(user, ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN']);
+  // DISTRIBUTOR hanya baca: halaman /internal/documents juga dibuka role ini untuk alur STT
+  requireRole(user, ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'SUPERADMIN']);
   
   const reg = await prisma.registration.findUnique({
     where: { id },
