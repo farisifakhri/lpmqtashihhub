@@ -6,6 +6,7 @@ import { DokumentatorArchivePage } from './DokumentatorArchivePage';
 import * as RegistrationApiModule from '@/api/registration.api';
 import * as DocumentationApiModule from '@/api/documentation.api';
 import * as AuthContextModule from '@/features/auth/AuthContext';
+import { fileApi } from '@/api/file.api';
 
 describe('DokumentatorArchivePage Component', () => {
   const mockRegistration = {
@@ -194,12 +195,97 @@ describe('DokumentatorArchivePage Component', () => {
         expect.objectContaining({
           has_master_documentation: true,
           has_received_5_exemplars: true,
-          storage_cabinet: 'Lemari Master A',
-          storage_shelf: 'Rak 2',
-          archive_code: 'ARSIP-2026-TEST',
+          storage_location: {
+            cabinet: 'Lemari Master A',
+            shelf: 'Rak 2',
+            archive_code: 'ARSIP-2026-TEST',
+          },
+          survey: expect.objectContaining({
+            print_quality: 'BAIK',
+            paper_quality: 'BAIK',
+            binding_quality: 'BAIK',
+            font_clarity: 'BAIK',
+            cover_finishing: 'BAIK',
+          }),
         })
       );
     });
+  });
+
+  it('membuka PDF resmi melalui fileApi ber-token, menampilkan resi cetak, tab Selesai, dan modal Riwayat', async () => {
+    const viewOfficialSpy = vi.spyOn(fileApi, 'viewOfficialDocument').mockResolvedValue('blob:mock');
+    DocumentationApiModule.documentationApi.getDocumentationDetail.mockResolvedValue({
+      data: {
+        ...mockDetail,
+        verification_documents: [
+          {
+            id: 'ver-1',
+            document_type: 'SURAT_HASIL_VERIFIKASI',
+            document_no: 'B-001/LPMQ.01/TL.01/11/2026',
+            version: 1,
+            status: 'ISSUED',
+            created_by: { name: 'Verifikator Uji' },
+          },
+        ],
+        printing_reports: [
+          {
+            id: 'pr-1',
+            batch_no: 1,
+            print_date: '2026-11-10',
+            oplah_printed: 5000,
+            printer_name: 'PT Percetakan Kudus',
+            printer_location: 'Kudus',
+            exemplar_sent: true,
+            exemplar_tracking_no: 'JNE-RESI-001',
+          },
+        ],
+        printing_summary: {
+          has_delivered_exemplars: true,
+          exemplar_received_by_lpmq: false,
+        },
+        status_histories: [
+          {
+            id: 'hist-1',
+            to_status: 'READY_FOR_STT',
+            changed_at: '2026-11-09T09:00:00Z',
+            actor: { name: 'Distributor Uji' },
+            notes: 'Naskah dumi bersih disetujui',
+          },
+        ],
+        audit_logs: [
+          {
+            id: 'aud-1',
+            action: 'CREATE_DOCUMENT_DRAFT',
+            document_no: 'BA/LPMQ/2026/001',
+            actor: { name: 'Ahmad Dokumentator' },
+            created_at: '2026-11-10T10:00:00Z',
+          },
+        ],
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/internal/documents?id=reg-001']}>
+        <DokumentatorArchivePage />
+      </MemoryRouter>
+    );
+
+    // Tab Selesai tampil pada filter tahap
+    expect(screen.getByRole('tab', { name: /Selesai/i })).toBeInTheDocument();
+
+    // Resi pengiriman 5 eksemplar tampil di panel dokumen
+    expect(await screen.findByText(/JNE-RESI-001/i)).toBeInTheDocument();
+
+    // Tombol Lihat PDF memanggil fileApi.viewOfficialDocument (bukan href tanpa token)
+    const viewButtons = screen.getAllByRole('button', { name: /Lihat PDF/i });
+    fireEvent.click(viewButtons[0]);
+    expect(viewOfficialSpy).toHaveBeenCalledWith('doc-1');
+
+    // Modal Riwayat menampilkan dokumen & linimasa tahapan yang rapi
+    fireEvent.click(screen.getByRole('button', { name: /Riwayat Dokumen/i }));
+    expect(await screen.findByText(/Linimasa Tahapan & Pengesahan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Draf dokumen resmi disusun/i)).toBeInTheDocument();
+    expect(screen.getByText(/Naskah dumi bersih disetujui/i)).toBeInTheDocument();
   });
 });
 

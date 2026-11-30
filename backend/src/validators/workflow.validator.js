@@ -85,6 +85,8 @@ export const assignmentSchema = { params, body: z.object({
   }
 }) };
 
+const DOCUMENTATION_QUALITY_ENUM = z.enum(['SANGAT_BAIK', 'BAIK', 'CUKUP', 'KURANG']);
+
 export const documentationArchiveSchema = {
   params,
   body: z.object({
@@ -92,23 +94,35 @@ export const documentationArchiveSchema = {
     has_received_5_exemplars: z.boolean(),
     storage_location: z.object({
       cabinet: z.string().trim().max(191).optional(),
+      shelf: z.string().trim().max(191).optional(),
       rack: z.string().trim().max(191).optional(),
+      archive_code: z.string().trim().max(191).optional(),
       archive_box: z.string().trim().max(191).optional(),
       notes: z.string().trim().max(1000).optional(),
-    }).optional(),
+    }).strict().optional(),
     survey: z.object({
-      mushaf_print_quality: z.enum(['SANGAT_BAIK', 'BAIK', 'CUKUP', 'KURANG']).optional(),
+      print_quality: DOCUMENTATION_QUALITY_ENUM.optional(),
+      paper_quality: DOCUMENTATION_QUALITY_ENUM.optional(),
+      binding_quality: DOCUMENTATION_QUALITY_ENUM.optional(),
+      font_clarity: DOCUMENTATION_QUALITY_ENUM.optional(),
+      cover_finishing: DOCUMENTATION_QUALITY_ENUM.optional(),
+      mushaf_print_quality: DOCUMENTATION_QUALITY_ENUM.optional(),
       rasm_compliance: z.enum(['SESUAI_STANDAR', 'PERLU_PERBAIKAN']).optional(),
       exemplar_timeliness: z.enum(['TEPAT_WAKTU', 'TERLAMBAT']).optional(),
       notes: z.string().trim().max(2000).optional(),
-    }).optional(),
+      overall_notes: z.string().trim().max(2000).optional(),
+    }).strict().optional(),
   }).strict().superRefine((data, ctx) => {
     if (data.has_master_documentation && data.has_received_5_exemplars) {
-      if (!data.storage_location?.cabinet && !data.storage_location?.rack && !data.storage_location?.archive_box) {
+      const loc = data.storage_location || {};
+      const hasCabinet = Boolean(loc.cabinet);
+      const hasShelf = Boolean(loc.shelf || loc.rack);
+      const hasCode = Boolean(loc.archive_code || loc.archive_box);
+      if (!hasCabinet || !hasShelf || !hasCode) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['storage_location'],
-          message: 'Tempat pengarsipan fisik (lemari/rak/no. berkas) wajib diisi bila kedua persyaratan terpenuhi.',
+          message: 'Tempat lemari, nomor rak, dan kode berkas arsip wajib diisi bila kedua persyaratan terpenuhi.',
         });
       }
     }

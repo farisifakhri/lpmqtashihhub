@@ -17,6 +17,7 @@ import { clsx } from 'clsx';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { documentationApi } from '@/api/documentation.api';
+import { fileApi } from '@/api/file.api';
 import { sttParafProgress } from '@/lib/stt-paraf';
 import { showToast } from '@/components/ui/toast';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
@@ -186,15 +187,14 @@ export const SttWorkflowPanel = ({
 
                     {/* 3. Preview PDF */}
                     {sttDoc && (
-                      <a
-                        href={`/api/v1/official-documents/${sttDoc.id}/pdf`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-white hover:bg-surface-subtle text-ink font-semibold text-xs transition-colors"
+                      <button
+                        type="button"
+                        onClick={() => fileApi.viewOfficialDocument(sttDoc.id).catch((err) => showToast(err.message || 'Gagal membuka PDF STT.', 'error'))}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-surface hover:bg-surface-subtle text-ink font-semibold text-xs transition-colors cursor-pointer"
                       >
                         <ExternalLink className="w-3.5 h-3.5 text-ink-muted" />
-                        {isIssued ? 'Unduh STT Resmi' : 'Pratinjau Draf STT'}
-                      </a>
+                        {isIssued ? 'Pratinjau STT Resmi' : 'Pratinjau Draf STT'}
+                      </button>
                     )}
                   </div>
                 </div>

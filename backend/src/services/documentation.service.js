@@ -2,6 +2,79 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '../config/database.js';
 import { fail, requireRole, registration, audit, move } from './workflow-utils.js';
 
+const parseMetadata = (raw) => {
+  if (typeof raw === 'object' && raw !== null) return raw;
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw || '{}'); } catch { return {}; }
+  }
+  return {};
+};
+
+const summarizePrintingState = (reg, meta) => {
+  const officialDocs = Array.isArray(reg.official_documents) ? reg.official_documents : [];
+  const stt = officialDocs.find((d) => d.document_type === 'SURAT_TANDA_TASHIH' && d.status === 'ISSUED')
+    || officialDocs.find((d) => d.document_type === 'SURAT_TANDA_TASHIH')
+    || null;
+  const sttSnap = parseMetadata(stt?.content_snapshot);
+
+  const sizesList = Array.isArray(meta.sizes) ? meta.sizes : [];
+  const totalOplahAllowed = Number(sttSnap.total_oplah)
+    || sizesList.reduce((acc, curr) => acc + (Number(curr.oplah) || 0), 0)
+    || Number(meta.oplah)
+    || 0;
+
+  const reports = Array.isArray(meta.printing_reports) ? [...meta.printing_reports] : [];
+  const totalOplahPrinted = reports.reduce((acc, curr) => acc + (Number(curr.oplah_printed) || 0), 0);
+  const remainingOplah = Math.max(0, totalOplahAllowed - totalOplahPrinted);
+  const isQuotaExceeded = totalOplahAllowed > 0 && totalOplahPrinted > totalOplahAllowed;
+
+  const exemplarItem = (reg.documentation_items || []).find((item) => item.item_type === 'PHYSICAL_EXEMPLAR_RECEIVED')
+    || reg.documentation_items?.[0]
+    || null;
+  const hasReportedExemplar = reports.some((r) => r.exemplar_sent === true);
+  const isExemplarReceived = exemplarItem?.status === 'RECEIVED' || (exemplarItem?.quantity_actual || 0) >= 5;
+
+  let exemplarDeliveryStatus = 'PENDING';
+  if (isExemplarReceived) {
+    exemplarDeliveryStatus = 'RECEIVED';
+  } else if (hasReportedExemplar) {
+    exemplarDeliveryStatus = 'SENT';
+  }
+
+  return {
+    stt,
+    summary: {
+      total_oplah_allowed: totalOplahAllowed,
+      total_oplah_printed: totalOplahPrinted,
+      remaining_oplah: remainingOplah,
+      percentage_printed: totalOplahAllowed > 0 ? Math.min(100, Math.round((totalOplahPrinted / totalOplahAllowed) * 100)) : 0,
+      is_quota_exceeded: isQuotaExceeded,
+      has_delivered_exemplars: hasReportedExemplar || isExemplarReceived,
+      exemplar_delivery_status: exemplarDeliveryStatus,
+      exemplar_received_by_lpmq: isExemplarReceived,
+      target_exemplars: 5,
+      actual_exemplars_received: exemplarItem?.quantity_actual || 0,
+    },
+    reports: reports.sort((a, b) => new Date(b.created_at || b.print_date) - new Date(a.created_at || a.print_date)),
+  };
+};
+
+const formatAuditEntry = (entry, docMap) => {
+  const after = parseMetadata(entry.after_json);
+  const doc = entry.subject_type === 'OfficialDocument' ? docMap.get(entry.subject_id) : null;
+  return {
+    id: entry.id,
+    action: entry.action,
+    subject_type: entry.subject_type,
+    subject_id: entry.subject_id,
+    document_no: doc?.document_no || after.document_no || null,
+    document_type: doc?.document_type || after.document_type || null,
+    notes: after.notes || after.reason || after.storage_location?.archive_code || null,
+    actor: entry.actor ? { id: entry.actor.id, name: entry.actor.name } : null,
+    created_at: entry.created_at,
+  };
+};
+
 export async function getDocumentationDetail(id, user) {
   // DISTRIBUTOR hanya baca: halaman /internal/documents juga dibuka role ini untuk alur STT
   requireRole(user, ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'SUPERADMIN']);
@@ -12,10 +85,25 @@ export async function getDocumentationDetail(id, user) {
       publisher: { select: { id: true, legal_name: true, user: { select: { email: true } } } },
       service_type: { select: { id: true, name: true, duration_initial: true } },
       manuscript_files: {
-        select: { id: true, type: true, file_id: true, file_size: true, created_at: true },
+        select: { id: true, type: true, file_id: true, file_size: true, version: true, mime_type: true, created_at: true },
         orderBy: { created_at: 'desc' },
       },
       physical_master_intake: true,
+      verification_documents: {
+        select: {
+          id: true,
+          document_type: true,
+          document_no: true,
+          version: true,
+          status: true,
+          file_id: true,
+          created_at: true,
+          updated_at: true,
+          sent_at: true,
+          created_by: { select: { name: true } },
+        },
+        orderBy: [{ document_type: 'asc' }, { version: 'desc' }],
+      },
       official_documents: {
         select: {
           id: true,
@@ -27,6 +115,7 @@ export async function getDocumentationDetail(id, user) {
           file_id: true,
           issued_at: true,
           valid_until: true,
+          created_at: true,
           content_snapshot: true,
         },
         orderBy: { version: 'desc' },
@@ -34,13 +123,34 @@ export async function getDocumentationDetail(id, user) {
       documentation_items: {
         orderBy: { checked_at: 'desc' },
       },
+      status_histories: {
+        include: { actor: { select: { id: true, name: true } } },
+        orderBy: { changed_at: 'desc' },
+      },
     },
   });
 
   if (!reg) fail(404, 'Pengajuan tidak ditemukan.');
 
-  const metadata = reg.foreign_metadata || {};
+  const metadata = parseMetadata(reg.foreign_metadata);
   const docArchive = metadata.documentation_archive || null;
+  const printing = summarizePrintingState(reg, metadata);
+
+  const officialDocMap = new Map((reg.official_documents || []).map((doc) => [doc.id, doc]));
+  const officialDocIds = [...officialDocMap.keys()];
+  const rawAuditLogs = prisma.auditLog?.findMany
+    ? await prisma.auditLog.findMany({
+        where: {
+          OR: [
+            { subject_type: 'Registration', subject_id: id },
+            ...(officialDocIds.length ? [{ subject_type: 'OfficialDocument', subject_id: { in: officialDocIds } }] : []),
+          ],
+        },
+        include: { actor: { select: { id: true, name: true } } },
+        orderBy: { created_at: 'desc' },
+        take: 50,
+      })
+    : [];
 
   return {
     registration: {
@@ -56,9 +166,14 @@ export async function getDocumentationDetail(id, user) {
     service_type: reg.service_type,
     physical_intake: reg.physical_master_intake,
     manuscript_files: reg.manuscript_files,
+    verification_documents: reg.verification_documents || [],
     official_documents: reg.official_documents,
     documentation_items: reg.documentation_items,
     documentation_archive: docArchive,
+    printing_reports: printing.reports,
+    printing_summary: printing.summary,
+    status_histories: reg.status_histories || [],
+    audit_logs: rawAuditLogs.map((entry) => formatAuditEntry(entry, officialDocMap)),
   };
 }
 
@@ -98,14 +213,23 @@ export const recordDocumentationArchive = (id, data, user, req) => prisma.$trans
   }
 
   // 2. Simpan metadata arsip & survey
-  const existingMeta = (typeof reg.foreign_metadata === 'object' && reg.foreign_metadata !== null)
-    ? reg.foreign_metadata
-    : {};
+  const existingMeta = parseMetadata(reg.foreign_metadata);
+  const previousArchive = existingMeta.documentation_archive || null;
+
+  const rawStorage = data.storage_location || {};
+  const normalizedStorage = isBothYes
+    ? {
+        cabinet: rawStorage.cabinet || '',
+        shelf: rawStorage.shelf || rawStorage.rack || '',
+        archive_code: rawStorage.archive_code || rawStorage.archive_box || '',
+        notes: rawStorage.notes || '',
+      }
+    : null;
 
   const documentationArchive = {
     has_master_documentation: Boolean(data.has_master_documentation),
     has_received_5_exemplars: Boolean(data.has_received_5_exemplars),
-    storage_location: isBothYes ? (data.storage_location || {}) : null,
+    storage_location: normalizedStorage,
     survey: data.survey || {},
     recorded_by: { id: user.id, name: user.name },
     recorded_at: new Date().toISOString(),
@@ -124,7 +248,7 @@ export const recordDocumentationArchive = (id, data, user, req) => prisma.$trans
   // 3. Transisi status layanan otomatis:
   // Jika 5 eksemplar fisik sudah diterima dan kode rak diisi -> COMPLETED
   // Jika status masih STT_ISSUED dan proses dokumentasi dimulai -> DOCUMENTATION_IN_PROGRESS
-  if (isBothYes && data.storage_location?.archive_code && ['STT_ISSUED', 'DOCUMENTATION_IN_PROGRESS'].includes(reg.status)) {
+  if (isBothYes && normalizedStorage?.archive_code && ['STT_ISSUED', 'DOCUMENTATION_IN_PROGRESS'].includes(reg.status)) {
     await move(tx, reg, 'COMPLETED', user, 'Dokumentasi arsip dan penerimaan 5 eksemplar fisik telah tuntas diverifikasi', req);
 
     const publisherUser = await tx.publisher.findUnique({
@@ -150,8 +274,8 @@ export const recordDocumentationArchive = (id, data, user, req) => prisma.$trans
     await move(tx, reg, 'DOCUMENTATION_IN_PROGRESS', user, 'Proses pencatatan dokumentasi dan penyerahan eksemplar fisik dimulai', req);
   }
 
-  // 4. Catat audit log
-  await audit(tx, user, 'RECORD_DOCUMENTATION_ARCHIVE', 'Registration', id, documentationArchive, req);
+  // 4. Catat audit log dengan snapshot sebelumnya
+  await audit(tx, user, 'RECORD_DOCUMENTATION_ARCHIVE', 'Registration', id, documentationArchive, req, previousArchive);
 
   return {
     documentation_item: docItem,
@@ -184,36 +308,8 @@ export async function getPrintingReports(id, user) {
     }
   }
 
-  const meta = (typeof reg.foreign_metadata === 'object' && reg.foreign_metadata !== null)
-    ? reg.foreign_metadata
-    : (typeof reg.foreign_metadata === 'string' ? JSON.parse(reg.foreign_metadata || '{}') : {});
-
-  const stt = reg.official_documents.find(d => d.status === 'ISSUED') || reg.official_documents[0] || null;
-  const sttSnap = stt?.content_snapshot
-    ? (typeof stt.content_snapshot === 'string' ? JSON.parse(stt.content_snapshot) : stt.content_snapshot)
-    : {};
-
-  const sizesList = Array.isArray(meta.sizes) ? meta.sizes : [];
-  const totalOplahAllowed = Number(sttSnap.total_oplah)
-    || sizesList.reduce((acc, curr) => acc + (Number(curr.oplah) || 0), 0)
-    || Number(meta.oplah)
-    || 0;
-
-  const reports = Array.isArray(meta.printing_reports) ? meta.printing_reports : [];
-  const totalOplahPrinted = reports.reduce((acc, curr) => acc + (Number(curr.oplah_printed) || 0), 0);
-  const remainingOplah = Math.max(0, totalOplahAllowed - totalOplahPrinted);
-  const isQuotaExceeded = totalOplahAllowed > 0 && totalOplahPrinted > totalOplahAllowed;
-
-  const exemplarItem = reg.documentation_items[0] || null;
-  const hasReportedExemplar = reports.some(r => r.exemplar_sent === true);
-  const isExemplarReceived = exemplarItem?.status === 'RECEIVED' || (exemplarItem?.quantity_actual || 0) >= 5;
-
-  let exemplarDeliveryStatus = 'PENDING';
-  if (isExemplarReceived) {
-    exemplarDeliveryStatus = 'RECEIVED';
-  } else if (hasReportedExemplar) {
-    exemplarDeliveryStatus = 'SENT';
-  }
+  const meta = parseMetadata(reg.foreign_metadata);
+  const { stt, summary, reports } = summarizePrintingState(reg, meta);
 
   return {
     registration_id: reg.id,
@@ -230,19 +326,8 @@ export async function getPrintingReports(id, user) {
       qr_token: stt.qr_token,
       is_valid: stt.status === 'ISSUED' && (!stt.valid_until || new Date(stt.valid_until) >= new Date()),
     } : null,
-    summary: {
-      total_oplah_allowed: totalOplahAllowed,
-      total_oplah_printed: totalOplahPrinted,
-      remaining_oplah: remainingOplah,
-      percentage_printed: totalOplahAllowed > 0 ? Math.min(100, Math.round((totalOplahPrinted / totalOplahAllowed) * 100)) : 0,
-      is_quota_exceeded: isQuotaExceeded,
-      has_delivered_exemplars: hasReportedExemplar || isExemplarReceived,
-      exemplar_delivery_status: exemplarDeliveryStatus,
-      exemplar_received_by_lpmq: isExemplarReceived,
-      target_exemplars: 5,
-      actual_exemplars_received: exemplarItem?.quantity_actual || 0,
-    },
-    reports: reports.sort((a, b) => new Date(b.created_at || b.print_date) - new Date(a.created_at || a.print_date)),
+    summary,
+    reports,
   };
 }
 
@@ -325,7 +410,7 @@ export const createPrintingReport = (id, data, user, req) => prisma.$transaction
         type: 'PRINTING_REPORT_SUBMITTED',
         title: 'Laporan Pencetakan Al-Qur\'an Diterima',
         payload: {
-          link: '/internal/documentation',
+          link: `/internal/documents?id=${id}`,
           registration_no: reg.registration_no,
           batch_no: newReport.batch_no,
           oplah_printed: newReport.oplah_printed,
