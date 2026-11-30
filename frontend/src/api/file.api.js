@@ -1,4 +1,4 @@
-import { ApiError, getAuthToken } from './client';
+import { ApiError, getAuthToken, fetchWithRetry, NETWORK_RETRY_DELAYS } from './client';
 
 const base = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -14,9 +14,21 @@ const errorMessage = async response => {
   return data?.message || data?.error?.message || statusMessageMap[response.status] || 'Berkas belum dapat diproses. Silakan coba kembali.';
 };
 
+const formatSize = bytes => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+
 export const fileApi = {
   upload: async file => {
-    const response = await fetch(`${base}/uploads`, { method: 'POST', headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name), Authorization: `Bearer ${getAuthToken()}` }, body: file });
+    // fetch melempar TypeError "Failed to fetch" bila koneksi diputus sebelum ada respons (mis. oleh gateway
+    // di depan Nginx); unggahan dikirim ulang otomatis. Mengulang aman: paling buruk menyisakan berkas yatim.
+    const response = await fetchWithRetry(
+      `${base}/uploads`,
+      { method: 'POST', headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name), Authorization: `Bearer ${getAuthToken()}` }, body: file },
+      NETWORK_RETRY_DELAYS,
+    ).catch(() => {
+      const error = new ApiError(`Berkas "${file.name}" (${formatSize(file.size)}) gagal diunggah karena koneksi ke server terputus sebelum unggahan selesai, walau sudah dicoba ulang otomatis. Periksa koneksi internet Anda lalu kirim ulang; bila tetap gagal, coba perkecil ukuran berkas atau hubungi admin LPMQ.`, 0);
+      error.network = true;
+      throw error;
+    });
     if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
     return (await response.json()).data;
   },

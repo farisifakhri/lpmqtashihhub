@@ -1,4 +1,4 @@
-import apiClient, { getAuthToken } from './client';
+import apiClient, { getAuthToken, NETWORK_RETRY_DELAYS } from './client';
 
 export const registrationApi = {
   listRegistrations: async (params = {}) => {
@@ -28,7 +28,8 @@ export const registrationApi = {
     });
   },
 
-  updateDraft: async (id, payload) => apiClient(`/registrations/${id}/draft`, { method: 'PUT', body: payload }),
+  // PUT menimpa draf dengan isi yang sama, jadi aman dikirim ulang saat koneksi putus.
+  updateDraft: async (id, payload) => apiClient(`/registrations/${id}/draft`, { method: 'PUT', body: payload, retryDelays: NETWORK_RETRY_DELAYS }),
 
   submitRegistration: async (id) => {
     return apiClient(`/registrations/${id}/submit`, {

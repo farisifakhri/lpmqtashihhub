@@ -7,6 +7,7 @@ import * as Auth from '@/features/auth/AuthContext';
 import { masterApi } from '@/api/master.api';
 import { registrationApi } from '@/api/registration.api';
 import { fileApi } from '@/api/file.api';
+import { ApiError } from '@/api/client';
 
 describe('Publisher new registration handoff', () => {
   beforeEach(() => {
@@ -444,6 +445,54 @@ describe('Publisher new registration handoff', () => {
     });
 
     expect(await screen.findByText('Halaman Detail Permohonan')).toBeInTheDocument();
+  });
+
+  describe('koneksi putus saat Kirim Permohonan', () => {
+    const networkError = () => Object.assign(new ApiError('Tidak dapat menghubungi server.', 0), { network: true });
+    const fillAndSubmit = async () => {
+      vi.spyOn(Auth, 'useAuth').mockReturnValue({ currentUser: { roles: ['PENERBIT'] } });
+      vi.spyOn(masterApi, 'getCategories').mockResolvedValue({ data: [{ id: 'cat1', name: 'Mushaf' }] });
+      vi.spyOn(masterApi, 'getServiceTypes').mockResolvedValue({ data: [{ id: 'svc1', category_id: 'cat1', name: 'Reguler', status: 'ACTIVE' }] });
+      vi.spyOn(masterApi, 'getAddons').mockResolvedValue({ data: [] });
+      vi.spyOn(fileApi, 'upload').mockResolvedValue({ id: 'file-mock-uuid' });
+      vi.spyOn(registrationApi, 'createDraft').mockResolvedValue({ data: { id: 'new-reg-1', registration_no: 'REG-202610-0001' } });
+      vi.spyOn(registrationApi, 'submitRegistration').mockRejectedValue(networkError());
+      render(
+        <MemoryRouter initialEntries={['/publisher/new-registration']}>
+          <Routes>
+            <Route path="/publisher/new-registration" element={<NewRegistrationPage />} />
+            <Route path="/publisher/registrations/new-reg-1" element={<div>Halaman Detail Permohonan</div>} />
+          </Routes>
+        </MemoryRouter>
+      );
+      const submitButtons = screen.getAllByRole('button', { name: 'Kirim Permohonan' });
+      await waitFor(() => expect(submitButtons[0]).toBeEnabled());
+      fireEvent.change(screen.getByPlaceholderText(/Contoh: Mushaf Al-Qur/), { target: { value: 'Mushaf Al-Bayan Test' } });
+      fireEvent.change(screen.getByPlaceholderText('Tulis nama penanggung jawab Produk/Mushaf'), { target: { value: 'Ahmad Fauzi' } });
+      fireEvent.change(screen.getByPlaceholderText('Tulis ukuran (cth: 29,7 x 20)'), { target: { value: '29 x 20' } });
+      fireEvent.change(screen.getByPlaceholderText('Tulis oplah'), { target: { value: '1000' } });
+      const inputs = document.querySelectorAll('input[type="file"]');
+      fireEvent.change(inputs[0], { target: { files: [new File(['s'], 'surat_permohonan.pdf', { type: 'application/pdf' })] } });
+      fireEvent.change(inputs[1], { target: { files: [new File(['c'], 'cover.jpg', { type: 'image/jpeg' })] } });
+      fireEvent.change(inputs[2], { target: { files: [new File(['h'], 'contoh_halaman.pdf', { type: 'application/pdf' })] } });
+      fireEvent.click(submitButtons[0]);
+      fireEvent.click(await screen.findByRole('button', { name: 'Ya, Kirim Permohonan' }));
+    };
+
+    it('menganggap terkirim bila server sudah mencatat permohonan keluar dari DRAFT', async () => {
+      vi.spyOn(registrationApi, 'getDetail').mockResolvedValue({ data: { id: 'new-reg-1', status: 'SUBMITTED' } });
+      await fillAndSubmit();
+      expect(await screen.findByText('Halaman Detail Permohonan')).toBeInTheDocument();
+      expect(registrationApi.submitRegistration).toHaveBeenCalledTimes(1); // tidak dikirim ulang
+    });
+
+    it('meminta kirim sekali lagi bila permohonan masih DRAFT di server', async () => {
+      vi.spyOn(registrationApi, 'getDetail').mockResolvedValue({ data: { id: 'new-reg-1', status: 'DRAFT' } });
+      await fillAndSubmit();
+      expect(await screen.findByText(/permohonan belum tercatat terkirim/i)).toBeInTheDocument();
+      expect(screen.queryByText('Halaman Detail Permohonan')).not.toBeInTheDocument();
+      expect(registrationApi.submitRegistration).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('memetakan transliterasi dan materi tambahan ke service type dan addon tanpa menampilkan kartu kalkulasi di penerbit', async () => {

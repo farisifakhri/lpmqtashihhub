@@ -100,7 +100,7 @@ export const Step3Berkas = ({
   const isLuarNegeri = kategoriPendaftaran === 'Mushaf Luar Negeri';
 
   // Handler validasi instan saat berkas dipilih
-  const handleFileChange = (e, fileType, options, setFile, setFileId, errorKey) => {
+  const handleFileChange = async (e, fileType, options, setFile, setFileId, errorKey) => {
     const file = e.target.files?.[0] || null;
     e.target.value = ''; // Reset input agar event onchange tetap terpicu jika memilih ulang berkas sama
 
@@ -114,8 +114,22 @@ export const Step3Berkas = ({
       return;
     }
 
+    // Salin isi berkas ke memori saat dipilih: unggahan baru berjalan saat "Kirim Permohonan", dan berkas di
+    // disk bisa sudah berubah/tidak terbaca (folder sinkron, galeri ponsel) sehingga fetch gagal "Failed to fetch".
+    let snapshot = file;
+    if (typeof file.arrayBuffer === 'function') {
+      try {
+        snapshot = new File([await file.arrayBuffer()], file.name, { type: file.type, lastModified: file.lastModified });
+      } catch {
+        setFile(null);
+        setFileId(null);
+        setFieldError?.(errorKey, 'Berkas tidak dapat dibaca. Simpan berkas ke penyimpanan perangkat terlebih dahulu, lalu pilih ulang.');
+        return;
+      }
+    }
+
     clearFieldError?.(errorKey);
-    setFile(file);
+    setFile(snapshot);
     setFileId(null); // File baru butuh diunggah ulang
   };
 
