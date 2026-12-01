@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ShieldCheck, CheckCircle2, Award, Calendar, Building2, ArrowLeft, AlertTriangle, RefreshCw, FileText, FileSearch } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, Award, Calendar, Building2, ArrowLeft, AlertTriangle, RefreshCw, FileText, FileSearch, QrCode, Download } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { publicApi } from '@/api/public.api';
 
@@ -41,13 +41,18 @@ export const PublicDocumentVerification = () => {
         const d = res?.data;
         // Tanpa data dari server dokumen tidak boleh ditampilkan sebagai sah.
         if (!d) throw new Error('Dokumen resmi tidak ditemukan atau token tidak valid');
+        const headSigner = d.signed_by
+          || d.signatories?.find((s) => /Kepala/i.test(s?.name_position_snapshot || ''))?.name_position_snapshot
+          || d.signatories?.[0]?.name_position_snapshot
+          || 'Kepala LPMQ Kemenag RI';
         setDoc({
+          documentType: d.document_type,
           documentNumber: d.document_no,
           documentTitle: d.document_type === 'BERITA_ACARA_TASHIH' ? 'BERITA ACARA TASHIH' : "SURAT TANDA TASHIH MUSHAF AL-QUR'AN",
           mushafTitle: d.title,
           publisherName: d.publisher_name,
           mushafCategory: d.service_name,
-          signedBy: d.signatories?.[0]?.name_position_snapshot || 'Kepala LPMQ Kemenag RI',
+          signedBy: headSigner,
           signedTitle: 'Kepala Lajnah Pentashihan Mushaf Al-Qur’an',
           signedDate: d.issued_at ? new Date(d.issued_at).toLocaleDateString('id-ID') : '—',
           validUntil: d.valid_until ? new Date(d.valid_until).toLocaleDateString('id-ID') : null,
@@ -78,7 +83,7 @@ export const PublicDocumentVerification = () => {
         </div>
 
         {loading ? (
-          <div className="bg-white rounded-xl p-12 text-center shadow-lg">
+          <div className="bg-surface rounded-xl p-12 text-center shadow-lg">
             <RefreshCw className="w-8 h-8 animate-spin mx-auto text-brand-700 mb-3" />
             <p className="text-sm font-semibold text-ink">
               Memverifikasi Keabsahan Dokumen...
@@ -88,7 +93,7 @@ export const PublicDocumentVerification = () => {
             </p>
           </div>
         ) : error ? (
-          <div className="bg-white rounded-xl shadow-lg border-2 border-civic-dangerLine p-8 text-center space-y-4">
+          <div className="bg-surface rounded-xl shadow-lg border-2 border-civic-dangerLine p-8 text-center space-y-4">
             <div className="w-14 h-14 rounded-full bg-civic-dangerSoft text-civic-danger flex items-center justify-center mx-auto">
               <AlertTriangle className="w-8 h-8" />
             </div>
@@ -104,7 +109,7 @@ export const PublicDocumentVerification = () => {
           </div>
         ) : (
           /* Certificate Card */
-          <div className="bg-white rounded-xl shadow-lg border-4 border-civicGold-700 p-8 sm:p-12 relative overflow-hidden">
+          <div className="bg-surface rounded-xl shadow-lg border-4 border-civicGold-700 p-8 sm:p-12 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-brand-100 rounded-bl-full -z-0 opacity-50" />
 
             {/* Kop Dokumen Resmi Kemenag */}
@@ -162,11 +167,22 @@ export const PublicDocumentVerification = () => {
                   <Button type="button" variant="primary" size="sm" onClick={openOriginal} disabled={opening} icon={<FileText className="w-4 h-4" />}>
                     {opening ? 'Membuka…' : 'Lihat / Unduh STT Asli'}
                   </Button>
-                  <Link to="/cek-dokumen">
+                  <Link to={`/cek-dokumen?token=${encodeURIComponent(token)}`}>
                     <Button type="button" variant="outline" size="sm" icon={<FileSearch className="w-4 h-4" />}>
                       Cocokkan PDF yang Anda miliki
                     </Button>
                   </Link>
+                  {doc?.isValid && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => publicApi.downloadDocumentQr(token, `QR-${doc?.documentNumber || 'STT'}.png`).catch((err) => setFileError(err.message))}
+                      icon={<Download className="w-4 h-4" />}
+                    >
+                      Unduh QR (PNG)
+                    </Button>
+                  )}
                 </div>
                 {fileError && <p role="alert" className="text-xs text-civic-danger">{fileError}</p>}
               </div>
@@ -226,14 +242,21 @@ export const PublicDocumentVerification = () => {
                   <p className="text-xs text-ink-muted">{doc?.signedTitle}</p>
                 </div>
 
-                <div className="text-center sm:text-right">
+                <div className="text-center sm:text-right flex flex-col items-center sm:items-end gap-2">
+                  {doc?.isValid && doc?.documentType === 'SURAT_TANDA_TASHIH' && (
+                    <img
+                      src={publicApi.getDocumentQrUrl(token)}
+                      alt={`QR Verifikasi ${doc?.documentNumber || 'STT'}`}
+                      className="w-20 h-20 rounded-lg border border-line bg-white p-1"
+                    />
+                  )}
                   {doc?.isValid && (
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-civicGold-100 border border-civicGold-700 text-civicGold-700 text-xs font-semibold">
                       <Award className="w-4 h-4" />
                       <span>Dokumen Asli Terdaftar</span>
                     </div>
                   )}
-                  <p className="text-xs font-mono text-ink-muted mt-1">
+                  <p className="text-xs font-mono text-ink-muted">
                     Token: {token}
                   </p>
                 </div>

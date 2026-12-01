@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderSttPdf, renderDraft } from '../../src/services/official-document.service.js';
+import { renderSttPdf, renderDraft, sttVerifyUrl } from '../../src/services/official-document.service.js';
+import { resolveHeadSigner, toPublicData, getDocumentQrPng } from '../../src/controllers/public.controller.js';
+import { prisma } from '../../src/config/database.js';
 
 test('U-15 / B-09: renderSttPdf generates valid PDF with dynamic placeholders and official clauses', async () => {
   const document = {
@@ -71,4 +73,71 @@ test('renderDraft surat pengembalian menerima catatan multi-baris dan titik teng
 
 test('renderDraft surat pengembalian tetap menolak huruf Arab dengan 422', async () => {
   await assert.rejects(renderDraft(returnLetter('Catatan:\nبسم')), error => error.statusCode === 422);
+});
+
+test('sttVerifyUrl dan toPublicData memprioritaskan Kepala LPMQ di atas Pemaraf', () => {
+  const token = '12345678-1234-1234-1234-123456789abc';
+  assert.match(sttVerifyUrl(token), new RegExp(`/verify-documents/${token}$`));
+
+  const doc = {
+    document_type: 'SURAT_TANDA_TASHIH',
+    document_no: 'STT/LPMQ/2026/001',
+    status: 'ISSUED',
+    issued_at: new Date('2026-11-01T00:00:00Z'),
+    valid_until: new Date('2028-11-01T00:00:00Z'),
+    file_id: 'file-1',
+    registration: {
+      title: 'Mushaf Uji',
+      publisher: { legal_name: 'PT Uji' },
+      service_type: { name: 'Mushaf Standar Usmani', service_kind: 'REGULAR' },
+    },
+    signatories: [
+      { name_position_snapshot: 'Pemaraf Satu (Pemaraf)', signing_status: 'SIGNED' },
+      { name_position_snapshot: "H. Abdul Aziz Sidqi, M.Ag. (Kepala Lajnah Pentashihan Mushaf Al-Qur'an)", signing_status: 'SIGNED' },
+    ],
+  };
+
+  assert.match(resolveHeadSigner(doc), /Kepala/i);
+  const publicData = toPublicData(doc);
+  assert.match(publicData.signed_by, /Kepala/i);
+  assert.match(publicData.signatories[0].name_position_snapshot, /Kepala/i);
+});
+
+test('getDocumentQrPng menghasilkan PNG untuk STT sah dan menolak dokumen tidak berlaku dengan 404', async () => {
+  const origFindUnique = prisma.officialDocument.findUnique;
+  const makeRes = () => {
+    const res = { statusCode: 200, headers: {}, body: null, typeVal: null };
+    res.status = (code) => { res.statusCode = code; return res; };
+    res.set = (k, v) => { res.headers[k] = v; return res; };
+    res.type = (t) => { res.typeVal = t; return res; };
+    res.json = (payload) => { res.body = payload; return res; };
+    res.send = (payload) => { res.body = payload; return res; };
+    return res;
+  };
+
+  try {
+    prisma.officialDocument.findUnique = async () => ({
+      document_type: 'SURAT_TANDA_TASHIH',
+      status: 'ISSUED',
+      qr_token: '12345678-1234-1234-1234-123456789abc',
+      valid_until: new Date(Date.now() + 86400_000),
+    });
+    const okRes = makeRes();
+    await getDocumentQrPng({ params: { token: '12345678-1234-1234-1234-123456789abc' } }, okRes, (e) => { throw e; });
+    assert.equal(okRes.statusCode, 200);
+    assert.equal(okRes.typeVal, 'png');
+    assert.ok(Buffer.isBuffer(okRes.body));
+    assert.equal(okRes.body.subarray(0, 4).toString('hex'), '89504e47');
+
+    prisma.officialDocument.findUnique = async () => ({
+      document_type: 'SURAT_TANDA_TASHIH',
+      status: 'REVOKED',
+      qr_token: '12345678-1234-1234-1234-123456789abc',
+    });
+    const revokedRes = makeRes();
+    await getDocumentQrPng({ params: { token: '12345678-1234-1234-1234-123456789abc' } }, revokedRes, (e) => { throw e; });
+    assert.equal(revokedRes.statusCode, 404);
+  } finally {
+    prisma.officialDocument.findUnique = origFindUnique;
+  }
 });

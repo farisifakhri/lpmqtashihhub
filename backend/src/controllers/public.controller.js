@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
+import QRCode from 'qrcode';
 import { prisma } from '../config/database.js';
 import { readStoredFile } from '../services/storage.service.js';
 import { pendingSurveysForRegistration } from '../services/survey.service.js';
 import { getPublicLandingStatistics } from '../services/landing-statistics.service.js';
+import { sttVerifyUrl } from '../services/official-document.service.js';
 
 export const getLandingStatistics = async (req, res, next) => {
   try {
@@ -39,8 +41,28 @@ const findPublicDocument = async (token) => {
   return !doc || doc.status === 'DRAFT' || doc.status === 'SIGNED' ? null : doc;
 };
 
-const toPublicData = (doc) => {
+export const resolveHeadSigner = (doc) => {
+  const signatories = Array.isArray(doc?.signatories) ? doc.signatories : [];
+  const kepalaRow = signatories.find((s) => /Kepala/i.test(s?.name_position_snapshot || ''));
+  if (kepalaRow?.name_position_snapshot) return kepalaRow.name_position_snapshot;
+
+  const snap = typeof doc?.content_snapshot === 'string'
+    ? (() => { try { return JSON.parse(doc.content_snapshot); } catch { return {}; } })()
+    : (doc?.content_snapshot || {});
+  if (snap?.final_signature?.signed_by?.name) {
+    const title = snap.final_signature.signed_by.title || "Kepala Lajnah Pentashihan Mushaf Al-Qur'an";
+    return `${snap.final_signature.signed_by.name} (${title})`;
+  }
+  return signatories[0]?.name_position_snapshot || 'Kepala LPMQ Kemenag RI';
+};
+
+export const toPublicData = (doc) => {
   const isExpired = doc.valid_until ? new Date() > new Date(doc.valid_until) : false;
+  const signatories = Array.isArray(doc.signatories) ? doc.signatories : [];
+  const kepalaFirst = [
+    ...signatories.filter((s) => /Kepala/i.test(s?.name_position_snapshot || '')),
+    ...signatories.filter((s) => !/Kepala/i.test(s?.name_position_snapshot || '')),
+  ];
   return {
     document_type: doc.document_type,
     document_no: doc.document_no,
@@ -52,7 +74,8 @@ const toPublicData = (doc) => {
     issued_at: doc.issued_at,
     valid_until: doc.valid_until,
     is_valid: doc.status === 'ISSUED' && !isExpired,
-    signatories: doc.signatories,
+    signed_by: resolveHeadSigner(doc),
+    signatories: kepalaFirst,
     original_file_available: doc.document_type === 'SURAT_TANDA_TASHIH' && Boolean(doc.file_id),
   };
 };
@@ -120,6 +143,24 @@ export const checkSttFile = async (req, res, next) => {
   }
 };
 
+export const getDocumentQrPng = async (req, res, next) => {
+  try {
+    const doc = await findPublicDocument(req.params.token);
+    const isExpired = doc?.valid_until ? new Date() > new Date(doc.valid_until) : false;
+    if (!isStt(doc) || doc.status !== 'ISSUED' || isExpired) {
+      return res.status(404).json({ success: false, message: 'QR hanya tersedia untuk Surat Tanda Tashih yang sah.' });
+    }
+    const png = await QRCode.toBuffer(sttVerifyUrl(doc.qr_token), {
+      margin: 1,
+      width: 240,
+      errorCorrectionLevel: 'M',
+    });
+    return res.set('Cache-Control', 'no-store').type('png').send(png);
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const verifyDocumentByQrToken = async (req, res, next) => {
   try {
     const doc = await findPublicDocument(req.params.token);
@@ -136,4 +177,4 @@ export const verifyDocumentByQrToken = async (req, res, next) => {
   }
 };
 
-export default { verifyDocumentByQrToken, getOriginalSttFile, checkSttFile, getLandingStatistics };
+export default { verifyDocumentByQrToken, getDocumentQrPng, getOriginalSttFile, checkSttFile, getLandingStatistics };

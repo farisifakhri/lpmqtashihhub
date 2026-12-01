@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft, CloudUpload, Download, FileCheck2, FileText, QrCode, RefreshCw, ScanLine, Search, Send, ShieldAlert, ShieldCheck, ShieldX,
 } from 'lucide-react';
@@ -80,12 +80,14 @@ const PreviewPanel = ({ title, pages, action, emptyText = 'Pratinjau tidak dapat
 );
 
 export const SttAuthenticityCheck = () => {
+  const [searchParams] = useSearchParams();
+  const initialQueryToken = sttTokenFromText(searchParams.get('token') || '') || '';
   const inputRef = useRef(null);
   const verdictRef = useRef(null);
   const [file, setFile] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [phase, setPhase] = useState('idle'); // idle | reading | checking | manual | done
-  const [manualToken, setManualToken] = useState('');
+  const [manualToken, setManualToken] = useState(initialQueryToken);
   const [result, setResult] = useState(null);
   const [previews, setPreviews] = useState(NO_PREVIEW);
   const [originalBlob, setOriginalBlob] = useState(null);
@@ -102,7 +104,7 @@ export const SttAuthenticityCheck = () => {
     setResult(null);
     setOriginalBlob(null);
     setPreviews(NO_PREVIEW);
-    setManualToken('');
+    setManualToken(initialQueryToken);
     setPhase('idle');
     if (!isPdf(picked) || picked.size > MAX_BYTES) {
       setFile(null);

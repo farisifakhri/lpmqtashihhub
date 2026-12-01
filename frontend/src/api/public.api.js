@@ -17,6 +17,20 @@ export const publicApi = {
   verifyDocument: async (token) => {
     return apiClient(`/public/verify-document/${encodeURIComponent(token)}`);
   },
+  getDocumentQrUrl: (token) => sttUrl(token, 'qr'),
+  downloadDocumentQr: async (token, filename = 'QR-STT-LPMQ.png') => {
+    const response = await send(sttUrl(token, 'qr'));
+    if (!response.ok) await failWith(response, 'QR Code STT belum tersedia.');
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename.replace(/[\\/:*?"<>|]/g, '-');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
   // PDF biner, jadi memakai fetch langsung (apiClient selalu mengirim JSON).
   getOriginalSttFile: async (token) => {
     const response = await send(sttUrl(token, 'file'));

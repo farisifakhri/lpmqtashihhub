@@ -10,9 +10,11 @@ import {
   Clock,
   FileCheck2,
   ClipboardCheck,
+  QrCode,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { fileApi } from '@/api/file.api';
+import { publicApi } from '@/api/public.api';
 import { showToast } from '@/components/ui/toast';
 import { sttParafProgress } from '@/lib/stt-paraf';
 import { latestManuscriptFiles } from '@/lib/manuscript-files';
@@ -139,7 +141,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => openOfficialPdf(doc)}
@@ -157,6 +159,29 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                       >
                         <Download className="w-3.5 h-3.5" />
                       </button>
+                      {isStt && doc.status === 'ISSUED' && doc.qr_token && (
+                        <>
+                          <a
+                            href={`/verify-documents/${doc.qr_token}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Buka halaman verifikasi QR"
+                            className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-ink bg-surface-subtle rounded-lg border border-line hover:bg-canvas transition-colors"
+                          >
+                            <QrCode className="w-3.5 h-3.5 text-brand-700" />
+                            Verifikasi QR
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => publicApi.downloadDocumentQr(doc.qr_token, safeFilename('QR-STT', doc.document_no, doc.id).replace(/\.pdf$/i, '.png')).catch((err) => showToast(err.message || 'Gagal mengunduh QR Code.', 'error'))}
+                            title="Unduh gambar QR Code (PNG)"
+                            aria-label={`Unduh QR Code ${doc.document_no || 'STT'}`}
+                            className="inline-flex items-center justify-center px-2 py-1.5 text-xs font-medium text-ink-muted hover:text-brand-fg rounded-lg border border-line hover:bg-surface-subtle transition-colors cursor-pointer"
+                          >
+                            QR PNG
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 );

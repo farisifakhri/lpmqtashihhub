@@ -147,6 +147,9 @@ export const DokumentatorArchivePage = () => {
   const [selectedId, setSelectedId] = useState(selectedParamId || null);
   const [detail, setDetail] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [listPage, setListPage] = useState(1);
+  const [hasMoreRegistrations, setHasMoreRegistrations] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState(null);
   const [sttSubmitTarget, setSttSubmitTarget] = useState(null);
@@ -182,27 +185,37 @@ export const DokumentatorArchivePage = () => {
     notes: '',
   });
 
-  const fetchRegistrations = async () => {
-    setLoadingList(true);
+  const fetchRegistrations = async (targetPage = 1, append = false) => {
+    if (append) setLoadingMore(true);
+    else setLoadingList(true);
     try {
       const res = await registrationApi.listRegistrations({
         search: searchQuery,
+        page: targetPage,
         limit: 50,
       });
       const items = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
-      setRegistrations(items);
-      if (!selectedId && items.length > 0) {
+      const pagination = res?.pagination || res?.data?.pagination || null;
+      setRegistrations((prev) => {
+        if (!append) return items;
+        const existing = new Set(prev.map((row) => row.id));
+        return [...prev, ...items.filter((row) => !existing.has(row.id))];
+      });
+      setListPage(targetPage);
+      setHasMoreRegistrations(Boolean(pagination?.totalPages && targetPage < pagination.totalPages));
+      if (!append && !selectedId && items.length > 0) {
         setSelectedId(items[0].id);
       }
     } catch (err) {
       showToast('Gagal memuat daftar naskah untuk dokumentasi.', 'error');
     } finally {
       setLoadingList(false);
+      setLoadingMore(false);
     }
   };
 
   useEffect(() => {
-    fetchRegistrations();
+    fetchRegistrations(1, false);
   }, [searchQuery]);
 
   const loadDetail = async (id) => {
@@ -726,6 +739,19 @@ export const DokumentatorArchivePage = () => {
                     </div>
                   );
                 })}
+                {hasMoreRegistrations && (
+                  <div className="pt-1 text-center">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={loadingMore}
+                      onClick={() => fetchRegistrations(listPage + 1, true)}
+                      className="w-full text-xs"
+                    >
+                      {loadingMore ? 'Memuat...' : 'Muat Naskah Berikutnya'}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </div>

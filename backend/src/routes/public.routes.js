@@ -86,6 +86,7 @@ router.get('/statistics', mapLimit, publicController.getLandingStatistics);
 
 // Endpoint verifikasi publik tanpa otentikasi
 router.get('/verify-document/:token', qrLimit, publicController.verifyDocumentByQrToken);
+router.get('/verify-document/:token/qr', qrLimit, publicController.getDocumentQrPng);
 // Issue #40: pratinjau/unduh STT asli dan pembandingan PDF kiriman dengan arsip final.
 router.get('/verify-document/:token/file', qrLimit, publicController.getOriginalSttFile);
 router.post('/verify-document/:token/check-file', qrLimit, express.raw({ type: 'application/pdf', limit: '10mb' }), publicController.checkSttFile);

@@ -287,5 +287,34 @@ describe('DokumentatorArchivePage Component', () => {
     expect(screen.getByText(/Draf dokumen resmi disusun/i)).toBeInTheDocument();
     expect(screen.getByText(/Naskah dumi bersih disetujui/i)).toBeInTheDocument();
   });
+
+  it('menampilkan tombol Verifikasi QR dan QR PNG pada STT yang sudah terbit', async () => {
+    DocumentationApiModule.documentationApi.getDocumentationDetail.mockResolvedValue({
+      data: {
+        ...mockDetail,
+        official_documents: [
+          {
+            id: 'doc-stt-1',
+            document_type: 'SURAT_TANDA_TASHIH',
+            document_no: 'STT/LPMQ/2026/009',
+            version: 1,
+            status: 'ISSUED',
+            qr_token: '12345678-1234-1234-1234-123456789abc',
+            issued_at: '2026-11-15T00:00:00Z',
+          },
+        ],
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/internal/documents?id=reg-001']}>
+        <DokumentatorArchivePage />
+      </MemoryRouter>
+    );
+
+    const verifyLink = await screen.findByRole('link', { name: /Verifikasi QR/i });
+    expect(verifyLink).toHaveAttribute('href', '/verify-documents/12345678-1234-1234-1234-123456789abc');
+    expect(screen.getByRole('button', { name: /Unduh QR Code STT\/LPMQ\/2026\/009/i })).toBeInTheDocument();
+  });
 });
 

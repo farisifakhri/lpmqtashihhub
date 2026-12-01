@@ -10,8 +10,11 @@ import {
   Clock,
   AlertTriangle,
   ArrowDown,
+  QrCode,
+  ExternalLink,
 } from 'lucide-react';
 import { fileApi } from '@/api/file.api';
+import { publicApi } from '@/api/public.api';
 import { Button } from '@/components/ui/Button';
 import { DocumentArchive } from '@/components/common/DocumentArchive';
 import { PrintingReportSection } from './PrintingReportSection';
@@ -103,18 +106,41 @@ export function PublisherOfficialDocsTab({
           )}
 
           {issuedStt && !surveyLocked && (
-            <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-civic-successLine text-xs text-ink-muted">
-              <div>
-                Nomor Dokumen: <strong className="font-mono text-ink">{issuedStt.document_no}</strong>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-civic-successLine text-xs text-ink-muted">
+              <div className="flex flex-wrap items-center gap-4">
+                <div>
+                  Nomor Dokumen: <strong className="font-mono text-ink">{issuedStt.document_no}</strong>
+                </div>
+                <span>•</span>
+                <div>
+                  Tanggal Terbit: <strong className="text-ink">{issuedStt.issued_at ? new Date(issuedStt.issued_at).toLocaleDateString('id-ID') : '-'}</strong>
+                </div>
+                <span>•</span>
+                <div>
+                  Masa Berlaku: <strong className="text-ink">{issuedStt.valid_until ? new Date(issuedStt.valid_until).toLocaleDateString('id-ID') : '2 Tahun'}</strong>
+                </div>
               </div>
-              <span>•</span>
-              <div>
-                Tanggal Terbit: <strong className="text-ink">{issuedStt.issued_at ? new Date(issuedStt.issued_at).toLocaleDateString('id-ID') : '-'}</strong>
-              </div>
-              <span>•</span>
-              <div>
-                Masa Berlaku: <strong className="text-ink">{issuedStt.valid_until ? new Date(issuedStt.valid_until).toLocaleDateString('id-ID') : '3 Tahun'}</strong>
-              </div>
+              {issuedStt.qr_token && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`/verify-documents/${issuedStt.qr_token}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-civic-successLine bg-surface text-ink font-semibold hover:bg-surface-subtle transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-brand-700" />
+                    Verifikasi QR
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => publicApi.downloadDocumentQr(issuedStt.qr_token, `QR-${issuedStt.document_no || 'STT'}.png`).catch((err) => showToast(err.message, 'danger'))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-civic-successLine bg-surface text-ink font-semibold hover:bg-surface-subtle transition-colors cursor-pointer"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-brand-700" />
+                    Unduh QR Imprint (PNG)
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

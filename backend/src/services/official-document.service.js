@@ -14,6 +14,11 @@ import { resolveDesignatedPemaraf, pemarafGateActive, ACTIVE_PEMARAF } from './p
 
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
+export const sttVerifyUrl = (token) => {
+  const baseUrl = ENV.PUBLIC_APP_URL || 'https://tashih.kemenag.go.id';
+  return `${baseUrl.replace(/\/$/, '')}/verify-documents/${token}`;
+};
+
 export function formatIndonesianDate(d) {
   if (!d) return '-';
   const date = new Date(d);
@@ -304,20 +309,24 @@ export async function renderSttPdf(document, { draft = false } = {}) {
 
   if (!draft && document.qr_token) {
     try {
-      const baseUrl = ENV.PUBLIC_APP_URL || 'https://tashih.kemenag.go.id';
-      const qrUrl = `${baseUrl.replace(/\/$/, '')}/verify-documents/${document.qr_token}`;
+      const qrUrl = sttVerifyUrl(document.qr_token);
       const qrDataUrl = await QRCode.toDataURL(qrUrl, { margin: 1, width: 200, errorCorrectionLevel: 'M' });
       const qrImage = await pdf.embedPng(Buffer.from(qrDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
       page.drawImage(qrImage, { x: sigX - 68, y: y - 52, width: 52, height: 52 });
-    } catch {}
+    } catch (qrErr) {
+      console.warn(`[STT QR] Gagal menyematkan QR verifikasi untuk ${document.document_no || document.id}:`, qrErr?.message || qrErr);
+    }
   } else if (draft) {
     page.drawText('(Tanda Tangan Draf)', { x: sigX, y: y - 24, font: italic, size: 8, color: rgb(0.5, 0.5, 0.5) });
   }
 
+  const signerName = snap.final_signature?.signed_by?.name || 'H. Abdul Aziz Sidqi, M.Ag.';
+  const signerNip = snap.final_signature?.signed_by?.nip || '197106061998031006';
+
   y -= 54;
-  page.drawText('H. Abdul Aziz Sidqi, M.Ag.', { x: sigX, y, font: bold, size: 9, color: black });
+  page.drawText(signerName, { x: sigX, y, font: bold, size: 9, color: black });
   y -= 11;
-  page.drawText('NIP. 197106061998031006', { x: sigX, y, font, size: 8.5, color: black });
+  page.drawText(`NIP. ${signerNip}`, { x: sigX, y, font, size: 8.5, color: black });
 
   return Buffer.from(await pdf.save());
 }
