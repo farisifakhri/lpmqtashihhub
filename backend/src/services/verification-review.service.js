@@ -218,6 +218,7 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
     base_fee: summary.totalManuscriptsFee || summary.totalFee,
     addons_fee: Number(currentSnapshot.addons_fee || 0),
     total_fee: summary.totalFee,
+    is_extension: Boolean(data.is_extension),
     sla_initial_days: summary.slaInitialDays,
     sla_revision_days: summary.slaRevisionDays,
     sla_dummy_days: summary.slaDummyDays,

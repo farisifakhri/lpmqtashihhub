@@ -1,7 +1,12 @@
 import React from 'react';
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { VerificationCalculatorTab } from './VerificationCalculatorTab';
+import { verificationApi } from '@/api/verification.api';
+
+vi.mock('@/api/verification.api', () => ({ verificationApi: { saveFeeCalculation: vi.fn() } }));
+
+beforeEach(() => { verificationApi.saveFeeCalculation.mockReset(); });
 
 describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
   it('B-01 CALC-1: Menghitung T1 - 30 Juz murni = Rp 1.000.000, 15 HK', () => {
@@ -25,8 +30,8 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
     const transliterasiCheckbox = screen.getByRole('checkbox', { name: 'Transliterasi' });
     fireEvent.click(transliterasiCheckbox);
 
-    // Toggle Tajwid (1 unit = Rp 500.000, +7 HK)
-    const tajwidCheckbox = screen.getByRole('checkbox', { name: 'Tajwid Warna / Kode Tajwid' });
+    // Toggle Tajwid Warna (1 unit = Rp 500.000, +7 HK)
+    const tajwidCheckbox = screen.getByRole('checkbox', { name: 'Tajwid Warna' });
     fireEvent.click(tajwidCheckbox);
 
     // Total Fee: 1jt + 1jt + 500k + 500k = Rp 3.000.000
@@ -143,5 +148,81 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
     expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/3\.500\.000/);
     expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('45');
     expect(screen.getByDisplayValue('Naskah C')).toBeInTheDocument();
+  });
+
+  it('Tajwid Warna dan Kode Tajwid dipisah: masing-masing Rp 500.000 & +7 HK; item gabungan lama tersembunyi', () => {
+    render(<VerificationCalculatorTab />);
+    expect(screen.queryByRole('checkbox', { name: 'Tajwid Warna / Kode Tajwid' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tajwid Warna' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Kode Tajwid' }));
+    // 1.000.000 + 500.000 + 500.000; SLA 15 + 7 + 7
+    expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/2\.000\.000/);
+    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('29');
+  });
+
+  it('item gabungan lama (TAJWID) tetap tampil & terhitung bila sudah dipilih pada data lama', () => {
+    const registration = { fee_sla_snapshot: { items: [{ code: 'JUZ30', role: 'DASAR' }, { code: 'TAJWID', role: 'TAMBAHAN' }] } };
+    render(<VerificationCalculatorTab registration={registration} />);
+    expect(screen.getByRole('checkbox', { name: 'Tajwid Warna / Kode Tajwid' })).toBeChecked();
+    expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/1\.500\.000/);
+  });
+
+  it('memuat hasil simpanan verifikator (bukan item asli penerbit) dan mode perpanjangan tersimpan', () => {
+    const registration = {
+      registration_type: 'NEW',
+      manuscripts: [{ id: 'm1', title: 'Asli Penerbit', items: [{ item: { code: 'JUZ30' } }] }],
+      fee_sla_snapshot: {
+        source: 'VERIFIKATOR_CALCULATION',
+        is_extension: true,
+        total_fee: 1500000,
+        manuscripts: [{ title: 'Disimpan Verifikator', items: [{ code: 'JUZ30' }, { code: 'TERJEMAH' }] }],
+      },
+    };
+    render(<VerificationCalculatorTab registration={registration} />);
+    expect(screen.getByDisplayValue('Disimpan Verifikator')).toBeInTheDocument();
+    expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/1\.500\.000/);
+    // SLA perpanjangan memakai SLA dumi: 3 + 4
+    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('7');
+  });
+
+  it('menyimpan otomatis perubahan kalkulator sehingga billing tersimpan ikut berubah', async () => {
+    vi.useFakeTimers();
+    try {
+      verificationApi.saveFeeCalculation.mockResolvedValueOnce({ data: { fee_sla_snapshot: { total_fee: 1500000 } } });
+      const onUnsavedChange = vi.fn();
+      const onFeeSaved = vi.fn();
+      const registration = { fee_sla_snapshot: { total_fee: 1000000, sla_initial_days: 15, items: [{ code: 'JUZ30', role: 'DASAR' }] } };
+      render(<VerificationCalculatorTab registration={registration} assignmentId="a1" onUnsavedChange={onUnsavedChange} onFeeSaved={onFeeSaved} />);
+      expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Kode Tajwid' }));
+      expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
+      // Selama menunggu simpan otomatis, peringatan belum perlu muncul
+      expect(screen.queryByText(/Kalkulasi belum disimpan/)).not.toBeInTheDocument();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(700); });
+      expect(verificationApi.saveFeeCalculation).toHaveBeenCalledTimes(1);
+      expect(verificationApi.saveFeeCalculation.mock.calls[0][1].manuscripts[0].tambahan).toEqual(['TAJWID_KODE']);
+      expect(onFeeSaved).toHaveBeenCalledWith({ total_fee: 1500000 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('bila simpan otomatis gagal, tidak mencoba ulang terus dan peringatan ditampilkan', async () => {
+    vi.useFakeTimers();
+    try {
+      verificationApi.saveFeeCalculation.mockRejectedValue(new Error('Kalkulasi tarif telah terkunci.'));
+      const registration = { fee_sla_snapshot: { total_fee: 1000000, sla_initial_days: 15, items: [{ code: 'JUZ30', role: 'DASAR' }] } };
+      render(<VerificationCalculatorTab registration={registration} assignmentId="a1" />);
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Qiraat' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(verificationApi.saveFeeCalculation).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Kalkulasi tarif telah terkunci.')).toBeInTheDocument();
+      expect(screen.getByText(/Kalkulasi belum disimpan/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
