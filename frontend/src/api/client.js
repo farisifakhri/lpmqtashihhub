@@ -45,7 +45,7 @@ export const DATA_MUTATED_EVENT = 'lpmq:data-mutated';
 
 export async function apiClient(endpoint, options = {}) {
   // `silent`: untuk permintaan latar belakang (mis. polling badge) agar kegagalan tidak memunculkan toast.
-  const { body, headers = {}, silent = false, ...customConfig } = options;
+  const { body, headers = {}, silent = false, responseType, ...customConfig } = options;
   const token = getAuthToken();
 
   const defaultHeaders = {
@@ -88,7 +88,12 @@ export async function apiClient(endpoint, options = {}) {
     const contentType = response.headers.get('content-type');
     let data = null;
 
-    if (contentType && contentType.includes('application/json')) {
+    if (responseType === 'blob' && response.ok) {
+      try { data = await response.blob(); }
+      catch {
+        throw new ApiError('Berkas dari server tidak dapat dibaca.', response.status);
+      }
+    } else if (contentType && contentType.includes('application/json')) {
       try { data = await response.json(); }
       catch {
         throw new ApiError(response.ok

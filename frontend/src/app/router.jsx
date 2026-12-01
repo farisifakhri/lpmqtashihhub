@@ -44,6 +44,7 @@ const PentashihWorkspacePage = withSuspense(lazy(() => import('@/features/tashih
 const DokumentatorArchivePage = withSuspense(lazy(() => import('@/features/internal/DokumentatorArchivePage').then(m => ({ default: m.DokumentatorArchivePage }))));
 const PublicDocumentVerification = withSuspense(lazy(() => import('@/features/verification/PublicDocumentVerification').then(m => ({ default: m.PublicDocumentVerification }))));
 const SttAuthenticityCheck = withSuspense(lazy(() => import('@/features/verification/SttAuthenticityCheck').then(m => ({ default: m.SttAuthenticityCheck }))));
+const PublicTashihSearchPage = withSuspense(lazy(() => import('@/features/landing-page/PublicTashihSearchPage')));
 const PublicCertificateVerification = withSuspense(lazy(() => import('@/features/verification/PublicCertificateVerification').then(m => ({ default: m.PublicCertificateVerification }))));
 const ForbiddenPage = withSuspense(lazy(() => import('@/features/errors/ForbiddenPage').then(m => ({ default: m.ForbiddenPage }))));
 const NotFoundPage = withSuspense(lazy(() => import('@/features/errors/NotFoundPage').then(m => ({ default: m.NotFoundPage }))));
@@ -67,6 +68,7 @@ const PrintErrorComplaintPage = withSuspense(lazy(() => import('@/features/compl
 const ServiceComplaintPage = withSuspense(lazy(() => import('@/features/complaints/ServiceComplaintPage').then(m => ({ default: m.ServiceComplaintPage }))));
 const TrackComplaintPage = withSuspense(lazy(() => import('@/features/complaints/TrackComplaintPage').then(m => ({ default: m.TrackComplaintPage }))));
 const SurveyManagementPage = withSuspense(lazy(() => import('@/features/internal/survey/SurveyManagementPage').then(m => ({ default: m.SurveyManagementPage }))));
+const ReportDashboardPage = withSuspense(lazy(() => import('@/features/internal/reports/ReportDashboardPage').then(m => ({ default: m.ReportDashboardPage }))));
 
 const router = createBrowserRouter([
   // Rute Publik (Landing Page)
@@ -424,6 +426,14 @@ const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
+      {
+        path: 'internal/reports',
+        element: (
+          <ProtectedRoute portalType="internal" allowedRoles={['ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN']}>
+            <ReportDashboardPage />
+          </ProtectedRoute>
+        ),
+      },
     ],
   },
   // Rute Verifikasi QR Publik (Tanpa otentikasi/Layout internal)
@@ -434,6 +444,14 @@ const router = createBrowserRouter([
   {
     path: '/cek-dokumen',
     element: <SttAuthenticityCheck />,
+  },
+  {
+    path: '/pencarian-tanda-tashih',
+    element: <PublicTashihSearchPage />,
+  },
+  {
+    path: '/cek-tanda-tashih',
+    element: <PublicTashihSearchPage />,
   },
   {
     path: '/verifikasi/sertifikat',
