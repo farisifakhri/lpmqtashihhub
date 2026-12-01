@@ -3,11 +3,17 @@ import { randomUUID, createHash } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { markOverdue, jakartaDate } from '../../src/services/sla.service.js';
+import { assignCoreTeamForVerifier } from '../../src/services/core-team.service.js';
 
 export async function runWorkflowTests({ test, prisma, base, loginAs, publisherToken, publisherBToken, verifikatorToken, dokumentatorToken, adminToken, serviceId }) {
   const call = async (path, token, method = 'GET', body) => {
     const res = await fetch(`${base}${path}`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(method !== 'GET' ? { body: JSON.stringify(body || {}) } : {}) });
     return { status: res.status, json: await res.json() };
+  };
+  // Fixture melewati endpoint penugasan, jadi tim inti ditetapkan langsung seperti saat Admin menugaskan verifikator.
+  const assignCoreTeam = async (registrationId) => {
+    const verifier = await prisma.user.findUnique({ where: { email: 'verifikator@lpmq.kemenag.go.id' } });
+    await prisma.$transaction(tx => assignCoreTeamForVerifier(tx, { id: registrationId, core_team_number: null, core_verifier_id: null }, verifier.id, verifier));
   };
   const expect = async (path, token, method, body, status = 200) => {
     const result = await call(path, token, method, body);
@@ -59,6 +65,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     // Fixture only: later PRs add the Head's assignment and verifier start endpoints.
     const verifier = await prisma.user.findUnique({ where: { email: 'verifikator@lpmq.kemenag.go.id' } });
     await prisma.verificationAssignment.create({ data: { registration_id: reg.id, verifier_id: verifier.id, status: 'IN_PROGRESS' } });
+    await assignCoreTeam(reg.id);
     await prisma.registration.update({ where: { id: reg.id }, data: { status: 'IN_VERIFICATION' } });
     const read = await fetch(`${base}/uploads/${file.id}`, { headers: { Authorization: `Bearer ${verifikatorToken}` } });
     assert.equal(read.status, 200);
@@ -329,6 +336,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     const fileOverride = await upload();
     await expect(`/registrations/${regOverride.id}/manuscripts`, publisherToken, 'POST', { type: 'COVER', file_id: fileOverride.id }, 201);
     await expect(`/registrations/${regOverride.id}/submit`, publisherToken, 'POST');
+    await assignCoreTeam(regOverride.id);
 
     // Fixture pembayaran lunas dan kalender kerja
     await prisma.paymentRecord.create({

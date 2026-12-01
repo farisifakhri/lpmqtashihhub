@@ -8,7 +8,6 @@ import { statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
 import { syncRegistrationToExistingWebsite } from './external-sync.service.js';
-import { allocateCoreTeam } from './core-team.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppNotification } from './whatsapp-provider.service.js';
 import { renderRegistrationReceiptPdf, renderShippingLabelPdf } from './registration-receipt-pdf.service.js';
@@ -1769,7 +1768,7 @@ export const submitRegistration = async (id, user, req) => {
     submitStatus = intake?.status === 'RECEIVED' ? 'WAITING_DISTRIBUTOR_RECEIPT' : 'REVISION_REQUIRED';
   }
 
-  // Lock registration, then rotation. A failed submit rolls both changes back.
+  // Lock registration; a failed submit rolls the status change back.
   const updated = await prisma.$transaction(async (tx) => {
     const current = await lockRegistration(tx, id);
     if (current.status !== reg.status) fail(409, 'Status pengajuan telah berubah. Muat ulang dan coba kembali.');
@@ -1796,7 +1795,7 @@ export const submitRegistration = async (id, user, req) => {
       throw conflictError;
     }
 
-    if (!current.core_team_number) await allocateCoreTeam(tx, id, user, req);
+    // Tim inti ditetapkan saat Admin menugaskan verifikator (urutan rotasi), bukan saat pengajuan dikirim.
 
     await tx.statusHistory.create({
       data: {

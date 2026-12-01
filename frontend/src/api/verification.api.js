@@ -237,6 +237,11 @@ export const verificationApi = {
   },
 
   /** Nomor disposisi berikutnya untuk pratinjau; tidak mencadangkan nomor resmi. */
+  /** Verifikator/tim inti berikutnya sesuai urutan rotasi (null bila roster belum lengkap). */
+  getNextCoreTeamSuggestion: async () => {
+    return apiClient('/core-teams/next-suggestion');
+  },
+
   getDispositionNumberPreview: async () => {
     return apiClient('/verification-disposition-number-preview');
   },

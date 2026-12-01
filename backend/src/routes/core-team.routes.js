@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
-import { configureCoreTeams, getCoreTeamConfig, listLegacyCoreTeamCases, setNextCoreTeam } from '../services/core-team.service.js';
+import { configureCoreTeams, getCoreTeamConfig, listLegacyCoreTeamCases, setNextCoreTeam, suggestNextCoreTeam } from '../services/core-team.service.js';
 
 const router = Router();
 const uuid = z.string().uuid();
@@ -35,6 +35,8 @@ function action(handler, status = 200) {
 }
 
 router.get('/', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => getCoreTeamConfig(req.user)));
+// Usulan verifikator berikutnya sesuai urutan rotasi, untuk dialog penugasan verifikasi.
+router.get('/next-suggestion', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(() => suggestNextCoreTeam()));
 router.get('/legacy', authenticate, authorize('SUPERADMIN'), validate(legacyQuerySchema), action(req => listLegacyCoreTeamCases(req.user, req.query)));
 router.put('/roster', authenticate, authorize('SUPERADMIN'), validate(rosterSchema),
   action(req => configureCoreTeams(req.body.teams, req.body.reason, req.user, req)));
