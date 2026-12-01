@@ -29,6 +29,7 @@ import { InformationGuideManagement } from './InformationGuideManagement';
 import { ServiceDocumentManagement } from './ServiceDocumentManagement';
 import { ComplaintManagement } from '@/features/complaints/ComplaintManagement';
 import { FaqManagement } from './FaqManagement';
+import { HeroSlideManagement } from './HeroSlideManagement';
 
 const CATEGORIES = [
   'Ketentuan Pentashihan',
@@ -44,6 +45,7 @@ const MAIN_NAV_ITEMS = [
   { id: 'informasi', label: 'Informasi' },
   { id: 'pengaduan', label: 'Pengaduan' },
   { id: 'faq', label: 'FAQ' },
+  { id: 'slideshow', label: 'Slideshow' },
 ];
 
 const INFORMATION_SUBMENUS = [
@@ -489,6 +491,8 @@ export const LandingPageManagementPage = () => {
           </div>
         </nav>
       )}
+
+      {activeMainMenu === 'slideshow' && <HeroSlideManagement />}
 
       {activeMainMenu === 'pengaduan' && (
         <ComplaintManagement type={COMPLAINT_SUBMENUS.find((item) => item.id === activeComplaintSubmenu)?.type || 'KESALAHAN_CETAK'} />
