@@ -71,6 +71,8 @@ model User {
   distributor_comparisons          DistributorComparison[]
   landing_page_faqs_created        LandingPageFaq[]                @relation("LandingPageFaqCreatedBy")
   landing_page_faqs_updated        LandingPageFaq[]                @relation("LandingPageFaqUpdatedBy")
+  landing_page_slides_created      LandingPageSlide[]               @relation("LandingPageSlideCreatedBy")
+  landing_page_slides_updated      LandingPageSlide[]               @relation("LandingPageSlideUpdatedBy")
 
   @@map("users")
 }
@@ -1569,6 +1571,29 @@ model LandingPageFaq {
   @@index([is_published])
   @@index([created_at])
   @@map("landing_page_faqs")
+}
+
+model LandingPageSlide {
+  id              String   @id @default(uuid())
+  title           String   @db.VarChar(255)
+  description     String?  @db.VarChar(1000)
+  alt_text        String   @db.VarChar(255)
+  storage_path    String   @db.VarChar(500)
+  file_name       String   @db.VarChar(255)
+  file_size       Int
+  mime_type       String   @db.VarChar(100)
+  display_order   Int      @default(0)
+  is_published    Boolean  @default(false)
+  created_by_id   String?
+  created_by      User?    @relation("LandingPageSlideCreatedBy", fields: [created_by_id], references: [id], onDelete: SetNull)
+  updated_by_id   String?
+  updated_by      User?    @relation("LandingPageSlideUpdatedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  @@index([display_order])
+  @@index([is_published])
+  @@map("landing_page_slides")
 }
 
 // ============================================================================
