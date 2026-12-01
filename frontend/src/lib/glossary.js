@@ -40,6 +40,11 @@ export const DOCUMENT_STATUS_LABELS = {
   REJECTED: 'Ditolak',
   VALID: 'Sah & Berlaku',
   EXPIRED: 'Kedaluwarsa',
+  // Status pengiriman surat hasil verifikasi ke penerbit
+  RETURNED: 'Dikembalikan',
+  EMAIL_QUEUED: 'Sedang Dikirim ke Penerbit',
+  SENT: 'Terkirim ke Penerbit',
+  EMAIL_FAILED: 'Gagal Terkirim ke Penerbit',
 };
 
 // 3. Kamus Status Permohonan / Naskah
