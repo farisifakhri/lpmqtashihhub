@@ -169,7 +169,8 @@ Sesuai Bagian 4 dokumen B-01, master item didefinisikan ke dalam tabel `jenis_na
 |---|---|---|---|---|---|---|---|
 | `TERJEMAH` | Terjemah | 1 | Rp 500.000 | +7 HK | +5 HK | +4 HK | - |
 | `TRANSLITERASI` | Transliterasi | 1 | Rp 500.000 | +7 HK | +5 HK | +4 HK | - |
-| `TAJWID` | Tajwid Warna / Kode Tajwid | 1 | Rp 500.000 | +7 HK | +5 HK | +4 HK | - |
+| `TAJWID_WARNA` | Tajwid Warna | 1 | Rp 500.000 | +7 HK | +5 HK | +4 HK | - |
+| `TAJWID_KODE` | Kode Tajwid | 1 | Rp 500.000 | +7 HK | +5 HK | +4 HK | - |
 | `WAQAF` | Waqaf Ibtida' | 1 | Rp 500.000 | +7 HK | +5 HK | +4 HK | - |
 | `QIRAAT` | Qiraat | 1 | Rp 500.000 | +7 HK | +5 HK | +4 HK | - |
 | `PERKATA` | Terjemah/Transliterasi Perkata | 2 | Rp 1.000.000 | +30 HK | +15 HK | +9 HK | `TERJEMAH` |
@@ -201,7 +202,7 @@ Data historis pada tabel `registrations` wajib termigrasi ke struktur naskah dan
 1. **Pemetaan 17 Jenis Layanan Lama ke Item Baru**:
    - `Mushaf Al-Qur'an 30 Juz` $\rightarrow$ `JUZ30`
    - `Mushaf Al-Qur'an dan Terjemahnya` $\rightarrow$ `JUZ30` + `TERJEMAH`
-   - `Mushaf Al-Qur'an Tajwid Warna/Kode Tajwid` $\rightarrow$ `JUZ30` + `TAJWID`
+   - `Mushaf Al-Qur'an Tajwid Warna/Kode Tajwid` $\rightarrow$ `JUZ30` + `TAJWID` (kode lama, nonaktif sejak 2026-12-01; pengajuan baru memakai `TAJWID_WARNA` / `TAJWID_KODE`)
    - `Mushaf Al-Qur'an Waqaf Ibtida'` $\rightarrow$ `JUZ30` + `WAQAF`
    - `Mushaf Al-Qur'an Qiraat` $\rightarrow$ `JUZ30` + `QIRAAT`
    - `Mushaf Al-Qur'an Transliterasi` $\rightarrow$ `JUZ30` + `TRANSLITERASI`

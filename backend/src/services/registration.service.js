@@ -540,7 +540,8 @@ export const resolveLegacyItemsForManuscript = async (manuscriptTitle, data, ser
   const itemCodes = [dasarCode];
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TRANSLATION)) itemCodes.push('TERJEMAH');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TRANSLITERATION)) itemCodes.push('TRANSLITERASI');
-  if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_WARNA) || detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_KODE)) itemCodes.push('TAJWID');
+  if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_WARNA)) itemCodes.push('TAJWID_WARNA');
+  if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_KODE)) itemCodes.push('TAJWID_KODE');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.WAQAF_IBTIDA)) itemCodes.push('WAQAF');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.QIRAAT)) itemCodes.push('QIRAAT');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.WORD_BY_WORD_TRANSLATION) || detectedEnums.includes(NASKAH_CONTENT_ENUM.WORD_BY_WORD_TRANSLITERATION)) itemCodes.push('PERKATA');
