@@ -59,8 +59,13 @@ export const ENV = {
   SMTP_PASS: process.env.SMTP_PASS || null,
   SMTP_REQUIRE_TLS: process.env.SMTP_REQUIRE_TLS !== 'false',
   SMTP_TIMEOUT_MS: parseInt(process.env.SMTP_TIMEOUT_MS || '15000', 10),
+  LPMQ_QURAN_MODE: (process.env.LPMQ_QURAN_MODE || 'hybrid').toLowerCase(),
+  LPMQ_QURAN_API_BASE_URL: (process.env.LPMQ_QURAN_API_BASE_URL || 'https://quran-api.lpmqkemenag.id/api-alquran').replace(/\/+$/, ''),
   LPMQ_QURAN_USERNAME: process.env.LPMQ_QURAN_USERNAME || null,
   LPMQ_QURAN_TOKEN: process.env.LPMQ_QURAN_TOKEN || null,
+  LPMQ_QURAN_TIMEOUT_MS: parseInt(process.env.LPMQ_QURAN_TIMEOUT_MS || '8000', 10),
+  LPMQ_QURAN_CACHE_DIR: process.env.LPMQ_QURAN_CACHE_DIR || './storage/quran-cache',
+  LPMQ_QURAN_RETRY_COOLDOWN_MS: parseInt(process.env.LPMQ_QURAN_RETRY_COOLDOWN_MS || '300000', 10),
   WHATSAPP_DRIVER: (process.env.WHATSAPP_DRIVER || 'mock').toLowerCase(),
   QONTAK_CLIENT_ID: process.env.QONTAK_CLIENT_ID || null,
   QONTAK_CLIENT_SECRET: process.env.QONTAK_CLIENT_SECRET || null,
@@ -78,6 +83,10 @@ if (!['internal', 'smtp'].includes(ENV.MAIL_DRIVER)) {
 
 if (ENV.MAIL_DRIVER === 'smtp' && (!ENV.SMTP_HOST || !ENV.SMTP_USER || !ENV.SMTP_PASS)) {
   throw new Error('MAIL_DRIVER=smtp memerlukan SMTP_HOST, SMTP_USER, dan SMTP_PASS.');
+}
+
+if (!['hybrid', 'remote', 'local'].includes(ENV.LPMQ_QURAN_MODE)) {
+  throw new Error('LPMQ_QURAN_MODE harus bernilai "hybrid", "remote", atau "local".');
 }
 
 if (!['mock', 'qontak'].includes(ENV.WHATSAPP_DRIVER)) {
