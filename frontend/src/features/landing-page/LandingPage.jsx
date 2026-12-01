@@ -26,7 +26,7 @@ import { PublicFooter } from '@/components/public/PublicFooter';
 import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
 import { publicApi } from '@/api/public.api';
 import { DATA_MUTATED_EVENT } from '@/api/client';
-import heroImageFirst from '@/assets/berandaaku.webp';
+import heroImageFirst from '@/assets/hero-beranda.webp';
 import heroImageSecond from '@/assets/berandakii.webp';
 
 const DistributionMap = lazy(() => import('./DistributionMap'));
@@ -122,19 +122,13 @@ const quickAccessItems = [
   },
 ];
 
-const heroSlides = [
-  { src: heroImageFirst, alt: 'Gambar pertama slideshow beranda LPMQ' },
+const fallbackHeroSlides = [
+  { src: heroImageFirst, alt: 'Layanan Surat Tanda Tashih Al-Qur’an' },
   { src: heroImageSecond, alt: 'Gambar kedua slideshow beranda LPMQ' },
 ];
 
 const HERO_SLIDE_INTERVAL_MS = 10000;
 let heroSlideRemainingMs = HERO_SLIDE_INTERVAL_MS;
-
-const extendedHeroSlides = [
-  { ...heroSlides[heroSlides.length - 1], slideIndex: heroSlides.length - 1, isClone: true },
-  ...heroSlides.map((slide, slideIndex) => ({ ...slide, slideIndex, isClone: false })),
-  { ...heroSlides[0], slideIndex: 0, isClone: true },
-];
 
 const StatCounter = ({ target, isVisible, duration = 1600 }) => {
   const numericTarget = parseStatisticCount(target);
@@ -206,6 +200,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
   const location = useLocation();
   const isLandingRoute = location.pathname === '/' || location.pathname === '/landing';
   const [isNavigating, setIsNavigating] = useState(false);
+  const [heroSlides, setHeroSlides] = useState(fallbackHeroSlides);
   const [heroTrackIndex, setHeroTrackIndex] = useState(1);
   const [isHeroTrackTransitionEnabled, setIsHeroTrackTransitionEnabled] = useState(true);
   const isHeroTrackTransitioningRef = useRef(false);
@@ -217,7 +212,27 @@ export const LandingPage = ({ initialStatistics } = {}) => {
   const heroTimerControlsRef = useRef(null);
   const statsRef = useRef(null);
   const [statsVisible, setStatsVisible] = useState(false);
+  const extendedHeroSlides = useMemo(() => [
+    { ...heroSlides[heroSlides.length - 1], slideIndex: heroSlides.length - 1, isClone: true },
+    ...heroSlides.map((slide, slideIndex) => ({ ...slide, slideIndex, isClone: false })),
+    { ...heroSlides[0], slideIndex: 0, isClone: true },
+  ], [heroSlides]);
   const activeHeroSlide = (heroTrackIndex - 1 + heroSlides.length) % heroSlides.length;
+
+  useEffect(() => {
+    let active = true;
+    publicApi.getLandingPageSlides().then((response) => {
+      if (active && response.data?.length) {
+        setHeroSlides(response.data);
+        setHeroTrackIndex(1);
+      }
+    }).catch((error) => {
+      console.warn('Gagal memuat slideshow beranda:', error.message);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [rawStats, setRawStats] = useState(() => ({
     stt_issued: initialStatistics?.stt_issued ?? initialStatistics?.sttIssued ?? (initialStatistics?.stt !== undefined ? initialStatistics.stt : null),
@@ -316,7 +331,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
 
     isHeroTrackTransitioningRef.current = true;
     setHeroTrackIndex((currentIndex) => currentIndex + direction);
-  }, []);
+  }, [heroSlides.length]);
 
   useEffect(() => {
     let isHeroVisible = true;
@@ -506,10 +521,11 @@ export const LandingPage = ({ initialStatistics } = {}) => {
         <section
           ref={heroSectionRef}
           id="beranda"
-          className="relative isolate min-h-[500px] overflow-hidden rounded-[20px] bg-brand-950 sm:min-h-[560px] lg:min-h-[610px]"
+          className="relative isolate aspect-[1024/451] min-h-[240px] overflow-hidden rounded-[20px] bg-brand-950 sm:min-h-[320px] lg:min-h-[610px]"
           aria-label="Slideshow gambar beranda"
           role="region"
         >
+          <h1 className="sr-only">Layanan Surat Tanda Tashih Al-Qur’an</h1>
           <div
             data-hero-track
             className={`absolute inset-0 flex ${
@@ -544,19 +560,19 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                       'linear-gradient(to right, #143001 0%, rgba(20, 48, 1, 0.85) 30%, rgba(20, 48, 1, 0.4) 60%, transparent 100%)',
                   }}
                 />
-                {slide.slideIndex === 0 && (
+                {(slide.title || slide.description) && (
                   <div className="absolute inset-0 z-20 flex items-center justify-start px-16 py-10 text-left sm:px-20 lg:px-24">
                     <div className="w-full max-w-2xl">
-                      <span className="inline-flex max-w-full rounded-full border border-white/20 bg-white/15 px-4 py-2 text-xs font-medium text-white backdrop-blur-md sm:text-sm">
-                        Kementerian Agama Republik Indonesia
-                      </span>
-                      <h1 className="mt-4 text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
-                        Layanan Surat Tanda Tashih Al-Qur’an
-                      </h1>
-                      <p className="mt-4 text-base leading-relaxed text-white sm:mt-5 sm:text-lg lg:text-xl">
-                        Layanan resmi penerbitan Surat Tanda Tashih (STT) untuk mushaf cetak,
-                        mushaf digital, dan rekaman audio/visual.
-                      </p>
+                      {slide.title && (
+                        <h2 className="text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
+                          {slide.title}
+                        </h2>
+                      )}
+                      {slide.description && (
+                        <p className="mt-4 text-base leading-relaxed text-white sm:mt-5 sm:text-lg lg:text-xl">
+                          {slide.description}
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
