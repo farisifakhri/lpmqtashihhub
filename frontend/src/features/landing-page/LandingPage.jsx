@@ -66,8 +66,8 @@ const pentashihanServices = [
   {
     title: 'Pengecekan Tanda Tashih',
     icon: FileCheck2,
-    href: null,
-    isInternal: false,
+    href: '/cek-tanda-tashih',
+    isInternal: true,
   },
   {
     title: "Pencarian Mushaf Al-Qur'an",
@@ -116,8 +116,9 @@ const quickAccessItems = [
   {
     title: 'Cek Keaslian STT',
     desc: 'Unggah PDF STT untuk dicocokkan dengan arsip resmi LPMQ',
-    href: '/cek-dokumen',
-    isInternal: true,
+    href: '/cek-tanda-tashih',
+    isInternal: false,
+    newTab: true,
     icon: FileSearch,
   },
 ];
@@ -654,6 +655,10 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                 );
               }
 
+              if (item.newTab) {
+                return <a key={item.title} href={item.href} target="_blank" rel="noopener noreferrer" className={cardClasses}>{CardContent}</a>;
+              }
+
               return (
                 <a key={item.title} href={item.href} className={cardClasses}>
                   {CardContent}
@@ -782,6 +787,10 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                     {cardContent}
                   </Link>
                 );
+              }
+
+              if (service.href) {
+                return <a key={idx} href={service.href} className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lpmq-green">{cardContent}</a>;
               }
 
               return (

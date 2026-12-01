@@ -24,8 +24,11 @@ const show = () => render(
     <Routes><Route path="/verify-documents/:token" element={<PublicDocumentVerification />} /></Routes>
   </MemoryRouter>,
 );
-const sttPdf = () => new Response(new Blob(['%PDF-stt'], { type: 'application/pdf' }), {
-  headers: { 'Content-Disposition': 'inline; filename="STT_LPMQ_2026_6C3E0E.pdf"' },
+const sttPdf = () => new Response('%PDF-stt', {
+  headers: {
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': 'inline; filename="STT_LPMQ_2026_6C3E0E.pdf"',
+  },
 });
 
 describe('PublicDocumentVerification (tujuan QR STT)', () => {

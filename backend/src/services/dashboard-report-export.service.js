@@ -1,0 +1,720 @@
+import ExcelJS from 'exceljs';
+import PDFDocument from 'pdfkit';
+import { finished } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+import {
+  listDummyAssignments,
+  listInitialAssignments,
+  listOfficialDocuments,
+  listPaymentRecords,
+  listPentashihAssignments,
+  listPentashihPerformance,
+  listPhysicalExemplarReceipts,
+  listPublisherRegistrations,
+  listRegistrations,
+  listRevisionAssignments,
+  listVerificationAssignments,
+} from './dashboard-report.service.js';
+import { fail, requireRole } from './workflow-utils.js';
+
+const REPORT_ROLES = ['ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN'];
+const EXPORT_PAGE_SIZE = 100;
+const TIME_ZONE = 'Asia/Jakarta';
+const INSTITUTION = "Lembaga Pentashihan Mushaf Al-Qur'an";
+const PDF_UNICODE_FONT = 'LpmqUnicode';
+const PDF_UNICODE_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/DejaVuSans.ttf', import.meta.url));
+
+const STATUS_LABELS = {
+  DIAJUKAN: 'Diajukan',
+  PERLU_PERBAIKAN: 'Perlu perbaikan',
+  DISETUJUI: 'Disetujui',
+  DITOLAK: 'Ditolak',
+  DRAFT: 'Draf',
+  READY_FOR_VERIFICATION: 'Siap diverifikasi',
+  VERIFICATION_ASSIGNED: 'Menunggu verifikator',
+  IN_VERIFICATION: 'Sedang diverifikasi',
+  REVISION_REQUIRED: 'Perlu perbaikan',
+  WAITING_VERIFICATION_APPROVAL: 'Menunggu persetujuan',
+  VERIFICATION_APPROVED: 'Verifikasi disetujui',
+  AWAITING_PAYMENT: 'Menunggu pembayaran',
+  PAYMENT_VERIFICATION: 'Verifikasi pembayaran',
+  WAITING_DISTRIBUTOR_RECEIPT: 'Menunggu serah terima',
+  WAITING_DISTRIBUTION: 'Menunggu distribusi',
+  TASHIH_IN_PROGRESS: 'Proses pentashihan',
+  READY_FOR_STT: 'Siap diterbitkan',
+  STT_ISSUED: 'STT diterbitkan',
+  DOCUMENTATION_IN_PROGRESS: 'Dokumentasi berlangsung',
+  COMPLETED: 'Selesai',
+  CANCELLED: 'Dibatalkan',
+  PHYSICAL_HANDOVER_CORRECTION_REQUIRED: 'Perlu koreksi serah terima',
+  ASSIGNED: 'Ditugaskan',
+  IN_PROGRESS: 'Sedang diproses',
+  WAITING_APPROVAL: 'Menunggu persetujuan',
+  WAITING_SIGNATURE: 'Menunggu tanda tangan',
+  READY_TO_SEND: 'Siap dikirim',
+  REVOKED: 'Dicabut',
+  UNPAID: 'Belum dibayar',
+  PAID: 'Sudah dibayar',
+  VERIFIED: 'Terverifikasi',
+  EXPIRED: 'Kedaluwarsa',
+  OVERDUE: 'Terlambat',
+  PASSED: 'Lulus',
+  REJECTED: 'Ditolak',
+  SIGNED: 'Ditandatangani',
+  ISSUED: 'Diterbitkan',
+  RECEIVED: 'Diterima',
+  PENDING: 'Menunggu pemeriksaan',
+  WAIVED: 'Dikecualikan',
+  NOT_APPLICABLE: 'Tidak berlaku',
+  INITIAL: 'Naskah awal',
+  REVISION: 'Naskah perbaikan',
+  DUMMY: 'Naskah dumi',
+  CORRECTION: 'Perbaikan naskah',
+};
+
+const column = (key, label, type = 'text') => ({ key, label, type });
+const assignmentStatuses = ['ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'OVERDUE', 'REVOKED'];
+
+const reports = {
+  'publisher-registrations': {
+    title: 'Pendaftaran Penerbit',
+    fileSlug: 'laporan-pendaftaran-penerbit',
+    statuses: ['DIAJUKAN', 'PERLU_PERBAIKAN', 'DISETUJUI', 'DITOLAK'],
+    loader: listPublisherRegistrations,
+    sections: [{ title: 'Detail Data', columns: [
+      column('registration_code', 'Kode pendaftaran'),
+      column('publisher_name', 'Nama penerbit'),
+      column('created_at', 'Tanggal pendaftaran', 'date'),
+      column('status', 'Status', 'status'),
+      column('decided_at', 'Keputusan terakhir', 'date'),
+      column('decided_by_name', 'Petugas pemeriksa'),
+    ] }],
+  },
+  registrations: {
+    title: 'Permohonan Surat Tanda Tashih (STT)',
+    fileSlug: 'laporan-permohonan-stt',
+    statuses: [
+      'DRAFT', 'READY_FOR_VERIFICATION', 'VERIFICATION_ASSIGNED', 'IN_VERIFICATION',
+      'REVISION_REQUIRED', 'WAITING_VERIFICATION_APPROVAL', 'VERIFICATION_APPROVED',
+      'AWAITING_PAYMENT', 'PAYMENT_VERIFICATION', 'WAITING_DISTRIBUTOR_RECEIPT',
+      'WAITING_DISTRIBUTION', 'TASHIH_IN_PROGRESS', 'READY_FOR_STT', 'STT_ISSUED',
+      'DOCUMENTATION_IN_PROGRESS', 'COMPLETED', 'CANCELLED',
+      'PHYSICAL_HANDOVER_CORRECTION_REQUIRED',
+    ],
+    loader: listRegistrations,
+    sections: [{ title: 'Detail Data', columns: [
+      column('registration_no', 'Kode registrasi'),
+      column('publisher_name', 'Nama penerbit'),
+      column('service_type', 'Jenis layanan'),
+      column('manuscript_count', 'Jumlah mushaf', 'number'),
+      column('created_at', 'Tanggal pengajuan', 'date'),
+      column('status', 'Status/tahapan', 'status'),
+      column('last_status_changed_at', 'Perubahan status terakhir', 'date'),
+    ] }],
+  },
+  'verification-assignments': {
+    title: 'Verifikasi Naskah',
+    fileSlug: 'laporan-verifikasi-naskah',
+    statuses: ['ASSIGNED', 'IN_PROGRESS', 'WAITING_APPROVAL', 'WAITING_SIGNATURE', 'READY_TO_SEND', 'COMPLETED', 'REVOKED'],
+    loader: listVerificationAssignments,
+    sections: [{ title: 'Detail Data', columns: [
+      column('registration_no', 'Kode registrasi'),
+      column('publisher_name', 'Nama penerbit'),
+      column('verifier_name', 'Nama verifikator'),
+      column('assigned_at', 'Tanggal penugasan', 'date'),
+      column('started_at', 'Mulai verifikasi', 'date'),
+      column('review_submitted_at', 'Hasil dikirim', 'date'),
+      column('completed_at', 'Penyelesaian', 'date'),
+      column('decision', 'Hasil verifikasi', 'status'),
+      column('status', 'Status penugasan', 'status'),
+    ] }],
+  },
+  payments: {
+    title: 'Pembayaran PNBP',
+    fileSlug: 'laporan-pembayaran-pnbp',
+    statuses: ['UNPAID', 'PAID', 'VERIFIED', 'EXPIRED', 'CANCELLED'],
+    loader: listPaymentRecords,
+    sections: [{ title: 'Detail Data', columns: [
+      column('registration_no', 'Kode registrasi'),
+      column('publisher_name', 'Nama penerbit'),
+      column('billing_no', 'Nomor tagihan'),
+      column('amount', 'Nominal tagihan', 'currency'),
+      column('paid_at', 'Tanggal pembayaran', 'date'),
+      column('verified_at', 'Tanggal verifikasi', 'date'),
+      column('status', 'Status pembayaran', 'status'),
+      column('rejection_reason', 'Catatan pengembalian'),
+    ] }],
+  },
+  'assignments-initial': {
+    title: 'Sidang Awal',
+    fileSlug: 'laporan-sidang-awal',
+    statuses: assignmentStatuses,
+    loader: listInitialAssignments,
+    sections: [{ title: 'Detail Data', columns: [
+      column('registration_no', 'Kode registrasi'),
+      column('publisher_name', 'Nama penerbit'),
+      column('pentashih_name', 'Nama pentashih'),
+      column('team_name', 'Tim'),
+      column('assigned_at', 'Tanggal penugasan', 'date'),
+      column('review_completed_at', 'Penyelesaian review', 'date'),
+      column('status', 'Status penugasan', 'status'),
+      column('review_result', 'Hasil review', 'status'),
+    ] }],
+  },
+  'assignments-revision': {
+    title: 'Sidang Revisi',
+    fileSlug: 'laporan-sidang-revisi',
+    statuses: assignmentStatuses,
+    loader: listRevisionAssignments,
+    sections: [{ title: 'Detail Data', columns: [
+      column('registration_no', 'Kode registrasi'),
+      column('publisher_name', 'Nama penerbit'),
+      column('pentashih_name', 'Nama pentashih'),
+      column('revision_round', 'Ronde', 'number'),
+      column('revision_kind', 'Jenis perbaikan', 'status'),
+      column('revision_requested_at', 'Permintaan perbaikan', 'date'),
+      column('resubmitted_at', 'Pengiriman ulang', 'date'),
+      column('review_completed_at', 'Penyelesaian review', 'date'),
+      column('status', 'Status penugasan', 'status'),
+      column('review_result', 'Hasil review', 'status'),
+    ] }],
+  },
+  'assignments-dummy': {
+    title: 'Sidang Dummy',
+    fileSlug: 'laporan-sidang-dummy',
+    statuses: assignmentStatuses,
+    loader: listDummyAssignments,
+    sections: [{ title: 'Detail Data', columns: [
+      column('registration_no', 'Kode registrasi'),
+      column('publisher_name', 'Nama penerbit'),
+      column('pentashih_name', 'Nama pentashih'),
+      column('team_name', 'Tim'),
+      column('assigned_at', 'Tanggal penugasan', 'date'),
+      column('review_completed_at', 'Penyelesaian review', 'date'),
+      column('status', 'Status penugasan', 'status'),
+      column('review_result', 'Hasil review', 'status'),
+      column('review_notes', 'Catatan review'),
+    ] }],
+  },
+  'pentashih-performance': {
+    title: 'Kinerja Pentashih',
+    fileSlug: 'laporan-kinerja-pentashih',
+    statuses: assignmentStatuses,
+    sections: [
+      {
+        title: 'Ringkasan Kinerja Pentashih',
+        loader: listPentashihPerformance,
+        columns: [
+          column('pentashih_name', 'Nama pentashih'),
+          column('total', 'Jumlah penugasan', 'number'),
+          column('assigned', 'Ditugaskan', 'number'),
+          column('in_progress', 'Sedang diproses', 'number'),
+          column('completed', 'Selesai', 'number'),
+          column('overdue', 'Terlambat', 'number'),
+          column('revoked', 'Dicabut', 'number'),
+          column('individual_review_count', 'Review individual', 'number'),
+        ],
+      },
+      {
+        title: 'Detail Penugasan Pentashih',
+        loader: listPentashihAssignments,
+        columns: [
+          column('pentashih_name', 'Nama pentashih'),
+          column('registration_no', 'Kode registrasi'),
+          column('publisher_name', 'Nama penerbit'),
+          column('stage', 'Tahap', 'status'),
+          column('team_name', 'Tim'),
+          column('assigned_at', 'Tanggal penugasan', 'date'),
+          column('review_completed_at', 'Penyelesaian review', 'date'),
+          column('status', 'Status penugasan', 'status'),
+          column('review_result', 'Hasil review', 'status'),
+        ],
+      },
+    ],
+  },
+  'official-documents': {
+    title: 'Penerbitan Surat Tanda Tashih (STT)',
+    fileSlug: 'laporan-penerbitan-stt',
+    statuses: ['DRAFT', 'SIGNED', 'ISSUED', 'REVOKED', 'EXPIRED'],
+    loader: listOfficialDocuments,
+    sections: [{ title: 'Detail Data', columns: [
+      column('document_no', 'Nomor STT'),
+      column('registration_no', 'Kode registrasi'),
+      column('publisher_name', 'Nama penerbit'),
+      column('version', 'Versi', 'number'),
+      column('issued_at', 'Tanggal terbit', 'date'),
+      column('valid_until', 'Masa berlaku', 'date'),
+      column('status', 'Status dokumen', 'status'),
+      column('signatories', 'Penanda tangan'),
+    ] }],
+  },
+  'physical-exemplar-receipts': {
+    title: 'Penerimaan Lima Eksemplar Fisik',
+    fileSlug: 'laporan-penerimaan-lima-eksemplar',
+    statuses: ['PENDING', 'RECEIVED', 'WAIVED', 'NOT_APPLICABLE'],
+    loader: listPhysicalExemplarReceipts,
+    sections: [{ title: 'Detail Data', columns: [
+      column('registration_no', 'Kode registrasi'),
+      column('publisher_name', 'Nama penerbit'),
+      column('quantity_actual', 'Jumlah dikonfirmasi', 'number'),
+      column('checked_at', 'Tanggal konfirmasi', 'date'),
+      column('checked_by_name', 'Petugas pemeriksa'),
+      column('status', 'Status penerimaan', 'status'),
+    ] }],
+  },
+};
+
+const formatDate = (value) => {
+  if (!value) return 'Belum tercatat';
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return 'Tidak tersedia';
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: TIME_ZONE,
+  }).format(date);
+};
+
+const formatTimestamp = (value) => new Intl.DateTimeFormat('id-ID', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+  timeZone: TIME_ZONE,
+}).format(value);
+
+const formatPeriod = ({ from, to }) => (
+  from && to ? `${formatDate(`${from}T00:00:00+07:00`)} – ${formatDate(`${to}T00:00:00+07:00`)} WIB` : 'Semua waktu'
+);
+
+const normalizedText = (value) => String(value)
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+  .replace(/\r\n?/g, '\n');
+
+const normalizedValue = (value, definition) => {
+  if (value === null || value === undefined || value === '') return 'Belum tercatat';
+  if (definition.type === 'date') return formatDate(value);
+  if (definition.type === 'status') return STATUS_LABELS[value] || normalizedText(value);
+  if (definition.type === 'number' || definition.type === 'currency') {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 'Tidak tersedia';
+  }
+  if (Array.isArray(value)) return value.length ? value.map(normalizedText).join('; ') : 'Belum tercatat';
+  return normalizedText(value);
+};
+
+const displayValue = (value, definition) => {
+  const normalized = normalizedValue(value, definition);
+  if (typeof normalized !== 'number') return normalized;
+  if (definition.type === 'currency') {
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      maximumFractionDigits: 0,
+    }).format(normalized);
+  }
+  return new Intl.NumberFormat('id-ID').format(normalized);
+};
+
+const filenameFor = (report, filters, format) => {
+  const periodSuffix = filters.from && filters.to ? `-${filters.from}-sampai-${filters.to}` : '';
+  return `${report.fileSlug}${periodSuffix}.${format}`;
+};
+
+const setDownloadHeaders = (response, report, filters, format) => {
+  const mimeType = format === 'xlsx'
+    ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    : 'application/pdf';
+  response.status(200);
+  response.set({
+    'Content-Type': mimeType,
+    'Content-Disposition': `attachment; filename="${filenameFor(report, filters, format)}"`,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  response.flushHeaders();
+};
+
+const prepareSections = async (report, filters, user) => {
+  const sections = [];
+  for (const definition of report.sections) {
+    const loader = definition.loader || report.loader;
+    const firstPage = await loader({
+      ...filters,
+      page: 1,
+      limit: EXPORT_PAGE_SIZE,
+    }, user);
+    if (!Array.isArray(firstPage?.items) || !firstPage.pagination) {
+      fail(500, 'Data laporan tidak dapat disiapkan untuk diekspor.');
+    }
+    sections.push({
+      ...definition,
+      loader,
+      firstPage,
+      totalPages: firstPage.pagination.totalPages,
+    });
+  }
+  return sections;
+};
+
+async function* rowsForSection(section, filters, user) {
+  for (let page = 1; page <= section.totalPages; page += 1) {
+    const result = page === 1
+      ? section.firstPage
+      : await section.loader({
+        ...filters,
+        page,
+        limit: EXPORT_PAGE_SIZE,
+        skipCount: true,
+      }, user);
+    for (const row of result.items) yield row;
+  }
+}
+
+const exportColumns = (section) => [
+  column('__row_number', 'No.', 'number'),
+  ...section.columns,
+];
+
+const excelValue = (row, definition, rowNumber) => (
+  definition.key === '__row_number'
+    ? rowNumber
+    : normalizedValue(row[definition.key], definition)
+);
+
+const addExcelMetadata = (worksheet, report, section, filters, generatedAt, columns) => {
+  const addMetadataRow = (text, fontSize, bold = false) => {
+    const row = worksheet.addRow([text]);
+    row.font = { name: 'Arial', size: fontSize, bold, color: { argb: 'FF17324D' } };
+    row.commit();
+  };
+  addMetadataRow(INSTITUTION, 11, true);
+  addMetadataRow(`Laporan ${report.title}`, 14, true);
+  addMetadataRow(`Bagian: ${section.title}`, 10, true);
+  addMetadataRow(`Periode: ${formatPeriod(filters)}`, 10);
+  addMetadataRow(`Dibuat: ${formatTimestamp(generatedAt)} WIB`, 10);
+
+  const header = worksheet.addRow(columns.map((item) => item.label));
+  header.height = 26;
+  header.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17324D' } };
+  header.alignment = { vertical: 'middle', wrapText: true };
+  header.eachCell((cell) => {
+    cell.border = { bottom: { style: 'medium', color: { argb: 'FFB68A36' } } };
+  });
+  header.commit();
+
+};
+
+const writeExcel = async (response, report, sections, filters, generatedAt, user) => {
+  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
+    stream: response,
+    useStyles: true,
+    useSharedStrings: false,
+  });
+  workbook.creator = INSTITUTION;
+  workbook.created = generatedAt;
+  workbook.subject = `Laporan ${report.title}`;
+  workbook.title = `Laporan ${report.title}`;
+
+  for (let sectionIndex = 0; sectionIndex < sections.length; sectionIndex += 1) {
+    const section = sections[sectionIndex];
+    const columns = exportColumns(section);
+    const worksheetName = sections.length > 1
+      ? (sectionIndex === 0 ? 'Ringkasan' : 'Detail Penugasan')
+      : 'Data';
+    const columnWidths = columns.map((item) => (
+      Math.min(38, Math.max(item.type === 'date' ? 16 : 12, item.label.length + 4))
+    ));
+    const worksheet = workbook.addWorksheet(worksheetName, {
+      properties: { defaultRowHeight: 18 },
+      views: [{ state: 'frozen', ySplit: 6 }],
+      autoFilter: {
+        from: { row: 6, column: 1 },
+        to: { row: 6, column: columns.length },
+      },
+      pageSetup: {
+        paperSize: 9,
+        orientation: columns.length >= 8 ? 'landscape' : 'portrait',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        printTitlesRow: '6:6',
+      },
+    });
+    worksheet.columns = columnWidths.map((width) => ({ width }));
+    addExcelMetadata(worksheet, report, section, filters, generatedAt, columns);
+
+    let rowNumber = 0;
+    for await (const data of rowsForSection(section, filters, user)) {
+      rowNumber += 1;
+      const row = worksheet.addRow(columns.map((item) => excelValue(data, item, rowNumber)));
+      row.alignment = { vertical: 'top', wrapText: true };
+      if (rowNumber % 2 === 0) {
+        row.eachCell((cell) => {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F6F8' } };
+        });
+      }
+      row.eachCell((cell, columnNumber) => {
+        const definition = columns[columnNumber - 1];
+        if (definition.type === 'number') cell.numFmt = '#,##0';
+        if (definition.type === 'currency') cell.numFmt = '"Rp" #,##0;[Red]-"Rp" #,##0';
+        cell.border = { bottom: { style: 'hair', color: { argb: 'FFD8E0E7' } } };
+      });
+      row.commit();
+    }
+
+    if (rowNumber === 0) {
+      const emptyRow = worksheet.addRow(['Tidak ada data pada periode ini']);
+      emptyRow.font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF5F6F7D' } };
+      emptyRow.commit();
+    }
+    worksheet.commit();
+  }
+
+  const responseDone = finished(response);
+  await workbook.commit();
+  await responseDone;
+};
+
+const pdfPageLayout = (report) => report.sections.some((section) => section.columns.length >= 7)
+  ? 'landscape'
+  : 'portrait';
+
+const pdfPageBottom = (doc) => doc.page.height - 44;
+const pdfPageWidth = (doc) => doc.page.width - doc.page.margins.left - doc.page.margins.right;
+
+const drawPdfPageHeading = (doc, report, filters, generatedAt) => {
+  const left = doc.page.margins.left;
+  const width = pdfPageWidth(doc);
+  doc.fillColor('#526476').font('Helvetica-Bold').fontSize(8)
+    .text(INSTITUTION, left, 25, { width });
+  doc.fillColor('#17324D').font('Helvetica-Bold').fontSize(14)
+    .text(`Laporan ${report.title}`, left, 39, { width });
+  doc.fillColor('#35495C').font('Helvetica').fontSize(8)
+    .text(`Periode: ${formatPeriod(filters)}`, left, 59, { width });
+  doc.text(`Dibuat: ${formatTimestamp(generatedAt)} WIB`, left, 72, { width });
+  doc.strokeColor('#B68A36').lineWidth(1)
+    .moveTo(left, 88).lineTo(left + width, 88).stroke();
+  return 98;
+};
+
+const drawPdfFooter = (doc, pageNumber) => {
+  const left = doc.page.margins.left;
+  const width = pdfPageWidth(doc);
+  const y = doc.page.height - 27;
+  const originalBottomMargin = doc.page.margins.bottom;
+  doc.strokeColor('#D8E0E7').lineWidth(0.5)
+    .moveTo(left, y - 5).lineTo(left + width, y - 5).stroke();
+  doc.page.margins.bottom = 12;
+  try {
+    doc.fillColor('#526476').font('Helvetica').fontSize(7)
+      .text(`${INSTITUTION} · Halaman ${pageNumber}`, left, y, { width, align: 'center', lineBreak: false });
+  } finally {
+    doc.page.margins.bottom = originalBottomMargin;
+  }
+};
+
+const getColumnWidths = (columns, width) => {
+  const weights = columns.map((item) => {
+    const base = item.type === 'number' ? 0.7 : item.type === 'date' || item.type === 'currency' ? 0.95 : 1.15;
+    return Math.max(base, Math.min(1.7, item.label.length / 14));
+  });
+  const totalWeight = weights.reduce((sum, item) => sum + item, 0);
+  return weights.map((weight) => (width * weight) / totalWeight);
+};
+
+const drawPdfSectionTitle = (doc, title, left, top, width) => {
+  doc.fillColor('#17324D').font('Helvetica-Bold').fontSize(9)
+    .text(title, left, top, { width });
+  return top + 18;
+};
+
+const drawPdfTableHeader = (doc, columns, widths, left, top) => {
+  const padding = 4;
+  doc.font('Helvetica-Bold').fontSize(7);
+  const height = pdfTableHeaderHeight(doc, columns, widths);
+  let x = left;
+  columns.forEach((item, index) => {
+    doc.rect(x, top, widths[index], height).fillAndStroke('#17324D', '#B8C5D0');
+    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(7)
+      .text(item.label, x + padding, top + padding, {
+        width: widths[index] - padding * 2,
+        height: height - padding,
+      });
+    x += widths[index];
+  });
+  return top + height;
+};
+
+const pdfTableHeaderHeight = (doc, columns, widths) => {
+  const padding = 4;
+  doc.font('Helvetica-Bold').fontSize(7);
+  return Math.max(22, ...columns.map((item, index) => (
+    doc.heightOfString(item.label, { width: widths[index] - padding * 2, fontSize: 7 })
+  ) + padding * 2));
+};
+
+const heightForText = (doc, value, width, font, fontSize) => {
+  doc.font(font).fontSize(fontSize);
+  return doc.heightOfString(value, { width, fontSize, lineGap: 0, paragraphGap: 0 });
+};
+
+const splitTextToFit = (doc, text, width, maxHeight, font, fontSize) => {
+  if (!text) return { part: '', rest: '' };
+  if (heightForText(doc, text, width, font, fontSize) <= maxHeight) return { part: text, rest: '' };
+
+  let part = '';
+  const chunks = text.match(/\s+|[^\s]+/gu) || Array.from(text);
+  for (const chunk of chunks) {
+    if (heightForText(doc, part + chunk, width, font, fontSize) > maxHeight) break;
+    part += chunk;
+  }
+  if (!part) {
+    const characters = Array.from(text);
+    let low = 1;
+    let high = characters.length;
+    let fittingLength = 0;
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      const candidate = characters.slice(0, middle).join('');
+      if (heightForText(doc, candidate, width, font, fontSize) <= maxHeight) {
+        fittingLength = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+    part = characters.slice(0, fittingLength).join('');
+  }
+  if (!part) part = Array.from(text)[0] || '';
+  return { part, rest: text.slice(part.length) };
+};
+
+const drawPdfDataRow = (doc, values, columns, widths, left, top, rowNumber, nextPage) => {
+  const padding = 4;
+  const fontSize = 7;
+  const font = PDF_UNICODE_FONT;
+  const remaining = values.map(normalizedText);
+  let y = top;
+
+  while (remaining.some(Boolean)) {
+    const availableHeight = pdfPageBottom(doc) - y - padding * 2;
+    if (availableHeight < fontSize * 2) {
+      y = nextPage();
+      continue;
+    }
+    const parts = remaining.map((value, index) => (
+      splitTextToFit(doc, value, widths[index] - padding * 2, availableHeight, font, fontSize)
+    ));
+    const heights = parts.map((part, index) => (
+      heightForText(doc, part.part, widths[index] - padding * 2, font, fontSize)
+    ));
+    const rowHeight = Math.max(fontSize + padding * 2, ...heights.map((height) => height + padding * 2));
+    let x = left;
+    columns.forEach((item, index) => {
+      const fill = rowNumber % 2 === 0 ? '#F3F6F8' : '#FFFFFF';
+      doc.rect(x, y, widths[index], rowHeight).fillAndStroke(fill, '#D8E0E7');
+      doc.fillColor('#243746').font(font).fontSize(fontSize)
+        .text(parts[index].part, x + padding, y + padding, {
+          width: widths[index] - padding * 2,
+          height: rowHeight - padding,
+          lineGap: 0,
+          paragraphGap: 0,
+        });
+      x += widths[index];
+    });
+    y += rowHeight;
+    parts.forEach((part, index) => { remaining[index] = part.rest; });
+    if (remaining.some(Boolean)) y = nextPage();
+  }
+  return y;
+};
+
+const writePdf = async (response, report, sections, filters, generatedAt, user) => {
+  const layout = pdfPageLayout(report);
+  const margins = { top: 24, right: 32, bottom: 40, left: 32 };
+  const doc = new PDFDocument({ size: 'A4', layout, margins, compress: true });
+  doc.registerFont(PDF_UNICODE_FONT, PDF_UNICODE_FONT_PATH);
+  const responseDone = finished(response);
+  let pageNumber = 1;
+  doc.pipe(response);
+  let y = drawPdfPageHeading(doc, report, filters, generatedAt);
+
+  const startNewPage = (section, columns, widths) => {
+    drawPdfFooter(doc, pageNumber);
+    doc.addPage({ size: 'A4', layout, margins });
+    pageNumber += 1;
+    y = drawPdfPageHeading(doc, report, filters, generatedAt);
+    y = drawPdfSectionTitle(doc, section.title, doc.page.margins.left, y, pdfPageWidth(doc));
+    y = drawPdfTableHeader(doc, columns, widths, doc.page.margins.left, y);
+    return y;
+  };
+
+  for (const section of sections) {
+    const columns = exportColumns(section);
+    const widths = getColumnWidths(columns, pdfPageWidth(doc));
+    const headerHeight = pdfTableHeaderHeight(doc, columns, widths);
+    if (y + 18 + headerHeight + 15 > pdfPageBottom(doc)) {
+      startNewPage(section, columns, widths);
+    } else {
+      y = drawPdfSectionTitle(doc, section.title, doc.page.margins.left, y, pdfPageWidth(doc));
+      y = drawPdfTableHeader(doc, columns, widths, doc.page.margins.left, y);
+    }
+    let rowNumber = 0;
+
+    const nextPage = () => startNewPage(section, columns, widths);
+    for await (const data of rowsForSection(section, filters, user)) {
+      rowNumber += 1;
+      const values = columns.map((item) => (
+        item.key === '__row_number'
+          ? String(rowNumber)
+          : displayValue(data[item.key], item)
+      ));
+      y = drawPdfDataRow(doc, values, columns, widths, doc.page.margins.left, y, rowNumber, nextPage);
+    }
+
+    if (rowNumber === 0) {
+      const emptyText = 'Tidak ada data pada periode ini.';
+      if (y + 22 > pdfPageBottom(doc)) startNewPage(section, columns, widths);
+      doc.fillColor('#526476').font('Helvetica-Oblique').fontSize(9)
+        .text(emptyText, doc.page.margins.left + 4, y + 6, { width: pdfPageWidth(doc) - 8 });
+      y += 24;
+    }
+    y += 14;
+  }
+
+  drawPdfFooter(doc, pageNumber);
+  doc.end();
+  await responseDone;
+};
+
+export const exportDashboardReport = async (reportId, query, user, response) => {
+  requireRole(user, REPORT_ROLES);
+  const report = reports[reportId];
+  if (!report) fail(404, 'Jenis laporan tidak ditemukan.');
+  if (query.status && !report.statuses.includes(query.status)) {
+    fail(400, 'Status tidak tersedia untuk jenis laporan ini.');
+  }
+
+  const { format, ...filters } = query;
+  const sections = await prepareSections(report, filters, user);
+  const generatedAt = new Date();
+  setDownloadHeaders(response, report, filters, format);
+
+  if (format === 'xlsx') {
+    await writeExcel(response, report, sections, filters, generatedAt, user);
+    return;
+  }
+  await writePdf(response, report, sections, filters, generatedAt, user);
+};
+
+export const dashboardReportExportMetadata = Object.fromEntries(
+  Object.entries(reports).map(([id, report]) => [id, {
+    title: report.title,
+    fileSlug: report.fileSlug,
+    sections: report.sections.map(({ title, columns }) => ({
+      title,
+      columns: columns.map(({ key, label, type }) => ({ key, label, type })),
+    })),
+  }])
+);
