@@ -43,10 +43,17 @@ export async function resolveDesignatedPemaraf(tx, ids, { excludeUserId } = {}) 
   return found;
 }
 
-// Target paraf efektif = Pemaraf yang ditunjuk yang masih aktif (minimal 1), sehingga yang dinonaktifkan tidak membuat alur macet.
-export async function countActiveDesignated(tx, assignedIds) {
-  const active = await tx.user.findMany({ where: { id: { in: assignedIds }, ...ACTIVE_PEMARAF }, select: { id: true } });
-  return Math.max(active.length, 1);
+// Status paraf untuk penunjukan: lengkap bila ada minimal 1 paraf dan setiap Pemaraf ditunjuk yang MASIH AKTIF sudah memaraf.
+// Yang memaraf lalu dinonaktifkan tetap dihitung sudah memaraf, tetapi tidak menggantikan yang aktif dan belum memaraf.
+// required = |(ditunjuk ∩ aktif) ∪ sudah memaraf|, done = |sudah memaraf ∩ ditunjuk|.
+export async function designatedParafStatus(tx, assignedIds, signerIds) {
+  const active = new Set((await tx.user.findMany({ where: { id: { in: assignedIds }, ...ACTIVE_PEMARAF }, select: { id: true } })).map(u => u.id));
+  const signed = new Set(signerIds.filter(id => assignedIds.includes(id)));
+  return {
+    required: Math.max(new Set([...active, ...signed]).size, 1),
+    done: signed.size,
+    complete: signed.size >= 1 && [...active].every(id => signed.has(id)),
+  };
 }
 
 // Membuka (atau membuka ulang) permohonan paraf untuk Pemaraf yang ditunjuk; paraf lama dihapus.
@@ -72,23 +79,28 @@ export const OPEN_DISTRIBUTION_PARAF = {
 
 export const assignedPemarafIds = (paraf) => (Array.isArray(paraf?.assigned_ids) ? paraf.assigned_ids : null);
 
-// Target paraf: baris dengan penunjukan -> yang ditunjuk dan masih aktif; baris lama tanpa penunjukan -> kuorum Pemaraf aktif.
-async function effectiveParafRequired(tx, paraf) {
+// Status paraf sebuah baris: dengan penunjukan -> set Pemaraf ditunjuk yang aktif; baris lama tanpa penunjukan -> kuorum jumlah.
+async function parafStatusOf(tx, paraf, signerIds = parafSigners(paraf).map(s => s.id)) {
   const assigned = assignedPemarafIds(paraf);
-  if (assigned?.length) return countActiveDesignated(tx, assigned);
+  if (assigned?.length) return designatedParafStatus(tx, assigned, signerIds);
   const active = Math.max(await tx.user.count({ where: ACTIVE_PEMARAF }), 1);
-  return paraf?.required_count ? Math.min(paraf.required_count, active) : active;
+  const required = paraf?.required_count ? Math.min(paraf.required_count, active) : active;
+  return { required, done: signerIds.length, complete: signerIds.length >= required };
 }
+
+// Paraf lengkap (sudah tercatat, atau lengkap menurut Pemaraf aktif saat ini).
+export const isParafComplete = async (tx, paraf) => Boolean(paraf?.signed_at) || (paraf ? (await parafStatusOf(tx, paraf)).complete : false);
 
 export async function requireParaf(tx, type, id, signingUser = null) {
   if (!(await pemarafGateActive(tx))) return;
   const paraf = await findParaf(tx, type, id);
-  const targetRequired = await effectiveParafRequired(tx, paraf);
   const signers = parafSigners(paraf);
-  const isComplete = Boolean(paraf?.signed_at) || signers.length >= targetRequired;
+  const status = await parafStatusOf(tx, paraf);
+  const targetRequired = status.required;
+  const isComplete = Boolean(paraf?.signed_at) || status.complete;
 
   if (!isComplete) {
-    fail(409, `Dokumen ini belum diparaf seluruh Pemaraf yang ditunjuk (${signers.length}/${targetRequired}). Persetujuan Kepala LPMQ baru dapat dilakukan setelah seluruh Pemaraf yang ditunjuk membubuhkan paraf.`);
+    fail(409, `Dokumen ini belum diparaf seluruh Pemaraf yang ditunjuk (${status.done}/${targetRequired}). Persetujuan Kepala LPMQ baru dapat dilakukan setelah seluruh Pemaraf yang ditunjuk membubuhkan paraf.`);
   }
 
   if (signingUser && signers.some(signer => signer.id === signingUser.id)) {
@@ -111,11 +123,9 @@ export async function addPemarafSignature(tx, type, id, user, req, { create = {}
   }
 
   // Hitung ulang target paraf berdasarkan Pemaraf yang ditunjuk dan masih aktif saat ini
-  const required = await effectiveParafRequired(tx, existing);
-
   const now = new Date();
   const nextSigners = [...signers, { id: user.id, name: user.name, signed_at: now.toISOString() }];
-  const complete = nextSigners.length >= required;
+  const { required, complete } = await parafStatusOf(tx, existing, nextSigners.map(s => s.id));
   const data = { signers: nextSigners, required_count: required, pemaraf_id: user.id, signed_at: complete ? now : null };
   const paraf = existing
     ? await tx.approvalParaf.update({ where: { id: existing.id }, data })

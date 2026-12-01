@@ -157,6 +157,28 @@ test('Pemaraf yang ditunjuk lalu dinonaktifkan tidak membuat alur macet (target 
   await requireParaf(tx, 'VERIFICATION_RESULT', 'd1');
 });
 
+test('Penunjukan [A,B]: A memaraf lalu dinonaktifkan, B masih aktif dan belum memaraf -> belum lengkap sampai B memaraf', async () => {
+  const tx = fakeTx(2);
+  await openFor(tx, 'k1', [PEMARAF_A, PEMARAF_B]);
+  assert.equal((await recordParaf(tx, 'VERIFICATION_RESULT', 'k1', PEMARAF_A)).signed_at, null);
+  tx.inactive.add(PEMARAF_A.id);
+  await assert.rejects(requireParaf(tx, 'VERIFICATION_RESULT', 'k1'), e => e.statusCode === 409 && e.message.includes('(1/2)'));
+  assert.ok((await recordParaf(tx, 'VERIFICATION_RESULT', 'k1', PEMARAF_B)).signed_at);
+  await requireParaf(tx, 'VERIFICATION_RESULT', 'k1');
+});
+
+test('Penunjukan [A,B]: B dinonaktifkan sebelum ada yang memaraf, A memaraf -> lengkap; [A] cukup A', async () => {
+  const tx = fakeTx(2);
+  await openFor(tx, 'k2', [PEMARAF_A, PEMARAF_B]);
+  tx.inactive.add(PEMARAF_B.id);
+  const result = await recordParaf(tx, 'VERIFICATION_RESULT', 'k2', PEMARAF_A);
+  assert.ok(result.signed_at);
+  assert.equal(parafProgress(result).required, 1);
+  const single = fakeTx(2);
+  await openFor(single, 'k3', [PEMARAF_A]);
+  assert.ok((await recordParaf(single, 'VERIFICATION_RESULT', 'k3', PEMARAF_A)).signed_at);
+});
+
 test('requireParaf melaporkan progres terhadap Pemaraf yang ditunjuk, bukan seluruh Pemaraf aktif', async () => {
   const tx = fakeTx(5);
   await openFor(tx, 'g5', [PEMARAF_A, PEMARAF_B]);
