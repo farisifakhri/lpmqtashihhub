@@ -33,6 +33,18 @@ export const publicApi = {
   publisherMap: () => apiClient('/public/publisher-map'),
   // Mengambil angka statistik ringkasan agregat (STT Terbit, Penerbit, Pentashih) untuk Landing Page
   getStatistics: () => apiClient('/public/statistics', { silent: true }),
+  getLandingPageSlides: async () => {
+    const response = await apiClient('/landing-page-slides', { method: 'GET', silent: true });
+    const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
+    return {
+      ...response,
+      data: (response.data || []).map((slide) => ({
+        ...slide,
+        src: `${base}/landing-page-slides/${encodeURIComponent(slide.id)}/image`,
+        alt: slide.alt_text,
+      })),
+    };
+  },
   // { letter, province, search, page, limit } — tanpa NPWP/NIB
   publisherDirectory: (params = {}) => {
     const query = new URLSearchParams();

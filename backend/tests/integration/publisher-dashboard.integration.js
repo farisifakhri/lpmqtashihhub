@@ -25,7 +25,10 @@ try {
   const owner = await prisma.user.findUnique({ where: { email: 'penerbit@mushafnusantara.com' }, include: { publisher: true } });
   const token = (await call('/auth/login', '', 'POST', { email: owner.email, password: 'password123' })).data.token;
   const staffToken = (await call('/auth/login', '', 'POST', { email: 'verifikator@lpmq.kemenag.go.id', password: 'password123' })).data.token;
-  const service = await prisma.serviceType.findFirst();
+  const service = await prisma.serviceType.findFirst({
+    where: { service_kind: 'CETAK', status: 'ACTIVE' },
+    orderBy: { name: 'asc' },
+  });
   const foreign = await prisma.publisher.create({ data: { legal_name: 'Foreign dashboard fixture', entity_type: 'PT', address: 'Test', phone: '0800000000' } });
   const prefix = `Publisher dashboard ${Date.now()}`;
   const create = (suffix, status, publisherId = owner.publisher.id, createdAt = new Date()) => prisma.registration.create({ data: { title: `${prefix} ${suffix}`, registration_no: `${prefix}-${suffix}`, service_type_id: service.id, publisher_id: publisherId, status, created_at: createdAt } });
