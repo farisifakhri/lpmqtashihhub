@@ -32,7 +32,10 @@
     "seed": "node prisma/seed.js"
   },
   "nodemonConfig": {
-    "watch": ["src", ".env"]
+    "watch": [
+      "src",
+      ".env"
+    ]
   },
   "keywords": [
     "lpmq",
@@ -50,6 +53,7 @@
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
     "express": "^4.21.2",
     "express-rate-limit": "^8.7.0",
     "helmet": "^8.0.0",
@@ -58,6 +62,7 @@
     "multer": "^2.5.0",
     "nodemailer": "^10.3.1",
     "pdf-lib": "^1.17.1",
+    "pdfkit": "^0.21.0",
     "qrcode": "^1.5.4",
     "sanitize-html": "^2.18.1",
     "yauzl": "^3.4.0",
@@ -68,6 +73,9 @@
     "prisma": "^5.22.0"
   },
   "overrides": {
+    "exceljs": {
+      "uuid": "^11.1.1"
+    },
     "minimatch": "^11.0.1"
   }
 }

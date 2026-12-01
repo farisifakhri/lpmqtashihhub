@@ -46,4 +46,34 @@ describe('pesan kesalahan API', () => {
     unsubscribe();
 
   });
+
+  it('mengembalikan Blob ekspor dan mempertahankan autentikasi serta peran aktif', async () => {
+    localStorage.setItem('lpmq_token', 'report-session');
+    localStorage.setItem('lpmq_active_role', 'ADMIN_INTERNAL');
+    const blob = new Blob(['pdf-data'], { type: 'application/pdf' });
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: { get: (name) => (name === 'content-type' ? 'application/pdf' : null) },
+      blob: async () => blob,
+    });
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(apiClient('/reports/sample/export?format=pdf', {
+      responseType: 'blob',
+      silent: true,
+      headers: { Accept: 'application/pdf' },
+    })).resolves.toBe(blob);
+
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/v1/reports/sample/export?format=pdf',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Accept: 'application/pdf',
+          Authorization: 'Bearer report-session',
+          'X-Active-Role': 'ADMIN_INTERNAL',
+        }),
+      })
+    );
+  });
 });

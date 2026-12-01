@@ -1,9 +1,24 @@
 import { Router } from 'express';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
+import { validate } from '../middlewares/validate.middleware.js';
+import * as dashboardReportService from '../services/dashboard-report.service.js';
+import { exportDashboardReport } from '../services/dashboard-report-export.service.js';
 import * as reportService from '../services/verification-report.service.js';
+import {
+  assignmentReportQuerySchema,
+  dashboardReportExportSchema,
+  dashboardSummaryQuerySchema,
+  exemplarReportQuerySchema,
+  officialDocumentReportQuerySchema,
+  paymentReportQuerySchema,
+  publisherRegistrationReportQuerySchema,
+  registrationReportQuerySchema,
+  verificationReportQuerySchema,
+} from '../validators/dashboard-report.validator.js';
 
 const router = Router();
+const reportAccess = authorize('ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN');
 
 const action = (fn, status = 200) => async (req, res, next) => {
   try {
@@ -20,6 +35,49 @@ router.get(
   authenticate,
   authorize('SUPERADMIN', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'VERIFIKATOR'),
   action((req) => reportService.getVerificationPerformanceReport(req.query, req.user))
+);
+
+router.get('/reports/dashboard-summary', authenticate, reportAccess, validate(dashboardSummaryQuerySchema),
+  action((req) => dashboardReportService.getDashboardSummary(req.query, req.user)));
+router.get('/reports/publisher-registrations', authenticate, reportAccess, validate(publisherRegistrationReportQuerySchema),
+  action((req) => dashboardReportService.listPublisherRegistrations(req.query, req.user)));
+router.get('/reports/registrations', authenticate, reportAccess, validate(registrationReportQuerySchema),
+  action((req) => dashboardReportService.listRegistrations(req.query, req.user)));
+router.get('/reports/verification-assignments', authenticate, reportAccess, validate(verificationReportQuerySchema),
+  action((req) => dashboardReportService.listVerificationAssignments(req.query, req.user)));
+router.get('/reports/payments', authenticate, reportAccess, validate(paymentReportQuerySchema),
+  action((req) => dashboardReportService.listPaymentRecords(req.query, req.user)));
+router.get('/reports/assignments/initial', authenticate, reportAccess, validate(assignmentReportQuerySchema),
+  action((req) => dashboardReportService.listInitialAssignments(req.query, req.user)));
+router.get('/reports/assignments/revision', authenticate, reportAccess, validate(assignmentReportQuerySchema),
+  action((req) => dashboardReportService.listRevisionAssignments(req.query, req.user)));
+router.get('/reports/assignments/dummy', authenticate, reportAccess, validate(assignmentReportQuerySchema),
+  action((req) => dashboardReportService.listDummyAssignments(req.query, req.user)));
+router.get('/reports/pentashih-performance', authenticate, reportAccess, validate(assignmentReportQuerySchema),
+  action((req) => dashboardReportService.listPentashihPerformance(req.query, req.user)));
+router.get('/reports/pentashih-assignments', authenticate, reportAccess, validate(assignmentReportQuerySchema),
+  action((req) => dashboardReportService.listPentashihAssignments(req.query, req.user)));
+router.get('/reports/official-documents', authenticate, reportAccess, validate(officialDocumentReportQuerySchema),
+  action((req) => dashboardReportService.listOfficialDocuments(req.query, req.user)));
+router.get('/reports/physical-exemplar-receipts', authenticate, reportAccess, validate(exemplarReportQuerySchema),
+  action((req) => dashboardReportService.listPhysicalExemplarReceipts(req.query, req.user)));
+router.get(
+  '/reports/:reportId/export',
+  authenticate,
+  reportAccess,
+  validate(dashboardReportExportSchema),
+  async (req, res, next) => {
+    try {
+      await exportDashboardReport(req.params.reportId, req.query, req.user, res);
+    } catch (error) {
+      if (res.headersSent) {
+        console.error('[Dashboard report export stream failed]:', error);
+        res.destroy(error);
+        return;
+      }
+      next(error);
+    }
+  }
 );
 
 // 2. Timeline Status Lintas Peran dengan Sanitasi Otomatis (Epic I: VER-I05)

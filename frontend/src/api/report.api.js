@@ -1,5 +1,27 @@
 import apiClient from './client';
 
+const dashboardReportEndpoints = {
+  'publisher-registrations': '/reports/publisher-registrations',
+  registrations: '/reports/registrations',
+  'verification-assignments': '/reports/verification-assignments',
+  payments: '/reports/payments',
+  'assignments-initial': '/reports/assignments/initial',
+  'assignments-revision': '/reports/assignments/revision',
+  'assignments-dummy': '/reports/assignments/dummy',
+  'pentashih-performance': '/reports/pentashih-performance',
+  'pentashih-assignments': '/reports/pentashih-assignments',
+  'official-documents': '/reports/official-documents',
+  'physical-exemplar-receipts': '/reports/physical-exemplar-receipts',
+};
+
+const queryString = (params = {}) => {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+  }
+  return query.toString();
+};
+
 export const reportApi = {
   /**
    * Mengambil Laporan Kinerja dan Kepatuhan SLA Verifikasi (VER-I06)
@@ -12,6 +34,43 @@ export const reportApi = {
     const qs = query.toString();
     const endpoint = qs ? `/reports/verification-performance?${qs}` : '/reports/verification-performance';
     return apiClient(endpoint);
+  },
+
+  getDashboardSummary: async (params = {}) => {
+    const qs = queryString(params);
+    return apiClient(qs ? `/reports/dashboard-summary?${qs}` : '/reports/dashboard-summary');
+  },
+
+  getDashboardReport: async (reportId, params = {}) => {
+    const endpoint = dashboardReportEndpoints[reportId];
+    if (!endpoint) throw new Error('Jenis laporan tidak dikenal.');
+    const qs = queryString(params);
+    return apiClient(qs ? `${endpoint}?${qs}` : endpoint);
+  },
+
+  downloadDashboardReport: async (reportId, format, filters = {}) => {
+    if (!dashboardReportEndpoints[reportId] || reportId === 'pentashih-assignments') {
+      throw new Error('Jenis laporan tidak dikenal.');
+    }
+    if (!['xlsx', 'pdf'].includes(format)) throw new Error('Format ekspor tidak didukung.');
+
+    const mimeType = format === 'xlsx'
+      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      : 'application/pdf';
+    const query = queryString({
+      format,
+      from: filters.from,
+      to: filters.to,
+      search: filters.search,
+      status: filters.status,
+    });
+    const response = await apiClient(`/reports/${encodeURIComponent(reportId)}/export?${query}`, {
+      responseType: 'blob',
+      silent: true,
+      headers: { Accept: mimeType },
+    });
+    if (response.type !== mimeType) throw new Error('Server tidak mengembalikan berkas ekspor yang valid.');
+    return response;
   },
 
   /**
