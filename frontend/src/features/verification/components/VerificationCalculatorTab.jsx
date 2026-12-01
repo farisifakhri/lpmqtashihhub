@@ -44,8 +44,13 @@ export const VerificationCalculatorTab = ({
 
   // Initial manuscripts simulation state
   const initialManuscripts = useMemo(() => {
-    if (registration?.manuscripts && registration.manuscripts.length > 0) {
-      return registration.manuscripts.map((m, idx) => {
+    // Detail verifikasi tidak menyertakan registration.manuscripts; snapshot tarif menyimpan rincian per naskah
+    // (items snapshot dikosongkan bila lebih dari 1 naskah).
+    const sourceManuscripts = registration?.manuscripts?.length
+      ? registration.manuscripts
+      : registration?.fee_sla_snapshot?.manuscripts;
+    if (sourceManuscripts?.length > 0) {
+      return sourceManuscripts.map((m, idx) => {
         const itemCodes = (m.items || []).map((it) => it.item?.code || it.code).filter(Boolean);
         const dasarCode = itemCodes.find((c) => ITEM_DASAR_MAP[c]) || 'JUZ30';
         const tambahanCodes = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);

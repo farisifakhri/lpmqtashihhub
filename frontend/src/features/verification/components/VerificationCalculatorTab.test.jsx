@@ -124,4 +124,24 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
       screen.getByText(/Kalkulasi tarif terkunci karena tagihan PNBP resmi telah diterbitkan/i)
     ).toBeInTheDocument();
   });
+
+  it('memuat multi-naskah dari fee_sla_snapshot.manuscripts (detail verifikasi tidak menyertakan registration.manuscripts)', () => {
+    const it_ = (code, role) => ({ code, role });
+    const registration = {
+      title: 'Mushaf Uji Multi',
+      fee_sla_snapshot: {
+        items: [], // snapshot asli: items dikosongkan bila lebih dari 1 naskah
+        manuscripts: [
+          { seq_number: 1, title: 'Naskah A', items: [it_('JUZ30', 'DASAR'), it_('PERKATA', 'TAMBAHAN'), it_('TERJEMAH', 'TAMBAHAN')] },
+          { seq_number: 2, title: 'Naskah B', items: [it_('AMMA', 'DASAR'), it_('TRANSLITERASI', 'TAMBAHAN')] },
+          { seq_number: 3, title: 'Naskah C', items: [it_('YASIN', 'DASAR')] },
+        ],
+      },
+    };
+    render(<VerificationCalculatorTab registration={registration} />);
+    // 2.000.000 + 1.000.000 + 500.000; SLA = naskah terpanjang (45 HK)
+    expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/3\.500\.000/);
+    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('45');
+    expect(screen.getByDisplayValue('Naskah C')).toBeInTheDocument();
+  });
 });
