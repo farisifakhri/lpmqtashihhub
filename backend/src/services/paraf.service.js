@@ -31,15 +31,22 @@ export const parafProgress = (paraf) => {
   };
 };
 
-// Pengaju wajib menunjuk tepat 2 Pemaraf aktif yang berbeda. Tanpa akun Pemaraf aktif (gerbang mati) -> null.
-export const PEMARAF_REQUIRED = 2;
-export async function resolveDesignatedPemaraf(tx, ids) {
+// Pengaju menunjuk minimal 1 Pemaraf aktif yang berbeda (bukan dirinya sendiri). Tanpa akun Pemaraf aktif (gerbang mati) -> null.
+export async function resolveDesignatedPemaraf(tx, ids, { excludeUserId } = {}) {
   if (!(await pemarafGateActive(tx))) return null;
-  const unique = [...new Set(Array.isArray(ids) ? ids : [])];
-  if (unique.length !== PEMARAF_REQUIRED) fail(422, `Pilih tepat ${PEMARAF_REQUIRED} Pemaraf aktif yang berbeda sebelum mengajukan.`);
-  const found = await tx.user.findMany({ where: { id: { in: unique }, ...ACTIVE_PEMARAF }, select: { id: true, name: true } });
-  if (found.length !== PEMARAF_REQUIRED) fail(422, 'Pemaraf yang dipilih harus akun aktif dengan peran Pemaraf.');
+  const list = Array.isArray(ids) ? ids : [];
+  if (list.length < 1) fail(422, 'Pilih minimal 1 Pemaraf aktif sebelum mengajukan.');
+  if (new Set(list).size !== list.length) fail(422, 'Pemaraf yang dipilih harus berbeda.');
+  if (excludeUserId && list.includes(excludeUserId)) fail(422, 'Pengaju tidak dapat menunjuk dirinya sendiri sebagai Pemaraf.');
+  const found = await tx.user.findMany({ where: { id: { in: list }, ...ACTIVE_PEMARAF }, select: { id: true, name: true } });
+  if (found.length !== list.length) fail(422, 'Pemaraf yang dipilih harus akun aktif dengan peran Pemaraf.');
   return found;
+}
+
+// Target paraf efektif = Pemaraf yang ditunjuk yang masih aktif (minimal 1), sehingga yang dinonaktifkan tidak membuat alur macet.
+export async function countActiveDesignated(tx, assignedIds) {
+  const active = await tx.user.findMany({ where: { id: { in: assignedIds }, ...ACTIVE_PEMARAF }, select: { id: true } });
+  return Math.max(active.length, 1);
 }
 
 // Membuka (atau membuka ulang) permohonan paraf untuk Pemaraf yang ditunjuk; paraf lama dihapus.
@@ -65,16 +72,23 @@ export const OPEN_DISTRIBUTION_PARAF = {
 
 export const assignedPemarafIds = (paraf) => (Array.isArray(paraf?.assigned_ids) ? paraf.assigned_ids : null);
 
+// Target paraf: baris dengan penunjukan -> yang ditunjuk dan masih aktif; baris lama tanpa penunjukan -> kuorum Pemaraf aktif.
+async function effectiveParafRequired(tx, paraf) {
+  const assigned = assignedPemarafIds(paraf);
+  if (assigned?.length) return countActiveDesignated(tx, assigned);
+  const active = Math.max(await tx.user.count({ where: ACTIVE_PEMARAF }), 1);
+  return paraf?.required_count ? Math.min(paraf.required_count, active) : active;
+}
+
 export async function requireParaf(tx, type, id, signingUser = null) {
   if (!(await pemarafGateActive(tx))) return;
   const paraf = await findParaf(tx, type, id);
-  const activePemarafCount = await tx.user.count({ where: ACTIVE_PEMARAF });
-  const targetRequired = Math.max(activePemarafCount, 1);
+  const targetRequired = await effectiveParafRequired(tx, paraf);
   const signers = parafSigners(paraf);
   const isComplete = Boolean(paraf?.signed_at) || signers.length >= targetRequired;
 
   if (!isComplete) {
-    fail(409, `Dokumen ini belum diparaf seluruh Pemaraf (${signers.length}/${targetRequired}). Persetujuan Kepala LPMQ baru dapat dilakukan setelah seluruh Pemaraf membubuhkan paraf.`);
+    fail(409, `Dokumen ini belum diparaf seluruh Pemaraf yang ditunjuk (${signers.length}/${targetRequired}). Persetujuan Kepala LPMQ baru dapat dilakukan setelah seluruh Pemaraf yang ditunjuk membubuhkan paraf.`);
   }
 
   if (signingUser && signers.some(signer => signer.id === signingUser.id)) {
@@ -82,12 +96,13 @@ export async function requireParaf(tx, type, id, signingUser = null) {
   }
 }
 
-// Satu Pemaraf membubuhkan parafnya. Seluruh Pemaraf aktif (saat ini 2) wajib memaraf dengan urutan bebas,
+// Satu Pemaraf membubuhkan parafnya. Seluruh Pemaraf yang ditunjuk (dan masih aktif) wajib memaraf dengan urutan bebas,
 // masing-masing sekali; signed_at baru terisi saat paraf terakhir masuk sehingga barulah dokumen ke Kepala LPMQ.
 export async function addPemarafSignature(tx, type, id, user, req, { create = {} } = {}) {
   if (!user?.isPemaraf) fail(403, 'Hanya akun dengan peran Pemaraf yang dapat membubuhkan paraf.');
   const existing = await findParaf(tx, type, id);
   if (existing?.signed_at) fail(409, 'Paraf seluruh Pemaraf sudah lengkap. Dokumen sedang menunggu proses berikutnya.');
+  if (existing?.requested_by_id && existing.requested_by_id === user.id) fail(403, 'Pengaju tidak dapat memaraf pengajuannya sendiri.');
   const assigned = assignedPemarafIds(existing);
   if (assigned && !assigned.includes(user.id)) fail(403, 'Anda tidak ditunjuk sebagai Pemaraf untuk dokumen ini.');
   const signers = parafSigners(existing);
@@ -95,12 +110,8 @@ export async function addPemarafSignature(tx, type, id, user, req, { create = {}
     fail(409, 'Anda sudah membubuhkan paraf. Menunggu paraf Pemaraf lainnya.');
   }
 
-  // Hitung ulang target paraf berdasarkan pemaraf yang aktif saat ini
-  const activePemarafCount = await tx.user.count({ where: ACTIVE_PEMARAF });
-  const currentActiveRequired = Math.max(activePemarafCount, 1);
-  const required = existing?.required_count
-    ? Math.min(existing.required_count, currentActiveRequired)
-    : currentActiveRequired;
+  // Hitung ulang target paraf berdasarkan Pemaraf yang ditunjuk dan masih aktif saat ini
+  const required = await effectiveParafRequired(tx, existing);
 
   const now = new Date();
   const nextSigners = [...signers, { id: user.id, name: user.name, signed_at: now.toISOString() }];

@@ -1,15 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withPemaraf, toAccessRole, forbidPemaraf } from '../../src/utils/pemaraf.js';
-import { requireParaf, recordParaf, parafProgress, openParafRequest, overrideParafByAdmin } from '../../src/services/paraf.service.js';
+import { requireParaf, recordParaf, parafProgress, openParafRequest, overrideParafByAdmin, resolveDesignatedPemaraf } from '../../src/services/paraf.service.js';
 
 // tx tiruan: satu tabel paraf di memori, dengan jumlah akun Pemaraf aktif yang bisa diatur.
 const fakeTx = (activePemaraf) => {
   const rows = new Map();
+  const inactive = new Set();
   const key = w => `${w.subject_type_subject_id.subject_type}:${w.subject_type_subject_id.subject_id}`;
   return {
     rows,
-    user: { count: async () => activePemaraf },
+    inactive,
+    // findMany tiruan: semua id yang diminta dianggap Pemaraf aktif kecuali yang ada di `inactive`
+    user: { count: async () => activePemaraf, findMany: async ({ where }) => where.id.in.filter(id => !inactive.has(id)).map(id => ({ id, name: id })) },
     auditLog: { create: async () => {} },
     approvalParaf: {
       findUnique: async ({ where }) => rows.get(key(where)) || null,
@@ -116,6 +119,71 @@ test('Pemaraf aktif berkurang (misal cuti/dinonaktifkan): kuorum dinamis menyesu
 
   // Dengan 1 pemaraf aktif dan PEMARAF_A sudah memaraf, dokumen kini dianggap lengkap
   await requireParaf(tx, 'MASTER_LETTER', 'm-dyn');
+});
+
+const PEMARAF_C = { id: 'p3', name: 'Pemaraf C', isPemaraf: true };
+const openFor = async (tx, id, pemarafs, extra = {}) => {
+  tx.approvalParaf.upsert = async ({ create }) => tx.approvalParaf.create({ data: create });
+  await openParafRequest(tx, 'VERIFICATION_RESULT', id, pemarafs, extra);
+};
+
+test('Penunjukan 1 Pemaraf: cukup satu paraf, target efektif 1 walau ada 3 Pemaraf aktif', async () => {
+  const tx = fakeTx(3);
+  await openFor(tx, 'n1', [PEMARAF_A]);
+  await assert.rejects(requireParaf(tx, 'VERIFICATION_RESULT', 'n1'), e => e.statusCode === 409 && /\(0\/1\)/.test(e.message));
+  const result = await recordParaf(tx, 'VERIFICATION_RESULT', 'n1', PEMARAF_A);
+  assert.ok(result.signed_at);
+  assert.equal(parafProgress(result).required, 1);
+  await requireParaf(tx, 'VERIFICATION_RESULT', 'n1');
+});
+
+test('Penunjukan 3 Pemaraf: seluruhnya wajib memaraf, urutan bebas', async () => {
+  const tx = fakeTx(3);
+  await openFor(tx, 'n3', [PEMARAF_A, PEMARAF_B, PEMARAF_C]);
+  for (const pemaraf of [PEMARAF_C, PEMARAF_A]) {
+    assert.equal((await recordParaf(tx, 'VERIFICATION_RESULT', 'n3', pemaraf)).signed_at, null);
+    await assert.rejects(requireParaf(tx, 'VERIFICATION_RESULT', 'n3'), e => e.statusCode === 409);
+  }
+  assert.ok((await recordParaf(tx, 'VERIFICATION_RESULT', 'n3', PEMARAF_B)).signed_at);
+  await requireParaf(tx, 'VERIFICATION_RESULT', 'n3');
+});
+
+test('Pemaraf yang ditunjuk lalu dinonaktifkan tidak membuat alur macet (target = ditunjuk yang masih aktif)', async () => {
+  const tx = fakeTx(2); // B dinonaktifkan, C aktif tetapi tidak ditunjuk
+  await openFor(tx, 'd1', [PEMARAF_A, PEMARAF_B]);
+  tx.inactive.add(PEMARAF_B.id);
+  await assert.rejects(recordParaf(tx, 'VERIFICATION_RESULT', 'd1', PEMARAF_C), e => e.statusCode === 403);
+  assert.ok((await recordParaf(tx, 'VERIFICATION_RESULT', 'd1', PEMARAF_A)).signed_at);
+  await requireParaf(tx, 'VERIFICATION_RESULT', 'd1');
+});
+
+test('requireParaf melaporkan progres terhadap Pemaraf yang ditunjuk, bukan seluruh Pemaraf aktif', async () => {
+  const tx = fakeTx(5);
+  await openFor(tx, 'g5', [PEMARAF_A, PEMARAF_B]);
+  await assert.rejects(requireParaf(tx, 'VERIFICATION_RESULT', 'g5'), e => /\(0\/2\)/.test(e.message));
+});
+
+test('Pengaju tidak dapat memaraf pengajuannya sendiri', async () => {
+  const tx = fakeTx(2);
+  await openFor(tx, 's1', [PEMARAF_A, PEMARAF_B], { requested_by_id: PEMARAF_A.id });
+  await assert.rejects(recordParaf(tx, 'VERIFICATION_RESULT', 's1', PEMARAF_A), e => e.statusCode === 403 && /Pengaju/.test(e.message));
+});
+
+test('resolveDesignatedPemaraf: minimal 1, berbeda, bukan pengaju, dan harus Pemaraf aktif', async () => {
+  const tx = fakeTx(3);
+  tx.user.count = async () => 3; // gerbang aktif
+  assert.deepEqual((await resolveDesignatedPemaraf(tx, ['p1'], { excludeUserId: 'dist' })).map(p => p.id), ['p1']);
+  assert.equal((await resolveDesignatedPemaraf(tx, ['p1', 'p2', 'p3'])).length, 3);
+  const rejected = (ids, opts, re) => assert.rejects(resolveDesignatedPemaraf(tx, ids, opts), e => e.statusCode === 422 && re.test(e.message));
+  await rejected([], {}, /minimal 1/);
+  await rejected(undefined, {}, /minimal 1/);
+  await rejected(['p1', 'p1'], {}, /berbeda/);
+  await rejected(['p1', 'dist'], { excludeUserId: 'dist' }, /dirinya sendiri/);
+  tx.inactive.add('p2');
+  await rejected(['p1', 'p2'], {}, /akun aktif/);
+  // gerbang mati (tanpa Pemaraf aktif): tidak ada penunjukan
+  tx.user.count = async () => 0;
+  assert.equal(await resolveDesignatedPemaraf(tx, [], {}), null);
 });
 
 test('Super Admin dapat melakukan penimpaan paraf darurat (overrideParafByAdmin) dengan audit log', async () => {

@@ -1108,13 +1108,13 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
   return tx.registration.findUnique({ where: { id } });
 };
 
-// Bila sudah ada akun Pemaraf aktif, keputusan distributor ditahan sampai diparaf SELURUH Pemaraf (saat ini 2,
+// Bila sudah ada akun Pemaraf aktif, keputusan distributor ditahan sampai diparaf SELURUH Pemaraf yang ditunjuk (
 // urutan bebas). Pemaraf tidak dipilih distributor; hanya akun berperan Pemaraf yang dapat memaraf.
 export const approveDistribution = (id, { pemaraf_id: _ignored, pemaraf_ids, ...decision }, user) => prisma.$transaction(async tx => {
   if (!(await pemarafGateActive(tx))) return applyDistributionDecision(tx, id, decision, user);
 
   const reg = await applyDistributionDecision(tx, id, decision, user, { dryRun: true });
-  const designated = await resolveDesignatedPemaraf(tx, pemaraf_ids);
+  const designated = await resolveDesignatedPemaraf(tx, pemaraf_ids, { excludeUserId: user.id });
   // Keputusan baru/ulang: paraf & pengesahan sebelumnya tidak berlaku lagi.
   await openParafRequest(tx, 'DISTRIBUTOR_REVIEW', id, designated, {
     requested_by_id: user.id,
@@ -1168,13 +1168,13 @@ export const parafDistribution = (id, user, req) => prisma.$transaction(async tx
   return { ...reg, pending_paraf: { signers, required, awaiting_head: complete } };
 }, { isolationLevel: 'ReadCommitted' });
 
-// Kepala LPMQ mengesahkan keputusan distributor setelah kedua Pemaraf memaraf; barulah keputusan dijalankan
+// Kepala LPMQ mengesahkan keputusan distributor setelah seluruh Pemaraf yang ditunjuk memaraf; barulah keputusan dijalankan
 // atas nama distributor yang memutuskan.
 export const headApproveDistribution = (id, user, req) => prisma.$transaction(async tx => {
   if (user.isPemaraf) fail(403, 'Pengesahan keputusan sidang hanya oleh Kepala LPMQ. Pemaraf membubuhkan paraf sebelum pengesahan.');
   const paraf = await findParaf(tx, 'DISTRIBUTOR_REVIEW', id);
   if (!paraf || paraf.head_approved_at || !Array.isArray(paraf.assigned_ids)) fail(409, 'Tidak ada keputusan distributor yang menunggu pengesahan untuk pengajuan ini.');
-  if (!paraf.signed_at) fail(409, 'Keputusan ini belum diparaf kedua Pemaraf yang ditunjuk.');
+  if (!paraf.signed_at) fail(409, 'Keputusan ini belum diparaf seluruh Pemaraf yang ditunjuk.');
   const requester = await tx.user.findUnique({ where: { id: paraf.requested_by_id }, include: { roles: { include: { role: true } } } });
   if (!requester) fail(409, 'Distributor pembuat keputusan tidak ditemukan. Minta distributor menyimpan ulang keputusannya.');
   const { signers } = parafProgress(paraf);

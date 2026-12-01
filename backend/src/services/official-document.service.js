@@ -10,7 +10,7 @@ import { ENV } from '../config/env.js';
 import { fail, requireRole, registration, requireStatus, audit, move } from './workflow-utils.js';
 import { readStoredFile } from './storage.service.js';
 import { assertReadyForSttEligibility } from './distribution.service.js';
-import { resolveDesignatedPemaraf, pemarafGateActive, ACTIVE_PEMARAF } from './paraf.service.js';
+import { resolveDesignatedPemaraf, countActiveDesignated, pemarafGateActive, ACTIVE_PEMARAF } from './paraf.service.js';
 
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
@@ -28,9 +28,9 @@ export function formatIndonesianDate(d) {
 export const createDocument = (id, data, user, req = null) => prisma.$transaction(async tx => {
   requireRole(user, ['ADMIN_INTERNAL', 'DISTRIBUTOR', 'DOKUMENTATOR', 'SUPERADMIN']);
   const reg = await registration(tx, id);
-  // Surat revisi/dumi hanya terbit dari keputusan sidang yang diparaf 2 Pemaraf dan disahkan Kepala LPMQ.
+  // Surat revisi/dumi hanya terbit dari keputusan sidang yang diparaf Pemaraf yang ditunjuk dan disahkan Kepala LPMQ.
   if (data.document_type === 'REVISION_RETURN_LETTER' && await pemarafGateActive(tx)) {
-    fail(409, 'Surat revisi/dumi terbit otomatis dari keputusan sidang setelah diparaf 2 Pemaraf dan disahkan Kepala LPMQ.');
+    fail(409, 'Surat revisi/dumi terbit otomatis dari keputusan sidang setelah diparaf Pemaraf yang ditunjuk dan disahkan Kepala LPMQ.');
   }
   if (data.document_type === 'SURAT_TANDA_TASHIH') {
     requireStatus(reg, ['READY_FOR_STT', 'STT_ISSUED']);
@@ -667,13 +667,19 @@ export const sendDraftToDistributor = (documentId, user, req) => prisma.$transac
   return updated;
 }, { isolationLevel: 'ReadCommitted' });
 
-// Alur pengesahan STT: draf diserahkan -> SEMUA akun Pemaraf aktif (saat ini 2) memaraf, urutan bebas,
+// Alur pengesahan STT: draf diserahkan -> SEMUA Pemaraf yang ditunjuk (dan masih aktif) memaraf, urutan bebas,
 // masing-masing sekali -> baru tanda tangan Kepala LPMQ. Tidak ada slot Paraf 1/Paraf 2 dan bukan Tata Usaha.
 export const STT_KEPALA_TITLE = "Kepala Lajnah Pentashihan Mushaf Al-Qur'an";
 export const STT_PARAF_TITLE = 'Pemaraf';
 // Dokumen lama mencatat paraf di paraf_1/paraf_2 (wajib 2); dokumen baru di parafs[] dengan paraf_required.
 export const sttParafsOf = (tuWorkflow) => tuWorkflow?.parafs
   || [tuWorkflow?.paraf, tuWorkflow?.paraf_1, tuWorkflow?.paraf_2].filter(Boolean);
+// Jumlah Pemaraf aktif yang relevan: yang ditunjuk dan masih aktif (minimal 1); dokumen tanpa penunjukan memakai seluruh Pemaraf aktif.
+const sttActiveCount = async (tx, tuWorkflow) => {
+  const assigned = tuWorkflow?.pemaraf_ids;
+  if (Array.isArray(assigned) && assigned.length && tx.user?.findMany) return countActiveDesignated(tx, assigned);
+  return tx.user?.count ? tx.user.count({ where: ACTIVE_PEMARAF }) : 2;
+};
 export const sttParafRequired = (tuWorkflow, activeCount = null) => {
   const baseRequired = tuWorkflow?.paraf_required ?? 2;
   if (typeof activeCount === 'number' && activeCount > 0) {
@@ -703,8 +709,8 @@ export const submitToTu = (documentId, data, user, req) => prisma.$transaction(a
     fail(409, 'Dokumen draf STT sudah diserahkan ke Pemaraf dan tidak dapat disubmit ulang.');
   }
 
-  // Pengaju menunjuk tepat 2 Pemaraf aktif; hanya mereka yang memaraf sebelum Kepala LPMQ mengesahkan.
-  const pemarafUsers = await resolveDesignatedPemaraf(tx, data?.pemaraf_ids);
+  // Pengaju menunjuk minimal 1 Pemaraf aktif (bukan dirinya); hanya mereka yang memaraf sebelum Kepala LPMQ mengesahkan.
+  const pemarafUsers = await resolveDesignatedPemaraf(tx, data?.pemaraf_ids, { excludeUserId: user.id });
   if (!pemarafUsers) {
     fail(400, 'Belum ada akun Pemaraf yang aktif. Aktifkan akun Pemaraf sebelum menyerahkan draf STT.');
   }
@@ -731,7 +737,7 @@ export const submitToTu = (documentId, data, user, req) => prisma.$transaction(a
     submitted_at: new Date().toISOString(),
     submitted_by: { id: user.id, name: user.name },
     status: 'SUBMITTED_TO_PEMARAF',
-    // seluruh Pemaraf aktif saat diserahkan wajib memaraf sebelum dokumen masuk ke Kepala LPMQ
+    // seluruh Pemaraf yang ditunjuk wajib memaraf sebelum dokumen masuk ke Kepala LPMQ
     paraf_required: pemarafUsers.length,
     pemaraf_ids: pemarafUsers.map(pemaraf => pemaraf.id),
     parafs: [],
@@ -772,10 +778,11 @@ export const parafDocument = (documentId, data, user, req) => prisma.$transactio
   const parafs = sttParafsOf(snapshot.tu_workflow);
   if (isSttParafComplete(snapshot.tu_workflow)) fail(409, 'Draf STT ini sudah diparaf seluruh Pemaraf.');
   if (parafs.some(paraf => paraf.signed_by?.id === user.id)) fail(409, 'Anda sudah membubuhkan paraf pada draf STT ini.');
+  if (snapshot.tu_workflow.submitted_by?.id === user.id) fail(403, 'Pengaju tidak dapat memaraf draf STT yang ia ajukan sendiri.');
   const assigned = snapshot.tu_workflow.pemaraf_ids;
   if (Array.isArray(assigned) && !assigned.includes(user.id)) fail(403, 'Anda tidak ditunjuk sebagai Pemaraf untuk draf STT ini.');
 
-  const activePemarafCount = tx.user?.count ? await tx.user.count({ where: ACTIVE_PEMARAF }) : 2;
+  const activePemarafCount = await sttActiveCount(tx, snapshot.tu_workflow);
   const currentActiveRequired = Math.max(activePemarafCount, 1);
   const required = snapshot.tu_workflow.paraf_required
     ? Math.min(snapshot.tu_workflow.paraf_required, currentActiveRequired)
@@ -845,7 +852,7 @@ export const reassignSttPemaraf = (documentId, data, user, req) => prisma.$trans
     fail(409, 'Draf STT belum diserahkan ke Pemaraf.');
   }
 
-  const activePemarafCount = tx.user?.count ? await tx.user.count({ where: ACTIVE_PEMARAF }) : 2;
+  const activePemarafCount = await sttActiveCount(tx, snapshot.tu_workflow);
   if (isSttParafComplete(snapshot.tu_workflow, activePemarafCount)) {
     fail(409, 'Paraf STT sudah lengkap. Penunjukan ulang tidak dapat dilakukan.');
   }
@@ -854,15 +861,16 @@ export const reassignSttPemaraf = (documentId, data, user, req) => prisma.$trans
     fail(400, 'Alasan penunjukan ulang Pemaraf wajib diisi (minimal 10 karakter).');
   }
 
-  const newPemarafUsers = await resolveDesignatedPemaraf(tx, data?.pemaraf_ids);
+  const newPemarafUsers = await resolveDesignatedPemaraf(tx, data?.pemaraf_ids, { excludeUserId: user.id });
   if (!newPemarafUsers) {
-    fail(400, 'Pilih tepat 2 Pemaraf aktif untuk penunjukan ulang.');
+    fail(400, 'Pilih minimal 1 Pemaraf aktif untuk penunjukan ulang.');
   }
 
   const existingParafs = sttParafsOf(snapshot.tu_workflow);
   const newPemarafIds = newPemarafUsers.map(p => p.id);
 
   snapshot.tu_workflow.pemaraf_ids = newPemarafIds;
+  snapshot.tu_workflow.paraf_required = newPemarafIds.length;
   snapshot.tu_workflow.reassigned_at = new Date().toISOString();
   snapshot.tu_workflow.reassigned_by = { id: user.id, name: user.name, reason: data.reason.trim() };
 
@@ -984,7 +992,7 @@ export const signDocument = async (id, user, req) => {
   if (doc.status === 'ISSUED') fail(409, 'Dokumen ini sudah resmi diterbitkan.');
 
   const snapshot = typeof doc.content_snapshot === 'string' ? JSON.parse(doc.content_snapshot) : (doc.content_snapshot || {});
-  const activePemarafCount = tx.user?.count ? await tx.user.count({ where: ACTIVE_PEMARAF }) : 2;
+  const activePemarafCount = await sttActiveCount(tx, snapshot.tu_workflow);
   if (!isSttParafComplete(snapshot.tu_workflow, activePemarafCount)) {
     fail(409, 'Surat Tanda Tashih (STT) baru dapat disahkan setelah dibubuhi paraf oleh seluruh Pemaraf.');
   }

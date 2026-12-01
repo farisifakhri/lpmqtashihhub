@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
-import { requireParaf, recordParaf, clearParaf, findParaf, parafProgress, pemarafGateActive, PEMARAF_REQUIRED, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin } from './paraf.service.js';
+import { requireParaf, recordParaf, clearParaf, findParaf, parafProgress, assignedPemarafIds, pemarafGateActive, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin } from './paraf.service.js';
 import { audit, fail, move, registration, requireRole, requireStatus } from './workflow-utils.js';
 import { assertAttachmentFileOwnership } from './resource-policy.service.js';
 import { computeDocumentHash, signVerificationDocument, assertDocumentFullySigned } from './verification-signing.service.js';
@@ -464,8 +464,8 @@ export const submitVerificationDraft = (assignmentId, data, user, req) => prisma
 
   await audit(tx, user, 'SUBMIT_VERIFICATION_DRAFT', 'VerificationDocument', document.id, document, req);
 
-  // Verifikator menunjuk 2 Pemaraf; hanya mereka yang memaraf sebelum Kepala LPMQ mengesahkan.
-  const designated = await resolveDesignatedPemaraf(tx, data.pemaraf_ids);
+  // Verifikator menunjuk minimal 1 Pemaraf; hanya mereka yang memaraf sebelum Kepala LPMQ mengesahkan.
+  const designated = await resolveDesignatedPemaraf(tx, data.pemaraf_ids, { excludeUserId: user.id });
   if (designated) {
     await openParafRequest(tx, 'VERIFICATION_RESULT', actualAssignmentId, designated, {
       requested_by_id: user.id,
@@ -628,7 +628,7 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
   const parafInfo = gateActive ? {
     gate_active: true,
     ...parafProgress(parafRow),
-    required: parafRow?.required_count ?? PEMARAF_REQUIRED,
+    required: parafRow?.required_count ?? assignedPemarafIds(parafRow)?.length ?? 1,
   } : { gate_active: false, complete: true, signers: [], required: 0, assigned: null };
 
   return {
@@ -961,7 +961,7 @@ try { approvedResult = await prisma.$transaction(async tx => {
   const reg = await registration(tx, doc.registration_id);
   requireStatus(reg, ['WAITING_VERIFICATION_APPROVAL']);
 
-  // Kedua Pemaraf memaraf lebih dulu (urutan bebas): aksinya dicatat sebagai paraf, pengesahan tetap oleh Kepala LPMQ.
+  // Pemaraf yang ditunjuk memaraf lebih dulu (urutan bebas): aksinya dicatat sebagai paraf, pengesahan tetap oleh Kepala LPMQ.
   const parafSubject = doc.assignment_id || documentId;
   if (user.isPemaraf) {
     const paraf = await recordParaf(tx, 'VERIFICATION_RESULT', parafSubject, user, req);

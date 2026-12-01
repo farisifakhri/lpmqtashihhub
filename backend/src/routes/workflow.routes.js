@@ -53,7 +53,7 @@ router.get('/registrations/:id/distribution-review/paraf', authenticate, authori
 router.post('/registrations/:id/distribution-review/paraf', authenticate, authorize('KEPALA_LPMQ', 'SUPERADMIN'), validate(emptyAction), action(req => distribution.parafDistribution(req.params.id, req.user, req)));
 // Jalur darurat operasional: penimpaan paraf keputusan sidang oleh Kepala LPMQ atau Super Admin
 router.post('/registrations/:id/distribution-review/paraf-override', authenticate, authorize('KEPALA_LPMQ', 'SUPERADMIN'), validate(overrideParafSchema), action(req => distribution.overrideDistributionParaf(req.params.id, req.body, req.user, req)));
-// Pengesahan Kepala LPMQ setelah kedua Pemaraf yang ditunjuk memaraf; keputusan baru dijalankan di sini.
+// Pengesahan Kepala LPMQ setelah seluruh Pemaraf yang ditunjuk memaraf; keputusan baru dijalankan di sini.
 router.post('/registrations/:id/distribution-review/approve', authenticate, authorize('KEPALA_LPMQ'), validate(emptyAction), action(req => distribution.headApproveDistribution(req.params.id, req.user, req)));
 router.post('/registrations/:id/outgoing-dispatch', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(outgoingDispatchSchema), action(req => distribution.recordOutgoingDispatch(req.params.id, req.body, req.user, req)));
 router.post('/registrations/:id/remind-publisher', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), action(req => distribution.sendPublisherReminder(req.params.id, req.user, req)));

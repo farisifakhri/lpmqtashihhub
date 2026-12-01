@@ -3,7 +3,7 @@ import { prisma } from '../config/database.js';
 import { archiveVerificationPdf, cleanupGeneratedFiles } from './verification-document-pdf.service.js';
 import { audit, fail, move, registration, requireOwner, requireRole, requireStatus } from './workflow-utils.js';
 import { queueItems } from './queue-utils.js';
-import { parafProgress, PEMARAF_REQUIRED } from './paraf.service.js';
+import { parafProgress, assignedPemarafIds } from './paraf.service.js';
 import {
   buildUnassignedVerificationWhere
 } from './queue-filters.js';
@@ -482,7 +482,7 @@ export const listVerificationAssignments = async (query, user) => {
     const pemaraf = (assigned || []).map(id => ({
       id, name: assignedUsers.find(u => u.id === id)?.name || 'Pemaraf', signed: signers.some(s => s.id === id),
     }));
-    return { ...item, paraf: row ? { signers, assigned, pemaraf, complete, required: row.required_count ?? PEMARAF_REQUIRED } : null };
+    return { ...item, paraf: row ? { signers, assigned, pemaraf, complete, required: row.required_count ?? assignedPemarafIds(row)?.length ?? 1 } : null };
   });
   return { items: queueItems(withParaf, item => byStage ? item.registration.stage_entered_at : item.assigned_at, skip, !isHistory && (query.status !== 'COMPLETED' || Boolean(query.registration_status))), pagination: { total, page: query.page, limit: query.limit, totalPages: Math.ceil(total / query.limit) } };
 };

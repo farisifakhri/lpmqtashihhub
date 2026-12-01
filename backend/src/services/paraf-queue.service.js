@@ -35,7 +35,7 @@ export async function listMyParafQueue(user) {
   })).filter(row => isWaitingForMe(user.id, assignedPemarafIds(row), parafSigners(row).map(s => s.id)));
   const idsOf = (type) => rows.filter(row => row.subject_type === type).map(row => row.subject_id);
   const parafOf = (type, id) => rows.find(row => row.subject_type === type && row.subject_id === id);
-  const progressOf = (row) => ({ paraf_done: parafSigners(row).length, paraf_required: row.required_count || 2, requested_at: row.created_at });
+  const progressOf = (row) => ({ paraf_done: parafSigners(row).length, paraf_required: row.required_count ?? assignedPemarafIds(row)?.length ?? 1, requested_at: row.created_at });
 
   const requesterIds = [...new Set(rows.filter(row => row.subject_type === 'DISTRIBUTOR_REVIEW').map(row => row.requested_by_id).filter(Boolean))];
   const [assignments, verificationDocs, registrations, letters, sttDocs, requesters] = await Promise.all([
