@@ -7,6 +7,7 @@ import { regulationApi } from '@/api/regulation.api';
 import { informationGuideApi } from '@/api/information-guide.api';
 import { serviceDocumentApi } from '@/api/service-document.api';
 import { complaintApi } from '@/api/complaint.api';
+import { landingPageSlideApi } from '@/api/landing-page-slide.api';
 
 const informationSubmenus = [
   "Regulasi Penerbit Mushaf Al-Qur'an",
@@ -49,6 +50,7 @@ describe('LandingPageManagementPage navigation', () => {
       data: [],
       pagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
     });
+    vi.spyOn(landingPageSlideApi, 'listAdmin').mockResolvedValue({ success: true, data: [] });
   });
 
   it('shows the requested main and information navigation in order', async () => {
@@ -60,6 +62,7 @@ describe('LandingPageManagementPage navigation', () => {
       'Informasi',
       'Pengaduan',
       'FAQ',
+      'Slideshow',
     ]);
     expect(mainNavigation.queryByRole('button', { name: 'Permohonan Master' })).not.toBeInTheDocument();
 
@@ -77,6 +80,10 @@ describe('LandingPageManagementPage navigation', () => {
       expect(informationNavigation.getByRole('button', { name: label })).toHaveAttribute('aria-current', 'page');
       expect(screen.getByRole('heading', { name: label })).toBeInTheDocument();
     });
+
+    fireEvent.click(mainNavigation.getByRole('button', { name: 'Slideshow' }));
+    expect(await screen.findByRole('heading', { name: 'Slideshow Beranda' })).toBeInTheDocument();
+    expect(await screen.findByText('Gambar bawaan')).toBeInTheDocument();
   });
 
   it('keeps the same landing-page navigation for helper admins', async () => {
@@ -90,6 +97,7 @@ describe('LandingPageManagementPage navigation', () => {
       'Informasi',
       'Pengaduan',
       'FAQ',
+      'Slideshow',
     ]);
     expect(mainNavigation.queryByRole('button', { name: 'Permohonan Master' })).not.toBeInTheDocument();
   });

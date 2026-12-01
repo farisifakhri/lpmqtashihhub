@@ -1543,7 +1543,8 @@ export const getVerificationDocument = async (documentId, user) => {
   const isOwnerPublisher = user.roles.includes('PENERBIT') && user.publisherId === doc.registration.publisher_id;
 
   if (isOwnerPublisher) {
-    if (doc.status !== 'SENT') {
+    // SENT = surat hasil/BA sudah dikirim; ISSUED = status final Disposisi/Nota Dinas (tidak pernah melalui SENT)
+    if (!['SENT', 'ISSUED'].includes(doc.status)) {
       fail(403, 'Surat hasil verifikasi belum dikirimkan kepada Anda.');
     }
   } else if (isVerifier && !isHead && !isAdmin && !isStaffReader) {

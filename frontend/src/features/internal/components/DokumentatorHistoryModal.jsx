@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { History, FileText, ExternalLink, Download, X, CheckCircle2 } from 'lucide-react';
+import { History, FileText, ExternalLink, Download, X, CheckCircle2, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { TashihLoader } from '@/components/ui/TashihLoader';
 import { documentationApi } from '@/api/documentation.api';
 import { fileApi } from '@/api/file.api';
+import { publicApi } from '@/api/public.api';
 import { showToast } from '@/components/ui/toast';
 import { formatDocumentType, formatDocumentStatus, formatRegistrationStatus } from '@/lib/glossary';
 
@@ -152,6 +153,27 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
                           >
                             <Download className="w-3.5 h-3.5" />
                           </button>
+                          {doc.document_type === 'SURAT_TANDA_TASHIH' && doc.status === 'ISSUED' && doc.qr_token && (
+                            <>
+                              <a
+                                href={`/verify-documents/${doc.qr_token}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded border border-line text-ink font-semibold hover:bg-surface-subtle"
+                              >
+                                <QrCode className="w-3 h-3 text-brand-700" />
+                                Verifikasi QR
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => publicApi.downloadDocumentQr(doc.qr_token, `QR-${doc.document_no || 'STT'}.png`).catch((err) => showToast(err.message || 'Gagal mengunduh QR Code.', 'error'))}
+                                aria-label={`Unduh QR Code ${doc.document_no || 'STT'}`}
+                                className="text-[11px] px-2 py-1 rounded border border-line text-ink-muted font-semibold hover:text-brand-fg hover:bg-surface-subtle cursor-pointer"
+                              >
+                                QR PNG
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     ))}

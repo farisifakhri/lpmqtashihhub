@@ -29,6 +29,8 @@ const statusBadgeClasses = {
   SIGNING: 'bg-civic-infoSoft text-civic-info border-civic-infoLine',
   SIGNED: 'bg-brand-100 text-brand-900 border-brand-100',
   ISSUED: 'bg-civic-successSoft text-civic-success border-civic-successLine',
+  SENT: 'bg-civic-successSoft text-civic-success border-civic-successLine',
+  EMAIL_FAILED: 'bg-civic-dangerSoft text-civic-danger border-civic-dangerLine',
 };
 
 export function DocumentArchive({ registrationId }) {

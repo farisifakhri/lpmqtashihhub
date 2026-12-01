@@ -12,6 +12,7 @@ import { validate } from '../middlewares/validate.middleware.js';
 import { publisherDirectorySchema } from '../validators/publisher.validator.js';
 import { listPublicSurveys, getPublicSurveyReport } from '../services/survey.service.js';
 import { publicSurveyReportSchema } from '../validators/survey.validator.js';
+import { z } from 'zod';
 
 const router = Router();
 
@@ -83,6 +84,13 @@ router.get('/surveys/:id/report', mapLimit, validate(publicSurveyReportSchema), 
 // Endpoint agregat statistik publik untuk Tiga Kartu Statistik Landing Page (STT Terbit, Penerbit, Pentashih)
 // Hanya mengirimkan angka agregat tanpa mengekspos data pengguna atau detail internal
 router.get('/statistics', mapLimit, publicController.getLandingStatistics);
+const publicTashihSearchSchema = { query: z.object({
+  category: z.enum(['publisher', 'mushaf', 'number']),
+  keyword: z.string().trim().min(1).max(120),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(5),
+}) };
+router.get('/tashih-search', mapLimit, validate(publicTashihSearchSchema), publicController.searchPublicTashih);
 
 // Endpoint verifikasi publik tanpa otentikasi
 router.get('/verify-document/:token', qrLimit, publicController.verifyDocumentByQrToken);

@@ -19,6 +19,57 @@ export const getLandingStatistics = async (req, res, next) => {
   }
 };
 
+export const searchPublicTashih = async (req, res, next) => {
+  try {
+    const { category, keyword, page = 1, limit = 5 } = req.query;
+    // Kolom teks mengikuti collation case-insensitive yang dipakai skema MySQL aplikasi.
+    const contains = { contains: keyword };
+    const where = {
+      document_type: 'SURAT_TANDA_TASHIH',
+      // Hanya STT yang benar-benar sudah diterbitkan. Dokumen revoked/expired tidak
+      // memenuhi syarat hasil pencarian publik sebagai STT sah.
+      status: 'ISSUED',
+      ...(category === 'publisher'
+        ? { registration: { publisher: { legal_name: contains } } }
+        : category === 'mushaf'
+          ? { registration: { OR: [{ title: contains }, { manuscripts: { some: { title: contains } } }] } }
+          : { document_no: contains }),
+    };
+    const [total, documents] = await prisma.$transaction([
+      prisma.officialDocument.count({ where }),
+      prisma.officialDocument.findMany({
+        where,
+        orderBy: [{ issued_at: 'desc' }, { document_no: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true, document_no: true, qr_token: true, status: true, valid_until: true, content_snapshot: true,
+          file_id: true,
+          registration: { select: {
+            title: true,
+            publisher: { select: { legal_name: true } },
+            manuscripts: { select: { title: true, variants: { select: { ukuran: true } } } },
+          } },
+        },
+      }),
+    ]);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, data: documents.map((doc) => ({
+      publisher_name: doc.registration.publisher.legal_name,
+      mushaf_name: doc.registration.manuscripts.map((item) => item.title).join(', ') || doc.registration.title,
+      description: doc.content_snapshot?.jenis_mushaf || '',
+      status: doc.status === 'ISSUED' && doc.valid_until && new Date() > doc.valid_until ? 'EXPIRED' : doc.status,
+      document_no: doc.document_no,
+      tashih_code: null,
+      ukuran: [...new Set([
+        ...doc.registration.manuscripts.flatMap((item) => item.variants.map((variant) => variant.ukuran)),
+        ...(doc.content_snapshot?.sizes_formatted ? [doc.content_snapshot.sizes_formatted] : []),
+      ])].join(', '),
+      preview_url: doc.file_id ? `/api/v1/public/verify-document/${encodeURIComponent(doc.qr_token)}/file` : null,
+    })), pagination: { page, limit, total, total_pages: Math.ceil(total / limit) } });
+  } catch (error) { return next(error); }
+};
+
 const findPublicDocument = async (token) => {
   const doc = await prisma.officialDocument.findUnique({
     where: { qr_token: token },
@@ -177,4 +228,4 @@ export const verifyDocumentByQrToken = async (req, res, next) => {
   }
 };
 
-export default { verifyDocumentByQrToken, getDocumentQrPng, getOriginalSttFile, checkSttFile, getLandingStatistics };
+export default { verifyDocumentByQrToken, getDocumentQrPng, getOriginalSttFile, checkSttFile, getLandingStatistics, searchPublicTashih };

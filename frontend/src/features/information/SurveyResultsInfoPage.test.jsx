@@ -71,6 +71,34 @@ describe('SurveyResultsInfoPage', () => {
     await vi.waitFor(() => expect(publicApi.surveyReport).toHaveBeenLastCalledWith('ipak', { from: iso(day(3)), to: iso(day(10)) }));
   });
 
+  it('menampilkan kritik & saran anonim, 6 pertama lalu bisa dibuka semua', async () => {
+    const suggestions = Array.from({ length: 8 }, (_, i) => ({
+      question: i === 0 ? 'Kritik dan saran' : 'Saran untuk peningkatan layanan',
+      text: `Saran nomor ${i + 1}`,
+      submitted_at: '2026-11-20T10:00:00Z',
+    }));
+    publicApi.surveyReport.mockResolvedValue({ success: true, data: { ...report, suggestions } });
+    render(<MemoryRouter><SurveyResultsInfoPage /></MemoryRouter>);
+
+    const section = (await screen.findByRole('heading', { name: /Kritik & Saran Responden/ })).closest('section');
+    expect(within(section).getByText('8 saran')).toBeInTheDocument();
+    expect(within(section).getByText('Saran nomor 1')).toBeInTheDocument();
+    expect(within(section).getByText('Saran nomor 6')).toBeInTheDocument();
+    expect(within(section).queryByText('Saran nomor 7')).not.toBeInTheDocument();
+    expect(within(section).getAllByText('20 Nov 2026').length).toBe(6);
+
+    fireEvent.click(within(section).getByRole('button', { name: /Tampilkan semua \(8\)/ }));
+    expect(within(section).getByText('Saran nomor 8')).toBeInTheDocument();
+    fireEvent.click(within(section).getByRole('button', { name: /Tampilkan lebih sedikit/ }));
+    expect(within(section).queryByText('Saran nomor 8')).not.toBeInTheDocument();
+  });
+
+  it('kritik & saran menampilkan pesan ramah bila belum ada saran', async () => {
+    render(<MemoryRouter><SurveyResultsInfoPage /></MemoryRouter>);
+    const section = (await screen.findByRole('heading', { name: /Kritik & Saran Responden/ })).closest('section');
+    expect(within(section).getByText(/Belum ada kritik atau saran/)).toBeInTheDocument();
+  });
+
   it('menampilkan pesan bila belum ada responden', async () => {
     publicApi.surveyReport.mockResolvedValue({ success: true, data: { ...report, respondents: 0, unsur: [] } });
     render(<MemoryRouter><SurveyResultsInfoPage /></MemoryRouter>);

@@ -38,6 +38,20 @@ describe('LandingPage sections and navigation', () => {
         pentashih: 53,
       },
     });
+    vi.spyOn(publicApi, 'getLandingPageSlides').mockResolvedValue({ success: true, data: [] });
+  });
+
+  it('opens the public tashih search page in a new tab from quick access', () => {
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>
+    );
+
+    const searchLink = screen.getByRole('link', { name: /Cek Keaslian STT/i });
+    expect(searchLink).toHaveAttribute('href', '/cek-tanda-tashih');
+    expect(searchLink).toHaveAttribute('target', '_blank');
+    expect(searchLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   afterEach(() => {
@@ -154,7 +168,7 @@ describe('LandingPage sections and navigation', () => {
     const hero = screen.getByRole('region', { name: 'Slideshow gambar beranda' });
     const heroImages = within(hero).getAllByRole('img', { hidden: true });
     expect(heroImages).toHaveLength(4);
-    expect(heroImages[1]).toHaveAttribute('src', expect.stringContaining('berandaaku.webp'));
+    expect(heroImages[1]).toHaveAttribute('src', expect.stringContaining('hero-beranda.webp'));
     expect(heroImages[2]).toHaveAttribute('src', expect.stringContaining('berandakii.webp'));
     expect(hero.closest('main')).toHaveClass('max-w-[1400px]', 'px-5', 'sm:px-8', 'lg:px-12');
     const track = hero.querySelector('[data-hero-track]');
@@ -163,19 +177,7 @@ describe('LandingPage sections and navigation', () => {
     expect(
       within(hero).getByRole('heading', { name: 'Layanan Surat Tanda Tashih Al-Qur’an' })
     ).toBeInTheDocument();
-    const ministryLabel = within(hero)
-      .getAllByText('Kementerian Agama Republik Indonesia')
-      .find((label) => label.closest('[aria-hidden="false"]'));
-    expect(ministryLabel).toHaveClass(
-      'backdrop-blur-md',
-      'bg-white/15',
-      'border-white/20',
-      'rounded-full'
-    );
-    const slideOneDescription = within(hero)
-      .getAllByText(/Layanan resmi penerbitan Surat Tanda Tashih/)
-      .find((description) => description.closest('[aria-hidden="false"]'));
-    expect(slideOneDescription).toBeInTheDocument();
+    expect(heroImages[1]).toHaveClass('object-cover');
     expect(within(hero).getByRole('button', { name: 'Slide sebelumnya' })).toHaveAttribute(
       'type',
       'button'
@@ -201,7 +203,33 @@ describe('LandingPage sections and navigation', () => {
     });
   });
 
-  it('shows slide-one text only on the first slide and supports circular controls and 10-second autoplay', () => {
+  it('fills the homepage banner with published slide images', async () => {
+    publicApi.getLandingPageSlides.mockResolvedValueOnce({
+      success: true,
+      data: [{
+        id: 'slide-1',
+        src: '/api/v1/landing-page-slides/slide-1/image',
+        alt: 'Banner layanan terbaru',
+        title: 'Layanan terbaru',
+        description: 'Informasi layanan resmi.',
+      }],
+    });
+
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>
+    );
+
+    const hero = screen.getByRole('region', { name: 'Slideshow gambar beranda' });
+    await waitFor(() => expect(screen.getAllByAltText('Banner layanan terbaru')).toHaveLength(3));
+    const banner = screen.getAllByAltText('Banner layanan terbaru')[1];
+    expect(banner).toHaveAttribute('src', '/api/v1/landing-page-slides/slide-1/image');
+    expect(banner).toHaveClass('object-cover');
+    expect(within(hero).getByRole('heading', { name: 'Layanan terbaru' })).toBeInTheDocument();
+  });
+
+  it('keeps an accessible hero heading and supports circular controls and 10-second autoplay', () => {
     vi.useFakeTimers();
 
     render(
@@ -221,7 +249,7 @@ describe('LandingPage sections and navigation', () => {
     expect(slideOneHeading()).toBeInTheDocument();
     fireEvent.click(nextButton);
     expect(track.style.transform).toBe('translateX(-50%)');
-    expect(slideOneHeading()).not.toBeInTheDocument();
+    expect(slideOneHeading()).toBeInTheDocument();
 
     fireEvent.click(nextButton);
     expect(track.style.transform).toBe('translateX(-50%)');
@@ -241,7 +269,7 @@ describe('LandingPage sections and navigation', () => {
     act(() => {
       vi.advanceTimersByTime(32);
     });
-    expect(slideOneHeading()).not.toBeInTheDocument();
+    expect(slideOneHeading()).toBeInTheDocument();
 
     fireEvent.click(nextButton);
     expect(track.style.transform).toBe('translateX(-75%)');
@@ -256,7 +284,7 @@ describe('LandingPage sections and navigation', () => {
       vi.advanceTimersByTime(10000);
     });
     expect(track.style.transform).toBe('translateX(-50%)');
-    expect(slideOneHeading()).not.toBeInTheDocument();
+    expect(slideOneHeading()).toBeInTheDocument();
   });
 
   it('preserves the remaining autoplay time while navigating away from Beranda', () => {
@@ -486,6 +514,7 @@ describe('LandingPage sections and navigation', () => {
     expect(card1).toBeInTheDocument();
     expect(card2).toBeInTheDocument();
     expect(card3).toBeInTheDocument();
+    expect(card2.closest('a')).toHaveAttribute('href', '/cek-tanda-tashih');
     [card1, card2, card3].forEach((title) => {
       const card = title.closest('.group');
       expect(card).toHaveClass(
