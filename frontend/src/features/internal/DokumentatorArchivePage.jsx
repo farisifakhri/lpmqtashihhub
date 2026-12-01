@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { clsx } from 'clsx';
 import {
   Archive,
@@ -13,14 +13,11 @@ import {
   Check,
   BookOpen,
   MapPin,
-  ClipboardList,
-  Sparkles,
   PenTool,
   History,
   Send,
   X,
   FileCheck2,
-  Info,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { registrationApi } from '@/api/registration.api';
@@ -31,15 +28,9 @@ import { Button } from '@/components/ui/Button';
 import { showToast } from '@/components/ui/toast';
 import { TashihLoader } from '@/components/ui/TashihLoader';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
-import { DokumentatorDocumentsPanel } from './components/DokumentatorDocumentsPanel';
 import { DokumentatorHistoryModal } from './components/DokumentatorHistoryModal';
 
-const QUALITY_OPTIONS = [
-  { value: 'SANGAT_BAIK', label: 'Sangat Baik' },
-  { value: 'BAIK', label: 'Baik' },
-  { value: 'CUKUP', label: 'Cukup' },
-  { value: 'KURANG', label: 'Kurang / Perlu Perhatian' },
-];
+const archiveHref = (id) => `/internal/archive?id=${encodeURIComponent(id)}`;
 
 // Sama dengan authorize POST /registrations/:id/documentation di backend
 const ARCHIVE_RECORDER_ROLES = ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'];
@@ -140,6 +131,7 @@ export const DokumentatorArchivePage = () => {
   const { currentUser } = useAuth();
   const userRoles = currentUser?.roles || (currentUser?.role ? [currentUser.role] : []);
   const canRecordArchive = userRoles.some((role) => ARCHIVE_RECORDER_ROLES.includes(role));
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedParamId = searchParams.get('id');
 
@@ -163,24 +155,6 @@ export const DokumentatorArchivePage = () => {
   // Modals state
   const [createDraftModalReg, setCreateDraftModalReg] = useState(null);
   const [historyModalReg, setHistoryModalReg] = useState(null);
-
-  // Form State
-  const [hasMasterDoc, setHasMasterDoc] = useState(null); // true / false / null
-  const [has5Exemplars, setHas5Exemplars] = useState(null); // true / false / null
-  const [cabinet, setCabinet] = useState('');
-  const [shelf, setShelf] = useState('');
-  const [archiveCode, setArchiveCode] = useState('');
-  const [storageNotes, setStorageNotes] = useState('');
-
-  // Survey State (Tashih.go.id)
-  const [survey, setSurvey] = useState({
-    print_quality: 'BAIK',
-    paper_quality: 'BAIK',
-    binding_quality: 'BAIK',
-    font_clarity: 'BAIK',
-    cover_finishing: 'BAIK',
-    notes: '',
-  });
 
   const fetchRegistrations = async () => {
     setLoadingList(true);
@@ -213,42 +187,6 @@ export const DokumentatorArchivePage = () => {
       const res = await documentationApi.getDocumentationDetail(id);
       const data = res.data;
       setDetail(data);
-
-      const existingArchive = data.documentation_archive;
-      if (existingArchive) {
-        setHasMasterDoc(Boolean(existingArchive.has_master_documentation));
-        setHas5Exemplars(Boolean(existingArchive.has_received_5_exemplars));
-        setCabinet(existingArchive.storage_location?.cabinet || '');
-        setShelf(existingArchive.storage_location?.shelf || existingArchive.storage_location?.rack || '');
-        setArchiveCode(existingArchive.storage_location?.archive_code || existingArchive.storage_location?.archive_box || '');
-        setStorageNotes(existingArchive.storage_location?.notes || '');
-        if (existingArchive.survey) {
-          setSurvey({
-            print_quality: existingArchive.survey.print_quality || existingArchive.survey.mushaf_print_quality || 'BAIK',
-            paper_quality: existingArchive.survey.paper_quality || 'BAIK',
-            binding_quality: existingArchive.survey.binding_quality || 'BAIK',
-            font_clarity: existingArchive.survey.font_clarity || 'BAIK',
-            cover_finishing: existingArchive.survey.cover_finishing || 'BAIK',
-            notes: existingArchive.survey.overall_notes || existingArchive.survey.notes || '',
-          });
-        }
-      } else {
-        // Default form state for fresh registration
-        setHasMasterDoc(null);
-        setHas5Exemplars(null);
-        setCabinet('');
-        setShelf('');
-        setArchiveCode('');
-        setStorageNotes('');
-        setSurvey({
-          print_quality: 'BAIK',
-          paper_quality: 'BAIK',
-          binding_quality: 'BAIK',
-          font_clarity: 'BAIK',
-          cover_finishing: 'BAIK',
-          notes: '',
-        });
-      }
     } catch (err) {
       // Jangan biarkan detail naskah sebelumnya tampil seolah milik naskah yang baru dipilih
       setDetail(null);
@@ -347,8 +285,6 @@ export const DokumentatorArchivePage = () => {
     setCategoryFilter('ALL');
   };
 
-  const isBothYes = hasMasterDoc === true && has5Exemplars === true;
-
   const handleCreateDraftStt = async (regId) => {
     setSaving(true);
     try {
@@ -374,53 +310,6 @@ export const DokumentatorArchivePage = () => {
       if (selectedId) await loadDetail(selectedId);
     } catch (err) {
       showToast(err.message || 'Gagal mengirim draf STT ke Pemaraf.', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveArchive = async (e) => {
-    e.preventDefault();
-    if (hasMasterDoc === null || has5Exemplars === null) {
-      showToast('Harap jawab kedua pertanyaan konfirmasi dokumentasi dan 5 eksemplar.', 'warning');
-      return;
-    }
-
-    if (isBothYes && (!cabinet.trim() || !shelf.trim() || !archiveCode.trim())) {
-      showToast('Karena kedua syarat terpenuhi, lokasi arsip (Lemari, Rak, Kode Berkas) wajib diisi.', 'warning');
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await documentationApi.saveDocumentationArchive(selectedId, {
-        has_master_documentation: hasMasterDoc,
-        has_received_5_exemplars: has5Exemplars,
-        ...(isBothYes
-          ? {
-              storage_location: {
-                cabinet: cabinet.trim(),
-                shelf: shelf.trim(),
-                archive_code: archiveCode.trim(),
-                ...(storageNotes.trim() ? { notes: storageNotes.trim() } : {}),
-              },
-            }
-          : {}),
-        survey: {
-          print_quality: survey.print_quality,
-          paper_quality: survey.paper_quality,
-          binding_quality: survey.binding_quality,
-          font_clarity: survey.font_clarity,
-          cover_finishing: survey.cover_finishing,
-          ...(survey.notes?.trim() ? { notes: survey.notes.trim() } : {}),
-        },
-      });
-
-      showToast('Dokumentasi arsip dan survei mutu mushaf berhasil disimpan!', 'success');
-      await loadDetail(selectedId);
-      await fetchRegistrations();
-    } catch (err) {
-      showToast(err.message || 'Gagal menyimpan arsip dokumentasi.', 'error');
     } finally {
       setSaving(false);
     }
@@ -715,7 +604,7 @@ export const DokumentatorArchivePage = () => {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => setSelectedId(item.id)}
+                            onClick={() => (canRecordArchive ? navigate(archiveHref(item.id)) : setSelectedId(item.id))}
                             className={clsx(CARD_BUTTON, 'text-brand-fg hover:bg-brand-50')}
                           >
                             {canRecordArchive ? <MapPin className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
@@ -824,283 +713,15 @@ export const DokumentatorArchivePage = () => {
                     </div>
                   </div>
                 )}
+
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-subtle px-3.5 py-3 text-xs text-ink-muted">
+                  <span>Kumpulan dokumen dan formulir verifikasi dokumentasi kini berada di menu Arsip Dokumen.</span>
+                  <Link to={archiveHref(detail.registration.id)} className="shrink-0 inline-flex items-center gap-1.5 font-semibold text-brand-fg hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+                    <FolderArchive className="w-3.5 h-3.5" />
+                    Buka Arsip Dokumen
+                  </Link>
+                </div>
               </div>
-
-              {/* SECTION 1: Kumpulan Dokumen Resmi, Verifikasi, Berkas Pemohon, & Laporan Cetak */}
-              <DokumentatorDocumentsPanel detail={detail} />
-
-              {/* SECTION 2 & 3: Formulir Dokumentasi, Lokasi Arsip, dan Survei */}
-              {!canRecordArchive ? (
-                <div className="bg-surface rounded-xl shadow-sm border border-line p-5 flex items-start gap-3">
-                  <Info className="w-5 h-5 text-civic-info shrink-0 mt-0.5" />
-                  <div className="text-sm">
-                    <div className="font-semibold text-ink">Pencatatan arsip dilakukan oleh Dokumentator</div>
-                    <p className="text-ink-muted mt-0.5">
-                      Formulir verifikasi deposit 5 eksemplar, lokasi arsip, dan survei mutu hanya dapat diisi akun Dokumentator atau Admin. Status arsip naskah ini tetap dapat dipantau pada ringkasan di atas.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-              <form onSubmit={handleSaveArchive} className="bg-surface rounded-xl shadow-sm border border-line p-5 space-y-6">
-                <div className="border-b border-line pb-3 flex items-center gap-2">
-                  <ClipboardList className="w-5 h-5 text-brand-fg" />
-                  <h3 className="font-bold text-base text-ink">
-                    Formulir Verifikasi Dokumentasi & Evaluasi Mutu
-                  </h3>
-                </div>
-
-                {/* Dua Pertanyaan Wajib Dokumentator */}
-                <div className="space-y-4 bg-surface-subtle p-4 rounded-xl border border-line">
-                  {/* Pertanyaan 1 */}
-                  <div className="space-y-2">
-                    <label className="block text-sm font-semibold text-ink">
-                      1. Apakah dokumentasi terhadap mushaf master ini sudah ada? <span className="text-civic-danger">*</span>
-                    </label>
-                    <div className="flex items-center gap-6">
-                      <label className="inline-flex items-center gap-2 cursor-pointer text-sm text-ink">
-                        <input
-                          type="radio"
-                          name="has_master_doc"
-                          checked={hasMasterDoc === true}
-                          onChange={() => setHasMasterDoc(true)}
-                          className="w-4 h-4 text-brand-fill focus:ring-brand-700/20"
-                        />
-                        <span>Ya, sudah ada</span>
-                      </label>
-                      <label className="inline-flex items-center gap-2 cursor-pointer text-sm text-ink">
-                        <input
-                          type="radio"
-                          name="has_master_doc"
-                          checked={hasMasterDoc === false}
-                          onChange={() => setHasMasterDoc(false)}
-                          className="w-4 h-4 text-brand-fill focus:ring-brand-700/20"
-                        />
-                        <span>Tidak / Belum ada</span>
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* Pertanyaan 2 */}
-                  <div className="space-y-2 pt-2 border-t border-line">
-                    <label className="block text-sm font-semibold text-ink">
-                      2. Apakah sudah menerima 5 eksemplar dari penerbit? <span className="text-civic-danger">*</span>
-                    </label>
-                    <div className="flex items-center gap-6">
-                      <label className="inline-flex items-center gap-2 cursor-pointer text-sm text-ink">
-                        <input
-                          type="radio"
-                          name="has_5_exemplars"
-                          checked={has5Exemplars === true}
-                          onChange={() => setHas5Exemplars(true)}
-                          className="w-4 h-4 text-brand-fill focus:ring-brand-700/20"
-                        />
-                        <span>Ya, sudah menerima 5 eksemplar</span>
-                      </label>
-                      <label className="inline-flex items-center gap-2 cursor-pointer text-sm text-ink">
-                        <input
-                          type="radio"
-                          name="has_5_exemplars"
-                          checked={has5Exemplars === false}
-                          onChange={() => setHas5Exemplars(false)}
-                          className="w-4 h-4 text-brand-fill focus:ring-brand-700/20"
-                        />
-                        <span>Tidak / Belum diterima</span>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Lokasi Penyimpanan Arsip (Muncul HANYA jika KEDUA pertanyaan YA) */}
-                {isBothYes ? (
-                  <div className="p-4 bg-civic-successSoft border border-civic-successLine rounded-xl space-y-4 animate-in fade-in duration-200">
-                    <div className="flex items-center gap-2 text-civic-success font-semibold text-sm">
-                      <MapPin className="w-4 h-4 text-civic-success" />
-                      <span>Alokasi Lokasi Tempat Penyimpanan Berkas & Deposit Mushaf Fisik</span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div>
-                        <label className="block text-xs font-semibold text-ink mb-1">
-                          Tempat Lemari <span className="text-civic-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Misal: Lemari A, Lemari 02"
-                          value={cabinet}
-                          onChange={(e) => setCabinet(e.target.value)}
-                          required={isBothYes}
-                          className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-ink mb-1">
-                          Nomor / Baris Rak <span className="text-civic-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Misal: Rak 3, Tingkat 1"
-                          value={shelf}
-                          onChange={(e) => setShelf(e.target.value)}
-                          required={isBothYes}
-                          className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-ink mb-1">
-                          Nomor / Kode Berkas <span className="text-civic-danger">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Misal: ARSIP-2026-M042"
-                          value={archiveCode}
-                          onChange={(e) => setArchiveCode(e.target.value)}
-                          required={isBothYes}
-                          className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-ink mb-1">
-                        Catatan Khusus Tempat Penyimpanan (Opsional)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Contoh: Disimpan dalam boks arsip nomor 12 bersama mushaf master"
-                        value={storageNotes}
-                        onChange={(e) => setStorageNotes(e.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-surface border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-3.5 bg-surface-subtle border border-dashed border-line rounded-lg text-xs text-ink-muted flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-ink-muted shrink-0" />
-                    <span>Formulir lemari dan rak penyimpanan arsip akan terbuka otomatis apabila kedua pertanyaan di atas dijawab <strong>"Ya"</strong>.</span>
-                  </div>
-                )}
-
-                {/* Survei Mutu Mushaf Sesuai Standar Tashih.go.id */}
-                <div className="space-y-4 pt-2 border-t border-line">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-brand-fg" />
-                    <h4 className="font-bold text-sm text-ink">
-                      Survei Mutu Mushaf Fisik (Format Resmi Tashih.go.id)
-                    </h4>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* 1. Cetak Huruf & Tinta */}
-                    <div>
-                      <label className="block text-xs font-semibold text-ink mb-1">
-                        1. Mutu Cetak Huruf & Kepekatan Tinta
-                      </label>
-                      <select
-                        value={survey.print_quality}
-                        onChange={(e) => setSurvey({ ...survey, print_quality: e.target.value })}
-                        className="w-full px-3 py-2 text-sm border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none bg-surface"
-                      >
-                        {QUALITY_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* 2. Mutu Kertas */}
-                    <div>
-                      <label className="block text-xs font-semibold text-ink mb-1">
-                        2. Mutu Kertas Mushaf (Ketebalan & Warna)
-                      </label>
-                      <select
-                        value={survey.paper_quality}
-                        onChange={(e) => setSurvey({ ...survey, paper_quality: e.target.value })}
-                        className="w-full px-3 py-2 text-sm border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none bg-surface"
-                      >
-                        {QUALITY_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* 3. Mutu Jilid & Jahitan */}
-                    <div>
-                      <label className="block text-xs font-semibold text-ink mb-1">
-                        3. Mutu Jilid & Jahitan Punggung Mushaf
-                      </label>
-                      <select
-                        value={survey.binding_quality}
-                        onChange={(e) => setSurvey({ ...survey, binding_quality: e.target.value })}
-                        className="w-full px-3 py-2 text-sm border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none bg-surface"
-                      >
-                        {QUALITY_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* 4. Kejelasan Tanda Baca */}
-                    <div>
-                      <label className="block text-xs font-semibold text-ink mb-1">
-                        4. Kejelasan Tanda Baca & Rasm Standar
-                      </label>
-                      <select
-                        value={survey.font_clarity}
-                        onChange={(e) => setSurvey({ ...survey, font_clarity: e.target.value })}
-                        className="w-full px-3 py-2 text-sm border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none bg-surface"
-                      >
-                        {QUALITY_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* 5. Finishing Cover */}
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold text-ink mb-1">
-                        5. Penyelesaian Cover / Hardcover Finishing
-                      </label>
-                      <select
-                        value={survey.cover_finishing}
-                        onChange={(e) => setSurvey({ ...survey, cover_finishing: e.target.value })}
-                        className="w-full px-3 py-2 text-sm border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none bg-surface"
-                      >
-                        {QUALITY_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-ink mb-1">
-                      Catatan Evaluasi / Rekomendasi Mutu Dokumentator
-                    </label>
-                    <textarea
-                      rows={3}
-                      placeholder="Tuliskan catatan teknis hasil pemeriksaan fisik dan deposit 5 eksemplar..."
-                      value={survey.notes}
-                      onChange={(e) => setSurvey({ ...survey, notes: e.target.value })}
-                      className="w-full px-3 py-2 text-sm border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Tombol Simpan */}
-                <div className="pt-4 border-t border-line flex items-center justify-end gap-3">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={saving}
-                    className="flex items-center gap-2"
-                  >
-                    <Check className="w-4 h-4" />
-                    {saving ? 'Menyimpan...' : 'Simpan Dokumentasi & Arsip'}
-                  </Button>
-                </div>
-              </form>
-              )}
             </>
           )}
         </div>
