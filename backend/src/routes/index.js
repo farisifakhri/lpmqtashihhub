@@ -21,6 +21,7 @@ import serviceDocumentRoutes from './service-document.routes.js';
 import masterRequestRoutes from './master-request.routes.js';
 import complaintRoutes from './complaint.routes.js';
 import faqRoutes from './faq.routes.js';
+import landingPageSlideRoutes from './landing-page-slide.routes.js';
 import { getHealth } from '../controllers/system.controller.js';
 
 const router = Router();
@@ -87,6 +88,13 @@ router.get('/', (req, res) => {
         adminUpdate: 'PATCH /api/v1/admin/faqs/:id',
         adminDelete: 'DELETE /api/v1/admin/faqs/:id',
       },
+      landingPageSlides: {
+        publicList: 'GET /api/v1/landing-page-slides',
+        adminList: 'GET /api/v1/admin/landing-page-slides',
+        adminCreate: 'POST /api/v1/admin/landing-page-slides',
+        adminUpdate: 'PUT /api/v1/admin/landing-page-slides/:id',
+        adminDelete: 'DELETE /api/v1/admin/landing-page-slides/:id',
+      },
       public: {
         verifyDocument: 'GET /api/v1/public/verify-document/:token',
         publisherMap: 'GET /api/v1/public/publisher-map',
@@ -123,6 +131,7 @@ router.use(serviceDocumentRoutes);
 router.use(masterRequestRoutes);
 router.use(complaintRoutes);
 router.use(faqRoutes);
+router.use(landingPageSlideRoutes);
 router.use('/public', publicRoutes);
 router.use('/system', systemRoutes);
 
