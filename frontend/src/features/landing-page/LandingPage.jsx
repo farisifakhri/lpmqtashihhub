@@ -38,6 +38,17 @@ export const parseStatisticCount = (val) => {
   return Number.isFinite(num) && num >= 0 ? Math.floor(num) : 0;
 };
 
+export const formatStatisticsDate = (date = new Date()) => {
+  const parsed = date instanceof Date ? date : new Date(date);
+  const target = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  return target.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  });
+};
+
 const serviceValues = [
   {
     title: 'Visi',
@@ -224,6 +235,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
     publishers: initialStatistics?.publishers ?? initialStatistics?.publishersCount ?? null,
     pentashih: initialStatistics?.pentashih ?? initialStatistics?.pentashihCount ?? null,
   }));
+  const [statsDate, setStatsDate] = useState(() => new Date());
 
   const fetchStatistics = useCallback(async () => {
     try {
@@ -234,6 +246,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
           publishers: res.data.publishers ?? res.data.publishersCount ?? 0,
           pentashih: res.data.pentashih ?? res.data.pentashihCount ?? 0,
         });
+        setStatsDate(res.data.updated_at ? new Date(res.data.updated_at) : new Date());
       }
     } catch {
       // Pada kegagalan koneksi atau error API, pertahankan nilai atau fallback ke 0
@@ -693,9 +706,9 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                   })}
                 </div>
 
-                {/* Keterangan Tanggal Pembaruan Data Dummy */}
+                {/* Keterangan Tanggal Pembaruan Data Statistik */}
                 <p className="text-[11px] text-ink-muted text-center sm:text-left">
-                  Data diambil per tanggal: 17 Oktober 2026
+                  Data diambil per tanggal: {formatStatisticsDate(statsDate)}
                 </p>
               </div>
             </div>

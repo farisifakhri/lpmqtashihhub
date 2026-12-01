@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
-import { LandingPage } from './LandingPage';
+import { LandingPage, formatStatisticsDate } from './LandingPage';
 import { publicApi } from '@/api/public.api';
 import { DATA_MUTATED_EVENT } from '@/api/client';
 
@@ -562,7 +562,7 @@ describe('LandingPage sections and navigation', () => {
     expect(screen.getByText("Penerbit Mushaf Al-Qur'an")).toBeInTheDocument();
     expect(screen.getByText('53')).toBeInTheDocument();
     expect(screen.getByText("Pentashih Mushaf Al-Qur'an")).toBeInTheDocument();
-    expect(screen.getByText(/Data diambil per tanggal: 17 Oktober 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(`Data diambil per tanggal: ${formatStatisticsDate(new Date())}`)).toBeInTheDocument();
 
     // Tautan media sosial resmi dipindahkan ke footer.
     const footer = screen.getByRole('contentinfo');
