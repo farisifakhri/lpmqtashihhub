@@ -9,6 +9,7 @@ import { ModulePlaceholder } from '@/components/common/ModulePlaceholder';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { LandingPage } from '@/features/landing-page/LandingPage';
 import { TashihLoader } from '@/components/ui/TashihLoader';
+import { ErrorFallback } from '@/components/common/ErrorBoundary';
 
 // Fallback spinner saat modul rute diunduh secara asynchronous (P2-02)
 const PageFallback = () => (
@@ -70,7 +71,8 @@ const TrackComplaintPage = withSuspense(lazy(() => import('@/features/complaints
 const SurveyManagementPage = withSuspense(lazy(() => import('@/features/internal/survey/SurveyManagementPage').then(m => ({ default: m.SurveyManagementPage }))));
 const ReportDashboardPage = withSuspense(lazy(() => import('@/features/internal/reports/ReportDashboardPage').then(m => ({ default: m.ReportDashboardPage }))));
 
-const router = createBrowserRouter([
+// Rute induk tanpa path: satu errorElement untuk semua halaman (mis. chunk gagal diunduh).
+const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children: [
   // Rute Publik (Landing Page)
   {
     path: '/',
@@ -481,7 +483,7 @@ const router = createBrowserRouter([
     path: '*',
     element: <NotFoundPage />,
   },
-], {
+] }], {
   future: {
     v7_relativeSplatPath: true,
   },
