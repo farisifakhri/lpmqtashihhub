@@ -238,6 +238,29 @@ export const ITEM_TAMBAHAN_MAP = {
 };
 
 /**
+ * Menormalkan daftar varian ukuran (cm) & oplah dari pendaftaran atau kalkulator.
+ * Mendukung bentuk `{ ukuran, oplah }` maupun `{ panjang_cm, lebar_cm, oplah }`.
+ * Baris kosong disaring keluar.
+ */
+export function normalizeVariants(variants = []) {
+  if (!Array.isArray(variants)) return [];
+  return variants
+    .map((v) => {
+      if (!v || typeof v !== 'object') return null;
+      const rawUkuran = typeof v.ukuran === 'string'
+        ? v.ukuran.trim()
+        : (v.panjang_cm !== undefined && v.lebar_cm !== undefined && String(v.panjang_cm).trim() && String(v.lebar_cm).trim())
+          ? `${String(v.panjang_cm).trim()} x ${String(v.lebar_cm).trim()}`
+          : '';
+      const rawOplah = Number(v.oplah);
+      const oplah = Number.isFinite(rawOplah) && rawOplah >= 0 ? Math.trunc(rawOplah) : 0;
+      if (!rawUkuran && oplah <= 0) return null;
+      return { ukuran: rawUkuran, oplah };
+    })
+    .filter(Boolean);
+}
+
+/**
  * Menimpa tarif & SLA item bawaan dengan nilai master Data Induk (bila ada).
  * Tarif = fee_per_unit x unit_fee_rate; durasi mutlak untuk DASAR, tambahan (+HK) untuk TAMBAHAN.
  */
@@ -291,7 +314,7 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
   }
 
   if (!dasarItem) {
-    dasarItem = ITEM_DASAR_MAP.JUZ30;
+    dasarItem = applyMasterItem(ITEM_DASAR_MAP.JUZ30, master.get('JUZ30'));
   }
 
   // Cek absorpsi (PERKATA atau TAFSIR mengabaikan TERJEMAH)
@@ -302,7 +325,7 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
     }
   }
 
-  let totalFee = dasarItem.fee;
+  let unitFee = dasarItem.fee;
   let rawInitialSla = dasarItem.sla_initial;
   let slaRevision = dasarItem.sla_revision;
   let slaDummy = dasarItem.sla_dummy;
@@ -327,7 +350,7 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
     const deltaRev = isCovered ? 0 : tamb.delta_revision;
     const deltaDum = isCovered ? 0 : tamb.delta_dummy;
 
-    totalFee += itemFee;
+    unitFee += itemFee;
     rawInitialSla += deltaInit;
     slaRevision += deltaRev;
     slaDummy += deltaDum;
@@ -344,9 +367,17 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
     });
   }
 
-  const cappedInitialSla = Math.min(SLA_INITIAL_CAP_DAYS, rawInitialSla);
+  const parsedExplicitCount = Number(options?.variantCount);
+  const variantCount = Number.isInteger(parsedExplicitCount) && parsedExplicitCount >= 1
+    ? parsedExplicitCount
+    : Array.isArray(options?.variants)
+      ? Math.max(1, normalizeVariants(options.variants).length)
+      : 1;
+  const totalFee = unitFee * variantCount;
+
+  const pureSlaInitial = Math.min(SLA_INITIAL_CAP_DAYS, rawInitialSla);
   const isExtension = Boolean(options?.isExtensionOrTambahOplah);
-  const effectiveInitialSla = isExtension ? slaDummy : cappedInitialSla;
+  const effectiveSlaInitial = isExtension ? slaDummy : pureSlaInitial;
 
   const activeTambahanNames = itemDetails
     .filter((d) => d.role === 'TAMBAHAN' && !d.is_covered)
@@ -364,15 +395,24 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
     service_type_name: dasarItem.service_type_name,
     layanan_display: layananDisplay,
     layananDisplay,
+    unit_fee: unitFee,
+    unitFee,
+    variant_count: variantCount,
+    variantCount,
     fee: totalFee,
-    sla_initial: effectiveInitialSla,
-    slaInitial: effectiveInitialSla,
+    sla_initial: effectiveSlaInitial,
+    slaInitial: effectiveSlaInitial,
+    sla_initial_pure: pureSlaInitial,
+    pureSlaInitial,
+    effective_sla_initial: effectiveSlaInitial,
+    effectiveSlaInitial,
     raw_sla_initial: rawInitialSla,
     rawSlaInitial: rawInitialSla,
     sla_revision: slaRevision,
     slaRevision,
     sla_dummy: slaDummy,
     slaDummy,
+    is_extension: isExtension,
     is_capped: rawInitialSla > SLA_INITIAL_CAP_DAYS,
     items: itemDetails,
   };
@@ -385,16 +425,41 @@ export function calculateRegistrationSummary(manuscriptCalculations = []) {
   const mList = Array.isArray(manuscriptCalculations) ? manuscriptCalculations : [];
 
   const totalFee = mList.reduce((sum, m) => sum + (Number(m.fee) || 0), 0);
-  const maxSlaInitial = mList.length > 0 ? Math.max(...mList.map((m) => m.sla_initial ?? m.slaInitial ?? 0)) : 0;
+  const unitFeeTotal = mList.reduce((sum, m) => sum + (Number(m.unit_fee ?? m.unitFee ?? m.fee) || 0), 0);
+  const totalVariantCount = mList.reduce((sum, m) => {
+    const rawCount = Number(m.variant_count ?? m.variantCount);
+    const count = Number.isInteger(rawCount) && rawCount >= 1
+      ? rawCount
+      : Array.isArray(m.variants) && normalizeVariants(m.variants).length > 0
+        ? normalizeVariants(m.variants).length
+        : 1;
+    return sum + count;
+  }, 0);
+  const maxSlaInitial = mList.length > 0
+    ? Math.max(...mList.map((m) => m.effective_sla_initial ?? m.effectiveSlaInitial ?? m.sla_initial ?? m.slaInitial ?? 0))
+    : 0;
+  const maxPureSlaInitial = mList.length > 0
+    ? Math.max(...mList.map((m) => m.sla_initial_pure ?? m.pureSlaInitial ?? m.sla_initial ?? m.slaInitial ?? 0))
+    : 0;
   const maxSlaRevision = mList.length > 0 ? Math.max(...mList.map((m) => m.sla_revision ?? m.slaRevision ?? 0)) : 0;
   const maxSlaDummy = mList.length > 0 ? Math.max(...mList.map((m) => m.sla_dummy ?? m.slaDummy ?? 0)) : 0;
 
   return {
     total_fee: totalFee,
     totalFee,
+    unit_fee_total: unitFeeTotal,
+    unitFeeTotal,
+    total_variant_count: totalVariantCount,
+    totalVariantCount,
     sla_initial: maxSlaInitial,
     slaInitial: maxSlaInitial,
     slaInitialDays: maxSlaInitial,
+    sla_initial_pure: maxPureSlaInitial,
+    pureSlaInitial: maxPureSlaInitial,
+    pureSlaInitialDays: maxPureSlaInitial,
+    effective_sla_initial: maxSlaInitial,
+    effectiveSlaInitial: maxSlaInitial,
+    effectiveSlaInitialDays: maxSlaInitial,
     sla_revision: maxSlaRevision,
     slaRevision: maxSlaRevision,
     slaRevisionDays: maxSlaRevision,

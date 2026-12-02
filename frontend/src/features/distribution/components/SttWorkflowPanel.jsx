@@ -77,7 +77,7 @@ export const SttWorkflowPanel = ({
         <div>
           <h3 className="text-base font-bold text-ink flex items-center gap-2">
             <FileCheck2 className="w-5 h-5 text-brand-700" />
-            4. Monitoring Penetapan STT & Alur Pengesahan
+            Monitoring Penetapan STT & Alur Pengesahan
           </h3>
           <p className="text-xs text-ink-muted mt-0.5">
             Pantau status penetapan Surat Tanda Tashih (STT) naskah lolos sidang: penyusunan draf oleh Dokumentator, paraf oleh Pemaraf, dan pengesahan TTE Kepala LPMQ.

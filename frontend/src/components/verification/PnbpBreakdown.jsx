@@ -11,6 +11,20 @@ const formatRupiah = (val) => {
   }).format(num);
 };
 
+const resolvePositiveCount = (val) => {
+  const num = Number(val);
+  return Number.isInteger(num) && num >= 1 ? num : null;
+};
+
+const getManuscriptVolumeCount = (manuscript) =>
+  resolvePositiveCount(
+    manuscript?.variant_count ??
+      manuscript?.variantCount ??
+      manuscript?.size_count ??
+      manuscript?.sizeCount ??
+      manuscript?.volume
+  ) ?? (Array.isArray(manuscript?.variants) && manuscript.variants.length > 0 ? manuscript.variants.length : 1);
+
 export const PnbpBreakdown = ({
   feeSlaSnapshot = null,
   registration = null,
@@ -23,8 +37,25 @@ export const PnbpBreakdown = ({
   const manuscripts = snapshot.manuscripts || [];
   const baseFee = Number(snapshot.base_fee || 0);
   const addonsFee = Number(snapshot.addons_fee || 0);
-  const totalFee = Number(snapshot.total_fee || baseFee + addonsFee);
-  const totalSlaDays = Number(snapshot.sla_initial_days || 15);
+  const totalFee = Number(snapshot.total_fee ?? baseFee + addonsFee);
+  const totalSlaDays = Number(snapshot.sla_initial_days ?? snapshot.sla_initial ?? 15);
+  const isExtension = Boolean(snapshot.is_extension);
+  const fallbackVolumeCount =
+    resolvePositiveCount(
+      snapshot.total_variant_count ??
+        snapshot.totalVariantCount ??
+        snapshot.variant_count ??
+        snapshot.size_count ??
+        snapshot.volume
+    ) ??
+    (Array.isArray(registration?.manuscripts) && registration.manuscripts.length > 0
+      ? registration.manuscripts.reduce(
+          (sum, rm) => sum + (Array.isArray(rm.variants) && rm.variants.length > 0 ? rm.variants.length : 1),
+          0
+        )
+      : Array.isArray(registration?.foreign_metadata?.sizes) && registration.foreign_metadata.sizes.length > 0
+        ? registration.foreign_metadata.sizes.length
+        : 1);
 
   const isMulti = manuscripts.length > 1;
 
@@ -57,7 +88,8 @@ export const PnbpBreakdown = ({
               <th className="py-2.5 px-3">Item Dasar</th>
               <th className="py-2.5 px-3">Item Tambahan</th>
               <th className="py-2.5 px-3 text-right">Tarif PNBP</th>
-              <th className="py-2.5 px-3 text-center">SLA Awal</th>
+              <th className="py-2.5 px-3 text-center">Volume</th>
+              <th className="py-2.5 px-3 text-center">{isExtension ? 'SLA Perpanjangan' : 'SLA Awal'}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line text-ink">
@@ -70,6 +102,10 @@ export const PnbpBreakdown = ({
                 const variantText = m.variants?.length
                   ? m.variants.map((v) => `${v.ukuran || '-'} (${v.oplah || 0} ekspl)`).join(', ')
                   : null;
+                const volumeCount = getManuscriptVolumeCount(m);
+                const unitFee = Number(
+                  m.unit_fee ?? (volumeCount > 1 ? Math.round((Number(m.fee) || 0) / volumeCount) : m.fee)
+                );
 
                 return (
                   <tr key={m.seq_number || idx} className="hover:bg-brand-50/20 transition-colors">
@@ -108,7 +144,18 @@ export const PnbpBreakdown = ({
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono font-semibold text-ink">
-                      {formatRupiah(m.fee)}
+                      <div>{formatRupiah(m.fee)}</div>
+                      {volumeCount > 1 && unitFee > 0 && (
+                        <div className="text-[10px] font-normal text-ink-muted">
+                          {volumeCount} ukuran &times; {formatRupiah(unitFee)}
+                        </div>
+                      )}
+                    </td>
+                    <td
+                      data-testid={`pnbp-breakdown-volume-${idx}`}
+                      className="py-2.5 px-3 text-center font-mono font-semibold text-ink whitespace-nowrap"
+                    >
+                      {volumeCount}
                     </td>
                     <td className="py-2.5 px-3 text-center font-mono text-ink-muted">
                       {m.sla_initial ?? m.slaInitial ?? 15} HK
@@ -140,6 +187,12 @@ export const PnbpBreakdown = ({
                 <td className="py-2.5 px-3 text-right font-mono font-semibold text-ink">
                   {formatRupiah(totalFee)}
                 </td>
+                <td
+                  data-testid="pnbp-breakdown-volume-0"
+                  className="py-2.5 px-3 text-center font-mono font-semibold text-ink whitespace-nowrap"
+                >
+                  {fallbackVolumeCount}
+                </td>
                 <td className="py-2.5 px-3 text-center font-mono text-ink-muted">
                   {totalSlaDays} HK
                 </td>
@@ -159,6 +212,13 @@ export const PnbpBreakdown = ({
             </div>
             <p className="text-[11px] text-ink-muted">
               Tarif PNBP dikalikan dengan jumlah ukuran naskah sesuai PP No. 59 Tahun 2020.
+            </p>
+            <p className="text-[11px] text-ink-muted">
+              Acuan waktu layanan mengikuti mode{' '}
+              <strong className="text-ink">
+                {isExtension ? 'Perpanjangan / Tambah Oplah (SLA Dumi)' : 'Perdana'}
+              </strong>
+              .
             </p>
           </div>
 
