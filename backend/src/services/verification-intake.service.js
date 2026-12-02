@@ -3,13 +3,13 @@ import { prisma } from '../config/database.js';
 import { archiveVerificationPdf, cleanupGeneratedFiles } from './verification-document-pdf.service.js';
 import { audit, fail, move, registration, requireOwner, requireRole, requireStatus } from './workflow-utils.js';
 import { queueItems } from './queue-utils.js';
-import { parafProgress, assignedPemarafIds } from './paraf.service.js';
+import { parafProgress } from './paraf.service.js';
 import {
   buildUnassignedVerificationWhere
 } from './queue-filters.js';
 import { calculateDueAt } from './sla.service.js';
-import { assignCoreTeamForVerifier, suggestNextCoreTeam } from './core-team.service.js';
 import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
+import { assignCoreTeamForVerifier, suggestNextCoreTeam } from './core-team.service.js';
 
 const transactionOptions = { isolationLevel: 'ReadCommitted' };
 
@@ -217,8 +217,7 @@ export const createVerificationAssignment = async (id, data, user, req) => {
       await tx.$queryRaw`SELECT id, status FROM registrations WHERE id = ${id} FOR UPDATE`;
       const reg = await registration(tx, id);
       requireStatus(reg, ['READY_FOR_VERIFICATION']);
-      // Default: verifikator tim pengajuan, atau tim berikutnya pada urutan rotasi. Admin boleh memilih
-      // verifikator lain bila yang terjadwal berhalangan (issue log #21); timnya mengikuti verifikator itu.
+      // Default to the next roster verifier; administrators may override the verifier.
       const targetVerifierId = data.verifier_id || reg.core_verifier_id || (await suggestNextCoreTeam(tx))?.core_verifier_id;
       if (!targetVerifierId) fail(400, 'Roster tim inti belum lengkap. Pilih verifikator yang akan ditugaskan.');
       const intake = await tx.physicalMasterIntake.findUnique({ where: { registration_id: id } });
@@ -239,7 +238,6 @@ export const createVerificationAssignment = async (id, data, user, req) => {
       if (!verifier || verifier.status !== 'ACTIVE' || !verifier.roles.some(item => ['VERIFIKATOR', 'VERIFICATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'].includes(item.role.code))) {
         fail(400, 'Pilih pengguna aktif dengan peran Verifikator.');
       }
-      // Tim inti satu paket: distributor & dokumentator mengikuti baris roster verifikator terpilih.
       await assignCoreTeamForVerifier(tx, reg, targetVerifierId, user, req);
       const assignedAt = new Date();
       const notaNo = await getNextDispositionNumber(tx, assignedAt);
@@ -478,11 +476,11 @@ export const listVerificationAssignments = async (query, user) => {
   const withParaf = items.map(item => {
     if (!withParafStatus(item)) return item;
     const row = parafBy.get(item.id);
-    const { signers, assigned, complete } = parafProgress(row);
+    const { signers, assigned, complete, required } = parafProgress(row);
     const pemaraf = (assigned || []).map(id => ({
       id, name: assignedUsers.find(u => u.id === id)?.name || 'Pemaraf', signed: signers.some(s => s.id === id),
     }));
-    return { ...item, paraf: row ? { signers, assigned, pemaraf, complete, required: row.required_count ?? assignedPemarafIds(row)?.length ?? 1 } : null };
+    return { ...item, paraf: row ? { signers, assigned, pemaraf, complete, required } : null };
   });
   return { items: queueItems(withParaf, item => byStage ? item.registration.stage_entered_at : item.assigned_at, skip, !isHistory && (query.status !== 'COMPLETED' || Boolean(query.registration_status))), pagination: { total, page: query.page, limit: query.limit, totalPages: Math.ceil(total / query.limit) } };
 };
@@ -492,7 +490,7 @@ export const listVerifiers = async (queryOrUser, maybeUser) => {
   const query = maybeUser ? (queryOrUser || {}) : {};
   requireRole(user, ['ADMIN_INTERNAL', 'SUPERADMIN']);
 
-  // Ambil verifikator dari roster tim inti aktif (9 tim resmi LPMQ)
+  // Ambil verifikator dari roster tim inti aktif.
   const rotation = await prisma.coreTeamRotation.findFirst();
   const activeVersion = rotation?.active_version || 1;
   const coreRosters = await prisma.coreTeamRoster.findMany({

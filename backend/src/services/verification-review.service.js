@@ -1049,11 +1049,25 @@ try { approvedResult = await prisma.$transaction(async tx => {
 
   const primaryUpdated = updatedDocs.find(d => d.id === documentId) || updatedDocs[0];
 
-  // Verifikator menandatangani saat menyerahkan draf; Kepala mengesahkan sekali.
+  // SLA telaah berakhir saat Kepala mengesahkan; pengiriman hasil dicatat terpisah.
   if (doc.assignment_id) {
+    const startPoint = doc.assignment?.started_at || doc.assignment?.assigned_at || now;
+    const workingDaysUsed = await countWorkingDays(tx, startPoint, now, { applyCutoff: true });
+    const slaOutcome = determineVerificationSlaOutcome(doc.assignment?.due_at, now);
+    const resultDocument = relatedDocs.find(item =>
+      ['SURAT_HASIL_VERIFIKASI', 'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI'].includes(item.document_type)
+    );
+    const decision = doc.assignment?.decision || resultDocument?.content_snapshot?.decision || 'PASSED';
+
     await tx.verificationAssignment.update({
       where: { id: doc.assignment_id },
-      data: { status: 'READY_TO_SEND' },
+      data: {
+        status: 'READY_TO_SEND',
+        completed_at: now,
+        decision,
+        sla_outcome: slaOutcome,
+        sla_working_days_used: workingDaysUsed,
+      },
     });
   }
 
@@ -1363,24 +1377,13 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
       });
     }
 
-    // P0-01 & B-22: Lifecycle VerificationAssignment -> COMPLETED + SLA Tracking (EARLY, ON_TIME, LATE)
+    // Completing dispatch must not move the review SLA endpoint from the Head's signature time.
     if (doc.assignment_id) {
-      const assignment = await tx.verificationAssignment.findUnique({
-        where: { id: doc.assignment_id },
-      });
-      const startPoint = assignment?.started_at || assignment?.assigned_at || now;
-      const workingDaysUsed = await countWorkingDays(tx, startPoint, now, { applyCutoff: true });
-      const slaOutcome = determineVerificationSlaOutcome(assignment?.due_at, now);
-
       await tx.verificationAssignment.update({
         where: { id: doc.assignment_id },
         data: {
           status: 'COMPLETED',
-          completed_at: now,
           result_sent_at: now,
-          decision,
-          sla_outcome: slaOutcome,
-          sla_working_days_used: workingDaysUsed,
         },
       });
     }

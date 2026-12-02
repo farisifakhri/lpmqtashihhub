@@ -23,6 +23,11 @@ const TIME_ZONE = 'Asia/Jakarta';
 const INSTITUTION = "Lembaga Pentashihan Mushaf Al-Qur'an";
 const PDF_UNICODE_FONT = 'LpmqUnicode';
 const PDF_UNICODE_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/DejaVuSans.ttf', import.meta.url));
+const GREEN_DARK = '#1A3017';
+const GREEN_BRAND = '#60960A';
+const GREEN_LIGHT = '#F2F8E9';
+const GREEN_BORDER = '#C8D9B3';
+const GOLD_ACCENT = '#D5B85A';
 
 const STATUS_LABELS = {
   DIAJUKAN: 'Diajukan',
@@ -384,7 +389,7 @@ const excelValue = (row, definition, rowNumber) => (
 const addExcelMetadata = (worksheet, report, section, filters, generatedAt, columns) => {
   const addMetadataRow = (text, fontSize, bold = false) => {
     const row = worksheet.addRow([text]);
-    row.font = { name: 'Arial', size: fontSize, bold, color: { argb: 'FF17324D' } };
+    row.font = { name: 'Arial', size: fontSize, bold, color: { argb: bold ? 'FF1A3017' : 'FF526476' } };
     row.commit();
   };
   addMetadataRow(INSTITUTION, 11, true);
@@ -396,10 +401,10 @@ const addExcelMetadata = (worksheet, report, section, filters, generatedAt, colu
   const header = worksheet.addRow(columns.map((item) => item.label));
   header.height = 26;
   header.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17324D' } };
+  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A3017' } };
   header.alignment = { vertical: 'middle', wrapText: true };
   header.eachCell((cell) => {
-    cell.border = { bottom: { style: 'medium', color: { argb: 'FFB68A36' } } };
+    cell.border = { bottom: { style: 'medium', color: { argb: 'FF60960A' } } };
   });
   header.commit();
 
@@ -451,14 +456,14 @@ const writeExcel = async (response, report, sections, filters, generatedAt, user
       row.alignment = { vertical: 'top', wrapText: true };
       if (rowNumber % 2 === 0) {
         row.eachCell((cell) => {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F6F8' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F8E9' } };
         });
       }
       row.eachCell((cell, columnNumber) => {
         const definition = columns[columnNumber - 1];
         if (definition.type === 'number') cell.numFmt = '#,##0';
         if (definition.type === 'currency') cell.numFmt = '"Rp" #,##0;[Red]-"Rp" #,##0';
-        cell.border = { bottom: { style: 'hair', color: { argb: 'FFD8E0E7' } } };
+        cell.border = { bottom: { style: 'hair', color: { argb: 'FFC8D9B3' } } };
       });
       row.commit();
     }
@@ -486,14 +491,14 @@ const pdfPageWidth = (doc) => doc.page.width - doc.page.margins.left - doc.page.
 const drawPdfPageHeading = (doc, report, filters, generatedAt) => {
   const left = doc.page.margins.left;
   const width = pdfPageWidth(doc);
-  doc.fillColor('#526476').font('Helvetica-Bold').fontSize(8)
+  doc.fillColor('#60960A').font('Helvetica-Bold').fontSize(8)
     .text(INSTITUTION, left, 25, { width });
-  doc.fillColor('#17324D').font('Helvetica-Bold').fontSize(14)
+  doc.fillColor('#1A3017').font('Helvetica-Bold').fontSize(14)
     .text(`Laporan ${report.title}`, left, 39, { width });
   doc.fillColor('#35495C').font('Helvetica').fontSize(8)
     .text(`Periode: ${formatPeriod(filters)}`, left, 59, { width });
   doc.text(`Dibuat: ${formatTimestamp(generatedAt)} WIB`, left, 72, { width });
-  doc.strokeColor('#B68A36').lineWidth(1)
+  doc.strokeColor('#60960A').lineWidth(1)
     .moveTo(left, 88).lineTo(left + width, 88).stroke();
   return 98;
 };
@@ -503,7 +508,7 @@ const drawPdfFooter = (doc, pageNumber) => {
   const width = pdfPageWidth(doc);
   const y = doc.page.height - 27;
   const originalBottomMargin = doc.page.margins.bottom;
-  doc.strokeColor('#D8E0E7').lineWidth(0.5)
+  doc.strokeColor('#C8D9B3').lineWidth(0.5)
     .moveTo(left, y - 5).lineTo(left + width, y - 5).stroke();
   doc.page.margins.bottom = 12;
   try {
@@ -524,7 +529,7 @@ const getColumnWidths = (columns, width) => {
 };
 
 const drawPdfSectionTitle = (doc, title, left, top, width) => {
-  doc.fillColor('#17324D').font('Helvetica-Bold').fontSize(9)
+  doc.fillColor('#1A3017').font('Helvetica-Bold').fontSize(9)
     .text(title, left, top, { width });
   return top + 18;
 };
@@ -535,7 +540,7 @@ const drawPdfTableHeader = (doc, columns, widths, left, top) => {
   const height = pdfTableHeaderHeight(doc, columns, widths);
   let x = left;
   columns.forEach((item, index) => {
-    doc.rect(x, top, widths[index], height).fillAndStroke('#17324D', '#B8C5D0');
+    doc.rect(x, top, widths[index], height).fillAndStroke('#1A3017', '#60960A');
     doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(7)
       .text(item.label, x + padding, top + padding, {
         width: widths[index] - padding * 2,
@@ -612,8 +617,8 @@ const drawPdfDataRow = (doc, values, columns, widths, left, top, rowNumber, next
     const rowHeight = Math.max(fontSize + padding * 2, ...heights.map((height) => height + padding * 2));
     let x = left;
     columns.forEach((item, index) => {
-      const fill = rowNumber % 2 === 0 ? '#F3F6F8' : '#FFFFFF';
-      doc.rect(x, y, widths[index], rowHeight).fillAndStroke(fill, '#D8E0E7');
+      const fill = rowNumber % 2 === 0 ? '#F2F8E9' : '#FFFFFF';
+      doc.rect(x, y, widths[index], rowHeight).fillAndStroke(fill, '#C8D9B3');
       doc.fillColor('#243746').font(font).fontSize(fontSize)
         .text(parts[index].part, x + padding, y + padding, {
           width: widths[index] - padding * 2,
