@@ -8,11 +8,46 @@ const positions = [
   ['documenter_id', 'DOKUMENTATOR'],
 ];
 
+const nextTeamNumber = async (tx, version, currentTeamNumber) => {
+  const next = await tx.coreTeamRoster.findFirst({
+    where: { version, team_number: { gt: currentTeamNumber } },
+    orderBy: { team_number: 'asc' },
+    select: { team_number: true },
+  });
+  if (next) return next.team_number;
+  const first = await tx.coreTeamRoster.findFirst({
+    where: { version }, orderBy: { team_number: 'asc' }, select: { team_number: true },
+  });
+  return first?.team_number || 1;
+};
+
 export async function lockRotation(tx) {
   await tx.$queryRaw`SELECT id FROM core_team_rotations WHERE id = ${rotationId} FOR UPDATE`;
   const rotation = await tx.coreTeamRotation.findUnique({ where: { id: rotationId } });
   if (!rotation) fail(409, 'Konfigurasi rotasi tim inti belum tersedia. Jalankan migrasi database.');
   return rotation;
+}
+
+export async function advanceRotationAfterManualVerifierSelection(tx, verifierId, user, req) {
+  const rotation = await lockRotation(tx);
+  const selectedTeam = await tx.coreTeamRoster.findFirst({
+    where: { version: rotation.active_version, verifier_id: verifierId },
+    select: { team_number: true },
+  });
+  if (!selectedTeam) return false;
+
+  const next = await nextTeamNumber(tx, rotation.active_version, selectedTeam.team_number);
+
+  await tx.coreTeamRotation.update({
+    where: { id: rotationId },
+    data: { next_team_number: next },
+  });
+  await audit(tx, user, 'ADVANCE_CORE_TEAM_ROTATION', 'CoreTeamRotation', String(rotationId), {
+    selected_verifier_id: verifierId,
+    selected_team_number: selectedTeam.team_number,
+    next_team_number: next,
+  }, req, rotation);
+  return true;
 }
 
 export async function allocateCoreTeam(tx, registrationId, user, req) {
@@ -41,19 +76,19 @@ export async function allocateCoreTeam(tx, registrationId, user, req) {
     }
   }
 
-  // Jika tabel core_team_rosters masih kosong (misal database baru di-seed sebelum konfigurasi manual):
-  // inisialisasi 9 tim secara otomatis dari akun petugas aktif (VERIFIKATOR, DISTRIBUTOR, DOKUMENTATOR)
+  // Jika tabel core_team_rosters masih kosong, bentuk roster awal sesuai jumlah petugas aktif.
   if (!roster) {
     const count = await tx.coreTeamRoster.count();
     if (count === 0) {
       const [verifiers, distributors, documenters] = await Promise.all([
-        tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'VERIFIKATOR' } } } }, select: { id: true }, take: 9 }),
-        tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'DISTRIBUTOR' } } } }, select: { id: true }, take: 9 }),
-        tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'DOKUMENTATOR' } } } }, select: { id: true }, take: 9 }),
+        tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'VERIFIKATOR' } } } }, select: { id: true }, orderBy: { created_at: 'asc' } }),
+        tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'DISTRIBUTOR' } } } }, select: { id: true }, orderBy: { created_at: 'asc' } }),
+        tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'DOKUMENTATOR' } } } }, select: { id: true }, orderBy: { created_at: 'asc' } }),
       ]);
-      if (verifiers.length > 0 && distributors.length > 0 && documenters.length > 0) {
+      const teamCount = Math.min(verifiers.length, distributors.length, documenters.length);
+      if (teamCount > 0) {
         const v = rotation.active_version || 1;
-        const autoTeams = Array.from({ length: 9 }, (_, index) => ({
+        const autoTeams = Array.from({ length: teamCount }, (_, index) => ({
           version: v,
           team_number: index + 1,
           verifier_id: verifiers[index % verifiers.length].id,
@@ -70,27 +105,23 @@ export async function allocateCoreTeam(tx, registrationId, user, req) {
 
   // Jika tim pada pointer saat ini memiliki anggota tidak aktif, cari tim berikutnya yang aktif
   if (roster) {
-    let candidateRoster = roster;
-    let foundActive = false;
-    for (let offset = 0; offset < 9; offset++) {
-      const teamNum = ((roster.team_number - 1 + offset) % 9) + 1;
-      const testRoster = offset === 0 ? candidateRoster : await tx.coreTeamRoster.findUnique({
-        where: { version_team_number: { version: candidateRoster.version, team_number: teamNum } },
+    const rosterRows = await tx.coreTeamRoster.findMany({
+      where: { version: roster.version }, orderBy: { team_number: 'asc' },
+    });
+    const pointerIndex = rosterRows.findIndex(item => item.team_number >= rotation.next_team_number);
+    const startIndex = pointerIndex < 0 ? 0 : pointerIndex;
+    let activeRoster = null;
+    for (let offset = 0; offset < rosterRows.length; offset += 1) {
+      const testRoster = rosterRows[(startIndex + offset) % rosterRows.length];
+      const activeCount = await tx.user.count({
+        where: { id: { in: [testRoster.verifier_id, testRoster.distributor_id, testRoster.documenter_id] }, status: 'ACTIVE' },
       });
-      if (testRoster) {
-        const activeCount = await tx.user.count({
-          where: { id: { in: [testRoster.verifier_id, testRoster.distributor_id, testRoster.documenter_id] }, status: 'ACTIVE' },
-        });
-        if (activeCount === 3) {
-          candidateRoster = testRoster;
-          foundActive = true;
-          break;
-        }
+      if (activeCount === 3) {
+        activeRoster = testRoster;
+        break;
       }
     }
-    if (foundActive) {
-      roster = candidateRoster;
-    }
+    if (activeRoster) roster = activeRoster;
   }
 
   // Jika tetap tidak ditemukan roster atau anggota aktif:
@@ -113,7 +144,7 @@ export async function allocateCoreTeam(tx, registrationId, user, req) {
       await audit(tx, user, 'ALLOCATE_CORE_TEAM', 'Registration', registrationId, fallbackSnapshot, req);
       return fallbackSnapshot;
     }
-    fail(409, `Tim ${rotation.next_team_number} belum dikonfigurasi. Lengkapi sembilan tim sebelum pengajuan baru dikirim.`);
+    fail(409, `Tim ${rotation.next_team_number} belum dikonfigurasi. Lengkapi roster tim inti sebelum pengajuan baru dikirim.`);
   }
 
   const activeMembers = await tx.user.count({
@@ -136,7 +167,7 @@ export async function allocateCoreTeam(tx, registrationId, user, req) {
       await tx.registration.update({ where: { id: registrationId }, data: snapshot });
       await tx.coreTeamRotation.update({
         where: { id: rotationId },
-        data: { next_team_number: roster.team_number === 9 ? 1 : roster.team_number + 1 },
+        data: { next_team_number: await nextTeamNumber(tx, roster.version, roster.team_number) },
       });
       await audit(tx, user, 'ALLOCATE_CORE_TEAM', 'Registration', registrationId, snapshot, req);
       return snapshot;
@@ -154,7 +185,7 @@ export async function allocateCoreTeam(tx, registrationId, user, req) {
   await tx.registration.update({ where: { id: registrationId }, data: snapshot });
   await tx.coreTeamRotation.update({
     where: { id: rotationId },
-    data: { next_team_number: roster.team_number === 9 ? 1 : roster.team_number + 1 },
+    data: { next_team_number: await nextTeamNumber(tx, roster.version, roster.team_number) },
   });
   await audit(tx, user, 'ALLOCATE_CORE_TEAM', 'Registration', registrationId, snapshot, req);
   return snapshot;
@@ -209,10 +240,14 @@ export async function listLegacyCoreTeamCases(user, { page = 1, limit = 50 } = {
 
 export async function configureCoreTeams(teams, reason, user, req) {
   requireRole(user, ['SUPERADMIN']);
+  const teamNumbers = teams.map(team => team.team_number).sort((a, b) => a - b);
+  if (!teamNumbers.length || teamNumbers.length > 100 || teamNumbers.some((number, index) => number !== index + 1)) {
+    fail(400, 'Nomor tim harus berurutan mulai dari 1 dan maksimal 100 tim.');
+  }
   return prisma.$transaction(async tx => {
     const rotation = await lockRotation(tx);
     const ids = [...new Set(teams.flatMap(team => positions.map(([key]) => team[key])))];
-    if (ids.length !== 27) fail(400, 'Setiap posisi pada sembilan tim harus memakai akun yang berbeda.');
+    if (ids.length !== teams.length * positions.length) fail(400, 'Setiap posisi tim harus memakai akun yang berbeda.');
     const accounts = await tx.user.findMany({
       where: { id: { in: ids }, status: 'ACTIVE' },
       include: { roles: { include: { role: true } } },
@@ -231,9 +266,13 @@ export async function configureCoreTeams(teams, reason, user, req) {
     const latest = await tx.coreTeamRoster.aggregate({ _max: { version: true } });
     const version = (latest._max.version || 0) + 1;
     await tx.coreTeamRoster.createMany({ data: teams.map(team => ({ ...team, version })) });
-    await tx.coreTeamRotation.update({ where: { id: rotationId }, data: { active_version: version } });
+    const nextExists = teams.some(team => team.team_number === rotation.next_team_number);
+    const nextTeam = nextExists
+      ? rotation.next_team_number
+      : teams.find(team => team.team_number > rotation.next_team_number)?.team_number || teams[0].team_number;
+    await tx.coreTeamRotation.update({ where: { id: rotationId }, data: { active_version: version, next_team_number: nextTeam } });
     await audit(tx, user, 'CONFIGURE_CORE_TEAMS', 'CoreTeamRotation', String(rotationId), { version, reason, teams }, req, rotation);
-    return { active_version: version, next_team_number: rotation.next_team_number };
+    return { active_version: version, next_team_number: nextTeam };
   }, { isolationLevel: 'ReadCommitted' });
 }
 
@@ -241,8 +280,11 @@ export async function setNextCoreTeam(teamNumber, reason, user, req) {
   requireRole(user, ['SUPERADMIN']);
   return prisma.$transaction(async tx => {
     const rotation = await lockRotation(tx);
-    const count = await tx.coreTeamRoster.count({ where: { version: rotation.active_version } });
-    if (count !== 9) fail(409, 'Lengkapi sembilan tim pada roster aktif terlebih dahulu.');
+    const requestedTeam = await tx.coreTeamRoster.findUnique({
+      where: { version_team_number: { version: rotation.active_version, team_number: teamNumber } },
+      select: { team_number: true },
+    });
+    if (!requestedTeam) fail(400, 'Nomor tim harus tersedia pada roster aktif.');
     const updated = await tx.coreTeamRotation.update({
       where: { id: rotationId }, data: { next_team_number: teamNumber },
     });

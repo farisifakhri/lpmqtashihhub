@@ -41,6 +41,19 @@ describe('LandingPage sections and navigation', () => {
     vi.spyOn(publicApi, 'getLandingPageSlides').mockResolvedValue({ success: true, data: [] });
   });
 
+  it('opens the public tashih search page in a new tab from quick access', () => {
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>
+    );
+
+    const searchLink = screen.getByRole('link', { name: /Cek Keaslian STT/i });
+    expect(searchLink).toHaveAttribute('href', '/cek-tanda-tashih');
+    expect(searchLink).toHaveAttribute('target', '_blank');
+    expect(searchLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -501,6 +514,7 @@ describe('LandingPage sections and navigation', () => {
     expect(card1).toBeInTheDocument();
     expect(card2).toBeInTheDocument();
     expect(card3).toBeInTheDocument();
+    expect(card2.closest('a')).toHaveAttribute('href', '/cek-tanda-tashih');
     [card1, card2, card3].forEach((title) => {
       const card = title.closest('.group');
       expect(card).toHaveClass(

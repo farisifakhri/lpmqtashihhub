@@ -3,8 +3,19 @@ import { FileText, ChevronRight, Search } from 'lucide-react';
 import { registrationApi } from '@/api/registration.api';
 import { DocumentArchive } from '@/components/common/DocumentArchive';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { useAuth } from '@/features/auth/AuthContext';
+import { DokumentasiArsipView } from './DokumentasiArsipView';
+
+// Sama dengan authorize GET /registrations/:id/documentation di backend
+const DOCUMENTATION_READER_ROLES = ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'SUPERADMIN'];
 
 export function DocumentArchivePage() {
+  const { currentUser } = useAuth();
+  const roles = currentUser?.roles || (currentUser?.role ? [currentUser.role] : []);
+  return roles.some((r) => DOCUMENTATION_READER_ROLES.includes(r)) ? <DokumentasiArsipView /> : <RegistrationArchiveList />;
+}
+
+function RegistrationArchiveList() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [items, setItems] = useState([]);

@@ -54,6 +54,13 @@ export const publicApi = {
     const queryString = query.toString();
     return apiClient(`/public/publisher-directory${queryString ? `?${queryString}` : ''}`);
   },
+  tashihSearch: (params = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') query.append(key, String(value));
+    });
+    return apiClient(`/public/tashih-search?${query.toString()}`, { silent: true });
+  },
   surveys: () => apiClient('/public/surveys'),
   // { from, to } dalam format YYYY-MM-DD, opsional
   surveyReport: (id, { from, to } = {}) => {

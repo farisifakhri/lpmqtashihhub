@@ -18,8 +18,11 @@ const show = () => render(
   </MemoryRouter>,
 );
 
-const pdfResponse = () => new Response(new Blob(['%PDF-asli'], { type: 'application/pdf' }), {
-  headers: { 'Content-Disposition': 'inline; filename="BAST-1.pdf"' },
+const pdfResponse = () => new Response('%PDF-asli', {
+  headers: {
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': 'inline; filename="BAST-1.pdf"',
+  },
 });
 
 const uploadPdf = async (name = 'bast-diedit.pdf') => {

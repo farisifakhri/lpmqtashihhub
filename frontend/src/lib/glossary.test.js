@@ -26,6 +26,11 @@ describe('Glosarium & Formatters Narasi Resmi (B-12)', () => {
     expect(formatDocumentStatus('DRAFT')).toBe('Draf Dokumen');
     expect(formatDocumentStatus('ISSUED')).toBe('Resmi Diterbitkan');
     expect(formatDocumentStatus('SUPERSEDED')).toBe('Digantikan Versi Baru');
+    // Status pengiriman surat hasil verifikasi (VerificationDocumentStatus)
+    expect(formatDocumentStatus('EMAIL_FAILED')).toBe('Gagal Terkirim ke Penerbit');
+    expect(formatDocumentStatus('EMAIL_QUEUED')).toBe('Sedang Dikirim ke Penerbit');
+    expect(formatDocumentStatus('SENT')).toBe('Terkirim ke Penerbit');
+    expect(formatDocumentStatus('RETURNED')).toBe('Dikembalikan');
     expect(formatDocumentStatus(null)).toBe('-');
   });
 

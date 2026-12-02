@@ -37,6 +37,7 @@ import {
     LogOut,
     RefreshCw,
     ClipboardList,
+    BarChart3,
     ChevronRight,
     Circle,
 } from "lucide-react";
@@ -414,6 +415,17 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                         },
                     ],
                 },
+                {
+                    title: "LAPORAN",
+                    items: [
+                        {
+                            label: "Dashboard Laporan",
+                            path: "/internal/reports",
+                            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
+                            description: "Rekap aktivitas pelayanan LPMQ",
+                        },
+                    ],
+                },
             ];
         }
 
@@ -513,6 +525,17 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                             badgeKey: "master_requests_pending",
                             icon: <FileSignature className="w-4 h-4 shrink-0" />,
                             description: "Permohonan master mushaf dari penerbit",
+                        },
+                    ],
+                },
+                {
+                    title: "LAPORAN",
+                    items: [
+                        {
+                            label: "Dashboard Laporan",
+                            path: "/internal/reports",
+                            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
+                            description: "Rekap aktivitas pelayanan LPMQ",
                         },
                     ],
                 },
@@ -644,6 +667,17 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                             { label: "Responden Survei", path: "/internal/surveys?tab=responden" },
                             { label: "Laporan Survei", path: "/internal/surveys?tab=laporan" },
                         ],
+                    },
+                ],
+            },
+            {
+                title: "LAPORAN",
+                items: [
+                    {
+                        label: "Dashboard Laporan",
+                        path: "/internal/reports",
+                        icon: <BarChart3 className="w-4 h-4 shrink-0" />,
+                        description: "Rekap aktivitas pelayanan LPMQ",
                     },
                 ],
             },
