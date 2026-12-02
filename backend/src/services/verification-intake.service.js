@@ -8,8 +8,8 @@ import {
   buildUnassignedVerificationWhere
 } from './queue-filters.js';
 import { calculateDueAt } from './sla.service.js';
-import { assignCoreTeamForVerifier, suggestNextCoreTeam } from './core-team.service.js';
 import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
+import { advanceRotationAfterManualVerifierSelection } from './core-team.service.js';
 
 const transactionOptions = { isolationLevel: 'ReadCommitted' };
 
@@ -217,10 +217,9 @@ export const createVerificationAssignment = async (id, data, user, req) => {
       await tx.$queryRaw`SELECT id, status FROM registrations WHERE id = ${id} FOR UPDATE`;
       const reg = await registration(tx, id);
       requireStatus(reg, ['READY_FOR_VERIFICATION']);
-      // Default: verifikator tim pengajuan, atau tim berikutnya pada urutan rotasi. Admin boleh memilih
-      // verifikator lain bila yang terjadwal berhalangan (issue log #21); timnya mengikuti verifikator itu.
-      const targetVerifierId = data.verifier_id || reg.core_verifier_id || (await suggestNextCoreTeam(tx))?.core_verifier_id;
-      if (!targetVerifierId) fail(400, 'Roster tim inti belum lengkap. Pilih verifikator yang akan ditugaskan.');
+      if (!reg.core_team_number && !data.verifier_id) fail(400, 'Pengajuan lama memerlukan pilihan verifikator.');
+      // Verifikator tim inti hanya default; Admin Internal/Super Admin boleh memilih verifikator aktif lain (issue log #21).
+      const targetVerifierId = data.verifier_id || reg.core_verifier_id;
       const intake = await tx.physicalMasterIntake.findUnique({ where: { registration_id: id } });
       if (intake?.status !== 'RECEIVED' || !intake.receipt_no) {
         fail(409, 'Master fisik belum diterima dan diberi nomor tanda terima. Selesaikan penerimaan sebelum menugaskan verifikator.');
@@ -239,8 +238,13 @@ export const createVerificationAssignment = async (id, data, user, req) => {
       if (!verifier || verifier.status !== 'ACTIVE' || !verifier.roles.some(item => ['VERIFIKATOR', 'VERIFICATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'].includes(item.role.code))) {
         fail(400, 'Pilih pengguna aktif dengan peran Verifikator.');
       }
-      // Tim inti satu paket: distributor & dokumentator mengikuti baris roster verifikator terpilih.
-      await assignCoreTeamForVerifier(tx, reg, targetVerifierId, user, req);
+      if (targetVerifierId !== reg.core_verifier_id) {
+        await tx.registration.update({
+          where: { id },
+          data: { core_verifier_id: targetVerifierId },
+        });
+        await advanceRotationAfterManualVerifierSelection(tx, targetVerifierId, user, req);
+      }
       const assignedAt = new Date();
       const notaNo = await getNextDispositionNumber(tx, assignedAt);
       const dueAt = await calculateDueAt(tx, assignedAt, 2, { applyCutoff: true });
@@ -492,7 +496,7 @@ export const listVerifiers = async (queryOrUser, maybeUser) => {
   const query = maybeUser ? (queryOrUser || {}) : {};
   requireRole(user, ['ADMIN_INTERNAL', 'SUPERADMIN']);
 
-  // Ambil verifikator dari roster tim inti aktif (9 tim resmi LPMQ)
+  // Ambil verifikator dari roster tim inti aktif.
   const rotation = await prisma.coreTeamRotation.findFirst();
   const activeVersion = rotation?.active_version || 1;
   const coreRosters = await prisma.coreTeamRoster.findMany({
