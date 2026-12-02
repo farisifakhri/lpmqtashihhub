@@ -64,7 +64,7 @@ export async function markOverdue(now = new Date()) {
  * Menghitung selisih hari kerja antara dua waktu (from -> to) berbasis kalender kerja resmi (working_days).
  * @param {object} db Prisma client atau transaction
  * @param {Date|string} from Waktu mulai (misal: started_at atau assigned_at)
- * @param {Date|string} to Waktu selesai (misal: result_sent_at)
+ * @param {Date|string} to Waktu selesai (misal: completed_at)
  * @param {object} options Opsi perhitungan { applyCutoff: boolean, cutoffHour: number }
  * @returns {Promise<number>} Jumlah hari kerja yang digunakan
  */
@@ -128,26 +128,26 @@ export async function countWorkingDays(db, from, to, options = {}) {
 /**
  * Menentukan klasifikasi hasil SLA verifikasi (EARLY, ON_TIME, LATE).
  * Mengacu pada tanggal dan waktu Indonesia Barat (Asia/Jakarta):
- * - EARLY: tanggal kirim < tanggal due_at
- * - ON_TIME: tanggal kirim = tanggal due_at DAN waktu kirim <= due_at
+ * - EARLY: tanggal selesai < tanggal due_at
+ * - ON_TIME: tanggal selesai = tanggal due_at DAN waktu selesai <= due_at
  * - LATE: selebihnya
- * - null: jika dueAt atau sentAt tidak tersedia
+ * - null: jika dueAt atau completedAt tidak tersedia
  * @param {Date|string} dueAt Tenggat waktu SLA
- * @param {Date|string} sentAt Waktu pengiriman surat
+ * @param {Date|string} completedAt Waktu Kepala LPMQ mengesahkan hasil verifikasi
  * @returns {'EARLY'|'ON_TIME'|'LATE'|null}
  */
-export function determineVerificationSlaOutcome(dueAt, sentAt) {
-  if (!dueAt || !sentAt) return null;
+export function determineVerificationSlaOutcome(dueAt, completedAt) {
+  if (!dueAt || !completedAt) return null;
   const dDue = dueAt instanceof Date ? dueAt : new Date(dueAt);
-  const dSent = sentAt instanceof Date ? sentAt : new Date(sentAt);
+  const dCompleted = completedAt instanceof Date ? completedAt : new Date(completedAt);
 
-  const sentJakarta = jakartaDate(dSent);
+  const completedJakarta = jakartaDate(dCompleted);
   const dueJakarta = jakartaDate(dDue);
 
-  if (sentJakarta < dueJakarta) {
+  if (completedJakarta < dueJakarta) {
     return 'EARLY';
   }
-  if (sentJakarta === dueJakarta && dSent.getTime() <= dDue.getTime()) {
+  if (completedJakarta === dueJakarta && dCompleted.getTime() <= dDue.getTime()) {
     return 'ON_TIME';
   }
   return 'LATE';

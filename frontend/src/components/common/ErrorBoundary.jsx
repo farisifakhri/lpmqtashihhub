@@ -13,7 +13,13 @@ export class ErrorBoundary extends React.Component {
 
   render() {
     if (!this.state.failed) return this.props.children;
-    return <main className="grid min-h-screen place-items-center bg-canvas p-6 text-ink">
+    return <ErrorFallback />;
+  }
+}
+
+// Dipakai juga sebagai errorElement router (error di dalam RouterProvider tidak sampai ke ErrorBoundary).
+export function ErrorFallback() {
+  return <main className="grid min-h-screen place-items-center bg-canvas p-6 text-ink">
       <div role="alert" className="w-full max-w-md rounded-xl border border-line bg-surface p-8 text-center shadow-lg">
         <h1 className="text-lg font-bold">Halaman mengalami kendala</h1>
         <p className="mt-3 text-sm text-ink-muted">Muat ulang halaman. Jika kendala berlanjut, hubungi pengelola layanan.</p>
@@ -22,5 +28,4 @@ export class ErrorBoundary extends React.Component {
         </button>
       </div>
     </main>;
-  }
 }

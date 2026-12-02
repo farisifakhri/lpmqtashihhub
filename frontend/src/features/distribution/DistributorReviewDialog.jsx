@@ -22,11 +22,13 @@ import {
   ShieldCheck,
   Check,
   CalendarPlus,
+  Undo2,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '@/features/auth/AuthContext';
 import { PemarafPicker, pemarafSelectionValid } from '@/components/common/PemarafPicker';
 import { checkIsPemaraf } from '@/lib/roles';
+import { ReturnDistributionForm } from './ReturnDistributionForm';
 
 export function groupJuzItems(items = [], generalNote = '') {
   if (!items || items.length === 0) return [];
@@ -172,14 +174,17 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
 
   const pendingParaf = parafState.pending;
   const parafSigners = pendingParaf?.signers || [];
-  const parafRequired = pendingParaf?.required || 2;
+  const parafRequired = pendingParaf?.required || 1;
   const alreadyParafed = parafSigners.some((signer) => signer.id === currentUser?.id);
-  // Hanya 2 Pemaraf yang ditunjuk distributor yang memaraf (urutan bebas); lalu Kepala LPMQ mengesahkan.
+  // Hanya Pemaraf yang ditunjuk distributor yang memaraf (urutan bebas); lalu Kepala LPMQ mengesahkan.
   const isPemaraf = checkIsPemaraf(currentUser);
   const awaitingHead = Boolean(pendingParaf?.awaiting_head);
   const assignedToMe = !pendingParaf?.assigned || pendingParaf.assigned.includes(currentUser?.id);
   const canParaf = Boolean(pendingParaf) && !awaitingHead && isPemaraf && !alreadyParafed && assignedToMe;
   const canHeadApprove = awaitingHead && !isPemaraf && userRoles.includes('KEPALA_LPMQ');
+  // D1-14: Pemaraf ditunjuk (sebelum paraf lengkap) atau Kepala LPMQ (sebelum pengesahan) dapat mengembalikan keputusan.
+  const canReturn = Boolean(pendingParaf) && (isPemaraf ? !awaitingHead && assignedToMe : userRoles.includes('KEPALA_LPMQ'));
+  const [returning, setReturning] = useState(false);
 
   const handleHeadApprove = async () => {
     setSubmitting(true);
@@ -265,7 +270,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
         outgoing_courier: decision === 'REVISION_REQUIRED' && outgoingCourier.trim() ? outgoingCourier.trim() : undefined,
         outgoing_tracking_no: decision === 'REVISION_REQUIRED' && outgoingTrackingNo.trim() ? outgoingTrackingNo.trim() : undefined,
         outgoing_notes: decision === 'REVISION_REQUIRED' && outgoingNotes.trim() ? outgoingNotes.trim() : undefined,
-        pemaraf_ids: pemarafAvailable ? pemarafIds : undefined,
+        pemaraf_ids: pemarafAvailable && pemarafIds.length ? pemarafIds : undefined,
         forceOverride: !allCompleted ? true : undefined,
         allowIncompleteAssignments: !allCompleted ? true : undefined,
       });
@@ -784,6 +789,21 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                       {submitting ? 'Memproses...' : 'Sahkan Keputusan Sidang'}
                     </Button>
                   )}
+                  {canReturn && (returning ? (
+                    <ReturnDistributionForm registrationId={registrationId} onCancel={() => setReturning(false)} onReturned={() => onSuccess?.()} />
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setReturning(true)}
+                      disabled={submitting}
+                      className="text-civic-danger"
+                      icon={<Undo2 className="w-3.5 h-3.5" />}
+                    >
+                      Kembalikan ke Distributor
+                    </Button>
+                  ))}
                 </div>
               )}
 

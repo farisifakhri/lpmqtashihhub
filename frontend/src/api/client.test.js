@@ -66,7 +66,7 @@ describe('pesan kesalahan API', () => {
     })).resolves.toBe(blob);
 
     expect(fetch).toHaveBeenCalledWith(
-      '/api/v1/reports/sample/export?format=pdf',
+      `${import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1'}/reports/sample/export?format=pdf`,
       expect.objectContaining({
         headers: expect.objectContaining({
           Accept: 'application/pdf',

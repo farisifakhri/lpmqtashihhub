@@ -184,6 +184,19 @@ export async function runVerificationDispatchTests({
     assert.equal(finalAssignment.status, 'COMPLETED', 'Assignment harus COMPLETED setelah dispatch');
     assert.ok(finalAssignment.completed_at, 'completed_at harus terisi');
     assert.ok(finalAssignment.result_sent_at, 'result_sent_at harus terisi');
+    const signedDocument = await prisma.verificationDocument.findUnique({
+      where: { id: doc.id },
+      select: { signed_at: true },
+    });
+    assert.equal(
+      finalAssignment.completed_at.getTime(),
+      signedDocument.signed_at.getTime(),
+      'SLA harus berhenti pada waktu Kepala menandatangani, bukan waktu pengiriman'
+    );
+    assert.ok(
+      finalAssignment.result_sent_at.getTime() >= finalAssignment.completed_at.getTime(),
+      'Waktu pengiriman harus dicatat setelah SLA verifikasi berhenti'
+    );
     assert.ok(
       ['EARLY', 'ON_TIME', 'LATE'].includes(finalAssignment.sla_outcome),
       `sla_outcome harus valid enum, didapat: ${finalAssignment.sla_outcome}`

@@ -51,6 +51,24 @@ const extractRegistrationVariants = (registration, manuscript, idx = 0) => {
   return normalizeVariants(snapMatch?.variants);
 };
 
+const extractItemCodes = (items = []) =>
+  (Array.isArray(items) ? items : []).map((it) => it?.item?.code || it?.code).filter(Boolean);
+
+const resolveSnapshotItemOverrides = (snapMs) => {
+  if (!snapMs) return { dasar: null, tambahan: null };
+  const snapCodes = extractItemCodes(snapMs.items);
+  const dasar =
+    snapMs.dasar && ITEM_DASAR_MAP[snapMs.dasar]
+      ? snapMs.dasar
+      : snapCodes.find((c) => ITEM_DASAR_MAP[c]) || null;
+  const tambahan = Array.isArray(snapMs.tambahan)
+    ? snapMs.tambahan.filter((c) => ITEM_TAMBAHAN_MAP[c])
+    : snapCodes.length > 0
+      ? snapCodes.filter((c) => ITEM_TAMBAHAN_MAP[c])
+      : null;
+  return { dasar, tambahan };
+};
+
 const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = true } = {}) => {
   const isVerifierSaved =
     useSavedOverrides && registration?.fee_sla_snapshot?.source === 'VERIFIKATOR_CALCULATION';
@@ -58,39 +76,51 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
     ? registration.fee_sla_snapshot.manuscripts
     : [];
 
-  if (registration?.manuscripts && registration.manuscripts.length > 0) {
+  if (registration?.manuscripts && registration.manuscripts.length > 0 && !isVerifierSaved) {
     return registration.manuscripts.map((m, idx) => {
-      const itemCodes = (m.items || []).map((it) => it.item?.code || it.code).filter(Boolean);
-      const snapMs = snapManuscripts.find((sm) => sm.manuscript_id === m.id) || snapManuscripts[idx];
-      const dasarFromItems = itemCodes.find((c) => ITEM_DASAR_MAP[c]);
-      const tambahanFromItems = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
-
-      const dasarCode = (isVerifierSaved && snapMs?.dasar && ITEM_DASAR_MAP[snapMs.dasar])
-        ? snapMs.dasar
-        : (dasarFromItems || 'JUZ30');
-      const tambahanCodes = (isVerifierSaved && Array.isArray(snapMs?.tambahan))
-        ? snapMs.tambahan.filter((c) => ITEM_TAMBAHAN_MAP[c])
-        : tambahanFromItems;
-
+      const itemCodes = extractItemCodes(m.items);
+      const dasarCode = itemCodes.find((c) => ITEM_DASAR_MAP[c]) || 'JUZ30';
+      const tambahanCodes = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
       const variants = extractRegistrationVariants(registration, m, idx);
-      const savedCount = isVerifierSaved ? Number(snapMs?.variant_count) : NaN;
-      const variantCount = Number.isInteger(savedCount) && savedCount >= 1
-        ? savedCount
-        : Math.max(1, variants.length);
-
       return {
         id: m.id || `m-${idx + 1}`,
         title: m.title || `Naskah ${idx + 1}`,
         dasar: dasarCode,
         tambahan: tambahanCodes,
         variants,
+        variantCount: Math.max(1, variants.length),
+      };
+    });
+  }
+
+  if (isVerifierSaved && registration?.manuscripts?.length > 0) {
+    return registration.manuscripts.map((m, idx) => {
+      const itemCodes = extractItemCodes(m.items);
+      const snapMs = snapManuscripts.find((sm) => sm.manuscript_id && sm.manuscript_id === m.id) || snapManuscripts[idx];
+      const { dasar: snapDasar, tambahan: snapTambahan } = resolveSnapshotItemOverrides(snapMs);
+      const dasarFromItems = itemCodes.find((c) => ITEM_DASAR_MAP[c]);
+      const tambahanFromItems = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
+
+      const variants = extractRegistrationVariants(registration, m, idx);
+      const savedCount = Number(snapMs?.variant_count);
+      const variantCount = Number.isInteger(savedCount) && savedCount >= 1
+        ? savedCount
+        : Math.max(1, variants.length);
+
+      return {
+        id: m.id || snapMs?.manuscript_id || `m-${idx + 1}`,
+        title: snapMs?.title || m.title || `Naskah ${idx + 1}`,
+        dasar: snapDasar || dasarFromItems || 'JUZ30',
+        tambahan: snapTambahan ?? tambahanFromItems,
+        variants,
         variantCount,
       };
     });
   }
 
-  if (isVerifierSaved && snapManuscripts.length > 0) {
+  if (snapManuscripts.length > 0) {
     return snapManuscripts.map((sm, idx) => {
+      const { dasar: snapDasar, tambahan: snapTambahan } = resolveSnapshotItemOverrides(sm);
       const variants = normalizeVariants(
         sm.variants?.length
           ? sm.variants
@@ -103,10 +133,10 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
         ? savedCount
         : Math.max(1, variants.length);
       return {
-        id: sm.manuscript_id || `m-${idx + 1}`,
+        id: sm.manuscript_id || sm.id || `m-${idx + 1}`,
         title: sm.title || `Naskah ${idx + 1}`,
-        dasar: ITEM_DASAR_MAP[sm.dasar] ? sm.dasar : 'JUZ30',
-        tambahan: Array.isArray(sm.tambahan) ? sm.tambahan.filter((c) => ITEM_TAMBAHAN_MAP[c]) : [],
+        dasar: snapDasar || 'JUZ30',
+        tambahan: snapTambahan || [],
         variants,
         variantCount,
       };
@@ -135,10 +165,13 @@ export const VerificationCalculatorTab = ({
   assignmentId = null,
   onFeeSaved = null,
   isReadOnly = false,
+  onUnsavedChange = null,
 }) => {
-  const [isExtension, setIsExtension] = useState(
-    Boolean(registration?.fee_sla_snapshot?.is_extension ?? (registration?.registration_type === 'EXTENSION'))
+  // Mode perpanjangan yang tersimpan di snapshot verifikator menang atas jenis pengajuan.
+  const initialIsExtension = Boolean(
+    registration?.fee_sla_snapshot?.is_extension ?? (registration?.registration_type === 'EXTENSION')
   );
+  const [isExtension, setIsExtension] = useState(initialIsExtension);
   const [savingFee, setSavingFee] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState(null);
@@ -158,15 +191,23 @@ export const VerificationCalculatorTab = ({
 
   const [simulatedManuscripts, setSimulatedManuscripts] = useState(initialManuscripts);
   const prevRegIdRef = useRef(registration?.id ?? null);
+  // Isi kalkulator terakhir yang sudah tersimpan; perubahan dari sini disimpan otomatis.
+  const payloadKey = JSON.stringify({ m: simulatedManuscripts, e: isExtension });
+  const savedPayloadRef = useRef(payloadKey);
+  const failedPayloadRef = useRef(null); // isi yang gagal disimpan; tidak dicoba ulang otomatis
 
   useEffect(() => {
     const nextRegId = registration?.id ?? null;
     if (nextRegId !== prevRegIdRef.current) {
       prevRegIdRef.current = nextRegId;
-      setSimulatedManuscripts(buildManuscriptsFromRegistration(registration, { useSavedOverrides: true }));
-      setIsExtension(
-        Boolean(registration?.fee_sla_snapshot?.is_extension ?? (registration?.registration_type === 'EXTENSION'))
+      const nextManuscripts = buildManuscriptsFromRegistration(registration, { useSavedOverrides: true });
+      const nextExtension = Boolean(
+        registration?.fee_sla_snapshot?.is_extension ?? (registration?.registration_type === 'EXTENSION')
       );
+      setSimulatedManuscripts(nextManuscripts);
+      setIsExtension(nextExtension);
+      savedPayloadRef.current = JSON.stringify({ m: nextManuscripts, e: nextExtension });
+      failedPayloadRef.current = null;
     }
   }, [registration]);
 
@@ -260,8 +301,21 @@ export const VerificationCalculatorTab = ({
     return allRegisteredVariants.reduce((sum, v) => sum + (Number(v.oplah) || 0), 0);
   }, [allRegisteredVariants]);
 
+  // Billing SIMPONI memakai snapshot tersimpan; tandai bila angka kalkulator berbeda darinya.
+  const savedSnap = registration?.fee_sla_snapshot;
+  const hasUnsavedFee = Boolean(assignmentId) && !isPaymentLocked && !isReadOnly && (
+    savedSnap?.total_fee == null ||
+    Number(savedSnap.total_fee) !== summary.totalFee ||
+    Number(savedSnap.sla_initial_days) !== summary.slaInitialDays
+  );
+
+  useEffect(() => {
+    onUnsavedChange?.(hasUnsavedFee);
+  }, [hasUnsavedFee, onUnsavedChange]);
+
   const handleSaveFee = async () => {
     if (!assignmentId || isPaymentLocked || isReadOnly) return;
+    const requestKey = payloadKey;
     setSavingFee(true);
     setSaveError(null);
     setSaveSuccess(false);
@@ -283,19 +337,35 @@ export const VerificationCalculatorTab = ({
       };
 
       const res = await verificationApi.saveFeeCalculation(assignmentId, payload);
+      savedPayloadRef.current = requestKey;
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 4000);
       const savedSnapshot = res?.data?.fee_sla_snapshot || res?.data?.snapshot;
       const updatedPayment = res?.data?.payment || null;
       if (onFeeSaved && savedSnapshot) {
-        onFeeSaved(savedSnapshot, updatedPayment);
+        if (updatedPayment) {
+          onFeeSaved(savedSnapshot, updatedPayment);
+        } else {
+          onFeeSaved(savedSnapshot);
+        }
       }
     } catch (err) {
+      failedPayloadRef.current = requestKey;
       setSaveError(err.message || 'Gagal menyimpan kalkulasi tarif.');
     } finally {
       setSavingFee(false);
     }
   };
+
+  // Simpan otomatis (jeda singkat) agar nominal billing SIMPONI selalu mengikuti kalkulator.
+  // Satu permintaan pada satu waktu; perubahan selama menyimpan dikirim setelah permintaan selesai.
+  const autoSavePending = Boolean(assignmentId) && !isPaymentLocked && !isReadOnly
+    && payloadKey !== savedPayloadRef.current && payloadKey !== failedPayloadRef.current;
+  useEffect(() => {
+    if (!autoSavePending || savingFee) return undefined;
+    const timer = setTimeout(handleSaveFee, 700);
+    return () => clearTimeout(timer);
+  }, [autoSavePending, payloadKey, savingFee]);
 
   const summarySnapshot = useMemo(() => {
     const layananDisplay = manuscriptResults.length === 1
@@ -424,6 +494,17 @@ export const VerificationCalculatorTab = ({
           </div>
         </div>
       </div>
+
+      {hasUnsavedFee && !autoSavePending && !savingFee && (
+        <div role="status" className="flex items-center gap-2 p-3 bg-civic-warningSoft border border-civic-warningLine rounded-xl text-xs text-civic-warning font-medium">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>
+            Kalkulasi belum disimpan. Nominal billing SIMPONI masih{' '}
+            {savedSnap?.total_fee == null ? 'belum ditetapkan' : formatRupiah(Number(savedSnap.total_fee))}
+            {' '}— simpan kalkulasi agar sesuai dengan {formatRupiah(summary.totalFee)}.
+          </span>
+        </div>
+      )}
 
       {saveError && (
         <div className="p-3 bg-civic-dangerSoft border border-civic-dangerLine rounded-xl text-xs text-civic-danger">
@@ -688,7 +769,7 @@ export const VerificationCalculatorTab = ({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                  {Object.values(ITEM_TAMBAHAN_MAP).map((tamb) => {
+                  {Object.values(ITEM_TAMBAHAN_MAP).filter((tamb) => !tamb.legacy || (m.tambahan || []).includes(tamb.code)).map((tamb) => {
                     const isSelected = (m.tambahan || []).includes(tamb.code);
                     const isCoveredByOther =
                       tamb.code === 'TERJEMAH' &&

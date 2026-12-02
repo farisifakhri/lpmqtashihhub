@@ -8,7 +8,6 @@ import { statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
 import { syncRegistrationToExistingWebsite } from './external-sync.service.js';
-import { allocateCoreTeam } from './core-team.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppNotification } from './whatsapp-provider.service.js';
 import { renderRegistrationReceiptPdf, renderShippingLabelPdf } from './registration-receipt-pdf.service.js';
@@ -540,7 +539,8 @@ export const resolveLegacyItemsForManuscript = async (manuscriptTitle, data, ser
   const itemCodes = [dasarCode];
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TRANSLATION)) itemCodes.push('TERJEMAH');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TRANSLITERATION)) itemCodes.push('TRANSLITERASI');
-  if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_WARNA) || detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_KODE)) itemCodes.push('TAJWID');
+  if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_WARNA)) itemCodes.push('TAJWID_WARNA');
+  if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_KODE)) itemCodes.push('TAJWID_KODE');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.WAQAF_IBTIDA)) itemCodes.push('WAQAF');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.QIRAAT)) itemCodes.push('QIRAAT');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.WORD_BY_WORD_TRANSLATION) || detectedEnums.includes(NASKAH_CONTENT_ENUM.WORD_BY_WORD_TRANSLITERATION)) itemCodes.push('PERKATA');
@@ -1813,7 +1813,7 @@ export const submitRegistration = async (id, user, req) => {
     submitStatus = intake?.status === 'RECEIVED' ? 'WAITING_DISTRIBUTOR_RECEIPT' : 'REVISION_REQUIRED';
   }
 
-  // Lock registration, then rotation. A failed submit rolls both changes back.
+  // Lock registration; a failed submit rolls the status change back.
   const updated = await prisma.$transaction(async (tx) => {
     const current = await lockRegistration(tx, id);
     if (current.status !== reg.status) fail(409, 'Status pengajuan telah berubah. Muat ulang dan coba kembali.');
@@ -1840,7 +1840,7 @@ export const submitRegistration = async (id, user, req) => {
       throw conflictError;
     }
 
-    if (!current.core_team_number) await allocateCoreTeam(tx, id, user, req);
+    // Tim inti ditetapkan saat Admin menugaskan verifikator (urutan rotasi), bukan saat pengajuan dikirim.
 
     await tx.statusHistory.create({
       data: {
@@ -2262,13 +2262,14 @@ export const listRegistrations = async ({
     : [];
   const teamUserMap = new Map(teamUsers.map(u => [u.id, u]));
 
-  // Keputusan distributor yang sudah dikirim dan masih menunggu paraf Pemaraf (kartu menampilkan "Menunggu Paraf").
-  const parafPendingIds = !publisherScope && items.length > 0 && prisma.approvalParaf?.findMany
-    ? new Set((await prisma.approvalParaf.findMany({
+  // Keputusan distributor yang sudah dikirim dan masih menunggu paraf Pemaraf (kartu menampilkan "Menunggu Paraf"),
+  // atau parafnya sudah lengkap dan menunggu pengesahan Kepala (signed_at terisi).
+  const parafPending = !publisherScope && items.length > 0 && prisma.approvalParaf?.findMany
+    ? new Map((await prisma.approvalParaf.findMany({
         where: { ...OPEN_DISTRIBUTION_PARAF, subject_id: { in: items.map(item => item.id) } },
-        select: { subject_id: true },
-      })).map(paraf => paraf.subject_id))
-    : new Set();
+        select: { subject_id: true, signed_at: true },
+      })).map(paraf => [paraf.subject_id, paraf]))
+    : new Map();
 
   const enrichedItems = await Promise.all(items.map(async item => {
     const assignedVerifier = item.verification_assignments?.[0]?.verifier || teamUserMap.get(item.core_verifier_id) || null;
@@ -2293,7 +2294,8 @@ export const listRegistrations = async ({
     return {
       ...item,
       assigned_verifier: assignedVerifier,
-      distribution_paraf_pending: parafPendingIds.has(item.id),
+      distribution_paraf_pending: parafPending.has(item.id),
+      distribution_paraf_awaiting_head: Boolean(parafPending.get(item.id)?.signed_at),
       core_verifier: coreVerifier,
       core_distributor: coreDistributor,
       core_documenter: coreDocumenter,

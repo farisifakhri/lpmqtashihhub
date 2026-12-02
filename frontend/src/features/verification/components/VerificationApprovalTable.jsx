@@ -63,7 +63,9 @@ export const canParafItem = (item, user) => {
 export const canHeadApproveItem = (item, user) => {
   if (!parafDocOf(item)) return false;
   if (item.paraf && !item.paraf.complete) return false;
-  return !(item.paraf?.signers || []).some((s) => s.id === user?.id);
+  // Dispensasi Kepala dicatat di daftar paraf tetapi bukan paraf (sama dengan backend hasParafedPersonally).
+  const isDispensation = (s) => s.dispensation === true || String(s.name || '').startsWith('[DISPENSASI');
+  return !(item.paraf?.signers || []).some((s) => s.id === user?.id && !isDispensation(s));
 };
 
 const isHeadUser = (user) => !checkIsPemaraf(user)
@@ -117,11 +119,11 @@ export const VerificationApprovalTable = ({ assignments, currentUser, onRefresh 
                 {mode === 'approve' && ' Nomor surat resmi dan kode billing diterbitkan otomatis.'}
               </p>
             ) : mode === 'approve' ? (
-              <p>Belum ada draf yang siap disahkan. Draf dapat disahkan setelah kedua Pemaraf yang ditunjuk membubuhkan paraf.</p>
+              <p>Belum ada draf yang siap disahkan. Draf dapat disahkan setelah seluruh Pemaraf yang ditunjuk membubuhkan paraf.</p>
             ) : signedRows.length ? (
               <p>Anda sudah memaraf <strong>{signedRows.length}</strong> draf. Draf diteruskan ke Kepala LPMQ untuk disahkan setelah seluruh Pemaraf memaraf; pantau alurnya di kolom Status Sistem.</p>
             ) : (
-              <p>Tidak ada draf yang menunggu paraf Anda. Hanya 2 Pemaraf yang ditunjuk Verifikator yang dapat memaraf; namanya tertera di kolom Penanggung Jawab.</p>
+              <p>Tidak ada draf yang menunggu paraf Anda. Hanya Pemaraf yang ditunjuk Verifikator yang dapat memaraf; namanya tertera di kolom Penanggung Jawab.</p>
             )}
           </div>
         )}
@@ -152,7 +154,7 @@ export const VerificationApprovalTable = ({ assignments, currentUser, onRefresh 
                 const checked = eligible && selected.includes(key);
                 const stage = approvalStageText(item.paraf, currentUser);
                 const signers = item.paraf?.signers?.length || 0;
-                const required = item.paraf?.required || 2;
+                const required = item.paraf?.required || 1;
                 const parafComplete = Boolean(item.paraf?.complete);
                 const mySignature = (item.paraf?.signers || []).find((s) => s.id === currentUser?.id);
                 return (

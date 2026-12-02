@@ -4,7 +4,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Eye, EyeOff, AlertCircle, ShieldCheck, LockKeyhole, ArrowRight, ArrowLeft } from 'lucide-react';
 import kemenagLogo from '@/assets/kemenag1.png';
 import lpmqLogo from '@/assets/logo-lpmq1.png';
-import quran3dImg from '@/assets/quran-3d.jpg';
+import quran3dImg from '@/assets/quran-3d.webp';
 import Switcher from '../darkmode/Switcher';
 import { ForgotPasswordModal } from './ForgotPasswordModal';
 import { BRAND } from '../../lib/brand';
@@ -72,6 +72,10 @@ export const LoginPage = () => {
             <img
               src={quran3dImg}
               alt="Ilustrasi Pentashihan Al-Qur'an 3D"
+              width={720}
+              height={964}
+              fetchpriority="high"
+              decoding="async"
               className="absolute inset-0 w-full h-full object-cover object-center"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/75" />

@@ -128,7 +128,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                           </span>
                           {isStt && doc.status !== 'ISSUED' && tuWorkflow?.submitted_at && (
                             <span className="px-2 py-0.5 rounded-full border bg-civic-warningSoft text-civic-warning border-civic-warningLine text-[10px] font-semibold">
-                              {paraf?.complete ? 'Siap TTD Kepala' : `Paraf ${paraf?.done ?? 0}/${paraf?.required ?? 2}`}
+                              {paraf?.complete ? 'Siap TTD Kepala' : `Paraf ${paraf?.done ?? 0}/${paraf?.required ?? 1}`}
                             </span>
                           )}
                         </div>

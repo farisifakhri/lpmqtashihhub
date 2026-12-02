@@ -238,6 +238,7 @@ export const ResultLetterPanel = ({
                 );
                 const totalFee = Number(registration?.fee_sla_snapshot?.total_fee ?? (baseFee + addonsFee));
                 const totalVariantCount = Number(registration?.fee_sla_snapshot?.total_variant_count || 1);
+                // layanan_display mencerminkan item/naskah yang benar-benar ditagih; service_name hanya jenis layanan awal.
                 const serviceName =
                   registration?.fee_sla_snapshot?.layanan_display ||
                   registration?.fee_sla_snapshot?.service_name ||
