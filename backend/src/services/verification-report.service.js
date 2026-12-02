@@ -1,6 +1,8 @@
 import { prisma } from '../config/database.js';
 import { fail, requireRole } from './workflow-utils.js';
 
+const SLA_COMPLETED_ASSIGNMENT_STATUSES = ['READY_TO_SEND', 'COMPLETED'];
+
 // Konfigurasi SLA Resmi SOP Verifikasi LPMQ (VER-I01)
 export const SLA_CONFIG = {
   INTAKE_PHYSICAL_MINUTES: 30,       // Langkah 1: Intake & tanda terima master fisik di loket
@@ -88,7 +90,7 @@ export const getVerificationPerformanceReport = async (filters = {}, user) => {
 
   // 2. Durasi rata-rata verifikasi (jam)
   const completedAssignments = assignments.filter(
-    (a) => a.status === 'COMPLETED' && a.started_at && a.completed_at
+    (a) => SLA_COMPLETED_ASSIGNMENT_STATUSES.includes(a.status) && a.started_at && a.completed_at
   );
 
   let totalDurationMs = 0;
@@ -103,7 +105,7 @@ export const getVerificationPerformanceReport = async (filters = {}, user) => {
 
   // 3. Metrik SLA Overdue (VER-I03)
   const overdueAssignments = assignments.filter((a) => {
-    if (a.status === 'COMPLETED') return false;
+    if (SLA_COMPLETED_ASSIGNMENT_STATUSES.includes(a.status)) return false;
     if (!a.due_at) return false;
     return new Date(a.due_at).getTime() < now.getTime();
   }).length;

@@ -27,6 +27,16 @@ describe('PublisherRegistrationCard SLA verifikasi', () => {
     expect(screen.getByText(/Sisa 1 hari/)).toBeInTheDocument();
   });
 
+  it('tetap menampilkan SLA saat menunggu pengesahan Kepala', () => {
+    card({ status: 'WAITING_VERIFICATION_APPROVAL', verification_assignments: [{ due_at: inHours(30) }] });
+    expect(screen.getByText('SLA Verifikasi')).toBeInTheDocument();
+  });
+
+  it('menghentikan indikator SLA setelah hasil disahkan Kepala', () => {
+    card({ status: 'VERIFICATION_APPROVED', verification_assignments: [{ due_at: inHours(30) }] });
+    expect(screen.queryByText('SLA Verifikasi')).not.toBeInTheDocument();
+  });
+
   it('menandai SLA terlewati', () => {
     card({ status: 'VERIFICATION_ASSIGNED', verification_assignments: [{ due_at: inHours(-5) }] });
     expect(screen.getByText(/Terlambat 5 jam/)).toBeInTheDocument();
