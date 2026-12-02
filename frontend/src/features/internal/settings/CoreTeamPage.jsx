@@ -7,7 +7,8 @@ const fields = [
   ['distributor_id', 'DISTRIBUTOR', 'Distributor'],
   ['documenter_id', 'DOKUMENTATOR', 'Dokumentator'],
 ];
-const emptyTeams = () => Array.from({ length: 9 }, (_, index) => ({
+const DEFAULT_TEAM_COUNT = 9;
+const emptyTeams = (count = DEFAULT_TEAM_COUNT) => Array.from({ length: count }, (_, index) => ({
   team_number: index + 1, verifier_id: '', distributor_id: '', documenter_id: '',
 }));
 
@@ -27,7 +28,7 @@ export function CoreTeamPage() {
     const response = await apiClient('/core-teams');
     setConfig(response.data);
     setNextNumber(response.data.next_team_number);
-    if (response.data.rosters?.length === 9) {
+    if (response.data.rosters?.length) {
       setTeams(response.data.rosters.map(row => ({
         team_number: row.team_number,
         verifier_id: row.verifier_id,
@@ -50,6 +51,11 @@ export function CoreTeamPage() {
 
   const updateTeam = (index, field, value) => setTeams(current => current.map((team, i) =>
     i === index ? { ...team, [field]: value } : team));
+
+  const addTeam = () => setTeams(current => [...current, {
+    team_number: current.length + 1, verifier_id: '', distributor_id: '', documenter_id: '',
+  }]);
+  const removeLastTeam = () => setTeams(current => current.length > 1 ? current.slice(0, -1) : current);
 
   const save = async (path, body) => {
     setBusy(true);
@@ -79,15 +85,19 @@ export function CoreTeamPage() {
       <p className="text-sm">Versi roster: {config?.active_version || '—'} · Nomor saat ini: {config?.next_team_number || '—'}</p>
       <div className="flex gap-3 items-center">
         <select aria-label="Nomor tim berikutnya" value={nextNumber} onChange={event => setNextNumber(Number(event.target.value))} className="border rounded p-2">
-          {Array.from({ length: 9 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
+          {teams.map(team => <option key={team.team_number} value={team.team_number}>{team.team_number}</option>)}
         </select>
         {actionErrorPath === '/core-teams/next' && actionError && <p role="alert" className="text-sm text-civic-danger">{actionError}</p>}
         <button type="button" disabled={busy || !config || reason.trim().length < 5} onClick={() => save('/core-teams/next', { next_team_number: nextNumber, reason: reason.trim() })} className="bg-brand-fill hover:bg-brand-fill-hover text-white rounded px-4 py-2 disabled:opacity-50">Simpan nomor</button>
       </div>
     </section>
     <section className="border rounded-xl p-4 space-y-3">
-      <h2 className="font-semibold">Sembilan tim inti</h2>
-      <p className="text-sm text-ink-muted">Cocokkan setiap nama pada daftar tim resmi dengan akun aktif. Menyimpan membuat versi roster baru.</p>
+      <h2 className="font-semibold">Tim inti</h2>
+      <p className="text-sm text-ink-muted">Cocokkan setiap posisi dengan akun aktif. Jumlah tim mengikuti roster yang disimpan.</p>
+      <div className="flex gap-2">
+        <button type="button" disabled={busy || teams.length >= 100} onClick={addTeam} className="rounded border px-3 py-2 disabled:opacity-50">Tambah tim</button>
+        <button type="button" disabled={busy || teams.length <= 1} onClick={removeLastTeam} className="rounded border px-3 py-2 disabled:opacity-50">Hapus tim terakhir</button>
+      </div>
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="text-left p-2">Tim</th>{fields.map(([, , label]) => <th key={label} className="text-left p-2">{label}</th>)}</tr></thead>
         <tbody>{teams.map((team, index) => <tr key={team.team_number} className="border-t"><td className="p-2">{team.team_number}</td>{fields.map(([field, role, label]) =>
           <td key={field} className="p-2"><select aria-label={`${label} tim ${team.team_number}`} value={team[field]} onChange={event => updateTeam(index, field, event.target.value)} className="border rounded p-2 w-full min-w-44"><option value="">Pilih akun aktif</option>{(users[role] || []).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></td>

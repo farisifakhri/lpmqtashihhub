@@ -77,13 +77,62 @@ try {
   await prisma.physicalMasterIntake.create({ data: {
     registration_id: drafts[1].id, status: 'RECEIVED', receipt_no: `CORE-RECEIPT-${randomUUID()}`,
   } });
-  const otherVerifierId = teams[firstTwo[1].core_team_number % 9].verifier_id;
+  const otherVerifierId = teams[5].verifier_id;
   const overridden = await createVerificationAssignment(drafts[1].id, {
     nota_no: `CORE-NOTA-${randomUUID()}`, verifier_id: otherVerifierId,
   }, adminActor);
   assert.equal(overridden.assignment.verifier_id, otherVerifierId);
   assert.equal((await prisma.registration.findUnique({ where: { id: drafts[1].id } })).core_verifier_id, otherVerifierId);
-  console.log('Core team rotation: concurrent 4/5, wrap 9/1, and retry passed.');
+  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 7);
+
+  const afterOverrideDraft = await prisma.registration.create({ data: {
+    registration_no: `TEST-CORE-NEXT-${randomUUID()}`,
+    publisher_id: publisher.id, service_type_id: serviceType.id,
+    title: 'Uji rotasi setelah pilihan admin', status: 'DRAFT',
+  } });
+  const afterOverride = await submitRegistration(afterOverrideDraft.id, publisherActor);
+  assert.equal(afterOverride.core_team_number, 7);
+  assert.equal(afterOverride.core_verifier_id, teams[6].verifier_id);
+
+  await prisma.physicalMasterIntake.create({ data: {
+    registration_id: drafts[2].id, status: 'RECEIVED', receipt_no: `CORE-RECEIPT-${randomUUID()}`,
+  } });
+  const lastTeamVerifierId = teams[8].verifier_id;
+  const lastTeamOverride = await createVerificationAssignment(drafts[2].id, {
+    nota_no: `CORE-NOTA-${randomUUID()}`, verifier_id: lastTeamVerifierId,
+  }, adminActor);
+  assert.equal(lastTeamOverride.assignment.verifier_id, lastTeamVerifierId);
+  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 1);
+  assert.equal((await prisma.verificationAssignment.findUnique({ where: { id: assigned.assignment.id } })).verifier_id, teams[firstTeam - 1].verifier_id);
+
+  await configureCoreTeams(teams.slice(0, 5), 'Uji pengurangan jumlah tim inti', adminActor);
+  await setNextCoreTeam(5, 'Uji putaran roster lima tim', adminActor);
+  const inactiveDraft = await prisma.registration.create({ data: {
+    registration_no: `TEST-CORE-INACTIVE-${randomUUID()}`,
+    publisher_id: publisher.id, service_type_id: serviceType.id,
+    title: 'Uji anggota tim tidak aktif', status: 'DRAFT',
+  } });
+  await prisma.user.update({ where: { id: verifiers[4] }, data: { status: 'INACTIVE' } });
+  let skippedInactive;
+  try {
+    skippedInactive = await submitRegistration(inactiveDraft.id, publisherActor);
+  } finally {
+    await prisma.user.update({ where: { id: verifiers[4] }, data: { status: 'ACTIVE' } });
+  }
+  assert.equal(skippedInactive.core_team_number, 1);
+  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 2);
+
+  await setNextCoreTeam(5, 'Uji nomor tim terakhir roster lima tim', adminActor);
+  const resizedDrafts = await Promise.all([1, 2].map(index => prisma.registration.create({ data: {
+    registration_no: `TEST-CORE-RESIZED-${index}-${randomUUID()}`,
+    publisher_id: publisher.id, service_type_id: serviceType.id,
+    title: `Uji roster berubah ${index}`, status: 'DRAFT',
+  } })));
+  const resizedAssignments = [];
+  for (const draft of resizedDrafts) resizedAssignments.push(await submitRegistration(draft.id, publisherActor));
+  assert.deepEqual(resizedAssignments.map(item => item.core_team_number), [5, 1]);
+  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 2);
+  console.log('Core team rotation: concurrency, active-member skip, manual overrides, dynamic roster, wrap, and history passed.');
 } finally {
   await prisma.$disconnect();
 }

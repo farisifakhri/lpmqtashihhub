@@ -114,6 +114,9 @@ test('nomor disposisi memakai urutan global tahunan dan tidak reset saat bulan b
   assert.equal(await getNextDispositionNumber(db, new Date('2026-11-26T05:00:00.000Z')), 'ND.001/LPMQ.01/TP.26/11/2026');
   assert.equal(await getNextDispositionNumber(db, new Date('2026-12-01T05:00:00.000Z')), 'ND.002/LPMQ.01/TP.01/12/2026');
   assert.equal(await getNextDispositionNumber(db, new Date('2027-01-01T05:00:00.000Z')), 'ND.001/LPMQ.01/TP.01/01/2027');
+  assert.equal(await getNextDispositionNumber(db, new Date('2027-01-10T05:00:00.000Z')), 'ND.002/LPMQ.01/TP.10/01/2027');
+  assert.equal(await getNextDispositionNumber(db, new Date('2027-02-15T05:00:00.000Z')), 'ND.003/LPMQ.01/TP.15/02/2027');
+  assert.equal(await getNextDispositionNumber(db, new Date('2027-03-20T05:00:00.000Z')), 'ND.004/LPMQ.01/TP.20/03/2027');
 });
 
 test('penerbitan disposisi paralel mengambil nomor unik dari satu counter global', async () => {

@@ -9,6 +9,7 @@ import {
 } from './queue-filters.js';
 import { calculateDueAt } from './sla.service.js';
 import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
+import { advanceRotationAfterManualVerifierSelection } from './core-team.service.js';
 
 const transactionOptions = { isolationLevel: 'ReadCommitted' };
 
@@ -242,6 +243,7 @@ export const createVerificationAssignment = async (id, data, user, req) => {
           where: { id },
           data: { core_verifier_id: targetVerifierId },
         });
+        await advanceRotationAfterManualVerifierSelection(tx, targetVerifierId, user, req);
       }
       const assignedAt = new Date();
       const notaNo = await getNextDispositionNumber(tx, assignedAt);
@@ -494,7 +496,7 @@ export const listVerifiers = async (queryOrUser, maybeUser) => {
   const query = maybeUser ? (queryOrUser || {}) : {};
   requireRole(user, ['ADMIN_INTERNAL', 'SUPERADMIN']);
 
-  // Ambil verifikator dari roster tim inti aktif (9 tim resmi LPMQ)
+  // Ambil verifikator dari roster tim inti aktif.
   const rotation = await prisma.coreTeamRotation.findFirst();
   const activeVersion = rotation?.active_version || 1;
   const coreRosters = await prisma.coreTeamRoster.findMany({
