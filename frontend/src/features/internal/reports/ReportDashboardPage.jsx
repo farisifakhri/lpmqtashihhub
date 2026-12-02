@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardList,
   CreditCard,
+  ArrowLeft,
   FileSpreadsheet,
   FileText,
   FilterX,
@@ -22,9 +23,11 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { showToast } from '@/components/ui/toast';
 import { QueuePagination } from '@/components/common/QueueOverview';
+import { useSearchParams } from 'react-router-dom';
 import { REPORTS, REPORT_BY_ID, STATUS_LABELS } from './report-dashboard.config.js';
 import { ReportDataTable } from './ReportDataTable.jsx';
 import { formatReportValue, periodForPreset, reportQueryForPeriod } from './report-dashboard.utils.js';
+import { UserActivityReportSection } from './UserActivityReportSection.jsx';
 
 const SUMMARY_CARDS = [
   { key: 'publisher_profiles', label: 'Total Penerbit Terdaftar', icon: Building2, detail: 'Profil Publisher dibuat pada periode terpilih.' },
@@ -52,6 +55,8 @@ const summaryParamsFor = (period) => reportQueryForPeriod(period);
 
 export function ReportDashboardPage() {
   const [selectedReportId, setSelectedReportId] = useState(REPORTS[0].id);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const showUserActivity = searchParams.get('view') === 'user-activity';
   const [performanceView, setPerformanceView] = useState('summary');
   const [period, setPeriod] = useState(() => periodForPreset('all'));
   const [search, setSearch] = useState('');
@@ -188,7 +193,28 @@ export function ReportDashboardPage() {
     setPage(1);
   };
 
+  const showUserActivityReport = () => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set('view', 'user-activity');
+      return next;
+    });
+  };
+
+  const returnToReportDashboard = () => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('view');
+      return next;
+    }, { replace: true });
+  };
+
   const selectReport = (id) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('view');
+      return next;
+    });
     setSelectedReportId(id);
     setPerformanceView('summary');
     setStatus('');
@@ -237,10 +263,28 @@ export function ReportDashboardPage() {
 
   return (
     <div className="space-y-5">
+      {showUserActivity && (
+        <Button
+          type="button"
+          variant="outline"
+          icon={ArrowLeft}
+          onClick={returnToReportDashboard}
+          className="w-full justify-start border-lpmq-green text-lpmq-dark hover:border-lpmq-dark hover:bg-lpmq-soft focus:ring-lpmq-green sm:w-auto"
+        >
+          Kembali ke Dashboard Laporan
+        </Button>
+      )}
       <PageHeader
-        title="Dashboard Laporan"
-        subtitle="Monitoring dan rekapitulasi seluruh aktivitas pelayanan LPMQ Tashih Hub."
-        breadcrumbs={[{ label: 'Beranda', path: '/internal' }, { label: 'Dashboard Laporan' }]}
+        title={showUserActivity ? 'Dashboard Laporan Aktivitas Pengguna' : 'Dashboard Laporan'}
+        subtitle={showUserActivity
+          ? 'Monitoring dan riwayat aktivitas pengguna berdasarkan role dan penugasan.'
+          : 'Monitoring dan rekapitulasi seluruh aktivitas pelayanan LPMQ Tashih Hub.'}
+        breadcrumbs={[
+          { label: 'Beranda', path: '/internal' },
+          ...(showUserActivity
+            ? [{ label: 'Dashboard Laporan', path: '/internal/reports' }, { label: 'Laporan Aktivitas Pengguna' }]
+            : [{ label: 'Dashboard Laporan' }]),
+        ]}
         actions={
           <Button type="button" variant="outline" icon={RefreshCw} onClick={resetFilters}>
             Reset filter
@@ -298,6 +342,10 @@ export function ReportDashboardPage() {
         <p className="text-xs text-ink-muted">Tanggal dihitung dan ditampilkan dalam zona waktu Asia/Jakarta.</p>
       </Card>
 
+      {showUserActivity ? (
+        <UserActivityReportSection dateQuery={dateQuery} />
+      ) : (
+        <>
       <section aria-labelledby="report-summary-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 id="report-summary-heading" className="text-base font-bold text-ink">Ringkasan Statistik</h2>
@@ -332,6 +380,18 @@ export function ReportDashboardPage() {
         </div>
 
         <div role="group" aria-label="Jenis laporan" className="flex gap-2 overflow-x-auto pb-2">
+          <button
+            type="button"
+            aria-pressed={showUserActivity}
+            onClick={showUserActivityReport}
+            className={`min-h-10 shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 ${
+              showUserActivity
+                ? 'border-brand-700 bg-brand-700 text-white'
+                : 'border-line-strong bg-white text-ink hover:bg-surface-subtle'
+            }`}
+          >
+            Laporan Aktivitas Pengguna
+          </button>
           {REPORTS.map((report) => (
             <button
               key={report.id}
@@ -466,6 +526,8 @@ export function ReportDashboardPage() {
           )}
         </Card>
       </section>
+        </>
+      )}
     </div>
   );
 }

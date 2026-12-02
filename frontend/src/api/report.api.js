@@ -23,6 +23,38 @@ const queryString = (params = {}) => {
 };
 
 export const reportApi = {
+  getUserActivityRoles: async () => apiClient('/reports/user-activity/roles'),
+
+  getUserActivityUsers: async (params = {}) => {
+    const qs = queryString(params);
+    return apiClient(qs ? `/reports/user-activity/users?${qs}` : '/reports/user-activity/users');
+  },
+
+  getUserActivitySummary: async (params = {}) => {
+    const qs = queryString(params);
+    return apiClient(qs ? `/reports/user-activity/summary?${qs}` : '/reports/user-activity/summary');
+  },
+
+  getUserActivityDetails: async (params = {}) => {
+    const qs = queryString(params);
+    return apiClient(qs ? `/reports/user-activity/details?${qs}` : '/reports/user-activity/details');
+  },
+
+  downloadUserActivityReport: async (format, filters = {}) => {
+    if (!['xlsx', 'pdf'].includes(format)) throw new Error('Format ekspor tidak didukung.');
+    const mimeType = format === 'xlsx'
+      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      : 'application/pdf';
+    const qs = queryString({ ...filters, format });
+    const response = await apiClient(`/reports/user-activity/export?${qs}`, {
+      responseType: 'blob',
+      silent: true,
+      headers: { Accept: mimeType },
+    });
+    if (response.type !== mimeType) throw new Error('Server tidak mengembalikan berkas ekspor yang valid.');
+    return response;
+  },
+
   /**
    * Mengambil Laporan Kinerja dan Kepatuhan SLA Verifikasi (VER-I06)
    * @param {Object} params
