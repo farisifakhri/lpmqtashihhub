@@ -10,7 +10,7 @@ import { ENV } from '../config/env.js';
 import { fail, requireRole, registration, requireStatus, audit, move } from './workflow-utils.js';
 import { readStoredFile } from './storage.service.js';
 import { assertReadyForSttEligibility } from './distribution.service.js';
-import { resolveDesignatedPemaraf, designatedParafStatus, pemarafGateActive, ACTIVE_PEMARAF } from './paraf.service.js';
+import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParafs, pemarafGateActive, ACTIVE_PEMARAF } from './paraf.service.js';
 
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
@@ -693,10 +693,35 @@ const sttParafStatus = async (tx, tuWorkflow) => {
   const assigned = tuWorkflow?.pemaraf_ids;
   if (Array.isArray(assigned) && assigned.length && tx.user?.findMany) {
     const status = await designatedParafStatus(tx, assigned, parafs.map(p => p.signed_by?.id).filter(Boolean));
-    return { ...status, complete: Boolean(tuWorkflow?.submitted_at) && status.complete };
+    return { ...status, complete: Boolean(tuWorkflow?.submitted_at) && (tuWorkflow.status === 'PARAF_COMPLETED' || status.complete) };
   }
   const activeCount = tx.user?.count ? await tx.user.count({ where: ACTIVE_PEMARAF }) : 2;
-  return { required: sttParafRequired(tuWorkflow, activeCount), done: parafs.length, complete: isSttParafComplete(tuWorkflow, activeCount) };
+  return { required: sttParafRequired(tuWorkflow, activeCount), done: parafs.length, complete: isSttParafComplete(tuWorkflow, activeCount) || (Boolean(tuWorkflow?.submitted_at) && tuWorkflow.status === 'PARAF_COMPLETED') };
+};
+
+// Dipanggil setelah akun Pemaraf berubah status/peran: menyegarkan paraf (approval maupun draf STT) yang menunjuknya,
+// menyimpan kelengkapan yang tercapai tanpa paraf baru, dan memberi tahu Kepala LPMQ.
+export const reconcileParafsForUser = async (tx, userId) => {
+  await reconcileApprovalParafs(tx, userId);
+  const docs = await tx.officialDocument.findMany({ where: { document_type: 'SURAT_TANDA_TASHIH', status: 'DRAFT' }, include: { registration: true } });
+  for (const doc of docs) {
+    const snapshot = typeof doc.content_snapshot === 'string' ? JSON.parse(doc.content_snapshot) : (doc.content_snapshot || {});
+    const tu = snapshot.tu_workflow;
+    if (!tu?.submitted_at || !Array.isArray(tu.pemaraf_ids) || !tu.pemaraf_ids.includes(userId)) continue;
+    if (tu.status === 'PARAF_COMPLETED') continue;
+    const { required, complete } = await sttParafStatus(tx, tu);
+    if (!complete && required === tu.paraf_required) continue;
+    tu.paraf_required = required;
+    if (complete) tu.status = 'PARAF_COMPLETED';
+    await tx.officialDocument.update({ where: { id: doc.id }, data: { content_snapshot: snapshot } });
+    if (!complete) continue;
+    const heads = await tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'KEPALA_LPMQ' } } } }, select: { id: true } });
+    await tx.notification.createMany({ data: heads.map(head => ({
+      user_id: head.id, registration_id: doc.registration_id, type: 'STT_READY_FOR_SIGNATURE',
+      title: `Draf STT telah selesai diparaf & siap disahkan: ${doc.registration?.registration_no || doc.document_no}`,
+      payload: { link: '/internal/signatures' },
+    })) });
+  }
 };
 const isKepalaSignatory = (sig) => sig.name_position_snapshot?.endsWith(`(${STT_KEPALA_TITLE})`);
 

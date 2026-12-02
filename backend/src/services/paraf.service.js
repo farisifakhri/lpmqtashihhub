@@ -88,8 +88,39 @@ async function parafStatusOf(tx, paraf, signerIds = parafSigners(paraf).map(s =>
   return { required, done: signerIds.length, complete: signerIds.length >= required };
 }
 
-// Paraf lengkap (sudah tercatat, atau lengkap menurut Pemaraf aktif saat ini).
-export const isParafComplete = async (tx, paraf) => Boolean(paraf?.signed_at) || (paraf ? (await parafStatusOf(tx, paraf)).complete : false);
+// Mengevaluasi paraf berpenunjukan terhadap Pemaraf aktif saat ini dan MENYIMPAN hasilnya: required_count mengikuti target
+// terkini, dan signed_at terisi bila sudah lengkap (mis. Pemaraf yang belum memaraf dinonaktifkan). Baris lama tanpa penunjukan
+// hanya dievaluasi. Mengembalikan true bila paraf lengkap.
+export async function settleParaf(tx, paraf) {
+  if (!paraf) return false;
+  if (paraf.signed_at) return true;
+  const assigned = assignedPemarafIds(paraf);
+  if (!assigned?.length) return (await parafStatusOf(tx, paraf)).complete;
+  const status = await designatedParafStatus(tx, assigned, parafSigners(paraf).map(s => s.id));
+  if (status.complete || status.required !== paraf.required_count) {
+    const data = { required_count: status.required, ...(status.complete ? { signed_at: new Date() } : {}) };
+    await tx.approvalParaf.update({ where: { id: paraf.id }, data });
+    Object.assign(paraf, data);
+  }
+  return status.complete;
+}
+
+// Dipanggil setelah akun Pemaraf berubah status/peran: menyegarkan target paraf baris terbuka yang menunjuknya dan,
+// bila kini lengkap, menyimpannya serta memberi tahu Kepala LPMQ (keputusan distributor).
+export async function reconcileApprovalParafs(tx, userId) {
+  const rows = (await tx.approvalParaf.findMany({ where: { signed_at: null, assigned_ids: { not: Prisma.DbNull } } }))
+    .filter(row => assignedPemarafIds(row)?.includes(userId));
+  for (const row of rows) {
+    if (!(await settleParaf(tx, row)) || row.subject_type !== 'DISTRIBUTOR_REVIEW') continue;
+    const reg = await tx.registration.findUnique({ where: { id: row.subject_id } });
+    const heads = await tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'KEPALA_LPMQ' } } } }, select: { id: true } });
+    await tx.notification.createMany({ data: heads.map(head => ({
+      user_id: head.id, registration_id: row.subject_id, type: 'APPROVAL_REQUEST',
+      title: `Keputusan sidang menunggu pengesahan Anda: ${reg?.registration_no || reg?.title || row.subject_id}`,
+      payload: { link: `/internal/distributions/monitoring?review=${row.subject_id}` },
+    })) });
+  }
+}
 
 export async function requireParaf(tx, type, id, signingUser = null) {
   if (!(await pemarafGateActive(tx))) return;
@@ -98,6 +129,7 @@ export async function requireParaf(tx, type, id, signingUser = null) {
   const status = await parafStatusOf(tx, paraf);
   const targetRequired = status.required;
   const isComplete = Boolean(paraf?.signed_at) || status.complete;
+  if (isComplete && !paraf?.signed_at) await settleParaf(tx, paraf);
 
   if (!isComplete) {
     fail(409, `Dokumen ini belum diparaf seluruh Pemaraf yang ditunjuk (${status.done}/${targetRequired}). Persetujuan Kepala LPMQ baru dapat dilakukan setelah seluruh Pemaraf yang ditunjuk membubuhkan paraf.`);
@@ -113,7 +145,7 @@ export async function requireParaf(tx, type, id, signingUser = null) {
 export async function addPemarafSignature(tx, type, id, user, req, { create = {} } = {}) {
   if (!user?.isPemaraf) fail(403, 'Hanya akun dengan peran Pemaraf yang dapat membubuhkan paraf.');
   const existing = await findParaf(tx, type, id);
-  if (existing?.signed_at) fail(409, 'Paraf seluruh Pemaraf sudah lengkap. Dokumen sedang menunggu proses berikutnya.');
+  if (existing?.signed_at || existing?.head_approved_at) fail(409, 'Paraf seluruh Pemaraf sudah lengkap. Dokumen sedang menunggu proses berikutnya.');
   if (existing?.requested_by_id && existing.requested_by_id === user.id) fail(403, 'Pengaju tidak dapat memaraf pengajuannya sendiri.');
   const assigned = assignedPemarafIds(existing);
   if (assigned && !assigned.includes(user.id)) fail(403, 'Anda tidak ditunjuk sebagai Pemaraf untuk dokumen ini.');

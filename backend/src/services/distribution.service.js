@@ -2,7 +2,7 @@ import { prisma } from '../config/database.js';
 import { calculateDueAt, jakartaDate } from './sla.service.js';
 import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound } from './workflow-utils.js';
 import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.middleware.js';
-import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, isParafComplete } from './paraf.service.js';
+import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf } from './paraf.service.js';
 import { buildMyAssignmentsWhere } from './queue-filters.js';
 
 const STAGE_LABELS = { INITIAL: 'Penugasan Awal', REVISION: 'Penugasan Perbaikan', DUMMY: 'Penugasan Dumi' };
@@ -1149,7 +1149,7 @@ export const getDistributionParaf = async (id) => {
 // setelah paraf terakhir masuk.
 export const parafDistribution = (id, user, req) => prisma.$transaction(async tx => {
   const paraf = await findParaf(tx, 'DISTRIBUTOR_REVIEW', id);
-  if (!paraf || paraf.signed_at) fail(409, 'Tidak ada keputusan distributor yang menunggu paraf untuk pengajuan ini.');
+  if (!paraf || paraf.signed_at || paraf.head_approved_at) fail(409, 'Tidak ada keputusan distributor yang menunggu paraf untuk pengajuan ini.');
   if (!user.isPemaraf) fail(403, 'Hanya akun dengan peran Pemaraf yang dapat membubuhkan paraf atas keputusan ini.');
   const requester = await tx.user.findUnique({ where: { id: paraf.requested_by_id }, include: { roles: { include: { role: true } } } });
   if (!requester) fail(409, 'Distributor pembuat keputusan tidak ditemukan. Minta distributor menyimpan ulang keputusannya.');
@@ -1174,7 +1174,7 @@ export const headApproveDistribution = (id, user, req) => prisma.$transaction(as
   if (user.isPemaraf) fail(403, 'Pengesahan keputusan sidang hanya oleh Kepala LPMQ. Pemaraf membubuhkan paraf sebelum pengesahan.');
   const paraf = await findParaf(tx, 'DISTRIBUTOR_REVIEW', id);
   if (!paraf || paraf.head_approved_at || !Array.isArray(paraf.assigned_ids)) fail(409, 'Tidak ada keputusan distributor yang menunggu pengesahan untuk pengajuan ini.');
-  if (!(await isParafComplete(tx, paraf))) fail(409, 'Keputusan ini belum diparaf seluruh Pemaraf yang ditunjuk.');
+  if (!(await settleParaf(tx, paraf))) fail(409, 'Keputusan ini belum diparaf seluruh Pemaraf yang ditunjuk.');
   const requester = await tx.user.findUnique({ where: { id: paraf.requested_by_id }, include: { roles: { include: { role: true } } } });
   if (!requester) fail(409, 'Distributor pembuat keputusan tidak ditemukan. Minta distributor menyimpan ulang keputusannya.');
   const { signers } = parafProgress(paraf);

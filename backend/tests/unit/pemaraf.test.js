@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withPemaraf, toAccessRole, forbidPemaraf } from '../../src/utils/pemaraf.js';
-import { requireParaf, recordParaf, parafProgress, openParafRequest, overrideParafByAdmin, resolveDesignatedPemaraf } from '../../src/services/paraf.service.js';
+import { requireParaf, recordParaf, parafProgress, openParafRequest, overrideParafByAdmin, resolveDesignatedPemaraf, reconcileApprovalParafs } from '../../src/services/paraf.service.js';
 
 // tx tiruan: satu tabel paraf di memori, dengan jumlah akun Pemaraf aktif yang bisa diatur.
 const fakeTx = (activePemaraf) => {
@@ -12,10 +12,13 @@ const fakeTx = (activePemaraf) => {
     rows,
     inactive,
     // findMany tiruan: semua id yang diminta dianggap Pemaraf aktif kecuali yang ada di `inactive`
-    user: { count: async () => activePemaraf, findMany: async ({ where }) => where.id.in.filter(id => !inactive.has(id)).map(id => ({ id, name: id })) },
+    user: { count: async () => activePemaraf, findMany: async ({ where }) => (where.id?.in ?? []).filter(id => !inactive.has(id)).map(id => ({ id, name: id })) },
+    registration: { findUnique: async () => ({ registration_no: 'REG-1' }) },
+    notification: { createMany: async () => {} },
     auditLog: { create: async () => {} },
     approvalParaf: {
       findUnique: async ({ where }) => rows.get(key(where)) || null,
+      findMany: async () => [...rows.values()].filter(r => !r.signed_at),
       create: async ({ data }) => {
         const row = { id: `row-${rows.size + 1}`, ...data };
         rows.set(`${data.subject_type}:${data.subject_id}`, row);
@@ -177,6 +180,51 @@ test('Penunjukan [A,B]: B dinonaktifkan sebelum ada yang memaraf, A memaraf -> l
   const single = fakeTx(2);
   await openFor(single, 'k3', [PEMARAF_A]);
   assert.ok((await recordParaf(single, 'VERIFICATION_RESULT', 'k3', PEMARAF_A)).signed_at);
+});
+
+test('(a) Pemaraf ditunjuk dinonaktifkan sebelum ada paraf: hook menyegarkan target tersimpan (0/2 -> 0/1)', async () => {
+  const tx = fakeTx(2);
+  await openFor(tx, 'r1', [PEMARAF_A, PEMARAF_B]);
+  tx.inactive.add(PEMARAF_B.id);
+  await reconcileApprovalParafs(tx, PEMARAF_B.id);
+  const row = tx.rows.get('VERIFICATION_RESULT:r1');
+  assert.equal(parafProgress(row).required, 1);
+  assert.equal(row.signed_at ?? null, null);
+});
+
+test('(b) [A,B], A memaraf lalu B dinonaktifkan: hook menyimpan paraf lengkap tanpa paraf baru, gerbang lolos', async () => {
+  const tx = fakeTx(2);
+  await openFor(tx, 'r2', [PEMARAF_A, PEMARAF_B]);
+  await recordParaf(tx, 'VERIFICATION_RESULT', 'r2', PEMARAF_A);
+  tx.inactive.add(PEMARAF_B.id);
+  await reconcileApprovalParafs(tx, PEMARAF_B.id);
+  const row = tx.rows.get('VERIFICATION_RESULT:r2');
+  assert.ok(row.signed_at);
+  assert.equal(parafProgress(row).complete, true);
+  await requireParaf(tx, 'VERIFICATION_RESULT', 'r2');
+});
+
+test('(b) tanpa hook: requireParaf yang lolos secara live ikut menyimpan signed_at', async () => {
+  const tx = fakeTx(2);
+  await openFor(tx, 'r3', [PEMARAF_A, PEMARAF_B]);
+  await recordParaf(tx, 'VERIFICATION_RESULT', 'r3', PEMARAF_A);
+  tx.inactive.add(PEMARAF_B.id);
+  await requireParaf(tx, 'VERIFICATION_RESULT', 'r3');
+  assert.ok(tx.rows.get('VERIFICATION_RESULT:r3').signed_at);
+});
+
+test('(d) baris yang sudah disahkan Kepala tidak menerima paraf lagi walau Pemaraf diaktifkan kembali', async () => {
+  const tx = fakeTx(2);
+  await openFor(tx, 'r4', [PEMARAF_A, PEMARAF_B]);
+  tx.rows.get('VERIFICATION_RESULT:r4').head_approved_at = new Date();
+  await assert.rejects(recordParaf(tx, 'VERIFICATION_RESULT', 'r4', PEMARAF_B), e => e.statusCode === 409);
+});
+
+test('Dispensasi paraf pada baris berpenunjukan tetap melolosi gerbang Kepala', async () => {
+  const tx = fakeTx(2);
+  await openFor(tx, 'r5', [PEMARAF_A, PEMARAF_B]);
+  await overrideParafByAdmin(tx, 'VERIFICATION_RESULT', 'r5', { id: 'sa-1', name: 'SA', roles: ['SUPERADMIN'] }, 'Dispensasi darurat: Pemaraf berhalangan');
+  await requireParaf(tx, 'VERIFICATION_RESULT', 'r5');
 });
 
 test('requireParaf melaporkan progres terhadap Pemaraf yang ditunjuk, bukan seluruh Pemaraf aktif', async () => {
