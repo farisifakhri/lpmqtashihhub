@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
-import { submitToTu, parafDocument, signDocument, STT_KEPALA_TITLE } from '../../src/services/official-document.service.js';
+import { submitToTu, parafDocument, signDocument, overrideSttParaf, reconcileParafsForUser, STT_KEPALA_TITLE } from '../../src/services/official-document.service.js';
 
 const KEPALA = { id: 'u-kepala', name: 'H. Abdul Aziz Sidqi, M.Ag. (Kepala LPMQ)', roles: ['KEPALA_LPMQ'] };
 const PEMARAF_A = { id: 'u-pemaraf-a', name: 'Pemaraf Uji LPMQ', roles: ['PENTASHIH', 'KEPALA_LPMQ'], isPemaraf: true };
@@ -72,13 +72,13 @@ const withTx = async (fake, run) => {
 
 const BOTH = { pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] };
 
-test('submitToTu: hanya menyiapkan baris Kepala, tanpa Paraf 1/2, dan memberi tahu kedua Pemaraf yang ditunjuk', async () => {
+test('submitToTu: hanya menyiapkan baris Kepala, tanpa Paraf 1/2, dan memberi tahu seluruh Pemaraf yang ditunjuk', async () => {
   await withTx(fakeTx(), async (state) => {
     await submitToTu('doc-1', BOTH, DOKUMENTATOR);
     assert.deepEqual(state.snapshot.tu_workflow.pemaraf_ids, [PEMARAF_A.id, PEMARAF_B.id]);
     assert.deepEqual(state.signatories.map((s) => s.name_position_snapshot), [`${KEPALA.name} (${STT_KEPALA_TITLE})`]);
     assert.equal(state.snapshot.tu_workflow.status, 'SUBMITTED_TO_PEMARAF');
-    assert.equal(state.snapshot.tu_workflow.paraf_required, 2); // kedua Pemaraf aktif wajib memaraf
+    assert.equal(state.snapshot.tu_workflow.paraf_required, 2); // seluruh Pemaraf yang ditunjuk wajib memaraf
     assert.deepEqual(state.notifications.map((n) => n.user_id), [PEMARAF_A.id, PEMARAF_B.id]);
   });
 });
@@ -95,13 +95,144 @@ test('submitToTu: ditolak bila belum ada Pemaraf aktif, belum ada Kepala, atau s
   });
 });
 
-test('submitToTu: wajib menunjuk tepat 2 Pemaraf aktif yang berbeda', async () => {
+test('submitToTu: penunjukan harus minimal 1 Pemaraf aktif yang berbeda dan bukan pengaju', async () => {
   const PEMARAF_C = { id: 'u-pemaraf-c', name: 'Pemaraf C', isPemaraf: true };
-  for (const data of [{}, { pemaraf_ids: [PEMARAF_A.id] }, { pemaraf_ids: [PEMARAF_A.id, PEMARAF_A.id] }, { pemaraf_ids: [PEMARAF_A.id, 'u-bukan-pemaraf'] }]) {
+  for (const data of [{}, { pemaraf_ids: [] }, { pemaraf_ids: [PEMARAF_A.id, PEMARAF_A.id] }, { pemaraf_ids: [PEMARAF_A.id, 'u-bukan-pemaraf'] }]) {
     await withTx(fakeTx({ pemaraf: [PEMARAF_A, PEMARAF_B, PEMARAF_C] }), async () => {
       await assert.rejects(submitToTu('doc-1', data, DOKUMENTATOR), (e) => e.statusCode === 422, JSON.stringify(data));
     });
   }
+  // pengaju yang juga Pemaraf tidak boleh menunjuk dirinya sendiri
+  await withTx(fakeTx(), async () => {
+    await assert.rejects(submitToTu('doc-1', { pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] }, { ...DOKUMENTATOR, id: PEMARAF_A.id }), (e) => e.statusCode === 422 && /dirinya sendiri/.test(e.message));
+  });
+});
+
+test('submitToTu: 1 Pemaraf cukup (paraf_required 1) dan 3 Pemaraf menjadi paraf_required 3', async () => {
+  const PEMARAF_C = { id: 'u-pemaraf-c', name: 'Pemaraf C', isPemaraf: true };
+  await withTx(fakeTx({ pemaraf: [PEMARAF_A, PEMARAF_B, PEMARAF_C] }), async (state) => {
+    await submitToTu('doc-1', { pemaraf_ids: [PEMARAF_B.id] }, DOKUMENTATOR);
+    assert.equal(state.snapshot.tu_workflow.paraf_required, 1);
+    assert.deepEqual(state.snapshot.tu_workflow.pemaraf_ids, [PEMARAF_B.id]);
+  });
+  await withTx(fakeTx({ pemaraf: [PEMARAF_A, PEMARAF_B, PEMARAF_C] }), async (state) => {
+    await submitToTu('doc-1', { pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id, PEMARAF_C.id] }, DOKUMENTATOR);
+    assert.equal(state.snapshot.tu_workflow.paraf_required, 3);
+  });
+});
+
+test('parafDocument: pengaju tidak dapat memaraf draf yang ia ajukan sendiri', async () => {
+  const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', submitted_by: { id: PEMARAF_A.id }, parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
+  await withTx(fakeTx({ snapshot }), async () => {
+    await assert.rejects(parafDocument('doc-1', {}, PEMARAF_A), (e) => e.statusCode === 403 && /Pengaju/.test(e.message));
+  });
+});
+
+test('STT [A,B]: A memaraf lalu dinonaktifkan, B aktif belum memaraf -> Kepala ditolak sampai B memaraf', async () => {
+  const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
+  const active = [PEMARAF_A, PEMARAF_B];
+  await withTx(fakeTx({ snapshot, pemaraf: active }), async (state) => {
+    await parafDocument('doc-1', {}, PEMARAF_A);
+    assert.equal(state.snapshot.tu_workflow.status, 'PARAF_IN_PROGRESS');
+    active.splice(0, 1); // A dinonaktifkan
+    await assert.rejects(signDocument('doc-1', KEPALA), (e) => e.statusCode === 409);
+    await parafDocument('doc-1', {}, PEMARAF_B);
+    assert.equal(state.snapshot.tu_workflow.status, 'PARAF_COMPLETED');
+    await signDocument('doc-1', KEPALA);
+    assert.ok(state.docUpdates.some((data) => data.status === 'ISSUED'));
+  });
+});
+
+const KEPALA_SIG = { id: 'sig-k', signer_user_id: KEPALA.id, name_position_snapshot: `${KEPALA.name} (${STT_KEPALA_TITLE})`, signing_status: 'PENDING' };
+const SUPERADMIN = { id: 'u-sa', name: 'Super Admin', roles: ['SUPERADMIN'] };
+
+test('STT: dispensasi (override) pada [A,B] tetap memungkinkan Kepala mengesahkan, dan paraf susulan ditolak', async () => {
+  const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
+  await withTx(fakeTx({ snapshot, signatories: [KEPALA_SIG] }), async (state) => {
+    await overrideSttParaf('doc-1', { reason: 'Dispensasi darurat: Pemaraf berhalangan' }, SUPERADMIN);
+    assert.equal(state.snapshot.tu_workflow.status, 'PARAF_COMPLETED');
+    await assert.rejects(parafDocument('doc-1', {}, PEMARAF_A), (e) => e.statusCode === 409);
+    await signDocument('doc-1', KEPALA);
+    assert.ok(state.docUpdates.some((data) => data.status === 'ISSUED'));
+  });
+});
+
+test('R5: Kepala yang memberi dispensasi STT tetap dapat menandatangani STT tersebut', async () => {
+  const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
+  await withTx(fakeTx({ snapshot, signatories: [KEPALA_SIG] }), async (state) => {
+    await overrideSttParaf('doc-1', { reason: 'Dispensasi darurat: Pemaraf berhalangan' }, KEPALA);
+    assert.equal(state.snapshot.tu_workflow.parafs.at(-1).dispensation, true);
+    await signDocument('doc-1', KEPALA);
+    assert.ok(state.docUpdates.some((data) => data.status === 'ISSUED'));
+  });
+});
+
+test('STT: semua Pemaraf ditunjuk nonaktif + dispensasi -> Kepala tetap dapat mengesahkan', async () => {
+  const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
+  await withTx(fakeTx({ snapshot, signatories: [KEPALA_SIG], pemaraf: [] }), async (state) => {
+    await assert.rejects(signDocument('doc-1', KEPALA), (e) => e.statusCode === 409);
+    await overrideSttParaf('doc-1', { reason: 'Dispensasi darurat: seluruh Pemaraf nonaktif' }, SUPERADMIN);
+    await signDocument('doc-1', KEPALA);
+    assert.ok(state.docUpdates.some((data) => data.status === 'ISSUED'));
+  });
+});
+
+// tx tiruan + findMany dokumen/paraf yang dibutuhkan hook penyegaran.
+const withReconcile = (fake, run) => withTx(fake, async (state) => {
+  fake.tx.approvalParaf.findMany = async () => [];
+  fake.tx.officialDocument.findMany = async () => [{
+    id: 'doc-1', document_no: 'DRAFT-STT-1', registration_id: 'reg-1', registration: { registration_no: 'REG-1' }, content_snapshot: state.snapshot,
+  }];
+  await run(state);
+});
+
+test('STT (a): Pemaraf ditunjuk dinonaktifkan sebelum ada paraf -> paraf_required tersimpan 1, belum lengkap', async () => {
+  const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
+  const fake = fakeTx({ snapshot, pemaraf: [PEMARAF_A] });
+  await withReconcile(fake, async (state) => {
+    await reconcileParafsForUser(fake.tx, PEMARAF_B.id);
+    assert.equal(state.snapshot.tu_workflow.paraf_required, 1);
+    assert.equal(state.snapshot.tu_workflow.status, 'SUBMITTED_TO_PEMARAF');
+  });
+});
+
+test('STT (b)(c)(d): [A,B], A memaraf, B dinonaktifkan -> hook menyimpan PARAF_COMPLETED, memberi tahu Kepala, dan Kepala dapat mengesahkan', async () => {
+  const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
+  const active = [PEMARAF_A, PEMARAF_B];
+  const fake = fakeTx({ snapshot, signatories: [KEPALA_SIG], pemaraf: active });
+  await withReconcile(fake, async (state) => {
+    await parafDocument('doc-1', {}, PEMARAF_A);
+    active.splice(1, 1); // B dinonaktifkan
+    await reconcileParafsForUser(fake.tx, PEMARAF_B.id);
+    assert.equal(state.snapshot.tu_workflow.status, 'PARAF_COMPLETED');
+    assert.equal(state.snapshot.tu_workflow.paraf_required, 1);
+    assert.ok(state.notifications.some((n) => n.type === 'STT_READY_FOR_SIGNATURE'));
+    // B diaktifkan kembali: tidak dapat memaraf dokumen yang sudah lengkap
+    active.push(PEMARAF_B);
+    await assert.rejects(parafDocument('doc-1', {}, PEMARAF_B), (e) => e.statusCode === 409);
+    await signDocument('doc-1', KEPALA);
+    assert.ok(state.docUpdates.some((data) => data.status === 'ISSUED'));
+  });
+});
+
+test('STT [A]: satu paraf dari satu-satunya yang ditunjuk melengkapi dokumen', async () => {
+  const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 1, pemaraf_ids: [PEMARAF_A.id] } };
+  await withTx(fakeTx({ snapshot }), async (state) => {
+    await parafDocument('doc-1', {}, PEMARAF_A);
+    assert.equal(state.snapshot.tu_workflow.status, 'PARAF_COMPLETED');
+  });
+});
+
+test('parafDocument: Pemaraf yang ditunjuk lalu dinonaktifkan tidak membuat STT macet', async () => {
+  // ditunjuk A dan B, tetapi B sudah tidak aktif: paraf A saja melengkapi, lalu Kepala dapat mengesahkan
+  const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
+  await withTx(fakeTx({ snapshot, pemaraf: [PEMARAF_A] }), async (state) => {
+    await parafDocument('doc-1', {}, PEMARAF_A);
+    assert.equal(state.snapshot.tu_workflow.status, 'PARAF_COMPLETED');
+    assert.equal(state.snapshot.tu_workflow.paraf_required, 1);
+    await signDocument('doc-1', KEPALA);
+    assert.ok(state.docUpdates.some((data) => data.status === 'ISSUED'));
+  });
 });
 
 test('parafDocument: Pemaraf yang tidak ditunjuk ditolak', async () => {

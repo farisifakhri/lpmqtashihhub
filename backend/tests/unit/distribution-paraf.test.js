@@ -5,16 +5,19 @@ import { prisma } from '../../src/config/database.js';
 import { parafDistribution, headApproveDistribution } from '../../src/services/distribution.service.js';
 
 // Keputusan distributor yang menunggu paraf tanpa Pemaraf yang ditunjuk (pemaraf_id: null).
-const withPendingParaf = async (run, row = {}) => {
+const withPendingParaf = async (run, row = {}, activeIds = null) => {
   const original = prisma.$transaction;
   const tx = {
-    approvalParaf: { findUnique: async () => ({ id: 'paraf-1', pemaraf_id: null, requested_by_id: 'dist-1', payload: { result: 'PASSED' }, signed_at: null, ...row }) },
+    approvalParaf: { update: async () => ({}), findUnique: async () => ({ id: 'paraf-1', pemaraf_id: null, requested_by_id: 'dist-1', payload: { result: 'PASSED' }, signed_at: null, ...row }) },
     // pembuat keputusan sengaja tidak ditemukan: bila otorisasi lolos, layanan berhenti di 409 (bukan 403)
-    user: { findUnique: async () => null },
+    user: {
+      findUnique: async () => null,
+      findMany: async ({ where }) => where.id.in.filter(id => !activeIds || activeIds.includes(id)).map(id => ({ id })),
+    },
   };
   prisma.$transaction = async (fn) => fn(tx);
   try {
-    await run();
+    await run(tx);
   } finally {
     prisma.$transaction = original;
   }
@@ -47,6 +50,35 @@ test('pengesahan Kepala: Pemaraf ditolak, dan Kepala ditolak sebelum kedua paraf
     await assert.rejects(headApproveDistribution('reg-1', PEMARAF_A), (error) => error.statusCode === 403);
     await assert.rejects(headApproveDistribution('reg-1', KEPALA), (error) => error.statusCode === 409 && /belum diparaf/.test(error.message));
   }, { assigned_ids: ['p-a', 'p-b'], signers: [{ id: 'p-a' }] });
+});
+
+test('pengesahan Kepala: yang sudah memaraf dinonaktifkan tetapi Pemaraf aktif lain belum memaraf -> ditolak', async () => {
+  await withPendingParaf(async () => {
+    await assert.rejects(headApproveDistribution('reg-1', KEPALA), (error) => error.statusCode === 409 && /belum diparaf/.test(error.message));
+  }, { assigned_ids: ['p-a', 'p-b'], signers: [{ id: 'p-a' }] }, ['p-b']);
+});
+
+test('pengesahan Kepala: Pemaraf yang belum memaraf dinonaktifkan, yang sudah memaraf cukup -> lolos gerbang paraf', async () => {
+  await withPendingParaf(async () => {
+    // lolos gerbang paraf; berhenti di 409 berikutnya karena pembuat keputusan sengaja tidak ditemukan
+    await assert.rejects(headApproveDistribution('reg-1', KEPALA), (error) => error.statusCode === 409 && /pembuat keputusan/.test(error.message));
+  }, { assigned_ids: ['p-a', 'p-b'], signers: [{ id: 'p-a' }] }, ['p-a']);
+});
+
+test('(d) keputusan yang sudah disahkan Kepala tidak menerima paraf lagi walau Pemaraf diaktifkan kembali', async () => {
+  await withPendingParaf(async () => {
+    await assert.rejects(parafDistribution('reg-1', PEMARAF_A), (error) => error.statusCode === 409 && /Tidak ada keputusan/.test(error.message));
+  }, { assigned_ids: ['p-a', 'p-b'], signers: [{ id: 'p-a' }], head_approved_at: new Date() });
+});
+
+test('pengesahan Kepala: gerbang yang lolos secara live menyimpan signed_at', async () => {
+  let saved = null;
+  await withPendingParaf(async (tx) => {
+    tx.approvalParaf.update = async ({ data }) => { saved = data; return {}; };
+    await assert.rejects(headApproveDistribution('reg-1', KEPALA), (error) => error.statusCode === 409 && /pembuat keputusan/.test(error.message));
+  }, { assigned_ids: ['p-a', 'p-b'], signers: [{ id: 'p-a' }] }, ['p-a']);
+  assert.ok(saved?.signed_at);
+  assert.equal(saved.required_count, 1);
 });
 
 test('pengesahan Kepala: baris lama yang sudah dijalankan tidak bisa disahkan ulang', async () => {

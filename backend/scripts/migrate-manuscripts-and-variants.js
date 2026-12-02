@@ -60,7 +60,8 @@ export async function runMigration({ execute = false } = {}) {
   console.log('========================================================================\n');
 
   // 1. Ambil master data JenisNaskahItem
-  const masterItems = await prisma.jenisNaskahItem.findMany({ where: { status: 'ACTIVE' } });
+  // Data historis boleh merujuk item yang kini nonaktif (mis. TAJWID sebelum dipisah).
+  const masterItems = await prisma.jenisNaskahItem.findMany();
   if (masterItems.length === 0) {
     throw new Error('Data master jenis_naskah_items kosong. Harap jalankan prisma db seed terlebih dahulu!');
   }

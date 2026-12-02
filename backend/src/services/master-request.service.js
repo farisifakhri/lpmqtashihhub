@@ -450,8 +450,8 @@ export async function submitLetterForSignature(id, { perihal, isi, pemaraf_ids }
       processed_by_id: user.id,
     });
     await clearParaf(tx, 'MASTER_LETTER', id);
-    // Admin menunjuk 2 Pemaraf; surat baru bisa di-TTE Kepala setelah keduanya memaraf.
-    const designated = await resolveDesignatedPemaraf(tx, pemaraf_ids);
+    // Admin menunjuk minimal 1 Pemaraf; surat baru bisa di-TTE Kepala setelah seluruh Pemaraf yang ditunjuk memaraf.
+    const designated = await resolveDesignatedPemaraf(tx, pemaraf_ids, { excludeUserId: user.id });
     if (designated) {
       await openParafRequest(tx, 'MASTER_LETTER', id, designated, {
         requested_by_id: user.id,
@@ -550,7 +550,7 @@ export async function signMasterLetter(id, user, req) {
   if (current.letter_drafted_by_id === user.id) {
     fail(403, 'Penyusun surat tidak dapat menandatangani surat yang disusunnya sendiri.');
   }
-  // Kedua Pemaraf membubuhkan paraf lebih dulu (urutan bebas); TTE tetap oleh Kepala LPMQ.
+  // Pemaraf yang ditunjuk membubuhkan paraf lebih dulu (urutan bebas); TTE tetap oleh Kepala LPMQ.
   if (user.isPemaraf) {
     const paraf = await prisma.$transaction(tx => recordParaf(tx, 'MASTER_LETTER', id, user, req));
     return { id, status: current.status, letter_number: current.letter_number, paraf_only: true, paraf_complete: Boolean(paraf.signed_at) };

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Calculator,
   RotateCcw,
@@ -28,10 +28,12 @@ export const VerificationCalculatorTab = ({
   assignmentId = null,
   onFeeSaved = null,
   isReadOnly = false,
+  onUnsavedChange = null,
 }) => {
-  const [isExtension, setIsExtension] = useState(
-    registration?.registration_type === 'EXTENSION' || false
-  );
+  // Mode perpanjangan yang tersimpan di snapshot verifikator menang atas jenis pengajuan.
+  const initialIsExtension =
+    registration?.fee_sla_snapshot?.is_extension ?? registration?.registration_type === 'EXTENSION';
+  const [isExtension, setIsExtension] = useState(initialIsExtension);
   const [savingFee, setSavingFee] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState(null);
@@ -44,8 +46,16 @@ export const VerificationCalculatorTab = ({
 
   // Initial manuscripts simulation state
   const initialManuscripts = useMemo(() => {
-    if (registration?.manuscripts && registration.manuscripts.length > 0) {
-      return registration.manuscripts.map((m, idx) => {
+    // Detail verifikasi tidak menyertakan registration.manuscripts; snapshot tarif menyimpan rincian per naskah
+    // (items snapshot dikosongkan bila lebih dari 1 naskah).
+    // Hasil simpanan verifikator adalah dasar billing, jadi didahulukan atas item asli penerbit.
+    const snap = registration?.fee_sla_snapshot;
+    const savedByVerifier = snap?.source === 'VERIFIKATOR_CALCULATION' && snap?.manuscripts?.length;
+    const sourceManuscripts = !savedByVerifier && registration?.manuscripts?.length
+      ? registration.manuscripts
+      : snap?.manuscripts;
+    if (sourceManuscripts?.length > 0) {
+      return sourceManuscripts.map((m, idx) => {
         const itemCodes = (m.items || []).map((it) => it.item?.code || it.code).filter(Boolean);
         const dasarCode = itemCodes.find((c) => ITEM_DASAR_MAP[c]) || 'JUZ30';
         const tambahanCodes = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
@@ -74,11 +84,15 @@ export const VerificationCalculatorTab = ({
   }, [registration]);
 
   const [simulatedManuscripts, setSimulatedManuscripts] = useState(initialManuscripts);
+  // Isi kalkulator terakhir yang sudah tersimpan; perubahan dari sini disimpan otomatis.
+  const payloadKey = JSON.stringify({ m: simulatedManuscripts, e: isExtension });
+  const savedPayloadRef = useRef(payloadKey);
+  const failedPayloadRef = useRef(null); // isi yang gagal disimpan; tidak dicoba ulang otomatis
 
   // Reset to registration actual data
   const handleResetToRegistration = () => {
     setSimulatedManuscripts(initialManuscripts);
-    setIsExtension(registration?.registration_type === 'EXTENSION' || false);
+    setIsExtension(initialIsExtension);
   };
 
   // Add a new manuscript simulation row (up to 20)
@@ -136,8 +150,21 @@ export const VerificationCalculatorTab = ({
     return calculateRegistrationSummary(manuscriptResults.map((r) => r.calc));
   }, [manuscriptResults]);
 
+  // Billing SIMPONI memakai snapshot tersimpan; tandai bila angka kalkulator berbeda darinya.
+  const savedSnap = registration?.fee_sla_snapshot;
+  const hasUnsavedFee = Boolean(assignmentId) && !isPaymentLocked && !isReadOnly && (
+    savedSnap?.total_fee == null ||
+    Number(savedSnap.total_fee) !== summary.totalFee ||
+    Number(savedSnap.sla_initial_days) !== summary.slaInitialDays
+  );
+
+  useEffect(() => {
+    onUnsavedChange?.(hasUnsavedFee);
+  }, [hasUnsavedFee, onUnsavedChange]);
+
   const handleSaveFee = async () => {
     if (!assignmentId || isPaymentLocked || isReadOnly) return;
+    const requestKey = payloadKey;
     setSavingFee(true);
     setSaveError(null);
     setSaveSuccess(false);
@@ -155,17 +182,29 @@ export const VerificationCalculatorTab = ({
       };
 
       const res = await verificationApi.saveFeeCalculation(assignmentId, payload);
+      savedPayloadRef.current = requestKey;
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 4000);
       if (onFeeSaved && res?.data?.fee_sla_snapshot) {
         onFeeSaved(res.data.fee_sla_snapshot);
       }
     } catch (err) {
+      failedPayloadRef.current = requestKey;
       setSaveError(err.message || 'Gagal menyimpan kalkulasi tarif.');
     } finally {
       setSavingFee(false);
     }
   };
+
+  // Simpan otomatis (jeda singkat) agar nominal billing SIMPONI selalu mengikuti kalkulator.
+  // Satu permintaan pada satu waktu; perubahan selama menyimpan dikirim setelah permintaan selesai.
+  const autoSavePending = Boolean(assignmentId) && !isPaymentLocked && !isReadOnly
+    && payloadKey !== savedPayloadRef.current && payloadKey !== failedPayloadRef.current;
+  useEffect(() => {
+    if (!autoSavePending || savingFee) return undefined;
+    const timer = setTimeout(handleSaveFee, 700);
+    return () => clearTimeout(timer);
+  }, [autoSavePending, payloadKey, savingFee]);
 
   const summarySnapshot = useMemo(() => {
     return {
@@ -283,6 +322,17 @@ export const VerificationCalculatorTab = ({
           </div>
         </div>
       </div>
+
+      {hasUnsavedFee && !autoSavePending && !savingFee && (
+        <div role="status" className="flex items-center gap-2 p-3 bg-civic-warningSoft border border-civic-warningLine rounded-xl text-xs text-civic-warning font-medium">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>
+            Kalkulasi belum disimpan. Nominal billing SIMPONI masih{' '}
+            {savedSnap?.total_fee == null ? 'belum ditetapkan' : formatRupiah(Number(savedSnap.total_fee))}
+            {' '}— simpan kalkulasi agar sesuai dengan {formatRupiah(summary.totalFee)}.
+          </span>
+        </div>
+      )}
 
       {saveError && (
         <div className="p-3 bg-civic-dangerSoft border border-civic-dangerLine rounded-xl text-xs text-civic-danger">
@@ -466,7 +516,7 @@ export const VerificationCalculatorTab = ({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                  {Object.values(ITEM_TAMBAHAN_MAP).map((tamb) => {
+                  {Object.values(ITEM_TAMBAHAN_MAP).filter((tamb) => !tamb.legacy || (m.tambahan || []).includes(tamb.code)).map((tamb) => {
                     const isSelected = (m.tambahan || []).includes(tamb.code);
                     const isCoveredByOther =
                       tamb.code === 'TERJEMAH' &&
