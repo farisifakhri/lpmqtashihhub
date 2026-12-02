@@ -232,6 +232,13 @@ export const overrideParafSchema = {
   }).strict(),
 };
 
+export const returnDistributionSchema = {
+  params,
+  body: z.object({
+    reason: z.string().trim().min(10, 'Alasan pengembalian keputusan minimal 10 karakter').max(1000),
+  }).strict(),
+};
+
 export const reassignPemarafSchema = {
   params,
   body: z.object({

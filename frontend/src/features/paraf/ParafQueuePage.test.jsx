@@ -4,8 +4,10 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { ParafQueuePage } from './ParafQueuePage';
 import { parafApi } from '@/api/paraf.api';
+import { tashihApi } from '@/api/tashih.api';
 
 vi.mock('@/api/paraf.api', () => ({ parafApi: { queue: vi.fn(), paraf: vi.fn() } }));
+vi.mock('@/api/tashih.api', () => ({ tashihApi: { returnDistribution: vi.fn() } }));
 vi.mock('@/api/queue.api', () => ({ invalidateQueueCounts: vi.fn() }));
 vi.mock('@/features/auth/AuthContext', () => ({ useAuth: () => ({ currentUser: { id: 'pem-1', name: 'dr afdhal' } }) }));
 
@@ -69,5 +71,19 @@ describe('ParafQueuePage (antrean paraf Pemaraf)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pilih Semua' }));
     expect(screen.getByRole('button', { name: /Paraf Semua yang Dipilih \(1\)/ })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /REF-m1/ })).toBeChecked();
+  });
+
+  it('D1-14: keputusan sidang dapat dikembalikan ke distributor dengan alasan, lalu antrean dimuat ulang', async () => {
+    parafApi.queue.mockResolvedValue({ data: [...QUEUE, item('DISTRIBUTOR_REVIEW', 'r1', 'Mushaf Uji Sidang')] });
+    tashihApi.returnDistribution.mockResolvedValue({ success: true });
+    renderPage();
+    await screen.findByText('Mushaf Uji Sidang');
+    // hanya baris keputusan sidang yang punya tombol Kembalikan
+    expect(screen.getAllByRole('button', { name: /^Kembalikan keputusan/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Kembalikan keputusan REF-r1 ke distributor' }));
+    fireEvent.change(screen.getByLabelText(/Alasan pengembalian/i), { target: { value: 'Catatan keputusan belum lengkap.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kembalikan ke Distributor' }));
+    await waitFor(() => expect(tashihApi.returnDistribution).toHaveBeenCalledWith('r1', 'Catatan keputusan belum lengkap.'));
+    await waitFor(() => expect(parafApi.queue).toHaveBeenCalledTimes(2));
   });
 });

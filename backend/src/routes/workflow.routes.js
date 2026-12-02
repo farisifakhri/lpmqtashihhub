@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
-import { emptyAction, confirmPaymentSchema, returnPaymentSchema, paymentQuerySchema, myTasksQuerySchema, assignmentSchema, juzChecklistSchema, reviewSchema, distributorReviewSchema, outgoingDispatchSchema, documentSchema, calendarSchema, revokePentashihAssignmentSchema, submitToTuSchema, parafDocumentSchema, overrideParafSchema, reassignPemarafSchema } from '../validators/workflow.validator.js';
+import { emptyAction, confirmPaymentSchema, returnPaymentSchema, paymentQuerySchema, myTasksQuerySchema, assignmentSchema, juzChecklistSchema, reviewSchema, distributorReviewSchema, outgoingDispatchSchema, documentSchema, calendarSchema, revokePentashihAssignmentSchema, submitToTuSchema, parafDocumentSchema, overrideParafSchema, returnDistributionSchema, reassignPemarafSchema } from '../validators/workflow.validator.js';
 import { updateCalendar, syncNationalHolidays } from '../services/calendar.service.js';
 import * as documents from '../services/official-document.service.js';
 import * as documentation from '../services/documentation.service.js';
@@ -55,6 +55,8 @@ router.post('/registrations/:id/distribution-review/paraf', authenticate, author
 router.post('/registrations/:id/distribution-review/paraf-override', authenticate, authorize('KEPALA_LPMQ', 'SUPERADMIN'), validate(overrideParafSchema), action(req => distribution.overrideDistributionParaf(req.params.id, req.body, req.user, req)));
 // Pengesahan Kepala LPMQ setelah seluruh Pemaraf yang ditunjuk memaraf; keputusan baru dijalankan di sini.
 router.post('/registrations/:id/distribution-review/approve', authenticate, authorize('KEPALA_LPMQ'), validate(emptyAction), action(req => distribution.headApproveDistribution(req.params.id, req.user, req)));
+// D1-14: Pemaraf ditunjuk / Kepala LPMQ yang tidak setuju mengembalikan keputusan ke distributor (alasan wajib).
+router.post('/registrations/:id/distribution-review/return', authenticate, authorize('KEPALA_LPMQ'), validate(returnDistributionSchema), action(req => distribution.returnDistributionDecision(req.params.id, req.body, req.user, req)));
 router.post('/registrations/:id/outgoing-dispatch', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(outgoingDispatchSchema), action(req => distribution.recordOutgoingDispatch(req.params.id, req.body, req.user, req)));
 router.post('/registrations/:id/remind-publisher', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), action(req => distribution.sendPublisherReminder(req.params.id, req.user, req)));
 router.post('/registrations/batch-remind-publishers', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => distribution.sendPeriodicReminders(req.user, req.body)));

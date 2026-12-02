@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
 import {
-  headApproveDistribution, overrideDistributionParaf, revokeAssignment, createAssignments,
+  headApproveDistribution, overrideDistributionParaf, revokeAssignment, createAssignments, returnDistributionDecision,
 } from '../../src/services/distribution.service.js';
 
 // Task 3: tata kelola keputusan distributor (dispensasi R5, peran Kepala, override, pembatalan otomatis R4).
@@ -140,4 +140,42 @@ test('R4: menambah pentashih saat keputusan menunggu paraf membatalkan permintaa
     const cancelled = state.notifications.filter(n => n.type !== 'ASSIGNMENT').map(n => n.user_id).sort();
     assert.deepEqual(cancelled, ['kepala-1', 'p-a', 'p-b']);
   });
+});
+
+const PEMARAF_A = { id: 'p-a', name: 'Pemaraf A', roles: ['KEPALA_LPMQ'], isPemaraf: true };
+const RETURN_REASON = { reason: 'Catatan keputusan belum mencerminkan hasil sidang.' };
+
+test('D1-14: Pemaraf ditunjuk mengembalikan keputusan -> paraf dihapus, distributor diberi tahu beserta alasan', async () => {
+  await withTx(fakeTx(openRow()), async (state) => {
+    await returnDistributionDecision('reg-1', RETURN_REASON, PEMARAF_A);
+    assert.equal(state.deleted, true);
+    assert.deepEqual(state.notifications.map(n => n.user_id), ['dist-1']);
+    assert.equal(state.notifications[0].payload.reason, RETURN_REASON.reason);
+    assert.ok(state.audits.some(a => a.action === 'RETURN_DISTRIBUTOR_REVIEW'));
+  });
+});
+
+test('D1-14: Kepala dapat mengembalikan keputusan yang paraf-nya sudah lengkap (menunggu pengesahan)', async () => {
+  await withTx(fakeTx(openRow({ signers: [{ id: 'p-a' }, { id: 'p-b' }], signed_at: new Date() })), async (state) => {
+    await returnDistributionDecision('reg-1', RETURN_REASON, KEPALA);
+    assert.equal(state.deleted, true);
+    assert.deepEqual(state.notifications.map(n => n.user_id), ['dist-1']);
+  });
+});
+
+test('D1-14: pengembalian ditolak untuk Pemaraf tidak ditunjuk, Pemaraf saat paraf lengkap, Distributor, dan keputusan tidak terbuka', async () => {
+  const cases = [
+    [openRow(), { ...PEMARAF_A, id: 'p-x' }, 403],
+    [openRow({ signers: [{ id: 'p-a' }, { id: 'p-b' }], signed_at: new Date() }), PEMARAF_A, 409],
+    [openRow(), DISTRIBUTOR, 403],
+    [null, KEPALA, 409],
+    [openRow({ signed_at: new Date(), head_approved_at: new Date() }), KEPALA, 409],
+  ];
+  for (const [row, user, status] of cases) {
+    await withTx(fakeTx(row), async (state) => {
+      await assert.rejects(returnDistributionDecision('reg-1', RETURN_REASON, user), (e) => e.statusCode === status);
+      assert.equal(state.deleted, false);
+      assert.equal(state.notifications.length, 0);
+    });
+  }
 });

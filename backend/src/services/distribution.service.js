@@ -1246,6 +1246,34 @@ const headApproveDistributionTx = (id, user, req) => prisma.$transaction(async t
   return result;
 }, { isolationLevel: 'ReadCommitted' });
 
+// D1-14: Pemaraf yang ditunjuk (selama paraf belum lengkap) atau Kepala LPMQ (selama belum disahkan) yang tidak setuju
+// mengembalikan keputusan ke distributor beserta alasannya. Permintaan paraf dihapus agar distributor dapat memutuskan ulang.
+export const returnDistributionDecision = (id, { reason }, user, req) => prisma.$transaction(async tx => {
+  requireRole(user, ['KEPALA_LPMQ']);
+  const paraf = await findParaf(tx, 'DISTRIBUTOR_REVIEW', id);
+  if (!paraf || paraf.head_approved_at || (paraf.signed_at && !Array.isArray(paraf.assigned_ids))) {
+    fail(409, 'Tidak ada keputusan distributor yang menunggu paraf atau pengesahan untuk pengajuan ini.');
+  }
+  if (user.isPemaraf) {
+    if (paraf.signed_at) fail(409, 'Paraf sudah lengkap dan keputusan menunggu pengesahan Kepala LPMQ; hanya Kepala LPMQ yang dapat mengembalikannya.');
+    const assigned = assignedPemarafIds(paraf); // baris lama tanpa penunjukan: semua Pemaraf boleh, sama dengan addPemarafSignature
+    if (assigned && !assigned.includes(user.id)) fail(403, 'Anda tidak ditunjuk sebagai Pemaraf untuk keputusan ini.');
+  }
+  const reg = await registration(tx, id);
+  await tx.approvalParaf.delete({ where: { id: paraf.id } });
+  const actorLabel = user.isPemaraf ? 'Pemaraf' : 'Kepala LPMQ';
+  const recipients = [...new Set([paraf.requested_by_id, reg.core_distributor_id].filter(userId => userId && userId !== user.id))];
+  if (recipients.length) {
+    await tx.notification.createMany({ data: recipients.map(user_id => ({
+      user_id, registration_id: id, type: 'STATUS_UPDATE',
+      title: `Keputusan sidang dikembalikan oleh ${actorLabel} ${user.name}: ${reg.registration_no || reg.title}`,
+      payload: { reason, link: `/internal/distributions/monitoring?review=${id}` },
+    })) });
+  }
+  await audit(tx, user, 'RETURN_DISTRIBUTOR_REVIEW', 'Registration', id, { reason, result: paraf.payload?.result, paraf_masuk: parafSigners(paraf).length }, req);
+  return tx.registration.findUnique({ where: { id } });
+}, { isolationLevel: 'ReadCommitted' });
+
 // Dispensasi (override) darurat paraf keputusan sidang oleh Kepala LPMQ atau Super Admin: hanya untuk permintaan paraf
 // yang masih terbuka dan belum lengkap. Kepala diberi tahu seperti saat paraf lengkap.
 export const overrideDistributionParaf = (id, data, user, req) => prisma.$transaction(async tx => {

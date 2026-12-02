@@ -305,6 +305,29 @@ describe('DistributorReviewDialog Component (B-17)', () => {
     });
   });
 
+  it('D1-14: Kepala LPMQ mengembalikan keputusan yang menunggu pengesahan ke distributor dengan alasan', async () => {
+    AuthContextModule.useAuth.mockReturnValue({ currentUser: { id: 'kepala-1', name: 'Kepala', role: 'KEPALA_LPMQ', roles: ['KEPALA_LPMQ'] } });
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue({ success: true, data: {
+      id: 'reg-ret', title: 'Mushaf Kembali', status: 'TASHIH_IN_PROGRESS', official_documents: [],
+      assignments: [{ id: 'asg-1', iteration: 1, stage: 'INITIAL', status: 'COMPLETED', reviews: [{ id: 'rev-1', result: 'PASSED' }] }],
+    } });
+    vi.spyOn(tashihApi, 'getDistributionParaf').mockResolvedValueOnce({ data: { gate_active: true, pending: {
+      signers: [{ id: 'p-a', name: 'Pemaraf A' }], required: 1, assigned: ['p-a'], awaiting_head: true,
+      decision: { result: 'PASSED', notes: 'Lolos' }, requested_by: { id: 'dist-1', name: 'Distributor' },
+    } } });
+    const returnSpy = vi.spyOn(tashihApi, 'returnDistribution').mockResolvedValue({ success: true });
+    const onSuccess = vi.fn();
+
+    render(<DistributorReviewDialog registrationId="reg-ret" onClose={vi.fn()} onSuccess={onSuccess} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Kembalikan ke Distributor' }));
+    const send = screen.getByRole('button', { name: 'Kembalikan ke Distributor' });
+    expect(send).toBeDisabled(); // alasan < 10 karakter
+    fireEvent.change(screen.getByLabelText(/Alasan pengembalian/i), { target: { value: 'Catatan keputusan belum lengkap.' } });
+    fireEvent.click(send);
+    await waitFor(() => expect(returnSpy).toHaveBeenCalledWith('reg-ret', 'Catatan keputusan belum lengkap.'));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+  });
+
   it('mengelompokkan juz berurutan dengan status sama tanpa catatan unik (smart grouping)', () => {
     const rawItems = [
       { id: 'j1', juz_number: 1, result: 'PASSED', notes: null },

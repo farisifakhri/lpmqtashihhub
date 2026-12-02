@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertCircle, CheckSquare, Filter, Inbox, RefreshCw, Search, Stamp,
+  AlertCircle, CheckSquare, Filter, Inbox, RefreshCw, Search, Stamp, Undo2,
 } from 'lucide-react';
 import { parafApi } from '@/api/paraf.api';
 import { useAuth } from '@/features/auth/AuthContext';
 import { PARAF_TYPES, ParafCheckout, ParafSelectBox, parafKey } from './ParafCheckout';
+import { Modal } from '@/components/ui/Modal';
+import { ReturnDistributionForm } from '@/features/distribution/ReturnDistributionForm';
 
 // Warna & ikon per alur; urutan = urutan chip segmentasi.
 const PEOPLE_BADGE = {
@@ -42,6 +44,7 @@ export const ParafQueuePage = () => {
   const [segment, setSegment] = useState('ALL');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState([]);
+  const [returnItem, setReturnItem] = useState(null); // D1-14: keputusan sidang yang akan dikembalikan ke distributor
 
   const load = useCallback(() => {
     setState((s) => ({ ...s, loading: true, error: '' }));
@@ -234,6 +237,13 @@ export const ParafQueuePage = () => {
                             className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-center text-xs font-semibold leading-tight text-ink shadow-2xs hover:bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600">
                             Tinjau<br />Detail
                           </Link>
+                          {item.type === 'DISTRIBUTOR_REVIEW' && (
+                            <button type="button" onClick={() => setReturnItem(item)}
+                              aria-label={`Kembalikan keputusan ${item.reference} ke distributor`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-civic-dangerLine bg-surface px-3 py-1.5 text-xs font-semibold leading-tight text-civic-danger shadow-2xs hover:bg-civic-dangerSoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600">
+                              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Kembalikan
+                            </button>
+                          )}
                           <ParafSelectBox checked={checked} onChange={() => toggle(key)} label={`Pilih ${item.reference} ${item.title || ''} untuk diparaf`} />
                         </div>
                       </td>
@@ -248,6 +258,18 @@ export const ParafQueuePage = () => {
 
       <ParafCheckout selectedItems={selectedItems} onClear={() => setSelected([])}
         onFinished={(failedKeys) => { setSelected(failedKeys); load(); }} />
+
+      <Modal isOpen={Boolean(returnItem)} onClose={() => setReturnItem(null)} title="Kembalikan Keputusan Sidang ke Distributor"
+        description={returnItem ? `${returnItem.reference} · ${returnItem.title || ''}` : ''}>
+        {returnItem && (
+          <ReturnDistributionForm registrationId={returnItem.action_id} onCancel={() => setReturnItem(null)}
+            onReturned={() => {
+              setSelected((prev) => prev.filter((k) => k !== keyOf(returnItem)));
+              setReturnItem(null);
+              load();
+            }} />
+        )}
+      </Modal>
     </div>
   );
 };
