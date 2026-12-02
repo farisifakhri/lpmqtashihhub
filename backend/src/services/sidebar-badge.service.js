@@ -138,11 +138,11 @@ export const SIDEBAR_BADGES = [
         && !parafSigners(paraf).some(signer => signer.id === user.id)).length;
     },
   },
-  // Pemaraf: seluruh dokumen yang menunggu parafnya (surat hasil, keputusan sidang, STT, surat master) — isi halaman Antrean Paraf.
+  // Isi halaman Antrean Paraf/Pengesahan dari keempat alur (surat hasil, keputusan sidang, STT, surat master):
+  // untuk Pemaraf yang menunggu parafnya, untuk Kepala yang parafnya lengkap dan menunggu pengesahannya.
   {
     key: 'paraf_queue_mine',
     roles: ['KEPALA_LPMQ'],
-    when: user => user.isPemaraf,
     count: async user => (await listMyParafQueue(user)).length,
   },
   {

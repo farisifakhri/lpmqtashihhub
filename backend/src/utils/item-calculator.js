@@ -264,6 +264,29 @@ export function normalizeVariants(variants = []) {
 }
 
 /**
+ * Menimpa tarif & SLA item bawaan dengan nilai master Data Induk (bila ada).
+ * Tarif = fee_per_unit x unit_fee_rate; durasi mutlak untuk DASAR, tambahan (+HK) untuk TAMBAHAN.
+ */
+export function applyMasterItem(base, rec) {
+  if (!base || !rec) return base;
+  const num = (value, fallback) => (value === null || value === undefined || !Number.isFinite(Number(value)) ? fallback : Number(value));
+  const fee = num(rec.fee_per_unit, NaN) * num(rec.unit_fee_rate, 1);
+  const durations = base.role === 'DASAR'
+    ? {
+        sla_initial: num(rec.duration_initial, base.sla_initial),
+        sla_revision: num(rec.duration_revision, base.sla_revision),
+        sla_dummy: num(rec.duration_dummy, base.sla_dummy),
+      }
+    : {
+        delta_initial: num(rec.duration_initial, base.delta_initial),
+        delta_revision: num(rec.duration_revision, base.delta_revision),
+        delta_dummy: num(rec.duration_dummy, base.delta_dummy),
+        covers_item_code: rec.covers_item_code === undefined ? base.covers_item_code : rec.covers_item_code,
+      };
+  return { ...base, name: rec.name || base.name, fee: Number.isFinite(fee) ? fee : base.fee, ...durations };
+}
+
+/**
  * Menghitung tarif dan SLA naskah berdasarkan daftar kode item.
  *
  * @param {Array<string|object>} itemCodesOrObjects - Daftar kode item atau objek item
@@ -274,9 +297,18 @@ export function normalizeVariants(variants = []) {
  * @returns {object} Detail kalkulasi tarif dan SLA naskah
  */
 export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) {
-  const codes = (Array.isArray(itemCodesOrObjects) ? itemCodesOrObjects : [])
+  const list = Array.isArray(itemCodesOrObjects) ? itemCodesOrObjects : [];
+  const codes = list
     .map((it) => (typeof it === 'string' ? it.trim().toUpperCase() : it?.code?.trim()?.toUpperCase()))
     .filter(Boolean);
+
+  // Nilai master Data Induk (jenis_naskah_items) menang atas tabel bawaan di atas.
+  const master = new Map();
+  for (const rec of [...(options?.masterItems || []), ...list]) {
+    if (rec && typeof rec === 'object' && rec.code && rec.duration_initial !== undefined) {
+      master.set(rec.code.trim().toUpperCase(), rec);
+    }
+  }
 
   let dasarItem = null;
   const tambahanItems = [];
@@ -284,16 +316,16 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
   for (const code of codes) {
     if (ITEM_DASAR_MAP[code]) {
       if (!dasarItem) {
-        dasarItem = ITEM_DASAR_MAP[code];
+        dasarItem = applyMasterItem(ITEM_DASAR_MAP[code], master.get(code));
       }
     } else if (ITEM_TAMBAHAN_MAP[code]) {
-      tambahanItems.push(ITEM_TAMBAHAN_MAP[code]);
+      tambahanItems.push(applyMasterItem(ITEM_TAMBAHAN_MAP[code], master.get(code)));
     }
   }
 
   // Jika tidak ada item dasar eksplisit, bawaan ke JUZ30 bila bukan item non-cetak
   if (!dasarItem) {
-    dasarItem = ITEM_DASAR_MAP.JUZ30;
+    dasarItem = applyMasterItem(ITEM_DASAR_MAP.JUZ30, master.get('JUZ30'));
   }
 
   // Cek absorpsi (contoh: PERKATA atau TAFSIR mengabaikan TERJEMAH)

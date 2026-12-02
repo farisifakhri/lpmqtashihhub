@@ -1,9 +1,12 @@
 import React from 'react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { PublisherVerificationSla } from './PublisherVerificationSla';
 
 export function PublisherTimelineTab({ data }) {
   return (
-    <section className="rounded-xl border border-line bg-white p-5 space-y-4 shadow-2xs">
+    <>
+    <PublisherVerificationSla assignments={data.verification_assignments} />
+    <section className="rounded-xl border border-line bg-white p-5 space-y-4 shadow-2xs mt-4">
       <div className="border-b border-line pb-3">
         <h2 className="font-bold text-ink text-sm">Riwayat proses</h2>
         <p className="text-xs text-ink-muted mt-0.5">
@@ -39,5 +42,6 @@ export function PublisherTimelineTab({ data }) {
         Catatan ditampilkan sesuai hak akses penerbit.
       </p>
     </section>
+    </>
   );
 }

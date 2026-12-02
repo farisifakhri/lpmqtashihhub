@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button } from '@/components/ui/Button';
-import { getReviewProgress } from '../distribution-view-model';
+import { getReviewProgress, sortByNewestAssignment } from '../distribution-view-model';
 
 const formatDueDate = (dateString) => {
   if (!dateString) return '-';
@@ -285,7 +285,10 @@ export const ReviewProgressPanel = ({
       );
     });
 
-    return [filterRegistrations(waitingDistRegistrations), filterRegistrations(inProgressRegistrations)];
+    return [
+      sortByNewestAssignment(filterRegistrations(waitingDistRegistrations)),
+      sortByNewestAssignment(filterRegistrations(inProgressRegistrations)),
+    ];
   }, [waitingDistRegistrations, inProgressRegistrations, normalizedSearch]);
 
   const totalRegistrations = waitingDistRegistrations.length + inProgressRegistrations.length;

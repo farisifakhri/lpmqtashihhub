@@ -43,9 +43,30 @@ const triggerBlobDownload = (blob, filename) => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
+// Sebagian OS/browser mengirim File.type kosong untuk .doc/.docx; backend menolak content-type tak dikenal
+const mimeByExtension = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  apk: 'application/vnd.android.package-archive',
+};
+
+const resolveUploadMime = file => {
+  const extension = file.name?.split('.').pop()?.toLowerCase();
+  const byExtension = mimeByExtension[extension];
+  // Prioritaskan ekstensi untuk Word: browser kadang melaporkan zip/octet-stream
+  if (byExtension && (!file.type || file.type === 'application/octet-stream' || extension === 'doc' || extension === 'docx')) {
+    return byExtension;
+  }
+  return file.type || byExtension || 'application/octet-stream';
+};
+
 export const fileApi = {
   upload: async file => {
-    const response = await fetch(`${base}/uploads`, { method: 'POST', headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name), Authorization: `Bearer ${getAuthToken()}` }, body: file });
+    const response = await fetch(`${base}/uploads`, { method: 'POST', headers: { 'Content-Type': resolveUploadMime(file), 'X-File-Name': encodeURIComponent(file.name), Authorization: `Bearer ${getAuthToken()}` }, body: file });
     if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
     return (await response.json()).data;
   },

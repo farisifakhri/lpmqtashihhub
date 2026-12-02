@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertCircle, CheckSquare, Filter, Inbox, RefreshCw, Search, Stamp, Undo2,
+  AlertCircle, CheckSquare, Filter, Inbox, RefreshCw, Search, ShieldCheck, Stamp, Undo2,
 } from 'lucide-react';
 import { parafApi } from '@/api/paraf.api';
 import { useAuth } from '@/features/auth/AuthContext';
+import { checkIsPemaraf } from '@/lib/roles';
 import { PARAF_TYPES, ParafCheckout, ParafSelectBox, parafKey } from './ParafCheckout';
 import { Modal } from '@/components/ui/Modal';
 import { ReturnDistributionForm } from '@/features/distribution/ReturnDistributionForm';
@@ -34,12 +35,40 @@ const ParafDots = ({ done, required }) => (
   </span>
 );
 
+// Satu antrean, dua peran. Logika & tabelnya sama; yang berbeda hanya identitas peran dan kata kerjanya,
+// supaya halaman Kepala tetap terasa halaman Kepala (ikon perisai, aksen pengesahan) dan bukan salinan Pemaraf.
+const MODE_UI = {
+  paraf: {
+    roleLabel: 'Pemaraf', icon: Stamp, heading: 'Antrean Paraf', sectionTitle: 'Antrean Paraf Saya',
+    hero: 'from-brand-800 to-brand-950',
+    lead: 'Centang dokumen yang sudah Anda telaah, lalu bubuhkan paraf sekaligus. Setelah seluruh Pemaraf memaraf, dokumen diteruskan ke Kepala LPMQ untuk disahkan.',
+    waitingLabel: 'Menunggu paraf Anda', caption: 'Dokumen yang menunggu paraf Anda',
+    loadingText: 'Memuat antrean paraf...', emptyTitle: 'Semua sudah diparaf',
+    emptyBody: 'Belum ada dokumen yang menunggu paraf Anda.',
+    selectLabel: 'untuk diparaf', queueNote: 'Dokumen yang lebih dulu diajukan diparaf lebih dulu.',
+  },
+  approve: {
+    roleLabel: 'Kepala LPMQ', icon: ShieldCheck, heading: 'Antrean Pengesahan', sectionTitle: 'Antrean Pengesahan Saya',
+    hero: 'from-brand-900 to-ink',
+    lead: 'Dokumen yang paraf seluruh Pemaraf-nya sudah lengkap dan kini menunggu pengesahan Anda. Centang yang sudah Anda telaah, lalu sahkan sekaligus; nomor surat resmi dan kode billing diterbitkan otomatis.',
+    waitingLabel: 'Menunggu pengesahan Anda', caption: 'Dokumen yang menunggu pengesahan Anda',
+    loadingText: 'Memuat antrean pengesahan...', emptyTitle: 'Semua sudah disahkan',
+    emptyBody: 'Belum ada dokumen berparaf lengkap yang menunggu pengesahan Anda.',
+    selectLabel: 'untuk disahkan', queueNote: 'Dokumen yang lebih dulu diajukan disahkan lebih dulu.',
+  },
+};
+
 /**
- * Antrean Paraf: seluruh dokumen yang menunggu paraf Pemaraf yang login. Pemaraf mencentang beberapa
- * dokumen lalu "checkout" sekali untuk memaraf semuanya; tiap paraf tetap lewat endpoint alurnya sendiri.
+ * Antrean gabungan keempat alur untuk pengguna yang login: Pemaraf membubuhkan paraf, Kepala LPMQ
+ * mengesahkan yang parafnya sudah lengkap. Pengguna mencentang beberapa dokumen lalu "checkout" sekali;
+ * tiap tindakan tetap lewat endpoint alurnya sendiri sehingga seluruh aturannya berlaku.
  */
 export const ParafQueuePage = () => {
   const { currentUser } = useAuth();
+  const isPemaraf = checkIsPemaraf(currentUser);
+  const mode = isPemaraf ? 'paraf' : 'approve';
+  const ui = MODE_UI[mode];
+  const RoleIcon = ui.icon;
   const [state, setState] = useState({ loading: true, error: '', items: [] });
   const [segment, setSegment] = useState('ALL');
   const [query, setQuery] = useState('');
@@ -75,19 +104,16 @@ export const ParafQueuePage = () => {
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-10">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-800 to-brand-950 p-6 text-white shadow-lg sm:p-8">
-        <Stamp aria-hidden="true" className="pointer-events-none absolute -bottom-8 -right-6 h-48 w-48 rotate-12 text-white/5" />
+      <section className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${ui.hero} p-6 text-white shadow-lg sm:p-8`}>
+        <RoleIcon aria-hidden="true" className="pointer-events-none absolute -bottom-8 -right-6 h-48 w-48 rotate-12 text-white/5" />
         <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/20">
-          <Stamp className="h-3.5 w-3.5" aria-hidden="true" /> Pemaraf · {currentUser?.name}
+          <RoleIcon className="h-3.5 w-3.5" aria-hidden="true" /> {ui.roleLabel} · {currentUser?.name}
         </p>
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Antrean Paraf</h1>
-        <p className="mt-1 max-w-2xl text-sm text-white/75">
-          Centang dokumen yang sudah Anda telaah, lalu bubuhkan paraf sekaligus. Setelah seluruh Pemaraf memaraf,
-          dokumen diteruskan ke Kepala LPMQ untuk disahkan.
-        </p>
+        <h1 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">{ui.heading}</h1>
+        <p className="mt-1 max-w-2xl text-sm text-white/75">{ui.lead}</p>
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
-            <p className="text-xs text-white/70">Menunggu paraf Anda</p>
+            <p className="text-xs text-white/70">{ui.waitingLabel}</p>
             <p className="mt-1 text-3xl font-black">{state.items.length}</p>
           </div>
           <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
@@ -98,7 +124,7 @@ export const ParafQueuePage = () => {
           <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
             <p className="text-xs text-white/70">Urutan antrean</p>
             <p className="mt-1 text-sm font-bold">Terlama di atas</p>
-            <p className="text-xs text-white/60">Dokumen yang lebih dulu diajukan diparaf lebih dulu.</p>
+            <p className="text-xs text-white/60">{ui.queueNote}</p>
           </div>
         </div>
       </section>
@@ -108,7 +134,7 @@ export const ParafQueuePage = () => {
         <div className="space-y-4 border-b border-line p-5 sm:p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <h2 className="text-base font-bold text-ink">Antrean Paraf Saya</h2>
+              <h2 className="text-base font-bold text-ink">{ui.sectionTitle}</h2>
               <p className="mt-0.5 text-xs text-ink-muted">{visible.length} dokumen dalam filter • {selected.length} dipilih</p>
             </div>
             <div className="flex items-center gap-2">
@@ -159,7 +185,7 @@ export const ParafQueuePage = () => {
         ) : (
           <div className="overflow-x-auto" aria-busy={state.loading}>
             <table className="w-full min-w-[960px] border-collapse text-left">
-              <caption className="sr-only">Dokumen yang menunggu paraf Anda</caption>
+              <caption className="sr-only">{ui.caption}</caption>
               <thead>
                 <tr className="border-b border-line bg-canvas/80 text-xs font-bold uppercase tracking-wider text-ink-muted">
                   <th scope="col" className="px-6 py-3.5">Referensi &amp; Tanggal</th>
@@ -174,14 +200,14 @@ export const ParafQueuePage = () => {
                 {state.loading && !state.items.length && (
                   <tr><td colSpan={6} className="py-16 text-center text-ink-muted">
                     <RefreshCw className="mx-auto mb-2 h-7 w-7 text-brand-700 motion-safe:animate-spin" aria-hidden="true" />
-                    <p className="text-xs font-semibold">Memuat antrean paraf...</p>
+                    <p className="text-xs font-semibold">{ui.loadingText}</p>
                   </td></tr>
                 )}
                 {!state.loading && !visible.length && (
                   <tr><td colSpan={6} className="py-16 text-center">
                     <span className="mx-auto mb-2.5 flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700"><Inbox className="h-6 w-6" aria-hidden="true" /></span>
-                    <p className="text-sm font-bold text-ink">{state.items.length ? 'Tidak ada dokumen pada filter ini' : 'Semua sudah diparaf'}</p>
-                    <p className="mt-1 text-xs text-ink-muted">{state.items.length ? 'Ubah segmentasi atau kata kunci pencarian.' : 'Belum ada dokumen yang menunggu paraf Anda.'}</p>
+                    <p className="text-sm font-bold text-ink">{state.items.length ? 'Tidak ada dokumen pada filter ini' : ui.emptyTitle}</p>
+                    <p className="mt-1 text-xs text-ink-muted">{state.items.length ? 'Ubah segmentasi atau kata kunci pencarian.' : ui.emptyBody}</p>
                   </td></tr>
                 )}
                 {visible.map((item) => {
@@ -244,7 +270,7 @@ export const ParafQueuePage = () => {
                               <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Kembalikan
                             </button>
                           )}
-                          <ParafSelectBox checked={checked} onChange={() => toggle(key)} label={`Pilih ${item.reference} ${item.title || ''} untuk diparaf`} />
+                          <ParafSelectBox checked={checked} onChange={() => toggle(key)} label={`Pilih ${item.reference} ${item.title || ''} ${ui.selectLabel}`} />
                         </div>
                       </td>
                     </tr>
@@ -256,7 +282,7 @@ export const ParafQueuePage = () => {
         )}
       </section>
 
-      <ParafCheckout selectedItems={selectedItems} onClear={() => setSelected([])}
+      <ParafCheckout mode={mode} selectedItems={selectedItems} onClear={() => setSelected([])}
         onFinished={(failedKeys) => { setSelected(failedKeys); load(); }} />
 
       <Modal isOpen={Boolean(returnItem)} onClose={() => setReturnItem(null)} title="Kembalikan Keputusan Sidang ke Distributor"

@@ -201,7 +201,12 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
       })
     : [];
 
-  // Hitung ulang di server secara independen dari master tarif dan pengali varian ukuran/oplah
+  // Hitung ulang di server independen dari master Data Induk (termasuk item nonaktif, agar pengajuan
+  // lama tetap konsisten) dan pengali varian ukuran/oplah.
+  const allCodes = [...new Set(data.manuscripts.flatMap(m => [m.dasar, ...(m.tambahan || [])]).filter(Boolean))];
+  const masterItems = tx.jenisNaskahItem?.findMany
+    ? await tx.jenisNaskahItem.findMany({ where: { code: { in: allCodes } } })
+    : [];
   const manuscriptResults = data.manuscripts.map((m, idx) => {
     const codes = [m.dasar, ...(m.tambahan || [])];
     const dbMs = regManuscripts.find(rm => m.id && rm.id === m.id) || regManuscripts[idx];
@@ -222,6 +227,7 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
     const calc = calculateItemTarifAndSla(codes, {
       isExtensionOrTambahOplah: Boolean(data.is_extension),
       variantCount,
+      masterItems,
     });
     return {
       manuscript_id: dbMs?.id || m.id || null,

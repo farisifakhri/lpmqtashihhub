@@ -447,6 +447,8 @@ export const listHandovers = async (query, user) => {
             registration_no: true,
             title: true,
             status: true,
+            // Jenis pendaftaran menentukan tahap penugasan (Perpanjangan langsung ke Dumi).
+            registration_type: true,
             publisher: { select: { id: true, legal_name: true } },
             service_type: { select: { id: true, name: true } },
           },

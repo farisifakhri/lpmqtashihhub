@@ -217,3 +217,28 @@ test('Tajwid dipisah: Tajwid Warna dan Kode Tajwid masing-masing satu unit', () 
   // Kode lama TAJWID tetap dihitung untuk pengajuan lama
   assert.equal(calculateItemTarifAndSla(['JUZ30', 'TAJWID']).fee, 1500000);
 });
+
+test('calculateItemTarifAndSla: nilai master Data Induk menimpa tabel bawaan', () => {
+  const masterItems = [
+    { code: 'JUZ30', fee_per_unit: 1200000, unit_fee_rate: 1, duration_initial: 20, duration_revision: 8, duration_dummy: 4 },
+    { code: 'TERJEMAH', fee_per_unit: 600000, unit_fee_rate: 1, duration_initial: 10, duration_revision: 6, duration_dummy: 5 },
+  ];
+  const calc = calculateItemTarifAndSla(['JUZ30', 'TERJEMAH'], { masterItems });
+  assert.equal(calc.fee, 1800000);
+  assert.equal(calc.sla_initial, 30);
+  assert.equal(calc.sla_revision, 14);
+  assert.equal(calc.sla_dummy, 9);
+
+  // Tanpa master: tetap memakai tabel bawaan
+  const fallback = calculateItemTarifAndSla(['JUZ30', 'TERJEMAH']);
+  assert.equal(fallback.fee, 1500000);
+  assert.equal(fallback.sla_initial, 22);
+
+  // Objek item dari database (fee_per_unit x unit_fee_rate) juga dibaca
+  const perkata = calculateItemTarifAndSla([
+    { code: 'JUZ30', fee_per_unit: 1000000, unit_fee_rate: 1, duration_initial: 15, duration_revision: 7, duration_dummy: 3 },
+    { code: 'PERKATA', fee_per_unit: 700000, unit_fee_rate: 2, duration_initial: 25, duration_revision: 15, duration_dummy: 9, covers_item_code: 'TERJEMAH' },
+  ]);
+  assert.equal(perkata.fee, 2400000);
+  assert.equal(perkata.sla_initial, 40);
+});

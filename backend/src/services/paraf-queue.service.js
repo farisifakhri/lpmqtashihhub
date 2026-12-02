@@ -1,9 +1,12 @@
-// Antrean Paraf: seluruh dokumen yang menunggu paraf Pemaraf yang sedang login, dari keempat alur
-// (hasil verifikasi, keputusan sidang distributor, surat persetujuan master, draf STT) dalam satu daftar.
-// Hanya membaca; paraf tetap dibubuhkan lewat endpoint masing-masing alur sehingga semua aturannya berlaku.
+// Antrean Paraf/Pengesahan: seluruh dokumen yang menunggu tindakan pengguna yang sedang login, dari keempat
+// alur (hasil verifikasi, keputusan sidang distributor, surat persetujuan master, draf STT) dalam satu daftar.
+// Dipakai dua peran dengan logika yang sama, hanya berbeda ambang "menunggu saya":
+//   - Pemaraf  : paraf belum lengkap DAN ia ditunjuk tetapi belum memaraf  -> membubuhkan paraf
+//   - Kepala   : paraf sudah lengkap DAN ia bukan Pemaraf dokumen itu      -> mengesahkan
+// Hanya membaca; tindakan tetap lewat endpoint masing-masing alur sehingga semua aturannya berlaku.
 import { prisma } from '../config/database.js';
 import { fail } from './workflow-utils.js';
-import { parafSigners, assignedPemarafIds } from './paraf.service.js';
+import { parafSigners, assignedPemarafIds, isDispensation } from './paraf.service.js';
 import { sttParafsOf, sttParafRequired, isSttParafComplete } from './official-document.service.js';
 
 const VERIFICATION_DOC_TYPES = ['SURAT_HASIL_VERIFIKASI', 'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI', 'BERITA_ACARA_VERIFIKASI'];
@@ -23,16 +26,37 @@ const regFields = (reg) => ({
 export const isWaitingForMe = (userId, assigned, signerIds) =>
   (!Array.isArray(assigned) || assigned.includes(userId)) && !signerIds.includes(userId);
 
+/**
+ * Kepala boleh mengesahkan bila paraf sudah lengkap dan ia bukan Pemaraf yang memaraf dokumen itu
+ * (dispensasi Kepala dicatat di daftar paraf tetapi bukan paraf -> tidak menghalangi; sama dengan
+ * hasParafedPersonally di paraf.service.js). Syarat lain tetap diperiksa endpoint masing-masing alur.
+ */
+export const isWaitingForHead = (userId, complete, signers) =>
+  complete && !signers.some(entry => !isDispensation(entry)
+    && [entry?.id, entry?.signed_by?.id, entry?.signer_user_id].includes(userId));
+
+const HEAD_ROLES = ['KEPALA_LPMQ', 'SUPERADMIN'];
+const isHeadUser = (user) => !user?.isPemaraf
+  && [...(user?.roles || []), user?.role].some(role => HEAD_ROLES.includes(role));
+
 export async function listMyParafQueue(user) {
-  if (!user?.isPemaraf) fail(403, 'Antrean paraf hanya untuk akun dengan peran Pemaraf.');
+  const forHead = isHeadUser(user);
+  if (!user?.isPemaraf && !forHead) {
+    fail(403, 'Antrean ini hanya untuk akun dengan peran Pemaraf atau Kepala LPMQ.');
+  }
 
   // shortcut: hanya paraf yang permohonannya sudah dibuka (baris approval_parafs ada); alur lama tanpa penunjukan
-  // Pemaraf tidak tampil di sini dan tetap diparaf dari halaman asalnya.
+  // Pemaraf tidak tampil di sini dan tetap diparaf/disahkan dari halaman asalnya.
+  // Pemaraf butuh yang belum lengkap (signed_at null); Kepala butuh yang sudah lengkap dan belum ia sahkan.
   const rows = (await prisma.approvalParaf.findMany({
-    where: { signed_at: null, subject_type: { in: ['VERIFICATION_RESULT', 'DISTRIBUTOR_REVIEW', 'MASTER_LETTER'] } },
+    where: forHead
+      ? { signed_at: { not: null }, head_approved_at: null, subject_type: { in: ['VERIFICATION_RESULT', 'DISTRIBUTOR_REVIEW', 'MASTER_LETTER'] } }
+      : { signed_at: null, subject_type: { in: ['VERIFICATION_RESULT', 'DISTRIBUTOR_REVIEW', 'MASTER_LETTER'] } },
     orderBy: { created_at: 'asc' },
     take: 300,
-  })).filter(row => isWaitingForMe(user.id, assignedPemarafIds(row), parafSigners(row).map(s => s.id)));
+  })).filter(row => (forHead
+    ? isWaitingForHead(user.id, Boolean(row.signed_at), parafSigners(row))
+    : isWaitingForMe(user.id, assignedPemarafIds(row), parafSigners(row).map(s => s.id))));
   const idsOf = (type) => rows.filter(row => row.subject_type === type).map(row => row.subject_id);
   const parafOf = (type, id) => rows.find(row => row.subject_type === type && row.subject_id === id);
   const progressOf = (row) => ({ paraf_done: parafSigners(row).length, paraf_required: row.required_count ?? assignedPemarafIds(row)?.length ?? 1, requested_at: row.created_at });
@@ -102,10 +126,16 @@ export async function listMyParafQueue(user) {
   for (const doc of sttDocs) {
     const snapshot = typeof doc.content_snapshot === 'string' ? JSON.parse(doc.content_snapshot) : (doc.content_snapshot || {});
     const tu = snapshot.tu_workflow;
-    if (!tu?.submitted_at || isSttParafComplete(tu)) continue;
+    // Pemaraf: paraf belum lengkap. Kepala: paraf sudah lengkap (status PARAF_COMPLETED juga dihitung lengkap,
+    // sama dengan sttParafStatus di official-document.service.js) dan draf belum diterbitkan.
+    if (!tu?.submitted_at) continue;
+    const sttComplete = isSttParafComplete(tu) || tu.status === 'PARAF_COMPLETED';
+    if (forHead ? !sttComplete : sttComplete) continue;
     if (!['READY_FOR_STT', 'STT_ISSUED'].includes(doc.registration?.status)) continue;
     const parafs = sttParafsOf(tu);
-    if (!isWaitingForMe(user.id, tu.pemaraf_ids, parafs.map(p => p.signed_by?.id))) continue;
+    if (forHead
+      ? !isWaitingForHead(user.id, true, parafs)
+      : !isWaitingForMe(user.id, tu.pemaraf_ids, parafs.map(p => p.signed_by?.id))) continue;
     items.push({
       type: 'STT', type_label: 'Draf STT', subject_id: doc.id, action_id: doc.id,
       ...regFields(doc.registration), reference: doc.registration?.registration_no || doc.document_no,
@@ -119,5 +149,5 @@ export async function listMyParafQueue(user) {
   // Yang paling lama menunggu di atas.
   return items
     .sort((a, b) => new Date(a.requested_at) - new Date(b.requested_at))
-    .map((item, index) => ({ ...item, queue_position: index + 1 }));
+    .map((item, index) => ({ ...item, queue_position: index + 1, mode: forHead ? 'approve' : 'paraf' }));
 }

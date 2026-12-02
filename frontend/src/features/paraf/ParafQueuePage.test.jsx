@@ -9,7 +9,9 @@ import { tashihApi } from '@/api/tashih.api';
 vi.mock('@/api/paraf.api', () => ({ parafApi: { queue: vi.fn(), paraf: vi.fn() } }));
 vi.mock('@/api/tashih.api', () => ({ tashihApi: { returnDistribution: vi.fn() } }));
 vi.mock('@/api/queue.api', () => ({ invalidateQueueCounts: vi.fn() }));
-vi.mock('@/features/auth/AuthContext', () => ({ useAuth: () => ({ currentUser: { id: 'pem-1', name: 'dr afdhal' } }) }));
+// Peran menentukan mode halaman (Pemaraf -> paraf, Kepala -> pengesahan), jadi dibuat eksplisit per tes.
+let mockUser = { id: 'pem-1', name: 'dr afdhal', role: 'PEMARAF', roles: ['PEMARAF'] };
+vi.mock('@/features/auth/AuthContext', () => ({ useAuth: () => ({ currentUser: mockUser }) }));
 
 const item = (type, id, title) => ({
   type, action_id: id, subject_id: id, reference: `REF-${id}`, title, publisher: 'PT Mushaf', detail: '-',
@@ -26,6 +28,7 @@ const renderPage = () => render(<MemoryRouter><ParafQueuePage /></MemoryRouter>)
 describe('ParafQueuePage (antrean paraf Pemaraf)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUser = { id: 'pem-1', name: 'dr afdhal', role: 'PEMARAF', roles: ['PEMARAF'] };
     parafApi.queue.mockResolvedValue({ data: QUEUE });
   });
 
@@ -85,5 +88,44 @@ describe('ParafQueuePage (antrean paraf Pemaraf)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kembalikan ke Distributor' }));
     await waitFor(() => expect(tashihApi.returnDistribution).toHaveBeenCalledWith('r1', 'Catatan keputusan belum lengkap.'));
     await waitFor(() => expect(parafApi.queue).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('ParafQueuePage (antrean pengesahan Kepala LPMQ)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUser = { id: 'kep-1', name: 'Bu Kepala', role: 'KEPALA_LPMQ', roles: ['KEPALA_LPMQ'] };
+    parafApi.queue.mockResolvedValue({ data: QUEUE });
+  });
+
+  it('memakai identitas & kata kerja Kepala, bukan salinan halaman Pemaraf', async () => {
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Antrean Pengesahan' })).toBeInTheDocument();
+    expect(screen.getByText(/Kepala LPMQ · Bu Kepala/)).toBeInTheDocument();
+    expect(screen.getByText('Menunggu pengesahan Anda')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Antrean Paraf' })).not.toBeInTheDocument();
+  });
+
+  it('centang beberapa dokumen lalu checkout mengesahkan semuanya lewat endpoint pengesahan', async () => {
+    parafApi.paraf.mockResolvedValue({ data: {} });
+    renderPage();
+    fireEvent.click(await screen.findByRole('checkbox', { name: /REF-v1/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /REF-m1/ }));
+    const card = screen.getByRole('complementary', { name: 'Paraf dokumen terpilih' });
+    expect(within(card).getByText('Siap disahkan')).toBeInTheDocument();
+
+    fireEvent.click(within(card).getByRole('button', { name: /Sahkan Semua yang Dipilih \(2\)/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Sahkan Sekarang \(2\)/ }));
+
+    await waitFor(() => expect(within(dialog).getByText('Hasil Pengesahan')).toBeInTheDocument());
+    // mode 'approve' diteruskan ke API supaya alur yang memisahkan endpoint memakai endpoint pengesahan
+    expect(parafApi.paraf).toHaveBeenCalledTimes(2);
+    expect(parafApi.paraf.mock.calls.every(([, mode]) => mode === 'approve')).toBe(true);
+  });
+
+  it('kotak pilih memberi tahu pembaca layar bahwa aksinya pengesahan', async () => {
+    renderPage();
+    expect(await screen.findByRole('checkbox', { name: /REF-v1 Mushaf Uji Verifikasi untuk disahkan/ })).toBeInTheDocument();
   });
 });

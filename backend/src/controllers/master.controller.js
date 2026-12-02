@@ -243,6 +243,19 @@ export const listJenisNaskahItems = async (req, res, next) => {
   }
 };
 
+export const updateJenisNaskahItem = async (req, res, next) => {
+  try {
+    const item = await masterService.updateJenisNaskahItem(req.params.id, req.body, req.user, req);
+    res.status(200).json({
+      success: true,
+      data: item,
+      message: 'Tarif dan SLA item berhasil diperbarui.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export default {
   listCategories,
   getCategory,
@@ -262,4 +275,5 @@ export default {
   listDistributionTeams,
   listPentashihCandidates,
   listJenisNaskahItems,
+  updateJenisNaskahItem,
 };

@@ -280,7 +280,8 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
         ),
       },
       {
-        // Antrean Paraf Pemaraf (akses Pemaraf dipetakan ke KEPALA_LPMQ; data hanya untuk peran Pemaraf)
+        // Antrean gabungan keempat alur: Pemaraf memaraf, Kepala LPMQ mengesahkan yang parafnya sudah lengkap
+        // (akses Pemaraf dipetakan ke KEPALA_LPMQ; isi daftar ditentukan peran di listMyParafQueue)
         path: 'internal/paraf',
         element: (
           <ProtectedRoute portalType="internal" allowedRoles={['KEPALA_LPMQ']}>
@@ -333,6 +334,14 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
         element: (
           <ProtectedRoute portalType="internal" allowedRoles={['DISTRIBUTOR', 'ADMIN_INTERNAL', 'VERIFIKATOR', 'KEPALA_LPMQ', 'SUPERADMIN']}>
             <DistributorHandoverInboxPage initialStage="MONITORING" />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'internal/distributions/history',
+        element: (
+          <ProtectedRoute portalType="internal" allowedRoles={['KEPALA_LPMQ', 'SUPERADMIN']}>
+            <DistributorHandoverInboxPage initialStage="ASSIGNMENT_HISTORY" />
           </ProtectedRoute>
         ),
       },

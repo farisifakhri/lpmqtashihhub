@@ -292,7 +292,7 @@ export const ReviewForm = ({
                       Wajib Diunggah
                     </span>
                   </div>
-                  <span className="text-xs text-ink-muted">PDF / Word (maks. 25 MB)</span>
+                  <span className="text-xs text-ink-muted">Gambar / PDF / Word (maks. 10 MB)</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line-strong bg-white hover:bg-surface-subtle cursor-pointer text-xs font-semibold text-ink shadow-2xs">
@@ -302,7 +302,7 @@ export const ReviewForm = ({
                       type="file"
                       onChange={handleFileUpload}
                       disabled={uploadingRecap}
-                      accept=".pdf,.doc,.docx" className="sr-only"
+                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only"
                     />
                   </label>
                   {recapFileName ? (
