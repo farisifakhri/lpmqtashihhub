@@ -12,40 +12,18 @@ const SURAH_AYAH_COUNTS = [
   5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6,
 ];
 
-const LOCAL_FALLBACK_AYAHS = [
-  {
-    arabic: 'إِنَّا نَحْنُ نَزَّلْنَا الذِّكْرَ وَإِنَّا لَهُ لَحَافِظُونَ',
-    translation: 'Sesungguhnya Kamilah yang menurunkan Al-Qur\'an dan pasti Kami pula yang memeliharanya.',
-    source: 'QS. Al-Hijr: 9',
-  },
-  {
-    arabic: 'وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِنْ مُدَّكِرٍ',
-    translation: 'Sungguh, Kami benar-benar telah memudahkan Al-Qur\'an sebagai pelajaran. Maka, adakah orang yang mau mengambil pelajaran?',
-    source: 'QS. Al-Qamar: 17',
-  },
-  {
-    arabic: 'اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ',
-    translation: 'Bacalah dengan (menyebut) nama Tuhanmu yang menciptakan!',
-    source: 'QS. Al-\'Alaq: 1',
-  },
-  {
-    arabic: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-    translation: 'Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.',
-    source: 'QS. Al-Fatihah: 1',
-  },
-  {
-    arabic: 'قُلْ هُوَ اللَّهُ أَحَدٌ',
-    translation: 'Katakanlah (Muhammad), "Dialah Allah, Yang Maha Esa."',
-    source: 'QS. Al-Ikhlas: 1',
-  },
-];
+const FALLBACK_AYAH = {
+  arabic: 'إِنَّا نَحْنُ نَزَّلْنَا الذِّكْرَ وَإِنَّا لَهُ لَحَافِظُونَ',
+  translation: 'Sesungguhnya Kamilah yang menurunkan Al-Qur\'an dan pasti Kami pula yang memeliharanya.',
+  source: 'QS. Al-Hijr: 9',
+};
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 export const DailyQuranWidget = () => {
-  const [ayah, setAyah] = useState(LOCAL_FALLBACK_AYAHS[0]);
+  const [ayah, setAyah] = useState(FALLBACK_AYAH);
   const [isLoading, setIsLoading] = useState(false);
-  const [fallbackMode, setFallbackMode] = useState('none');
+  const [usesFallback, setUsesFallback] = useState(true);
   const requestController = useRef(null);
 
   const loadRandomAyah = useCallback(async (manual = false) => {
@@ -58,7 +36,7 @@ export const DailyQuranWidget = () => {
     const ayahNumber = manual ? Math.floor(Math.random() * SURAH_AYAH_COUNTS[surahNumber - 1]) + 1 : (seed % SURAH_AYAH_COUNTS[surahNumber - 1]) + 1;
 
     setIsLoading(true);
-    setFallbackMode('none');
+    setUsesFallback(false);
 
     try {
       const response = await fetch(`${API_BASE_URL}/quran/verses/${surahNumber}/${ayahNumber}`, {
@@ -75,18 +53,11 @@ export const DailyQuranWidget = () => {
         throw new Error('Struktur respons API tidak valid.');
       }
 
-      setFallbackMode(data?.isFallback ? 'server-local' : 'none');
-      setAyah({
-        arabic,
-        translation,
-        footnote: data.footnote,
-        source: data.source || `QS. Surah ${surahNumber}: ${ayahNumber}`,
-      });
-    } catch {
+      setAyah({ arabic, translation, footnote: data.footnote, source: data.source || `QS. Surah ${surahNumber}: ${ayahNumber}` });
+    } catch (error) {
       if (requestController.current !== controller) return;
-      const fallbackIdx = Math.abs((surahNumber * 31 + ayahNumber) % LOCAL_FALLBACK_AYAHS.length);
-      setFallbackMode('offline');
-      setAyah(LOCAL_FALLBACK_AYAHS[fallbackIdx]);
+      setUsesFallback(true);
+      setAyah(FALLBACK_AYAH);
     } finally {
       clearTimeout(timeoutId);
       if (requestController.current === controller) setIsLoading(false);
@@ -134,15 +105,9 @@ export const DailyQuranWidget = () => {
         </div>
       </div>
 
-      {fallbackMode === 'server-local' && (
-        <div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-ink-muted bg-canvas px-2.5 py-1.5 rounded-lg border border-line" role="status">
-          <BookOpen className="h-3.5 w-3.5 shrink-0" /> Menampilkan koleksi ayat lokal LPMQ.
-        </div>
-      )}
-
-      {fallbackMode === 'offline' && (
+      {usesFallback && (
         <div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-civic-warning bg-civic-warningSoft p-2 rounded-lg border border-civic-warningLine" role="status">
-          <WifiOff className="h-3.5 w-3.5 shrink-0" /> Ayat contoh lokal ditampilkan. Koneksi ke server sedang tidak tersedia.
+          <WifiOff className="h-3.5 w-3.5" /> Ayat contoh lokal ditampilkan. Akses API resmi LPMQ belum tersedia.
         </div>
       )}
 

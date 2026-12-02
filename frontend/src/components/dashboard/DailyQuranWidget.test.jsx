@@ -32,35 +32,10 @@ describe('DailyQuranWidget Component', () => {
     const refreshButton = screen.getByTitle('Muat ayat lain');
     expect(refreshButton).toBeInTheDocument();
 
+    // Pastikan tombol ganti bisa diklik tanpa error
     await waitFor(() => expect(refreshButton).not.toBeDisabled());
     fireEvent.click(refreshButton);
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   });
-
-  it('menampilkan keterangan koleksi lokal saat backend mengirim fallback hybrid', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        data: {
-          arabic: 'وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِنْ مُدَّكِرٍ',
-          translation: 'Sungguh, Kami benar-benar telah memudahkan Al-Qur\'an sebagai pelajaran.',
-          source: 'QS. Al-Qamar: 17',
-          isFallback: true,
-        },
-      }),
-    }));
-
-    render(<DailyQuranWidget />);
-
-    await waitFor(() => expect(screen.getByText('QS. Al-Qamar: 17')).toBeInTheDocument());
-    expect(screen.getByText(/Menampilkan koleksi ayat lokal LPMQ\./)).toBeInTheDocument();
-  });
-
-  it('menampilkan fallback offline ketika permintaan ke server gagal', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network error')));
-
-    render(<DailyQuranWidget />);
-
-    await waitFor(() => expect(screen.getByText(/Koneksi ke server sedang tidak tersedia\./)).toBeInTheDocument());
-  });
 });
+

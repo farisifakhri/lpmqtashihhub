@@ -26,8 +26,7 @@
     "db:cleanup-perorangan": "node scripts/cleanup-perorangan-publishers.js --execute",
     "db:consolidate-staff": "node scripts/consolidate-duplicate-staff.js",
     "seed:demo-stages": "node scripts/seed-demo-stages.js",
-    "clean:demo-stages": "node scripts/seed-demo-stages.js --clean",
-    "quran:sync": "node scripts/sync-quran-cache.js"
+    "clean:demo-stages": "node scripts/seed-demo-stages.js --clean"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
