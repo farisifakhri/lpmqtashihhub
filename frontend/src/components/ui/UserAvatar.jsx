@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Crown,
   Shield,
@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { clsx } from 'clsx';
+import { fileApi } from '@/api/file.api';
 
 /**
  * 6 Pilihan Avatar Vektor Islami Modern (3 Pria & 3 Wanita)
@@ -443,6 +444,7 @@ export function RubElHizbInitialsSvg({ initials = 'U' }) {
  */
 export function UserAvatar({
   avatarId,
+  profileImageFileId = null,
   name = '',
   role = '',
   size = 'md',
@@ -452,6 +454,19 @@ export function UserAvatar({
 }) {
   const currentSize = sizeMap[size] || sizeMap.md;
   const roleConfig = getRoleBadgeConfig(role);
+  const [profileImageUrl, setProfileImageUrl] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    setProfileImageUrl(null);
+    if (!profileImageFileId) return () => { active = false; };
+
+    fileApi.getPrivateImageUrl(profileImageFileId)
+      .then((url) => { if (active) setProfileImageUrl(url); })
+      .catch(() => { if (active) setProfileImageUrl(null); });
+
+    return () => { active = false; };
+  }, [profileImageFileId]);
 
   // Inisial 1-2 huruf
   const getInitials = (str) => {
@@ -483,7 +498,9 @@ export function UserAvatar({
   return (
     <div className={clsx('relative inline-flex shrink-0 select-none', currentSize.box, className)}>
       <div className="w-full h-full rounded-full overflow-hidden shadow-2xs">
-        {renderGraphic()}
+        {profileImageUrl ? (
+          <img src={profileImageUrl} alt={`Foto profil ${name || 'pengguna'}`} className="h-full w-full object-cover" />
+        ) : renderGraphic()}
       </div>
 
       {/* Role Badge di Sudut Kanan Bawah */}

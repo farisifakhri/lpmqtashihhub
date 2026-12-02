@@ -59,3 +59,9 @@ export const changePasswordSchema = {
   }),
 };
 
+export const profileImageSchema = {
+  body: z.object({
+    profile_image_file_id: z.string().uuid('ID foto profil tidak valid.').nullable(),
+  }).strict(),
+};
+

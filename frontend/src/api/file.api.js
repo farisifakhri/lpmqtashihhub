@@ -9,6 +9,9 @@ const statusMessageMap = {
   504: 'Unggahan berkas melebihi batas waktu (HTTP 504 Gateway Timeout).',
 };
 
+const privateImageUrlCache = new Map();
+const privateImageUrlRequests = new Map();
+
 const errorMessage = async response => {
   const data = await response.json().catch(() => null);
   return data?.message || data?.error?.message || statusMessageMap[response.status] || 'Berkas belum dapat diproses. Silakan coba kembali.';
@@ -49,6 +52,7 @@ const mimeByExtension = {
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
+  webp: 'image/webp',
   doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   apk: 'application/vnd.android.package-archive',
@@ -73,6 +77,21 @@ export const fileApi = {
   viewPrivateFile: async (id) => {
     const blob = await fetchProtectedBlob(`/uploads/${encodeURIComponent(id)}?inline=true`);
     return openBlobInNewTab(blob);
+  },
+  getPrivateImageUrl: async (id) => {
+    if (!id) return null;
+    if (privateImageUrlCache.has(id)) return privateImageUrlCache.get(id);
+    if (!privateImageUrlRequests.has(id)) {
+      privateImageUrlRequests.set(id, fetchProtectedBlob(`/uploads/${encodeURIComponent(id)}?inline=true`)
+        .then((blob) => {
+          if (!blob.type?.startsWith('image/')) throw new Error('Berkas profil bukan gambar yang didukung.');
+          const objectUrl = URL.createObjectURL(blob);
+          privateImageUrlCache.set(id, objectUrl);
+          return objectUrl;
+        })
+        .finally(() => privateImageUrlRequests.delete(id)));
+    }
+    return privateImageUrlRequests.get(id);
   },
   downloadPrivateFile: async (id, filename = 'dokumen') => {
     const blob = await fetchProtectedBlob(`/uploads/${encodeURIComponent(id)}`);

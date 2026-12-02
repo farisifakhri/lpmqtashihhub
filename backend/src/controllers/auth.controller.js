@@ -44,6 +44,15 @@ export const getMe = async (req, res, next) => {
   }
 };
 
+export const updateProfileImage = async (req, res, next) => {
+  try {
+    const result = await authService.updateMyProfileImage(req.body.profile_image_file_id, req.user, req);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const forgotPassword = async (req, res, next) => {
   try {
     const result = await authService.forgotPassword({
@@ -94,4 +103,4 @@ export const changePassword = async (req, res, next) => {
   }
 };
 
-export default { login, registerPublisher, getMe, forgotPassword, resetPassword, changePassword };
+export default { login, registerPublisher, getMe, updateProfileImage, forgotPassword, resetPassword, changePassword };

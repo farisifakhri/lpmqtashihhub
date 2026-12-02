@@ -35,7 +35,7 @@ import kemenagLogo from '@/assets/kemenag.png';
 import lpmqLogo from '@/assets/lpmq.png';
 
 export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
-  const { currentUser, logout, switchActiveRole } = useAuth();
+  const { currentUser, logout, switchActiveRole, updateProfileImage } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
@@ -223,6 +223,15 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     navigate('/login');
   };
 
+  const handleAvatarSelect = async (nextAvatarId) => {
+    try {
+      if (currentUser?.profileImageFileId) await updateProfileImage(null);
+      setAvatarId(nextAvatarId);
+    } catch (error) {
+      showToast(error.message || 'Foto profil belum dapat diganti.', 'warning');
+    }
+  };
+
   return (
     <>
       <header className="relative bg-surface/95 backdrop-blur-md border-b border-line sticky top-0 z-40 h-16 shadow-2xs transition-colors duration-200">
@@ -397,6 +406,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                   >
                     <UserAvatar
                       avatarId={avatarId}
+                      profileImageFileId={currentUser.profileImageFileId}
                       name={currentUser.name}
                       role={role}
                       size="sm"
@@ -429,6 +439,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                         <div className="flex items-center gap-3">
                           <UserAvatar
                             avatarId={avatarId}
+                            profileImageFileId={currentUser.profileImageFileId}
                             name={currentUser.name}
                             role={role}
                             size="md"
@@ -606,8 +617,10 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
         isOpen={userProfileModalOpen}
         onClose={() => setUserProfileModalOpen(false)}
         onChangeAvatar={() => setAvatarPickerOpen(true)}
+        onUpdateProfileImage={updateProfileImage}
         currentUser={currentUser}
         avatarId={avatarId}
+        profileImageFileId={currentUser?.profileImageFileId}
         activeRole={role}
       />
 
@@ -616,7 +629,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
         isOpen={avatarPickerOpen}
         onClose={() => setAvatarPickerOpen(false)}
         currentAvatarId={avatarId}
-        onSelectAvatar={setAvatarId}
+        onSelectAvatar={handleAvatarSelect}
         userName={currentUser?.name}
         userRole={role}
       />

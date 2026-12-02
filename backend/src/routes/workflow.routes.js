@@ -91,12 +91,12 @@ router.get('/official-documents/:id/pdf', authenticate, authorize('PENERBIT', 'A
   } catch (error) { next(error); }
 });
 
-router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', 'VERIFIKATOR', 'DOKUMENTATOR', 'PENTASHIH', 'DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN'),
+router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', 'VERIFIKATOR', 'DOKUMENTATOR', 'PENTASHIH', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'ADMIN_INTERNAL', 'SUPERADMIN'),
   (req, res, next) => {
     const ctype = req.get('content-type')?.split(';')[0]?.toLowerCase();
     const clen = Number(req.get('content-length'));
     // Pisahkan batas per tipe di parser sebelum ditampung di memori
-    if (['application/pdf', 'image/png', 'image/jpeg', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(ctype)) {
+    if (['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(ctype)) {
       if (clen && clen > MAX_DOC_BYTES) {
         return res.status(400).json({
           success: false,
@@ -118,6 +118,7 @@ router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', '
       'application/pdf',
       'image/png',
       'image/jpeg',
+      'image/webp',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'application/vnd.android.package-archive',
