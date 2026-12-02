@@ -94,10 +94,10 @@ export const ParafCheckout = ({ selectedItems, onClear, onFinished, mode = 'para
       const key = parafKey(item);
       setResults((r) => ({ ...r, [key]: 'pending' }));
       try {
-        await parafApi.paraf(item);
+        await parafApi.paraf(item, mode);
         next[key] = 'done';
       } catch (err) {
-        next[key] = err?.message || 'Gagal memaraf.';
+        next[key] = err?.message || (mode === 'approve' ? 'Gagal mengesahkan.' : 'Gagal memaraf.');
       }
       setResults((r) => ({ ...r, [key]: next[key] }));
     }
