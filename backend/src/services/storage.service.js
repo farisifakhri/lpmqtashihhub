@@ -45,6 +45,10 @@ export function detectMime(bytes, zipKind = null) {
     if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas gambar JPEG melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.');
     return 'image/jpeg';
   }
+  if (bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP') {
+    if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas gambar WEBP melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.');
+    return 'image/webp';
+  }
   // Word 97-2003 (.doc): kontainer OLE2 Compound File
   if (bytes.subarray(0, 8).equals(Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]))) {
     if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas dokumen Word melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen, lalu unggah kembali.');
@@ -58,7 +62,7 @@ export function detectMime(bytes, zipKind = null) {
     if (bytes.length > MAX_APK_BYTES) fail(400, 'Berkas APK Android melebihi batas ukuran 10 MB. Harap kompres atau gunakan versi yang lebih kecil.');
     return MIME_APK;
   }
-  fail(400, 'Berkas tidak dikenali sebagai PDF, PNG, JPEG, Word (.doc/.docx), atau APK Android yang didukung. Ekspor ulang ke salah satu format tersebut; mengganti nama atau ekstensi berkas saja tidak cukup.');
+  fail(400, 'Berkas tidak dikenali sebagai PDF, PNG, JPEG, WEBP, Word (.doc/.docx), atau APK Android yang didukung. Ekspor ulang ke salah satu format tersebut; mengganti nama atau ekstensi berkas saja tidak cukup.');
 }
 
 /**
@@ -201,7 +205,7 @@ export async function upload(bytes, mime, user, originalName = null) {
   const detected = detectMime(bytes, zipKind);
   const compatibleMimes = COMPATIBLE_CLIENT_MIMES[detected] || [detected];
   if (!compatibleMimes.includes(mime)) {
-    fail(400, 'Jenis berkas yang dikirim tidak sesuai dengan isi berkasnya. Pilih ulang berkas asli dalam format PDF, PNG, JPEG, Word (.doc/.docx), atau APK, lalu unggah kembali.');
+    fail(400, 'Jenis berkas yang dikirim tidak sesuai dengan isi berkasnya. Pilih ulang berkas asli dalam format PDF, PNG, JPEG, WEBP, Word (.doc/.docx), atau APK, lalu unggah kembali.');
   }
 
   // Validasi struktur berkas paket APK Android menggunakan daftar entri ZIP riil

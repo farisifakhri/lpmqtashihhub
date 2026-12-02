@@ -8,6 +8,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   changePasswordSchema,
+  profileImageSchema,
 } from '../validators/auth.validator.js';
 import { authRateLimiter, authIpRateLimiter, registrationRateLimiter, forgotPasswordRateLimiter } from '../middlewares/rateLimiter.middleware.js';
 
@@ -24,5 +25,6 @@ router.post('/forgot-password', forgotPasswordRateLimiter, validate(forgotPasswo
 router.post('/reset-password', authRateLimiter, validate(resetPasswordSchema), authController.resetPassword);
 router.post('/change-password', authenticate, validate(changePasswordSchema), authController.changePassword);
 router.get('/me', authenticate, authController.getMe);
+router.put('/me/profile-image', authenticate, validate(profileImageSchema), authController.updateProfileImage);
 
 export default router;

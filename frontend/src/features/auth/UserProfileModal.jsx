@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { BadgeCheck, BriefcaseBusiness, Mail, ShieldCheck, UserRound, X } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { fileApi } from '@/api/file.api';
 
 const ROLE_PROFILES = {
   SUPERADMIN: { label: 'Super Admin', description: 'Mengelola konfigurasi dan tata kelola sistem LPMQ.' },
@@ -28,14 +29,67 @@ export function UserProfileModal({
   isOpen,
   onClose,
   onChangeAvatar,
+  onUpdateProfileImage,
   currentUser,
   avatarId,
+  profileImageFileId,
   activeRole,
 }) {
+  const fileInputRef = useRef(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState('');
+  const [imageMessage, setImageMessage] = useState('');
   if (!isOpen) return null;
 
   const roles = [...new Set(currentUser?.roles?.length ? currentUser.roles : [activeRole].filter(Boolean))];
   const activeRoleCode = activeRole || roles[0];
+
+  const handleImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    const expectedMime = ['jpg', 'jpeg'].includes(extension) ? 'image/jpeg' : extension === 'webp' ? 'image/webp' : null;
+    if (!expectedMime || (file.type && file.type !== expectedMime && file.type !== 'application/octet-stream')) {
+      setImageError('Pilih gambar berformat JPG, JPEG, atau WEBP.');
+      setImageMessage('');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setImageError('Ukuran foto profil maksimal 10 MB.');
+      setImageMessage('');
+      return;
+    }
+
+    setUploadingImage(true);
+    setImageError('');
+    setImageMessage('');
+    try {
+      const uploadedFile = await fileApi.upload(file);
+      if (!uploadedFile?.id) throw new Error('Unggahan belum menghasilkan identitas berkas.');
+      await onUpdateProfileImage(uploadedFile.id);
+      setImageMessage('Foto profil berhasil diperbarui.');
+    } catch (error) {
+      setImageError(error.message || 'Foto profil belum dapat diunggah.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleRemoveImage = async () => {
+    setUploadingImage(true);
+    setImageError('');
+    setImageMessage('');
+    try {
+      await onUpdateProfileImage(null);
+      setImageMessage('Foto profil dihapus.');
+    } catch (error) {
+      setImageError(error.message || 'Foto profil belum dapat dihapus.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/70 p-4 backdrop-blur-xs animate-fadeIn">
@@ -65,7 +119,7 @@ export function UserProfileModal({
 
         <div className="min-h-0 space-y-5 overflow-y-auto p-5 sm:p-6">
           <div className="flex flex-col gap-4 rounded-2xl border border-line bg-surface-subtle/50 p-4 sm:flex-row sm:items-center">
-            <UserAvatar avatarId={avatarId} name={currentUser?.name} role={activeRoleCode} size="2xl" showRoleBadge />
+            <UserAvatar avatarId={avatarId} profileImageFileId={profileImageFileId} name={currentUser?.name} role={activeRoleCode} size="2xl" showRoleBadge />
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-lg font-bold text-ink">{currentUser?.name || 'Pengguna'}</h3>
               <p className="mt-0.5 truncate text-sm text-ink-muted">{getRoleProfile(activeRoleCode).label}</p>
@@ -73,14 +127,46 @@ export function UserProfileModal({
                 <p className="mt-1 truncate text-xs text-ink-muted">{currentUser.publisherName}</p>
               )}
             </div>
-            <button
-              type="button"
-              onClick={onChangeAvatar}
-              className="inline-flex shrink-0 items-center justify-center rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-brand-500 hover:bg-brand-50"
-            >
-              Ganti karakter
-            </button>
+            <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.webp,image/jpeg,image/webp"
+                className="sr-only"
+                aria-label="Unggah foto profil JPG, JPEG, atau WEBP"
+                onChange={handleImageUpload}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingImage}
+                className="inline-flex items-center justify-center rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-brand-500 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {uploadingImage ? 'Mengunggah…' : 'Unggah foto'}
+              </button>
+              <button
+                type="button"
+                onClick={onChangeAvatar}
+                disabled={uploadingImage}
+                className="inline-flex items-center justify-center rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-brand-500 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Pilih karakter
+              </button>
+              {profileImageFileId && (
+                <button
+                  type="button"
+                  onClick={handleRemoveImage}
+                  disabled={uploadingImage}
+                  className="inline-flex items-center justify-center rounded-lg px-2 py-2 text-xs font-semibold text-civic-danger transition-colors hover:bg-civic-dangerSoft disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Hapus foto
+                </button>
+              )}
+            </div>
           </div>
+          <p className="-mt-3 text-[11px] text-ink-muted">Format JPG, JPEG, atau WEBP. Ukuran maksimal 10 MB.</p>
+          {imageError && <p role="alert" className="rounded-lg border border-civic-dangerLine bg-civic-dangerSoft px-3 py-2 text-xs font-medium text-civic-danger">{imageError}</p>}
+          {imageMessage && <p role="status" className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-medium text-brand-800">{imageMessage}</p>}
 
           <section aria-labelledby="profile-identity-title">
             <h3 id="profile-identity-title" className="mb-2.5 text-xs font-bold uppercase tracking-wider text-ink-muted">Identitas akun</h3>

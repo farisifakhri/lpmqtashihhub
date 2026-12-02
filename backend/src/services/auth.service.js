@@ -89,12 +89,52 @@ export const login = async ({ email, password, req }) => {
       name: user.name,
       email: user.email,
       nip: user.nip,
+      profileImageFileId: user.profile_image_file_id || null,
       roles: identityRoles,
       isPemaraf,
       publisherId: user.publisher ? user.publisher.id : null,
       publisher: user.publisher,
     },
   };
+};
+
+export const updateMyProfileImage = async (fileId, user, req) => {
+  let file = null;
+  if (fileId) {
+    file = await prisma.storedFile.findUnique({ where: { id: fileId } });
+    if (!file || file.owner_id !== user.id) {
+      const error = new Error('Foto profil tidak ditemukan atau bukan milik akun Anda.');
+      error.statusCode = 403;
+      throw error;
+    }
+    if (!['image/jpeg', 'image/webp'].includes(file.mime_type)) {
+      const error = new Error('Foto profil hanya mendukung JPG, JPEG, atau WEBP.');
+      error.statusCode = 400;
+      throw error;
+    }
+    if (file.file_size > 10 * 1024 * 1024) {
+      const error = new Error('Ukuran foto profil maksimal 10 MB.');
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: user.id },
+    data: { profile_image_file_id: fileId || null },
+    select: { profile_image_file_id: true },
+  });
+
+  await logAudit({
+    actorId: user.id,
+    action: fileId ? 'UPDATE_PROFILE_IMAGE' : 'REMOVE_PROFILE_IMAGE',
+    subjectType: 'User',
+    subjectId: user.id,
+    afterJson: { profile_image_file_id: updatedUser.profile_image_file_id },
+    req,
+  });
+
+  return { profile_image_file_id: updatedUser.profile_image_file_id };
 };
 
 export const registerPublisher = async (data, req) => {
@@ -426,4 +466,4 @@ export const changePassword = async ({ user, current_password, new_password, req
   return { message: 'Kata sandi berhasil diubah.' };
 };
 
-export default { login, registerPublisher, forgotPassword, resetPassword, changePassword };
+export default { login, registerPublisher, updateMyProfileImage, forgotPassword, resetPassword, changePassword };
