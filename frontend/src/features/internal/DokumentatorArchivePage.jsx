@@ -100,22 +100,22 @@ const SttProgress = ({ reg }) => {
             <span
               aria-hidden="true"
               className={clsx(
-                'absolute top-2.5 right-1/2 w-full h-0.5 -translate-y-1/2',
+                'absolute top-3 right-1/2 w-full h-0.5 -translate-y-1/2',
                 step.state === 'todo' ? 'bg-line' : 'bg-civic-success/60'
               )}
             />
           )}
           <span
             className={clsx(
-              'relative z-10 flex items-center justify-center w-5 h-5 rounded-full border text-[10px] font-bold',
+              'relative z-10 flex items-center justify-center w-6 h-6 rounded-full border-2 text-[11px] font-bold',
               STEP_DOT[step.state]
             )}
           >
-            {step.state === 'done' ? <Check className="w-3 h-3" /> : index + 1}
+            {step.state === 'done' ? <Check className="w-3.5 h-3.5" /> : index + 1}
           </span>
           <span
             className={clsx(
-              'mt-1 text-[10.5px] leading-tight truncate max-w-full px-0.5',
+              'mt-1.5 text-[11px] leading-tight truncate max-w-full px-0.5',
               step.state === 'todo' ? 'text-ink-muted' : 'text-ink font-semibold'
             )}
           >
@@ -371,6 +371,16 @@ export const DokumentatorArchivePage = () => {
         <div className="lg:col-span-6 space-y-4">
           <div className="bg-surface rounded-2xl shadow-sm border border-line overflow-hidden">
            <div className="p-4 border-b border-line bg-surface-subtle/60">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+                <FileText className="w-5 h-5 text-brand-700" />
+                Daftar Naskah
+              </h2>
+              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-fg tabular-nums">
+                {filteredRegistrations.length} naskah
+              </span>
+            </div>
+
             {/* Search Input + toggle filter lanjutan */}
             <div className="flex items-center gap-2">
               <div className="relative flex-1 min-w-0">
@@ -489,8 +499,8 @@ export const DokumentatorArchivePage = () => {
                 </button>
               )}
             </div>
-            <div className="mt-1.5 -mx-1 overflow-x-auto">
-              <div role="tablist" aria-label="Tahap naskah" className="flex gap-1.5 px-1 pb-0.5 min-w-max">
+            <div className="mt-1.5">
+              <div role="tablist" aria-label="Tahap naskah" className="flex flex-wrap gap-1.5">
                 {TABS.map((tab) => {
                   const active = tabFilter === tab.key;
                   return (
@@ -552,7 +562,7 @@ export const DokumentatorArchivePage = () => {
                       className={clsx(
                         'relative rounded-xl border bg-surface p-4 transition-all cursor-pointer',
                         isSelected
-                          ? 'border-brand-700 ring-1 ring-brand-700 shadow-sm'
+                          ? 'border-brand-700 ring-1 ring-brand-700 bg-brand-50/40 shadow-sm'
                           : 'border-line hover:border-line-strong hover:shadow-sm'
                       )}
                     >
@@ -570,7 +580,7 @@ export const DokumentatorArchivePage = () => {
                           <button
                             type="button"
                             aria-pressed={isSelected}
-                            className="mt-1 block max-w-full text-left text-[15px] font-bold leading-snug text-ink line-clamp-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+                            className="mt-1 block max-w-full text-left text-base font-bold leading-snug text-ink line-clamp-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
                           >
                             {item.title}
                           </button>
