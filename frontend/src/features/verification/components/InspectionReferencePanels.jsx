@@ -124,7 +124,13 @@ export const InspectionReferencePanels = ({
                 (registration.foreign_metadata?.materi_tambahan?.length ? 500000 : 0))
             );
             const totalFee = Number(registration.fee_sla_snapshot?.total_fee ?? (baseFee + addonsFee));
-            const slaInitialDays = Number(registration.fee_sla_snapshot?.sla_initial_days || registration.service_type?.duration_initial || 15);
+            const totalVariantCount = Number(registration.fee_sla_snapshot?.total_variant_count || 1);
+            const slaInitialDays = Number(
+              registration.fee_sla_snapshot?.sla_initial_days ??
+              registration.fee_sla_snapshot?.working_days ??
+              registration.service_type?.duration_initial ??
+              15
+            );
             const slaRevisionDays = Number(registration.fee_sla_snapshot?.sla_revision_days || registration.service_type?.duration_revision || 7);
             const slaDummyDays = Number(registration.fee_sla_snapshot?.sla_dummy_days || registration.service_type?.duration_dummy || 3);
             const materiTambahanList = registration.foreign_metadata?.materi_tambahan || [];
@@ -146,14 +152,16 @@ export const InspectionReferencePanels = ({
                   <div>
                     <span className="text-ink-muted text-xs block">Layanan Pentashihan:</span>
                     <span className="font-bold text-brand-950 block mt-0.5">
-                      {registration.fee_sla_snapshot?.service_name || registration.service_type?.name || "Mushaf Standar 30 Juz"}
+                      {registration.fee_sla_snapshot?.layanan_display || registration.fee_sla_snapshot?.service_name || registration.service_type?.name || "Mushaf Standar 30 Juz"}
                     </span>
                   </div>
 
                   {/* Rincian Tarif PNBP */}
                   <div className="bg-canvas p-2.5 rounded-lg border border-line/70 space-y-1.5 text-xs">
                     <div className="flex justify-between items-center text-ink-muted">
-                      <span>Tarif Pokok Layanan:</span>
+                      <span>
+                        Tarif Pokok Layanan{totalVariantCount > 1 ? ` (${totalVariantCount} ukuran)` : ''}:
+                      </span>
                       <span className="font-semibold text-ink">
                         {baseFee === 0 ? 'Rp 0' : `Rp ${baseFee.toLocaleString('id-ID')}`}
                       </span>

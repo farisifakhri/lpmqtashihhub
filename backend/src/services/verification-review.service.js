@@ -6,7 +6,7 @@ import { assertAttachmentFileOwnership } from './resource-policy.service.js';
 import { computeDocumentHash, signVerificationDocument, assertDocumentFullySigned } from './verification-signing.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
 import { calculateDueAt, countWorkingDays, determineVerificationSlaOutcome } from './sla.service.js';
-import { calculateItemTarifAndSla, calculateRegistrationSummary } from '../utils/item-calculator.js';
+import { calculateItemTarifAndSla, calculateRegistrationSummary, normalizeVariants } from '../utils/item-calculator.js';
 import { archiveVerificationPdf, cleanupGeneratedFiles, readVerifiedPdf, renderVerificationPdf } from './verification-document-pdf.service.js';
 import { getNextDispositionNumber, getNextDocumentNumber } from './document-number.service.js';
 import { forbidPemaraf } from '../utils/pemaraf.js';
@@ -179,57 +179,103 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
 
   const reg = await registration(tx, assignment.registration_id);
 
-  // Snapshot terkunci begitu tagihan terbit (ada PaymentRecord selain CANCELLED/EXPIRED)
+  // Snapshot terkunci begitu tagihan terbit ke penerbit (atau sudah dibayar/diverifikasi).
+  // Bila registrasi masih IN_VERIFICATION dan tagihan belum diterbitkan/dibayar (masih UNPAID dari draf dikembalikan),
+  // nominal tagihan ikut disinkronkan saat kalkulasi diterapkan ulang.
   const existingPayment = await tx.paymentRecord.findFirst({
     where: {
       registration_id: reg.id,
       status: { notIn: ['CANCELLED', 'EXPIRED'] },
     },
+    orderBy: { created_at: 'desc' },
   });
-  if (existingPayment) {
+  if (existingPayment && (existingPayment.status !== 'UNPAID' || reg.status !== 'IN_VERIFICATION')) {
     fail(409, 'Kalkulasi tarif telah terkunci karena tagihan PNBP sudah diterbitkan atau diproses.');
   }
 
-  // Hitung ulang di server secara independen dari master tarif
+  const regManuscripts = tx.manuscript?.findMany
+    ? await tx.manuscript.findMany({
+        where: { registration_id: reg.id },
+        include: { variants: { orderBy: { id: 'asc' } } },
+        orderBy: { seq_number: 'asc' },
+      })
+    : [];
+
+  // Hitung ulang di server independen dari master Data Induk (termasuk item nonaktif, agar pengajuan
+  // lama tetap konsisten) dan pengali varian ukuran/oplah.
+  const allCodes = [...new Set(data.manuscripts.flatMap(m => [m.dasar, ...(m.tambahan || [])]).filter(Boolean))];
+  const masterItems = tx.jenisNaskahItem?.findMany
+    ? await tx.jenisNaskahItem.findMany({ where: { code: { in: allCodes } } })
+    : [];
   const manuscriptResults = data.manuscripts.map((m, idx) => {
     const codes = [m.dasar, ...(m.tambahan || [])];
-    const calc = calculateItemTarifAndSla(codes, { isExtensionOrTambahOplah: Boolean(data.is_extension) });
+    const dbMs = regManuscripts.find(rm => m.id && rm.id === m.id) || regManuscripts[idx];
+    const payloadVariants = normalizeVariants(m.variants);
+    const dbVariants = normalizeVariants(
+      dbMs?.variants?.length
+        ? dbMs.variants
+        : idx === 0
+          ? (reg.foreign_metadata?.sizes || reg.mushaf_details?.sizes || [])
+          : []
+    );
+    const effectiveVariants = payloadVariants.length > 0 ? payloadVariants : dbVariants;
+    const explicitCount = Number(m.variant_count);
+    const variantCount = Number.isInteger(explicitCount) && explicitCount >= 1
+      ? explicitCount
+      : Math.max(1, effectiveVariants.length);
+
+    const calc = calculateItemTarifAndSla(codes, {
+      isExtensionOrTambahOplah: Boolean(data.is_extension),
+      variantCount,
+      masterItems,
+    });
     return {
+      manuscript_id: dbMs?.id || m.id || null,
       seq_number: idx + 1,
       title: m.title || `Naskah ${idx + 1}`,
       dasar: m.dasar,
       tambahan: m.tambahan || [],
-      variants: m.variants || [],
+      variants: effectiveVariants,
       calc,
     };
   });
 
   const summary = calculateRegistrationSummary(manuscriptResults.map(r => r.calc));
   const currentSnapshot = reg.fee_sla_snapshot || {};
+  const layananDisplay = manuscriptResults.length === 1
+    ? (manuscriptResults[0].calc.layanan_display || currentSnapshot.layanan_display || "Mushaf Al-Qur'an")
+    : `${manuscriptResults.length} Naskah: ${manuscriptResults.map(m => m.title).join(', ')}`;
 
   const newSnapshot = {
     ...currentSnapshot,
-    service_name: currentSnapshot.service_name || reg.service_type?.name || "Mushaf Al-Qur'an",
-    service_kind: currentSnapshot.service_kind || reg.service_type?.service_kind || 'CETAK',
-    layanan_display: manuscriptResults.length === 1
-      ? (manuscriptResults[0].calc.layanan_display || currentSnapshot.layanan_display || "Mushaf Al-Qur'an")
-      : `${manuscriptResults.length} Naskah: ${manuscriptResults.map(m => m.title).join(', ')}`,
+    service_name: layananDisplay,
+    service_kind: manuscriptResults[0].calc.service_kind || currentSnapshot.service_kind || reg.service_type?.service_kind || 'CETAK',
+    layanan_display: layananDisplay,
     base_service_code: manuscriptResults[0].dasar,
-    base_fee: summary.totalManuscriptsFee || summary.totalFee,
-    addons_fee: Number(currentSnapshot.addons_fee || 0),
+    base_fee: summary.totalFee,
+    unit_fee_total: summary.unitFeeTotal,
+    total_variant_count: summary.totalVariantCount,
+    addons_fee: 0,
     total_fee: summary.totalFee,
     is_extension: Boolean(data.is_extension),
     sla_initial_days: summary.slaInitialDays,
+    sla_initial_pure: summary.pureSlaInitialDays,
+    working_days: summary.slaInitialDays,
     sla_revision_days: summary.slaRevisionDays,
     sla_dummy_days: summary.slaDummyDays,
+    is_extension: Boolean(data.is_extension),
     items: manuscriptResults[0].calc.items || [],
     manuscripts: manuscriptResults.map(m => ({
+      ...(m.manuscript_id ? { manuscript_id: m.manuscript_id } : {}),
       seq_number: m.seq_number,
       title: m.title,
       dasar: m.dasar,
       tambahan: m.tambahan,
+      unit_fee: m.calc.unitFee,
+      variant_count: m.calc.variantCount,
       fee: m.calc.fee,
       sla_initial: m.calc.slaInitial,
+      sla_initial_pure: m.calc.pureSlaInitial,
       sla_revision: m.calc.slaRevision,
       sla_dummy: m.calc.slaDummy,
       items: m.calc.items,
@@ -246,6 +292,37 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
     data: { fee_sla_snapshot: newSnapshot },
   });
 
+  let syncedPayment = null;
+  if (existingPayment && existingPayment.status === 'UNPAID' && reg.status === 'IN_VERIFICATION') {
+    syncedPayment = await tx.paymentRecord.update({
+      where: { id: existingPayment.id },
+      data: { amount: new Prisma.Decimal(summary.totalFee) },
+    });
+  }
+
+  if (tx.verificationDocument?.findMany) {
+    const editableDocs = await tx.verificationDocument.findMany({
+      where: {
+        assignment_id: assignment.id,
+        document_type: { in: ['SURAT_HASIL_VERIFIKASI', 'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI'] },
+        status: { in: ['DRAFT', 'RETURNED'] },
+      },
+    });
+    for (const doc of editableDocs) {
+      if (doc.content_snapshot && typeof doc.content_snapshot === 'object') {
+        await tx.verificationDocument.update({
+          where: { id: doc.id },
+          data: {
+            content_snapshot: {
+              ...doc.content_snapshot,
+              ...(doc.content_snapshot.billing_amount !== undefined ? { billing_amount: String(summary.totalFee) } : {}),
+            },
+          },
+        });
+      }
+    }
+  }
+
   await audit(tx, user, 'UPDATE_FEE_CALCULATION', 'Registration', reg.id, {
     before: currentSnapshot,
     after: newSnapshot,
@@ -254,6 +331,7 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
   return {
     fee_sla_snapshot: newSnapshot,
     snapshot: newSnapshot,
+    payment: syncedPayment,
     summary,
   };
 }, transactionOptions);
@@ -520,6 +598,13 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
         include: {
           publisher: { select: { id: true, legal_name: true, entity_type: true, address: true, phone: true } },
           service_type: { include: { category: true } },
+          manuscripts: {
+            include: {
+              items: { include: { item: true } },
+              variants: { orderBy: { id: 'asc' } },
+            },
+            orderBy: { seq_number: 'asc' },
+          },
           manuscript_files: { orderBy: { version: 'desc' } },
           physical_master_intake: true,
           payment_records: { orderBy: { created_at: 'desc' } },
@@ -1330,7 +1415,9 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
         notes: doc.content_snapshot?.notes || '',
         letter_text: doc.content_snapshot?.letter_text || '',
         billing_no: approvedPayment?.billing_no || null,
-        billing_amount: approvedPayment ? String(approvedPayment.amount) : null,
+        billing_amount: approvedPayment
+          ? String(reg.fee_sla_snapshot?.total_fee ?? approvedPayment.amount)
+          : null,
         billing_expires_at: approvedPayment?.expires_at || null,
       },
     });

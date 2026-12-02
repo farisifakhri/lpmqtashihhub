@@ -21,6 +21,7 @@ import {
     FolderCheck,
     Settings,
     ShieldCheck,
+    History,
     CheckCircle2,
     PackageCheck,
     Send,
@@ -372,14 +373,20 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                             icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
                             end: true,
                         },
-                        // Pemaraf: satu antrean untuk memaraf banyak dokumen sekaligus
-                        ...(role === "PEMARAF" ? [{
+                        // Satu antrean gabungan keempat alur: Pemaraf memaraf, Kepala mengesahkan yang parafnya lengkap.
+                        (role === "PEMARAF" ? {
                             label: "Antrean Paraf",
                             path: "/internal/paraf",
                             badgeKey: "paraf_queue_mine",
                             icon: <Stamp className="w-4 h-4 shrink-0" />,
                             description: "Centang & paraf banyak dokumen sekaligus",
-                        }] : []),
+                        } : {
+                            label: "Antrean Pengesahan",
+                            path: "/internal/paraf",
+                            badgeKey: "paraf_queue_mine",
+                            icon: <ShieldCheck className="w-4 h-4 shrink-0" />,
+                            description: "Centang & sahkan banyak dokumen sekaligus",
+                        }),
                         {
                             label: "Persetujuan Verifikasi",
                             path: "/internal/verifications?tab=WAITING_APPROVAL",
@@ -393,6 +400,12 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                             badgeKey: "distribution_paraf_pending",
                             icon: <ShieldCheck className="w-4 h-4 shrink-0" />,
                             description: "Keputusan sidang yang menunggu paraf",
+                        },
+                        {
+                            label: "Riwayat Penugasan",
+                            path: "/internal/distributions/history",
+                            icon: <History className="w-4 h-4 shrink-0" />,
+                            description: "Rekam jejak penugasan pentashih per iterasi",
                         },
                         {
                             label: "Pusat Tanda Tangan (TTE)",

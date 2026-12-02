@@ -13,9 +13,25 @@ export const MAX_APK_BYTES = 10 * 1024 * 1024; // 10 MB for APK files
 export const MAX_DOC_BYTES = 10 * 1024 * 1024;
 export const MAX_ZIP_ENTRIES = 10000;
 
-export function detectMime(bytes) {
+export const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const MIME_DOC = 'application/msword';
+export const MIME_APK = 'application/vnd.android.package-archive';
+
+// Content-type yang boleh dikirim klien untuk satu isi berkas (Word & APK sama-sama ZIP/oktet)
+const COMPATIBLE_CLIENT_MIMES = {
+  [MIME_APK]: [MIME_APK, 'application/octet-stream', 'application/zip', 'application/x-zip-compressed'],
+  [MIME_DOCX]: [MIME_DOCX, 'application/octet-stream', 'application/zip', 'application/x-zip-compressed'],
+  [MIME_DOC]: [MIME_DOC, 'application/octet-stream'],
+};
+
+/**
+ * @param {Buffer} bytes
+ * @param {string|null} zipKind isi ZIP yang sudah diperiksa: 'docx' | 'apk'.
+ *   Null berarti belum diperiksa dan ZIP diasumsikan APK (perilaku lama).
+ */
+export function detectMime(bytes, zipKind = null) {
   if (!Buffer.isBuffer(bytes) || !bytes.length || bytes.length > MAX_UPLOAD_BYTES) {
-    fail(400, 'Berkas belum dipilih, kosong, atau melebihi batas yang didukung (PDF/gambar max 10 MB, APK max 10 MB, total max 15 MB). Pilih berkas yang lebih kecil, lalu unggah kembali.');
+    fail(400, 'Berkas belum dipilih, kosong, atau melebihi batas yang didukung (PDF/gambar/Word max 10 MB, APK max 10 MB, total max 15 MB). Pilih berkas yang lebih kecil, lalu unggah kembali.');
   }
   if (bytes.subarray(0, 5).toString() === '%PDF-' && bytes.subarray(-1024).includes(Buffer.from('%%EOF'))) {
     if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas PDF melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen PDF, lalu unggah kembali.');
@@ -29,11 +45,20 @@ export function detectMime(bytes) {
     if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas gambar JPEG melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.');
     return 'image/jpeg';
   }
-  if (bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4B, 0x03, 0x04]))) {
-    if (bytes.length > MAX_APK_BYTES) fail(400, 'Berkas APK Android melebihi batas ukuran 10 MB. Harap kompres atau gunakan versi yang lebih kecil.');
-    return 'application/vnd.android.package-archive';
+  // Word 97-2003 (.doc): kontainer OLE2 Compound File
+  if (bytes.subarray(0, 8).equals(Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]))) {
+    if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas dokumen Word melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen, lalu unggah kembali.');
+    return MIME_DOC;
   }
-  fail(400, 'Berkas tidak dikenali sebagai PDF, PNG, JPEG, atau APK Android yang didukung. Ekspor ulang ke salah satu format tersebut; mengganti nama atau ekstensi berkas saja tidak cukup.');
+  if (bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4B, 0x03, 0x04]))) {
+    if (zipKind === 'docx') {
+      if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas dokumen Word melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen, lalu unggah kembali.');
+      return MIME_DOCX;
+    }
+    if (bytes.length > MAX_APK_BYTES) fail(400, 'Berkas APK Android melebihi batas ukuran 10 MB. Harap kompres atau gunakan versi yang lebih kecil.');
+    return MIME_APK;
+  }
+  fail(400, 'Berkas tidak dikenali sebagai PDF, PNG, JPEG, Word (.doc/.docx), atau APK Android yang didukung. Ekspor ulang ke salah satu format tersebut; mengganti nama atau ekstensi berkas saja tidak cukup.');
 }
 
 /**
@@ -129,16 +154,58 @@ export async function validateApkArchive(bytes) {
   });
 }
 
+/**
+ * Membedakan isi arsip ZIP: DOCX (OOXML Word) vs APK. Keduanya berbagi magic bytes PK\x03\x04,
+ * jadi isinya harus dibaca, bukan ekstensi atau content-type kiriman klien.
+ * @returns {Promise<'docx'|'apk'>}
+ */
+export async function classifyZipArchive(bytes) {
+  return new Promise((resolve, reject) => {
+    yauzl.fromBuffer(bytes, { lazyEntries: true, validateEntrySizes: true }, (err, zipfile) => {
+      if (err) {
+        return reject({ statusCode: 400, message: `Berkas arsip rusak atau tidak dapat dibaca: ${err.message}` });
+      }
+      let entryCount = 0;
+      let isDocx = false;
+      zipfile.readEntry();
+      zipfile.on('entry', (entry) => {
+        entryCount++;
+        if (entryCount > MAX_ZIP_ENTRIES) {
+          zipfile.close();
+          return reject({ statusCode: 400, message: `Berkas arsip melebihi batas maksimum ${MAX_ZIP_ENTRIES} entri berkas.` });
+        }
+        if (entry.fileName === 'word/document.xml') {
+          isDocx = true;
+          zipfile.close();
+          return resolve('docx');
+        }
+        zipfile.readEntry();
+      });
+      zipfile.on('end', () => resolve(isDocx ? 'docx' : 'apk'));
+      zipfile.on('error', (zipErr) => reject({ statusCode: 400, message: `Terjadi kesalahan saat membaca arsip: ${zipErr.message}` }));
+    });
+  });
+}
+
 export async function upload(bytes, mime, user, originalName = null) {
-  const detected = detectMime(bytes);
-  const isApkCompatible = detected === 'application/vnd.android.package-archive' &&
-    ['application/vnd.android.package-archive', 'application/octet-stream', 'application/zip', 'application/x-zip-compressed'].includes(mime);
-  if (mime !== detected && !isApkCompatible) {
-    fail(400, 'Jenis berkas yang dikirim tidak sesuai dengan isi berkasnya. Pilih ulang berkas asli dalam format PDF, PNG, JPEG, atau APK, lalu unggah kembali.');
+  // ZIP bisa berupa DOCX atau APK; isinya diperiksa dulu agar deteksi tipe tidak salah
+  let zipKind = null;
+  if (Buffer.isBuffer(bytes) && bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4B, 0x03, 0x04]))) {
+    try {
+      zipKind = await classifyZipArchive(bytes);
+    } catch (zipErr) {
+      fail(zipErr.statusCode || 400, zipErr.message || 'Berkas arsip tidak dapat dibaca.');
+    }
+  }
+
+  const detected = detectMime(bytes, zipKind);
+  const compatibleMimes = COMPATIBLE_CLIENT_MIMES[detected] || [detected];
+  if (!compatibleMimes.includes(mime)) {
+    fail(400, 'Jenis berkas yang dikirim tidak sesuai dengan isi berkasnya. Pilih ulang berkas asli dalam format PDF, PNG, JPEG, Word (.doc/.docx), atau APK, lalu unggah kembali.');
   }
 
   // Validasi struktur berkas paket APK Android menggunakan daftar entri ZIP riil
-  if (detected === 'application/vnd.android.package-archive') {
+  if (detected === MIME_APK) {
     try {
       await validateApkArchive(bytes);
     } catch (apkErr) {
@@ -215,7 +282,7 @@ export async function readStoredFile(id) {
     return await readFile(exactPath);
   } catch (err) {
     if (err.code === 'ENOENT') {
-      const fallbacks = [cleanId, cleanId + '.pdf', cleanId + '.png', cleanId + '.jpg', cleanId + '.jpeg', cleanId + '.apk'];
+      const fallbacks = [cleanId, cleanId + '.pdf', cleanId + '.png', cleanId + '.jpg', cleanId + '.jpeg', cleanId + '.apk', cleanId + '.doc', cleanId + '.docx'];
       for (const candidate of fallbacks) {
         if (candidate === id) continue;
         try {

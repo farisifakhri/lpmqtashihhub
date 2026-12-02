@@ -100,3 +100,16 @@ export const updateAddonSchema = {
     status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
   }),
 };
+
+// Tarif & SLA per item jenis naskah (Data Induk). Durasi DASAR mutlak, TAMBAHAN berupa +HK.
+export const updateJenisNaskahItemSchema = {
+  params: z.object({
+    id: z.string().uuid('ID item tidak valid'),
+  }),
+  body: z.object({
+    fee_per_unit: z.coerce.number().nonnegative('Tarif tidak boleh negatif').optional(),
+    duration_initial: z.coerce.number().int().nonnegative('Durasi tidak boleh negatif').max(365).optional(),
+    duration_revision: z.coerce.number().int().nonnegative('Durasi tidak boleh negatif').max(365).optional(),
+    duration_dummy: z.coerce.number().int().nonnegative('Durasi tidak boleh negatif').max(365).optional(),
+  }),
+};

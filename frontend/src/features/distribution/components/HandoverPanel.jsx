@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { QueueOverview, QueueItemMeta } from '@/components/common/QueueOverview';
+import { RegistrationTypeBadge } from '@/components/ui/RegistrationTypeBadge';
 import { PackageCheck, Search, RefreshCw, Clock, AlertCircle, CheckCircle2, AlertTriangle, FileText, Copy, Check, Building2, Calendar, Eye, Layers, ShieldCheck, ArrowRight, Inbox, RotateCcw, CheckSquare, Users, BookOpen, X, Download } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -200,6 +201,8 @@ export const HandoverPanel = ({
                     <span className="font-mono text-xs font-semibold text-brand-800 bg-brand-50 px-2.5 py-1 rounded-lg border border-brand-100">
                       {reg.registration_no || '-'}
                     </span>
+
+                    <RegistrationTypeBadge type={reg.registration_type} />
                   </div>
 
                   <div className="flex items-center gap-2">

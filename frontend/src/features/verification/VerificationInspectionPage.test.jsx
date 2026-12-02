@@ -704,4 +704,119 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
     const disabledBtn = screen.getByRole('button', { name: /Menunggu Paraf Pemaraf \(1\/2\)/i });
     expect(disabledBtn).toBeDisabled();
   });
+
+  it('sinkronisasi kalkulator ke banner header, panel referensi, dan tab hasil saat Terapkan ke Pengajuan ditekan', async () => {
+    vi.spyOn(VerificationApiModule.verificationApi, 'getAssignmentDetail').mockResolvedValue({
+      success: true,
+      data: {
+        assignment: {
+          id: 'assign-sync-1',
+          status: 'IN_PROGRESS',
+          assigned_at: new Date().toISOString(),
+          started_at: new Date().toISOString(),
+          due_at: new Date(Date.now() + 86400000).toISOString(),
+          sla: {
+            due_at: new Date(Date.now() + 86400000).toISOString(),
+            is_overdue: false,
+            remaining_ms: 86400000,
+            duration_target: '2 hari',
+          },
+        },
+        registration: {
+          id: 'reg-sync-1',
+          registration_no: 'REG-2026-AV-03',
+          title: 'Mushaf Audio Visual Tafsir 3 Ukuran',
+          status: 'IN_VERIFICATION',
+          registration_type: 'NEW',
+          publisher: { id: 'pub-1', legal_name: 'PT Mushaf Nusantara' },
+          service_type: { name: 'Audio/Visual', base_fee: 1000000, duration_initial: 30 },
+          fee_sla_snapshot: {
+            service_name: 'Audio/Visual',
+            base_fee: 2000000,
+            addons_fee: 500000,
+            total_fee: 2500000,
+            sla_initial_days: 30,
+          },
+          manuscripts: [
+            {
+              id: 'ms-av-1',
+              title: 'Mushaf AV + Tafsir',
+              items: [{ item: { code: 'AV' } }, { item: { code: 'TAFSIR' } }],
+              variants: [
+                { ukuran: '30 x 20', oplah: 500 },
+                { ukuran: '30 x 25', oplah: 200 },
+                { ukuran: '40 x 15', oplah: 300 },
+              ],
+            },
+          ],
+          manuscript_files: [],
+          payment_records: [],
+        },
+        nota_dinas: null,
+        latest_result_document: null,
+        berita_acara: null,
+        result_documents: [],
+      },
+    });
+
+    const saveFeeSpy = vi.spyOn(VerificationApiModule.verificationApi, 'saveFeeCalculation').mockResolvedValue({
+      success: true,
+      data: {
+        fee_sla_snapshot: {
+          service_name: 'Audio/Visual (+ Tafsir)',
+          layanan_display: 'Audio/Visual (+ Tafsir)',
+          base_fee: 6000000,
+          unit_fee_total: 2000000,
+          total_variant_count: 3,
+          addons_fee: 0,
+          total_fee: 6000000,
+          sla_initial_days: 60,
+          working_days: 60,
+          sla_revision_days: 22,
+          sla_dummy_days: 16,
+          source: 'VERIFIKATOR_CALCULATION',
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/internal/verifications/assign-sync-1']}>
+        <Routes>
+          <Route path="/internal/verifications/:id" element={<VerificationInspectionPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    // Pastikan banner awal terbaca dari snapshot lama (Rp 2.500.000 & 30 HK, bukan fallback 10)
+    expect(await screen.findByTestId('banner-estimasi-pnbp')).toHaveTextContent(/2\.500\.000/);
+    expect(screen.getByTestId('banner-target-sla')).toHaveTextContent('30 Hari Kerja');
+
+    // Buka tab Kalkulator (bedakan dari tombol "Lanjutkan ke Kalkulator Tarif & SLA")
+    const calcTabBtn = screen
+      .getAllByRole('button', { name: /Kalkulator Tarif & SLA/i })
+      .find((btn) => !/Lanjutkan/i.test(btn.textContent || ''));
+    fireEvent.click(calcTabBtn);
+
+    // Kartu atas kalkulator & footer PnbpBreakdown harus konsisten: Rp 6.000.000 & 60 Hari Kerja
+    expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/6\.000\.000/);
+    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('60');
+    expect(screen.getByTestId('pnbp-breakdown-total')).toHaveTextContent(/6\.000\.000/);
+    expect(screen.getByText(/Estimasi SLA Layanan:/i).closest('div')).toHaveTextContent('60 Hari Kerja');
+
+    // Klik Terapkan ke Pengajuan -> header banner, panel kiri, dan tab hasil langsung sinkron ke Rp 6.000.000 & 60 HK
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan ke Pengajuan/i }));
+
+    await waitFor(() => expect(saveFeeSpy).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      expect(screen.getByTestId('banner-estimasi-pnbp')).toHaveTextContent(/6\.000\.000/);
+      expect(screen.getByTestId('banner-target-sla')).toHaveTextContent('60 Hari Kerja');
+    });
+
+    // Pindah ke tab Hasil & Draf Surat -> Nominal Billing PNBP (Simponi) harus Rp 6.000.000
+    const resultTabBtn = screen
+      .getAllByRole('button', { name: /Hasil & Draf Surat/i })
+      .find((btn) => !/Lanjutkan/i.test(btn.textContent || ''));
+    fireEvent.click(resultTabBtn);
+    expect(screen.getByText(/Nominal Billing PNBP \(Simponi\):/i).parentElement).toHaveTextContent(/6\.000\.000/);
+  });
 });

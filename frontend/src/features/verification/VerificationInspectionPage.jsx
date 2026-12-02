@@ -1160,7 +1160,7 @@ export const VerificationInspectionPage = () => {
             </div>
             <div className="text-xs">
               <span className="text-ink-muted">Estimasi PNBP: </span>
-              <span className="font-mono font-bold text-brand-900">
+              <span data-testid="banner-estimasi-pnbp" className="font-mono font-bold text-brand-900">
                 {(() => {
                   const baseFee = Number(registration?.fee_sla_snapshot?.base_fee ?? registration?.service_type?.base_fee ?? 1000000);
                   const addonsFee = Number(registration?.fee_sla_snapshot?.addons_fee ?? 0);
@@ -1170,8 +1170,14 @@ export const VerificationInspectionPage = () => {
               </span>
               <span className="text-ink-muted mx-1.5">·</span>
               <span className="text-ink-muted">Target SLA: </span>
-              <span className="font-bold text-ink">
-                {registration?.fee_sla_snapshot?.working_days || 10} Hari Kerja
+              <span data-testid="banner-target-sla" className="font-bold text-ink">
+                {Number(
+                  registration?.fee_sla_snapshot?.sla_initial_days ??
+                    registration?.fee_sla_snapshot?.working_days ??
+                    registration?.service_type?.duration_initial ??
+                    15
+                )}{' '}
+                Hari Kerja
               </span>
             </div>
           </div>
@@ -1291,10 +1297,27 @@ export const VerificationInspectionPage = () => {
           <VerificationCalculatorTab
             registration={registration}
             assignmentId={assignment?.id}
-            onFeeSaved={(newSnap) => setDetail(prev => ({
-              ...prev,
-              registration: { ...(prev?.registration || {}), fee_sla_snapshot: newSnap },
-            }))}
+            onFeeSaved={(newSnap, updatedPayment) => {
+              setDetail(prev => {
+                if (!prev) return prev;
+                const prevReg = prev.registration || {};
+                const nextPayments =
+                  updatedPayment && Array.isArray(prevReg.payment_records)
+                    ? prevReg.payment_records.map((p) =>
+                        p.id === updatedPayment.id ? { ...p, ...updatedPayment } : p
+                      )
+                    : prevReg.payment_records;
+                return {
+                  ...prev,
+                  registration: {
+                    ...prevReg,
+                    fee_sla_snapshot: newSnap,
+                    ...(nextPayments ? { payment_records: nextPayments } : {}),
+                  },
+                };
+              });
+              invalidateQueueCounts();
+            }}
             isReadOnly={isReadOnly}
             onUnsavedChange={setHasUnsavedFee}
           />

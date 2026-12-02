@@ -15,6 +15,7 @@ const OPTIONS = [
 export function AssignmentStageDialog({ registration, onClose, onChoose }) {
   const [stages, setStages] = useState(null);
   const [error, setError] = useState('');
+  const isExtension = registration?.registration_type === 'EXTENSION';
 
   useEffect(() => {
     let active = true;
@@ -69,6 +70,11 @@ export function AssignmentStageDialog({ registration, onClose, onChoose }) {
                 <span>
                   <span className={clsx('block text-sm font-bold', allowed ? 'text-ink' : 'text-ink-muted')}>{option.label}</span>
                   <span className="block text-xs text-ink-muted mt-0.5">{option.desc}</span>
+                  {/* Khusus perpanjangan: jelaskan kenapa tahap awal terkunci, karena jenis pendaftaran
+                      inilah yang menentukannya. Tahap lain tetap terkunci tanpa teks petunjuk. */}
+                  {!allowed && isExtension && state?.reason && (
+                    <span className="mt-1 block text-xs italic text-civic-warning">{state.reason}</span>
+                  )}
                 </span>
                 {allowed ? <ChevronRight className="w-4 h-4 shrink-0 text-ink-muted" /> : <Lock className="w-4 h-4 shrink-0 text-ink-muted" aria-hidden="true" />}
               </button>

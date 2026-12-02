@@ -14,6 +14,7 @@ import { AssignmentStageDialog } from './components/AssignmentStageDialog';
 import { ReviewProgressPanel } from './components/ReviewProgressPanel';
 import { SttWorkflowPanel } from './components/SttWorkflowPanel';
 import { HandoverPanel } from './components/HandoverPanel';
+import { AssignmentHistoryPanel } from './components/AssignmentHistoryPanel';
 import { HandoverDialogs } from './components/HandoverDialogs';
 import {
   PackageCheck,
@@ -25,29 +26,36 @@ import {
   ShieldCheck,
   Users,
   FileCheck2,
+  History,
 } from 'lucide-react';
 import { clsx } from 'clsx';
+
+// Tab aktif dari ?tab= / ?stage= (tautan notifikasi memakai alias lama).
+// Riwayat hanya untuk Kepala LPMQ; tautan manual tidak boleh membukanya untuk peran lain.
+const resolveHubStage = (urlTab, isKepalaLpmq) => {
+  if (urlTab === 'STT' || urlTab === 'STT_LIFECYCLE') return 'STT_LIFECYCLE';
+  if (['MONITORING_SIDANG', 'MONITORING', 'PENUGASAN_TIM', 'ASSIGNMENT'].includes(urlTab)) return 'MONITORING';
+  if (['ASSIGNMENT_HISTORY', 'RIWAYAT_PENUGASAN'].includes(urlTab)) {
+    return isKepalaLpmq ? 'ASSIGNMENT_HISTORY' : 'MONITORING';
+  }
+  return 'HANDOVER';
+};
 
 export const DistributorHandoverInboxPage = ({ initialStage }) => {
   const { currentUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlTab = searchParams.get('tab') || searchParams.get('stage') || initialStage;
-  const [hubStage, setHubStage] = useState(
-    urlTab === 'STT' || urlTab === 'STT_LIFECYCLE'
-      ? 'STT_LIFECYCLE'
-      : ['MONITORING_SIDANG', 'MONITORING', 'PENUGASAN_TIM', 'ASSIGNMENT'].includes(urlTab)
-      ? 'MONITORING'
-      : 'HANDOVER'
-  );
+  const userRoles = Array.isArray(currentUser?.roles)
+    ? currentUser.roles
+    : currentUser?.role
+    ? [currentUser.role]
+    : [];
+  const isKepalaLpmq = userRoles.includes('KEPALA_LPMQ') || currentUser?.role === 'KEPALA_LPMQ';
+
+  const [hubStage, setHubStage] = useState(() => resolveHubStage(urlTab, isKepalaLpmq));
   useEffect(() => {
-    setHubStage(
-      urlTab === 'STT' || urlTab === 'STT_LIFECYCLE'
-        ? 'STT_LIFECYCLE'
-        : ['MONITORING_SIDANG', 'MONITORING', 'PENUGASAN_TIM', 'ASSIGNMENT'].includes(urlTab)
-        ? 'MONITORING'
-        : 'HANDOVER'
-    );
-  }, [urlTab]);
+    setHubStage(resolveHubStage(urlTab, isKepalaLpmq));
+  }, [urlTab, isKepalaLpmq]);
 
   const {
     waitingDistRegistrations,
@@ -95,11 +103,6 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [detailHandover, setDetailHandover] = useState(null);
 
-  const userRoles = Array.isArray(currentUser?.roles)
-    ? currentUser.roles
-    : currentUser?.role
-    ? [currentUser.role]
-    : [];
   const isDistributor = userRoles.includes('DISTRIBUTOR') || currentUser?.role === 'DISTRIBUTOR';
   const isSuperAdmin = userRoles.includes('SUPERADMIN') || currentUser?.role === 'SUPERADMIN';
   const isAdmin = isSuperAdmin || userRoles.includes('ADMIN_INTERNAL');
@@ -420,6 +423,25 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
             {readyForSttRegistrations.length}
           </span>
         </button>
+
+        {isKepalaLpmq && (
+          <button
+            type="button"
+            onClick={() => {
+              setHubStage('ASSIGNMENT_HISTORY');
+              setSearchParams({ stage: 'ASSIGNMENT_HISTORY' });
+            }}
+            className={clsx(
+              'flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer',
+              hubStage === 'ASSIGNMENT_HISTORY'
+                ? 'bg-white text-brand-800 shadow-xs'
+                : 'text-ink-muted hover:text-ink'
+            )}
+          >
+            <History className="w-4 h-4" />
+            <span>4. Riwayat Penugasan</span>
+          </button>
+        )}
       </div>
 
       {hubStage === 'HANDOVER' && (
@@ -476,6 +498,8 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
           fetchDistributionData={fetchDistributionData}
         />
       )}
+
+      {hubStage === 'ASSIGNMENT_HISTORY' && isKepalaLpmq && <AssignmentHistoryPanel />}
 
 
       {stageChoiceReg && (
