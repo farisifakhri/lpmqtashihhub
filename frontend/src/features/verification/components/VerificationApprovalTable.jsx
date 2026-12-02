@@ -63,7 +63,9 @@ export const canParafItem = (item, user) => {
 export const canHeadApproveItem = (item, user) => {
   if (!parafDocOf(item)) return false;
   if (item.paraf && !item.paraf.complete) return false;
-  return !(item.paraf?.signers || []).some((s) => s.id === user?.id);
+  // Dispensasi Kepala dicatat di daftar paraf tetapi bukan paraf (sama dengan backend hasParafedPersonally).
+  const isDispensation = (s) => s.dispensation === true || String(s.name || '').startsWith('[DISPENSASI');
+  return !(item.paraf?.signers || []).some((s) => s.id === user?.id && !isDispensation(s));
 };
 
 const isHeadUser = (user) => !checkIsPemaraf(user)

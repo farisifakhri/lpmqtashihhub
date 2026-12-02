@@ -431,6 +431,8 @@ export const ReviewProgressPanel = ({
           {filteredInProgressRegistrations.map((reg) => {
             const { iteration: maxIter, currentAssignments, totalMembers, completedMembers, hasRevoked, isReadyToReview } = getReviewProgress(reg);
             const waitingParaf = Boolean(reg.distribution_paraf_pending);
+            // Paraf lengkap: keputusan tinggal menunggu pengesahan Kepala LPMQ.
+            const awaitingHead = waitingParaf && Boolean(reg.distribution_paraf_awaiting_head);
             const isExpanded = Boolean(expandedMembers[reg.id]);
             const publisherName = reg.publisher?.legal_name || reg.publisher?.brand_name || 'Penerbit';
             const serviceTypeName = reg.fee_sla_snapshot?.service_name || reg.service_type?.name || 'Mushaf Al-Qur\'an';
@@ -459,7 +461,7 @@ export const ReviewProgressPanel = ({
                     {waitingParaf ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-civic-infoSoft text-civic-info border border-civic-infoLine">
                         <Clock className="w-3.5 h-3.5 text-civic-info" />
-                        Menunggu Paraf Pemaraf
+                        {awaitingHead ? 'Paraf Lengkap · Menunggu Pengesahan Kepala LPMQ' : 'Menunggu Paraf Pemaraf'}
                       </span>
                     ) : isReadyToReview ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-civic-successSoft text-civic-success border border-civic-successLine">
@@ -490,7 +492,7 @@ export const ReviewProgressPanel = ({
                         className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-surface-subtle text-ink border border-line-strong inline-flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
                       >
                         <Clock className="w-4 h-4 text-ink-muted" />
-                        <span>Menunggu Paraf · Lihat Keputusan</span>
+                        <span>{awaitingHead ? 'Menunggu Pengesahan · Lihat Keputusan' : 'Menunggu Paraf · Lihat Keputusan'}</span>
                         <ChevronRight className="w-4 h-4 text-ink-muted" />
                       </button>
                     ) : (

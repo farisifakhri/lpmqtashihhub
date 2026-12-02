@@ -10,7 +10,7 @@ import { ENV } from '../config/env.js';
 import { fail, requireRole, registration, requireStatus, audit, move } from './workflow-utils.js';
 import { readStoredFile } from './storage.service.js';
 import { assertReadyForSttEligibility } from './distribution.service.js';
-import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParafs, pemarafGateActive, ACTIVE_PEMARAF } from './paraf.service.js';
+import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParafs, pemarafGateActive, ACTIVE_PEMARAF, assertCanDispense, hasParafedPersonally } from './paraf.service.js';
 
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
@@ -927,15 +927,7 @@ export const reassignSttPemaraf = (documentId, data, user, req) => prisma.$trans
 
 // Penimpaan (override) darurat paraf STT oleh Kepala LPMQ (pengesah utama) atau Super Admin
 export const overrideSttParaf = (documentId, data, user, req) => prisma.$transaction(async tx => {
-  const isAuthorized = Boolean(
-    user?.roles?.includes('KEPALA_LPMQ') ||
-    user?.role === 'KEPALA_LPMQ' ||
-    user?.roles?.includes('SUPERADMIN') ||
-    user?.role === 'SUPERADMIN'
-  );
-  if (!isAuthorized || user?.isPemaraf) {
-    fail(403, 'Hanya Kepala LPMQ (atau Super Admin) yang berhak memberikan dispensasi paraf darurat.');
-  }
+  assertCanDispense(user);
   if (!data?.reason || data.reason.trim().length < 10) {
     fail(400, 'Alasan penimpaan paraf darurat wajib diisi (minimal 10 karakter).');
   }
@@ -964,6 +956,7 @@ export const overrideSttParaf = (documentId, data, user, req) => prisma.$transac
       },
       signed_at: now.toISOString(),
       notes: `[DISPENSASI DARURAT] ${data.reason.trim()}`,
+      dispensation: true,
     },
   ];
 
@@ -1021,7 +1014,7 @@ export const signDocument = async (id, user, req) => {
   }
 
   const parafs = sttParafsOf(snapshot.tu_workflow);
-  if (parafs.some(p => p.signed_by?.id === user.id || p.signer_user_id === user.id)) {
+  if (hasParafedPersonally(parafs, user.id)) {
     fail(403, 'Kepala LPMQ yang menandatangani tidak boleh merupakan Pemaraf yang telah membubuhkan paraf pada dokumen ini.');
   }
 

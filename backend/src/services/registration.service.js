@@ -2217,13 +2217,14 @@ export const listRegistrations = async ({
     : [];
   const teamUserMap = new Map(teamUsers.map(u => [u.id, u]));
 
-  // Keputusan distributor yang sudah dikirim dan masih menunggu paraf Pemaraf (kartu menampilkan "Menunggu Paraf").
-  const parafPendingIds = !publisherScope && items.length > 0 && prisma.approvalParaf?.findMany
-    ? new Set((await prisma.approvalParaf.findMany({
+  // Keputusan distributor yang sudah dikirim dan masih menunggu paraf Pemaraf (kartu menampilkan "Menunggu Paraf"),
+  // atau parafnya sudah lengkap dan menunggu pengesahan Kepala (signed_at terisi).
+  const parafPending = !publisherScope && items.length > 0 && prisma.approvalParaf?.findMany
+    ? new Map((await prisma.approvalParaf.findMany({
         where: { ...OPEN_DISTRIBUTION_PARAF, subject_id: { in: items.map(item => item.id) } },
-        select: { subject_id: true },
-      })).map(paraf => paraf.subject_id))
-    : new Set();
+        select: { subject_id: true, signed_at: true },
+      })).map(paraf => [paraf.subject_id, paraf]))
+    : new Map();
 
   const enrichedItems = await Promise.all(items.map(async item => {
     const assignedVerifier = item.verification_assignments?.[0]?.verifier || teamUserMap.get(item.core_verifier_id) || null;
@@ -2248,7 +2249,8 @@ export const listRegistrations = async ({
     return {
       ...item,
       assigned_verifier: assignedVerifier,
-      distribution_paraf_pending: parafPendingIds.has(item.id),
+      distribution_paraf_pending: parafPending.has(item.id),
+      distribution_paraf_awaiting_head: Boolean(parafPending.get(item.id)?.signed_at),
       core_verifier: coreVerifier,
       core_distributor: coreDistributor,
       core_documenter: coreDocumenter,

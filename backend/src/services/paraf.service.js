@@ -20,6 +20,23 @@ export const parafSigners = (paraf) => (Array.isArray(paraf?.signers)
   ? paraf.signers
   : paraf?.signed_at && paraf?.pemaraf_id ? [{ id: paraf.pemaraf_id, signed_at: paraf.signed_at }] : []);
 
+// Dispensasi Kepala/Super Admin dicatat di daftar paraf (bertanda `dispensation`) tetapi bukan paraf: pemeriksaan
+// anti-tanda-tangan-sendiri mengabaikannya agar Kepala yang memberi dispensasi tetap dapat mengesahkan/menandatangani.
+// Entri lama tanpa penanda dikenali dari nama "[DISPENSASI ...]".
+export const isDispensation = (entry) => entry?.dispensation === true
+  || String(entry?.name ?? entry?.signed_by?.name ?? '').startsWith('[DISPENSASI');
+
+// Apakah user ini benar-benar membubuhkan paraf (bukan dispensasi). Entri approval: { id }, entri STT: { signed_by: { id } }.
+export const hasParafedPersonally = (entries, userId) => Boolean(userId) && entries.some(entry => !isDispensation(entry)
+  && [entry?.id, entry?.signed_by?.id, entry?.signer_user_id].includes(userId));
+
+export function assertCanDispense(user) {
+  const roles = [...(user?.roles || []), user?.role];
+  if (!roles.some(role => ['KEPALA_LPMQ', 'SUPERADMIN'].includes(role)) || user?.isPemaraf) {
+    fail(403, 'Hanya Kepala LPMQ (atau Super Admin) yang berhak memberikan dispensasi paraf darurat.');
+  }
+}
+
 // Ringkasan untuk tampilan: siapa yang sudah memaraf, berapa yang wajib, dan apakah sudah lengkap.
 export const parafProgress = (paraf) => {
   const signers = parafSigners(paraf);
@@ -135,7 +152,7 @@ export async function requireParaf(tx, type, id, signingUser = null) {
     fail(409, `Dokumen ini belum diparaf seluruh Pemaraf yang ditunjuk (${status.done}/${targetRequired}). Persetujuan Kepala LPMQ baru dapat dilakukan setelah seluruh Pemaraf yang ditunjuk membubuhkan paraf.`);
   }
 
-  if (signingUser && signers.some(signer => signer.id === signingUser.id)) {
+  if (signingUser && hasParafedPersonally(signers, signingUser.id)) {
     fail(403, 'Kepala LPMQ yang menandatangani tidak boleh merupakan Pemaraf yang telah memaraf dokumen ini.');
   }
 }
@@ -172,15 +189,7 @@ export async function recordParaf(tx, type, id, user, req) {
 
 // Jalur darurat operasional: Kepala LPMQ (sebagai pengesah utama) atau Super Admin dapat memberikan dispensasi paraf bila ada kendala operasional
 export async function overrideParafByAdmin(tx, type, id, adminUser, reason, req) {
-  const isAuthorized = Boolean(
-    adminUser?.roles?.includes('KEPALA_LPMQ') ||
-    adminUser?.role === 'KEPALA_LPMQ' ||
-    adminUser?.roles?.includes('SUPERADMIN') ||
-    adminUser?.role === 'SUPERADMIN'
-  );
-  if (!isAuthorized || adminUser?.isPemaraf) {
-    fail(403, 'Hanya Kepala LPMQ (atau Super Admin) yang berhak memberikan dispensasi paraf darurat.');
-  }
+  assertCanDispense(adminUser);
   if (!reason || reason.trim().length < 10) {
     fail(400, 'Alasan penimpaan paraf darurat wajib diisi (minimal 10 karakter).');
   }
@@ -195,6 +204,7 @@ export async function overrideParafByAdmin(tx, type, id, adminUser, reason, req)
       name: `[DISPENSASI ${actorRoleLabel}] ${adminUser.name}`,
       signed_at: now.toISOString(),
       reason: reason.trim(),
+      dispensation: true,
     },
   ];
   const data = {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withPemaraf, toAccessRole, forbidPemaraf } from '../../src/utils/pemaraf.js';
-import { requireParaf, recordParaf, parafProgress, openParafRequest, overrideParafByAdmin, resolveDesignatedPemaraf, reconcileApprovalParafs } from '../../src/services/paraf.service.js';
+import { requireParaf, recordParaf, parafProgress, openParafRequest, overrideParafByAdmin, resolveDesignatedPemaraf, reconcileApprovalParafs, hasParafedPersonally } from '../../src/services/paraf.service.js';
 
 // tx tiruan: satu tabel paraf di memori, dengan jumlah akun Pemaraf aktif yang bisa diatur.
 const fakeTx = (activePemaraf) => {
@@ -225,6 +225,27 @@ test('Dispensasi paraf pada baris berpenunjukan tetap melolosi gerbang Kepala', 
   await openFor(tx, 'r5', [PEMARAF_A, PEMARAF_B]);
   await overrideParafByAdmin(tx, 'VERIFICATION_RESULT', 'r5', { id: 'sa-1', name: 'SA', roles: ['SUPERADMIN'] }, 'Dispensasi darurat: Pemaraf berhalangan');
   await requireParaf(tx, 'VERIFICATION_RESULT', 'r5');
+});
+
+test('R5: Kepala yang memberi dispensasi tetap dapat menyetujui hasil verifikasi; Pemaraf yang memaraf tetap ditolak', async () => {
+  const tx = fakeTx(2);
+  const kepala = { id: 'k1', name: 'Kepala', roles: ['KEPALA_LPMQ'] };
+  await openFor(tx, 'r6', [PEMARAF_A, PEMARAF_B]);
+  await recordParaf(tx, 'VERIFICATION_RESULT', 'r6', PEMARAF_A);
+  await overrideParafByAdmin(tx, 'VERIFICATION_RESULT', 'r6', kepala, 'Dispensasi darurat: Pemaraf B berhalangan');
+  const entry = tx.rows.get('VERIFICATION_RESULT:r6').signers.find(s => s.id === 'k1');
+  assert.equal(entry.dispensation, true);
+  await requireParaf(tx, 'VERIFICATION_RESULT', 'r6', kepala);
+  await assert.rejects(requireParaf(tx, 'VERIFICATION_RESULT', 'r6', { id: PEMARAF_A.id }), e => e.statusCode === 403);
+});
+
+test('R5: entri dispensasi lama (tanpa penanda, nama [DISPENSASI ...]) juga diabaikan pemeriksaan anti-tanda-tangan-sendiri', () => {
+  const legacy = [{ id: 'k1', name: '[DISPENSASI KEPALA LPMQ] Kepala', reason: 'x' }, { id: 'p1', name: 'Pemaraf A' }];
+  assert.equal(hasParafedPersonally(legacy, 'k1'), false);
+  assert.equal(hasParafedPersonally(legacy, 'p1'), true);
+  const stt = [{ signed_by: { id: 'k1', name: '[DISPENSASI KEPALA LPMQ] Kepala' }, notes: '[DISPENSASI DARURAT] x' }, { signed_by: { id: 'p1' } }];
+  assert.equal(hasParafedPersonally(stt, 'k1'), false);
+  assert.equal(hasParafedPersonally(stt, 'p1'), true);
 });
 
 test('requireParaf melaporkan progres terhadap Pemaraf yang ditunjuk, bukan seluruh Pemaraf aktif', async () => {

@@ -157,6 +157,16 @@ test('STT: dispensasi (override) pada [A,B] tetap memungkinkan Kepala mengesahka
   });
 });
 
+test('R5: Kepala yang memberi dispensasi STT tetap dapat menandatangani STT tersebut', async () => {
+  const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
+  await withTx(fakeTx({ snapshot, signatories: [KEPALA_SIG] }), async (state) => {
+    await overrideSttParaf('doc-1', { reason: 'Dispensasi darurat: Pemaraf berhalangan' }, KEPALA);
+    assert.equal(state.snapshot.tu_workflow.parafs.at(-1).dispensation, true);
+    await signDocument('doc-1', KEPALA);
+    assert.ok(state.docUpdates.some((data) => data.status === 'ISSUED'));
+  });
+});
+
 test('STT: semua Pemaraf ditunjuk nonaktif + dispensasi -> Kepala tetap dapat mengesahkan', async () => {
   const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
   await withTx(fakeTx({ snapshot, signatories: [KEPALA_SIG], pemaraf: [] }), async (state) => {

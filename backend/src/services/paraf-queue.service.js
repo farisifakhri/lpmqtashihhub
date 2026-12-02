@@ -77,7 +77,8 @@ export async function listMyParafQueue(user) {
   }
   for (const reg of registrations) {
     const row = parafOf('DISTRIBUTOR_REVIEW', reg.id);
-    if (row.head_approved_at) continue;
+    // Disahkan, atau registrasi sudah pindah tahap (permintaan basi) -> tidak lagi menunggu paraf.
+    if (row.head_approved_at || reg.status !== 'TASHIH_IN_PROGRESS') continue;
     items.push({
       type: 'DISTRIBUTOR_REVIEW', type_label: 'Keputusan Sidang', subject_id: reg.id, action_id: reg.id,
       ...regFields(reg), people: [{ role: 'Distributor', name: requesters.find(u => u.id === row.requested_by_id)?.name }],

@@ -2,7 +2,7 @@ import { prisma } from '../config/database.js';
 import { calculateDueAt, jakartaDate } from './sla.service.js';
 import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound } from './workflow-utils.js';
 import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.middleware.js';
-import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf } from './paraf.service.js';
+import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf, assertCanDispense, hasParafedPersonally, assignedPemarafIds, parafSigners, OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { buildMyAssignmentsWhere } from './queue-filters.js';
 
 const STAGE_LABELS = { INITIAL: 'Penugasan Awal', REVISION: 'Penugasan Perbaikan', DUMMY: 'Penugasan Dumi' };
@@ -272,6 +272,44 @@ export const getAssignmentSla = async (id, query = {}, user = null) => {
   };
 };
 
+const ACTIVE_KEPALA = { status: 'ACTIVE', roles: { some: { role: { code: 'KEPALA_LPMQ' } } } };
+
+// Paraf lengkap (atau didispensasi) -> keputusan menunggu pengesahan Kepala LPMQ.
+async function notifyHeadsDecisionAwaitingApproval(tx, id, reg) {
+  const heads = await tx.user.findMany({ where: ACTIVE_KEPALA, select: { id: true } });
+  await tx.notification.createMany({ data: heads.map(head => ({
+    user_id: head.id, registration_id: id, type: 'APPROVAL_REQUEST',
+    title: `Keputusan sidang menunggu pengesahan Anda: ${reg?.registration_no || reg?.title || id}`,
+    payload: { link: `/internal/distributions/monitoring?review=${id}` },
+  })) });
+}
+
+// R4: keputusan distributor yang masih menunggu paraf/pengesahan tidak berlaku lagi bila penugasan berubah atau
+// tidak dapat dijalankan. Permintaan parafnya dibatalkan, lalu Pemaraf ditunjuk + Kepala (atau distributor) diberi tahu.
+async function cancelOpenDistributionParaf(tx, reg, user, reason, { notifyDistributor = false } = {}) {
+  if (!tx.approvalParaf?.findFirst) return false;
+  const paraf = await tx.approvalParaf.findFirst({ where: { ...OPEN_DISTRIBUTION_PARAF, subject_id: reg.id } });
+  if (!paraf) return false;
+  await tx.approvalParaf.delete({ where: { id: paraf.id } });
+  const recipients = notifyDistributor
+    ? [reg.core_distributor_id || paraf.requested_by_id]
+    : [...(assignedPemarafIds(paraf) || []), ...(await tx.user.findMany({ where: ACTIVE_KEPALA, select: { id: true } })).map(head => head.id)];
+  const userIds = [...new Set(recipients.filter(userId => userId && userId !== user.id))];
+  if (userIds.length) {
+    await tx.notification.createMany({ data: userIds.map(user_id => ({
+      user_id, registration_id: reg.id, type: 'STATUS_UPDATE',
+      title: notifyDistributor
+        ? `Keputusan sidang gagal disahkan, ajukan ulang: ${reg.registration_no || reg.title}`
+        : `Permintaan paraf keputusan sidang dibatalkan: ${reg.registration_no || reg.title}`,
+      payload: { reason, link: `/internal/distributions/monitoring?review=${reg.id}` },
+    })) });
+  }
+  await audit(tx, user, 'CANCEL_DISTRIBUTOR_REVIEW_PARAF', 'Registration', reg.id, { reason, paraf_masuk: parafSigners(paraf).length });
+  return true;
+}
+
+const ASSIGNMENT_CHANGED_REASON = 'Penugasan pentashih berubah saat keputusan sidang menunggu paraf. Distributor perlu menyimpan ulang keputusan setelah seluruh pentashih selesai.';
+
 export const createAssignments = (id, data, user) => prisma.$transaction(async tx => {
   const reg = await registration(tx, id);
   if (reg.core_team_number) {
@@ -507,6 +545,7 @@ export const createAssignments = (id, data, user) => prisma.$transaction(async t
       reassignment_reason: data.reassignment_reason || 'ROTASI_TUGAS',
       reassignment_notes: data.reassignment_notes || 'Penyesuaian penugasan pentashihan',
     });
+    await cancelOpenDistributionParaf(tx, reg, user, ASSIGNMENT_CHANGED_REASON);
   }
   return assignments;
 }, { isolationLevel: 'ReadCommitted' });
@@ -592,6 +631,8 @@ export const revokeAssignment = (id, data, user, req = null) => prisma.$transact
       },
     });
   }
+
+  await cancelOpenDistributionParaf(tx, reg, user, ASSIGNMENT_CHANGED_REASON);
 
   return {
     success: true,
@@ -969,7 +1010,13 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
 
   // B-17: Hukum dasar sidang - wajib nunggu seluruh pentashih/kelompok menyelesaikan rekapnya (baik PASSED maupun REVISION_REQUIRED)
   // Kecuali Distributor memberikan forceOverride / allowIncompleteAssignments
-  assertDistributionReviewCompleteness(assignments, { requireAllPassed: isEligibleForStt, allowIncomplete });
+  try {
+    assertDistributionReviewCompleteness(assignments, { requireAllPassed: isEligibleForStt, allowIncomplete });
+  } catch (error) {
+    // Ditandai agar pengesahan Kepala yang gagal karena penugasan belum selesai dapat mereset parafnya (R4).
+    error.assignmentsUnfinished = true;
+    throw error;
+  }
 
   const previousLetters = tx.officialDocument?.count
     ? await tx.officialDocument.count({ where: { registration_id: id, document_type: 'REVISION_RETURN_LETTER' } })
@@ -1157,30 +1204,39 @@ export const parafDistribution = (id, user, req) => prisma.$transaction(async tx
   const { complete, signers, required } = await addPemarafSignature(tx, 'DISTRIBUTOR_REVIEW', id, user, req);
   const reg = await tx.registration.findUnique({ where: { id } });
   await audit(tx, user, 'PARAF_DISTRIBUTOR_REVIEW', 'Registration', id, { result: paraf.payload?.result }, req);
-  if (complete) {
-    const heads = await tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'KEPALA_LPMQ' } } } }, select: { id: true } });
-    await tx.notification.createMany({ data: heads.map(head => ({
-      user_id: head.id, registration_id: id, type: 'APPROVAL_REQUEST',
-      title: `Keputusan sidang menunggu pengesahan Anda: ${reg.registration_no || reg.title}`,
-      payload: { link: `/internal/distributions/monitoring?review=${id}` },
-    })) });
-  }
+  if (complete) await notifyHeadsDecisionAwaitingApproval(tx, id, reg);
   return { ...reg, pending_paraf: { signers, required, awaiting_head: complete } };
 }, { isolationLevel: 'ReadCommitted' });
 
 // Kepala LPMQ mengesahkan keputusan distributor setelah seluruh Pemaraf yang ditunjuk memaraf; barulah keputusan dijalankan
-// atas nama distributor yang memutuskan.
-export const headApproveDistribution = (id, user, req) => prisma.$transaction(async tx => {
+// atas nama distributor yang memutuskan. Hanya Kepala LPMQ (Super Admin tidak).
+export const headApproveDistribution = async (id, user, req) => {
+  requireRole(user, ['KEPALA_LPMQ']);
   if (user.isPemaraf) fail(403, 'Pengesahan keputusan sidang hanya oleh Kepala LPMQ. Pemaraf membubuhkan paraf sebelum pengesahan.');
+  try {
+    return await headApproveDistributionTx(id, user, req);
+  } catch (error) {
+    if (!error.assignmentsUnfinished) throw error;
+    // Transaksi pengesahan sudah dibatalkan; reset paraf di transaksi terpisah lalu teruskan 409-nya.
+    await prisma.$transaction(async tx => {
+      const reg = await registration(tx, id);
+      await cancelOpenDistributionParaf(tx, reg, user, error.message, { notifyDistributor: true });
+    }, { isolationLevel: 'ReadCommitted' });
+    error.message = `${error.message} Paraf keputusan ini dibatalkan dan distributor diminta mengajukan ulang.`;
+    throw error;
+  }
+};
+
+const headApproveDistributionTx = (id, user, req) => prisma.$transaction(async tx => {
   const paraf = await findParaf(tx, 'DISTRIBUTOR_REVIEW', id);
   if (!paraf || paraf.head_approved_at || !Array.isArray(paraf.assigned_ids)) fail(409, 'Tidak ada keputusan distributor yang menunggu pengesahan untuk pengajuan ini.');
   if (!(await settleParaf(tx, paraf))) fail(409, 'Keputusan ini belum diparaf seluruh Pemaraf yang ditunjuk.');
-  const requester = await tx.user.findUnique({ where: { id: paraf.requested_by_id }, include: { roles: { include: { role: true } } } });
-  if (!requester) fail(409, 'Distributor pembuat keputusan tidak ditemukan. Minta distributor menyimpan ulang keputusannya.');
   const { signers } = parafProgress(paraf);
-  if (signers.some(signer => signer.id === user.id)) {
+  if (hasParafedPersonally(signers, user.id)) {
     fail(403, 'Kepala LPMQ yang mengesahkan keputusan sidang tidak boleh merupakan Pemaraf yang telah membubuhkan paraf.');
   }
+  const requester = await tx.user.findUnique({ where: { id: paraf.requested_by_id }, include: { roles: { include: { role: true } } } });
+  if (!requester) fail(409, 'Distributor pembuat keputusan tidak ditemukan. Minta distributor menyimpan ulang keputusannya.');
 
   const actor = { id: requester.id, name: requester.name, roles: requester.roles.map(r => r.role.code) };
   const pemarafName = signers.map(signer => signer.name).filter(Boolean).join(' & ') || user.name;
@@ -1190,12 +1246,16 @@ export const headApproveDistribution = (id, user, req) => prisma.$transaction(as
   return result;
 }, { isolationLevel: 'ReadCommitted' });
 
-// Penimpaan (override) darurat paraf keputusan sidang oleh Super Admin
-export const overrideDistributionParaf = async (id, data, user, req) => {
-  return prisma.$transaction(async tx => {
-    return overrideParafByAdmin(tx, 'DISTRIBUTOR_REVIEW', id, user, data?.reason, req);
-  }, { isolationLevel: 'ReadCommitted' });
-};
+// Dispensasi (override) darurat paraf keputusan sidang oleh Kepala LPMQ atau Super Admin: hanya untuk permintaan paraf
+// yang masih terbuka dan belum lengkap. Kepala diberi tahu seperti saat paraf lengkap.
+export const overrideDistributionParaf = (id, data, user, req) => prisma.$transaction(async tx => {
+  assertCanDispense(user);
+  const paraf = await findParaf(tx, 'DISTRIBUTOR_REVIEW', id);
+  if (!paraf?.payload || paraf.signed_at || paraf.head_approved_at) fail(409, 'Tidak ada keputusan distributor yang menunggu paraf untuk pengajuan ini.');
+  const result = await overrideParafByAdmin(tx, 'DISTRIBUTOR_REVIEW', id, user, data?.reason, req);
+  await notifyHeadsDecisionAwaitingApproval(tx, id, await tx.registration.findUnique({ where: { id } }));
+  return result;
+}, { isolationLevel: 'ReadCommitted' });
 
 
 export const recordOutgoingDispatch = async (registrationId, data, user, req) => {
