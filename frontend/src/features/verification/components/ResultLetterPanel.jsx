@@ -10,6 +10,7 @@ export const ResultLetterPanel = ({
   letterText, setLetterText,
   billingNo, setBillingNo,
   billingFileId, billingFileName, billingUploading, handleBillingFile, resultDocumentId,
+  canStartVerification = false, onStartVerification, startingVerification = false,
   registration, publisher, showDocumentPdf,
   tidakSesuaiCount = 0,
   checklist = [],
@@ -292,19 +293,39 @@ export const ResultLetterPanel = ({
                 <label htmlFor="verification-billing-file" className="block font-bold text-ink">
                   Dokumen billing PNBP (PDF) <span className="text-civic-danger">*</span>
                 </label>
-                {!isReadOnly && (
-                  <input
-                    id="verification-billing-file"
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    onChange={handleBillingFile}
-                    disabled={billingUploading}
-                    className={clsx(
-                      "block w-full rounded-lg border bg-white p-2 text-xs",
-                      validationErrors.billing_file_id ? "border-civic-danger ring-1 ring-civic-danger" : "border-line"
+                {isReadOnly && (
+                  <div role="status" className="rounded-lg border border-civic-warningLine bg-civic-warningSoft p-3 text-xs text-civic-warning space-y-2">
+                    <p>
+                      Formulir hanya dapat diisi oleh Verifikator yang ditugaskan saat pemeriksaan berlangsung.
+                    </p>
+                    {canStartVerification ? (
+                      <Button
+                        type="button"
+                        variant="gold"
+                        className="text-xs"
+                        onClick={onStartVerification}
+                        disabled={startingVerification}
+                      >
+                        {startingVerification ? 'Memulai pemeriksaan…' : 'Mulai Pemeriksaan'}
+                      </Button>
+                    ) : (
+                      <p>
+                        Jika draf sudah diajukan, minta Kepala LPMQ mengembalikannya sebelum melakukan perubahan.
+                      </p>
                     )}
-                  />
+                  </div>
                 )}
+                <input
+                  id="verification-billing-file"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={handleBillingFile}
+                  disabled={isReadOnly || billingUploading}
+                  className={clsx(
+                    "block w-full rounded-lg border bg-white p-2 text-xs disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-ink-muted",
+                    validationErrors.billing_file_id ? "border-civic-danger ring-1 ring-civic-danger" : "border-line"
+                  )}
+                />
                 {billingUploading && <p role="status">Mengunggah dokumen billing…</p>}
                 {billingFileId && <p className="font-medium text-brand-900">Lampiran tersimpan: {billingFileName || 'Dokumen billing PNBP.pdf'}</p>}
                 {validationErrors.billing_file_id && (

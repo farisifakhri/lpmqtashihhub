@@ -177,6 +177,43 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
     expect(billingInput.closest('[class*="lg:block"], [class*="lg:hidden"]')).toHaveClass('lg:block');
   });
 
+  it('membuka semua isian billing setelah verifikator memulai pemeriksaan dari formulir', async () => {
+    const assignedResponse = JSON.parse(JSON.stringify(
+      await VerificationApiModule.verificationApi.getAssignmentDetail()
+    ));
+    assignedResponse.data.assignment.status = 'ASSIGNED';
+    assignedResponse.data.assignment.verifier_id = 'verif-1';
+    assignedResponse.data.registration.status = 'VERIFICATION_ASSIGNED';
+    const inProgressResponse = JSON.parse(JSON.stringify(assignedResponse));
+    inProgressResponse.data.assignment.status = 'IN_PROGRESS';
+    inProgressResponse.data.registration.status = 'IN_VERIFICATION';
+
+    vi.spyOn(VerificationApiModule.verificationApi, 'getAssignmentDetail')
+      .mockResolvedValueOnce(assignedResponse)
+      .mockResolvedValue(inProgressResponse);
+    const startSpy = vi.spyOn(VerificationApiModule.verificationApi, 'startVerification')
+      .mockResolvedValue({ success: true, data: { status: 'IN_PROGRESS' } });
+
+    render(<MemoryRouter initialEntries={['/internal/verifications/assign-1']}><Routes><Route path="/internal/verifications/:id" element={<VerificationInspectionPage />} /></Routes></MemoryRouter>);
+
+    const billingNo = await screen.findByLabelText(/Kode billing PNBP/i);
+    const billingFile = screen.getByLabelText(/Dokumen billing PNBP \(PDF\)/i);
+    expect(billingNo).toBeDisabled();
+    expect(billingFile).toBeDisabled();
+    expect(screen.getByText(/Formulir hanya dapat diisi oleh Verifikator yang ditugaskan/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mulai Pemeriksaan' }));
+    await waitFor(() => expect(startSpy).toHaveBeenCalledWith('assign-1'));
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Kode billing PNBP/i)).not.toBeDisabled();
+      expect(screen.getByLabelText(/Dokumen billing PNBP \(PDF\)/i)).not.toBeDisabled();
+    });
+
+    const activeBillingNo = screen.getByLabelText(/Kode billing PNBP/i);
+    fireEvent.change(activeBillingNo, { target: { value: '82026090123' } });
+    expect(activeBillingNo).toHaveValue('82026090123');
+  });
+
   it('mengunggah PDF billing PNBP dan menyertakannya pada draf surat', async () => {
     vi.spyOn(fileApi, 'upload').mockResolvedValue({ id: '00000000-0000-0000-0000-000000000123' });
     vi.spyOn(VerificationApiModule.verificationApi, 'saveDraft').mockResolvedValue({ success: true });
