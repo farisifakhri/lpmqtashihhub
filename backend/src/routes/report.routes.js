@@ -16,6 +16,20 @@ import {
   registrationReportQuerySchema,
   verificationReportQuerySchema,
 } from '../validators/dashboard-report.validator.js';
+import {
+  userActivityUsersQuerySchema,
+  userActivitySummaryQuerySchema,
+  userActivityDetailsQuerySchema,
+  userActivityExportSchema,
+} from '../validators/user-activity-report.validator.js';
+import {
+  getUserActivityRoles,
+  listUserActivityUsers,
+  getUserActivitySummary,
+  listUserActivityDetails,
+} from '../services/user-activity-report.service.js';
+import { prisma } from '../config/database.js';
+import { exportUserActivityReport } from '../services/user-activity-report-export.service.js';
 
 const router = Router();
 const reportAccess = authorize('ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN');
@@ -61,6 +75,26 @@ router.get('/reports/official-documents', authenticate, reportAccess, validate(o
   action((req) => dashboardReportService.listOfficialDocuments(req.query, req.user)));
 router.get('/reports/physical-exemplar-receipts', authenticate, reportAccess, validate(exemplarReportQuerySchema),
   action((req) => dashboardReportService.listPhysicalExemplarReceipts(req.query, req.user)));
+router.get('/reports/user-activity/roles', authenticate, reportAccess,
+  action((req) => getUserActivityRoles(req.user)));
+router.get('/reports/user-activity/users', authenticate, reportAccess, validate(userActivityUsersQuerySchema),
+  action((req) => listUserActivityUsers(req.query, req.user, prisma)));
+router.get('/reports/user-activity/summary', authenticate, reportAccess, validate(userActivitySummaryQuerySchema),
+  action((req) => getUserActivitySummary(req.query, req.user, prisma)));
+router.get('/reports/user-activity/details', authenticate, reportAccess, validate(userActivityDetailsQuerySchema),
+  action((req) => listUserActivityDetails(req.query, req.user, prisma)));
+router.get('/reports/user-activity/export', authenticate, reportAccess, validate(userActivityExportSchema),
+  async (req, res, next) => {
+    try {
+      await exportUserActivityReport(req.query, req.user, res);
+    } catch (error) {
+      if (res.headersSent) {
+        res.destroy(error);
+        return;
+      }
+      next(error);
+    }
+  });
 router.get(
   '/reports/:reportId/export',
   authenticate,
