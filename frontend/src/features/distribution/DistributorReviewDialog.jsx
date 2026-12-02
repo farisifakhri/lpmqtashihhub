@@ -172,9 +172,9 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
 
   const pendingParaf = parafState.pending;
   const parafSigners = pendingParaf?.signers || [];
-  const parafRequired = pendingParaf?.required || 2;
+  const parafRequired = pendingParaf?.required || 1;
   const alreadyParafed = parafSigners.some((signer) => signer.id === currentUser?.id);
-  // Hanya 2 Pemaraf yang ditunjuk distributor yang memaraf (urutan bebas); lalu Kepala LPMQ mengesahkan.
+  // Hanya Pemaraf yang ditunjuk distributor yang memaraf (urutan bebas); lalu Kepala LPMQ mengesahkan.
   const isPemaraf = checkIsPemaraf(currentUser);
   const awaitingHead = Boolean(pendingParaf?.awaiting_head);
   const assignedToMe = !pendingParaf?.assigned || pendingParaf.assigned.includes(currentUser?.id);
@@ -265,7 +265,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
         outgoing_courier: decision === 'REVISION_REQUIRED' && outgoingCourier.trim() ? outgoingCourier.trim() : undefined,
         outgoing_tracking_no: decision === 'REVISION_REQUIRED' && outgoingTrackingNo.trim() ? outgoingTrackingNo.trim() : undefined,
         outgoing_notes: decision === 'REVISION_REQUIRED' && outgoingNotes.trim() ? outgoingNotes.trim() : undefined,
-        pemaraf_ids: pemarafAvailable ? pemarafIds : undefined,
+        pemaraf_ids: pemarafAvailable && pemarafIds.length ? pemarafIds : undefined,
         forceOverride: !allCompleted ? true : undefined,
         allowIncompleteAssignments: !allCompleted ? true : undefined,
       });

@@ -119,11 +119,11 @@ export const VerificationApprovalTable = ({ assignments, currentUser, onRefresh 
                 {mode === 'approve' && ' Nomor surat resmi dan kode billing diterbitkan otomatis.'}
               </p>
             ) : mode === 'approve' ? (
-              <p>Belum ada draf yang siap disahkan. Draf dapat disahkan setelah kedua Pemaraf yang ditunjuk membubuhkan paraf.</p>
+              <p>Belum ada draf yang siap disahkan. Draf dapat disahkan setelah seluruh Pemaraf yang ditunjuk membubuhkan paraf.</p>
             ) : signedRows.length ? (
               <p>Anda sudah memaraf <strong>{signedRows.length}</strong> draf. Draf diteruskan ke Kepala LPMQ untuk disahkan setelah seluruh Pemaraf memaraf; pantau alurnya di kolom Status Sistem.</p>
             ) : (
-              <p>Tidak ada draf yang menunggu paraf Anda. Hanya 2 Pemaraf yang ditunjuk Verifikator yang dapat memaraf; namanya tertera di kolom Penanggung Jawab.</p>
+              <p>Tidak ada draf yang menunggu paraf Anda. Hanya Pemaraf yang ditunjuk Verifikator yang dapat memaraf; namanya tertera di kolom Penanggung Jawab.</p>
             )}
           </div>
         )}
@@ -154,7 +154,7 @@ export const VerificationApprovalTable = ({ assignments, currentUser, onRefresh 
                 const checked = eligible && selected.includes(key);
                 const stage = approvalStageText(item.paraf, currentUser);
                 const signers = item.paraf?.signers?.length || 0;
-                const required = item.paraf?.required || 2;
+                const required = item.paraf?.required || 1;
                 const parafComplete = Boolean(item.paraf?.complete);
                 const mySignature = (item.paraf?.signers || []).find((s) => s.id === currentUser?.id);
                 return (

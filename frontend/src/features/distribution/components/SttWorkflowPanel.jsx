@@ -68,7 +68,7 @@ export const SttWorkflowPanel = ({
         onClose={() => setSttSubmitTarget(null)}
         onConfirm={(ids) => handleSubmitToTu(...sttSubmitTarget.args, ids)}
         title="Kirim Draf STT ke Pemaraf"
-        description="Tunjuk 2 Pemaraf yang akan memaraf draf STT ini. Setelah keduanya memaraf, STT diteruskan ke Kepala LPMQ untuk disahkan."
+        description="Tunjuk Pemaraf yang akan memaraf draf STT ini. Setelah seluruh Pemaraf yang ditunjuk memaraf, STT diteruskan ke Kepala LPMQ untuk disahkan."
         objectName={sttSubmitTarget?.label}
         loading={Boolean(actionLoadingId)}
       />

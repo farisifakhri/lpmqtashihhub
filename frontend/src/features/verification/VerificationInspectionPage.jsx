@@ -453,7 +453,7 @@ export const VerificationInspectionPage = () => {
         billing_no: decision === 'PASSED' ? billingNo.trim() : undefined,
         billing_file_id: decision === 'PASSED' ? billingFileId || undefined : undefined,
         mushaf_content_review: contentReview || undefined,
-        pemaraf_ids: pemarafAvailable ? pemarafIds : undefined,
+        pemaraf_ids: pemarafAvailable && pemarafIds.length ? pemarafIds : undefined,
       };
       await verificationApi.submitDraft(assignmentId, payload);
       setPemarafIds([]);
@@ -501,7 +501,7 @@ export const VerificationInspectionPage = () => {
       });
       invalidateQueueCounts();
       setApproveConfirmOpen(false);
-      // Kedua Pemaraf wajib memaraf; baru setelah paraf terakhir surat diteruskan ke Kepala LPMQ.
+      // Seluruh Pemaraf yang ditunjuk wajib memaraf; baru setelah paraf terakhir surat diteruskan ke Kepala LPMQ.
       setSuccessMessage(isPemaraf
         ? (approved?.data?.paraf_complete
           ? 'Paraf dibubuhkan. Paraf seluruh Pemaraf lengkap; surat hasil verifikasi diteruskan ke Kepala LPMQ untuk disahkan.'
