@@ -65,6 +65,10 @@ export const masterApi = {
     return apiClient(`/master/jenis-naskah-items${query ? `?${query}` : ''}`);
   },
 
+  updateJenisNaskahItem: async (id, data) => {
+    return apiClient(`/master/jenis-naskah-items/${id}`, { method: 'PUT', body: data });
+  },
+
   // Pentashih Candidates (B-05)
   getPentashihCandidates: async (params = {}) => {
     const query = new URLSearchParams(params).toString();

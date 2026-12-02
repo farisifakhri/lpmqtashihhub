@@ -1,5 +1,5 @@
 import { prisma } from '../config/database.js';
-import { fail } from './workflow-utils.js';
+import { fail, audit } from './workflow-utils.js';
 
 // -------------------------------------------------------------
 // 1. KATEGORI MUSHAF (MUSHAF CATEGORIES)
@@ -482,6 +482,31 @@ export const listJenisNaskahItems = async () => {
   });
 };
 
+export const updateJenisNaskahItem = async (id, data, user = null, req = null) => {
+  const current = await prisma.jenisNaskahItem.findUnique({ where: { id } });
+  if (!current) {
+    fail(404, 'Item jenis naskah tidak ditemukan.');
+  }
+  // SLA item dasar adalah durasi mutlak, jadi tidak boleh 0 hari kerja.
+  if (current.role === 'DASAR' && ['duration_initial', 'duration_revision', 'duration_dummy'].some(key => data[key] === 0)) {
+    fail(422, 'SLA item dasar minimal 1 hari kerja.');
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.jenisNaskahItem.update({
+      where: { id },
+      data: {
+        ...(data.fee_per_unit !== undefined && { fee_per_unit: data.fee_per_unit }),
+        ...(data.duration_initial !== undefined && { duration_initial: data.duration_initial }),
+        ...(data.duration_revision !== undefined && { duration_revision: data.duration_revision }),
+        ...(data.duration_dummy !== undefined && { duration_dummy: data.duration_dummy }),
+      },
+    });
+    await audit(tx, user, 'UPDATE_JENIS_NASKAH_ITEM', 'JenisNaskahItem', id, updated, req, current);
+    return updated;
+  });
+};
+
 export default {
   getCategories,
   getCategoryById,
@@ -501,4 +526,5 @@ export default {
   getDistributionTeams,
   getPentashihCandidates,
   listJenisNaskahItems,
+  updateJenisNaskahItem,
 };

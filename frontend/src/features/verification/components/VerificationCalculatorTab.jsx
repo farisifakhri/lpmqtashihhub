@@ -18,9 +18,11 @@ import {
   ITEM_TAMBAHAN_MAP,
   calculateItemTarifAndSla,
   calculateRegistrationSummary,
+  applyMasterItem,
   SLA_INITIAL_CAP_DAYS,
 } from '@/lib/item-calculator';
 import { verificationApi } from '@/api/verification.api';
+import { masterApi } from '@/api/master.api';
 import { PnbpBreakdown } from '@/components/verification/PnbpBreakdown';
 
 export const VerificationCalculatorTab = ({
@@ -37,6 +39,18 @@ export const VerificationCalculatorTab = ({
   const [savingFee, setSavingFee] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  // Tarif & SLA item dari Data Induk; server menghitung ulang dengan sumber yang sama saat menyimpan.
+  const [masterItems, setMasterItems] = useState([]);
+  useEffect(() => {
+    let active = true;
+    masterApi.getJenisNaskahItems()
+      .then((res) => { if (active && Array.isArray(res?.data)) setMasterItems(res.data); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const masterByCode = useMemo(() => new Map(masterItems.map((it) => [it.code, it])), [masterItems]);
+  const dasarOptions = Object.values(ITEM_DASAR_MAP).map((it) => applyMasterItem(it, masterByCode.get(it.code)));
+  const tambahanOptions = Object.values(ITEM_TAMBAHAN_MAP).map((it) => applyMasterItem(it, masterByCode.get(it.code)));
 
   const isPaymentLocked = useMemo(() => {
     return (registration?.payment_records || []).some(
@@ -137,13 +151,13 @@ export const VerificationCalculatorTab = ({
   const manuscriptResults = useMemo(() => {
     return simulatedManuscripts.map((m) => {
       const allCodes = [m.dasar, ...(m.tambahan || [])];
-      const calc = calculateItemTarifAndSla(allCodes, { isExtensionOrTambahOplah: isExtension });
+      const calc = calculateItemTarifAndSla(allCodes, { isExtensionOrTambahOplah: isExtension, masterItems });
       return {
         ...m,
         calc,
       };
     });
-  }, [simulatedManuscripts, isExtension]);
+  }, [simulatedManuscripts, isExtension, masterItems]);
 
   // Aggregate registration summary
   const summary = useMemo(() => {
@@ -475,7 +489,7 @@ export const VerificationCalculatorTab = ({
                   1. Item Dasar (Kelompok 1 & 2 — Pilih tepat satu):
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                  {Object.values(ITEM_DASAR_MAP).map((dasar) => (
+                  {dasarOptions.map((dasar) => (
                     <button
                       key={dasar.code}
                       type="button"
@@ -516,7 +530,7 @@ export const VerificationCalculatorTab = ({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                  {Object.values(ITEM_TAMBAHAN_MAP).filter((tamb) => !tamb.legacy || (m.tambahan || []).includes(tamb.code)).map((tamb) => {
+                  {tambahanOptions.filter((tamb) => !tamb.legacy || (m.tambahan || []).includes(tamb.code)).map((tamb) => {
                     const isSelected = (m.tambahan || []).includes(tamb.code);
                     const isCoveredByOther =
                       tamb.code === 'TERJEMAH' &&

@@ -190,10 +190,15 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
     fail(409, 'Kalkulasi tarif telah terkunci karena tagihan PNBP sudah diterbitkan atau diproses.');
   }
 
-  // Hitung ulang di server secara independen dari master tarif
+  // Hitung ulang di server secara independen dari master tarif (Data Induk); item nonaktif tetap dibaca
+  // agar pengajuan lama yang merujuknya terhitung sama.
+  const allCodes = [...new Set(data.manuscripts.flatMap(m => [m.dasar, ...(m.tambahan || [])]).filter(Boolean))];
+  const masterItems = tx.jenisNaskahItem?.findMany
+    ? await tx.jenisNaskahItem.findMany({ where: { code: { in: allCodes } } })
+    : [];
   const manuscriptResults = data.manuscripts.map((m, idx) => {
     const codes = [m.dasar, ...(m.tambahan || [])];
-    const calc = calculateItemTarifAndSla(codes, { isExtensionOrTambahOplah: Boolean(data.is_extension) });
+    const calc = calculateItemTarifAndSla(codes, { isExtensionOrTambahOplah: Boolean(data.is_extension), masterItems });
     return {
       seq_number: idx + 1,
       title: m.title || `Naskah ${idx + 1}`,

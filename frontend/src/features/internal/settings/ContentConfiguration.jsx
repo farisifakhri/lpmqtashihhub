@@ -4,6 +4,7 @@ import { masterApi } from '@/api/master.api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { JenisNaskahItemSettings } from './JenisNaskahItemSettings';
 import {
   Plus,
   Pencil,
@@ -641,6 +642,8 @@ export const ContentConfiguration = () => {
           <p className="text-xs text-ink-muted mt-1">Tanpa biaya PNBP</p>
         </Card>
       </div>
+
+      <JenisNaskahItemSettings />
 
       {/* ── Filter & Search Bar ─────────────────────────────────────── */}
       <Card>
