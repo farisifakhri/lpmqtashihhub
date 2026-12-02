@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { VerificationApprovalTable } from './VerificationApprovalTable';
+import { VerificationApprovalTable, canHeadApproveItem } from './VerificationApprovalTable';
 import { parafApi } from '@/api/paraf.api';
 
 vi.mock('@/api/paraf.api', () => ({ parafApi: { queue: vi.fn(), paraf: vi.fn() } }));
@@ -88,5 +88,18 @@ describe('VerificationApprovalTable (Menunggu Persetujuan, Pemaraf)', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Bubuhkan Paraf \(2\)/ }));
     await waitFor(() => expect(onRefresh).toHaveBeenCalled());
     expect(parafApi.paraf.mock.calls.map(([item]) => item.action_id)).toEqual(['shv-1', 'shv-4']);
+  });
+});
+
+describe('canHeadApproveItem (R5: dispensasi bukan paraf)', () => {
+  const kepala = { id: 'kepala-1', roles: ['KEPALA_LPMQ'] };
+  const item = (signers) => ({ ...assignment('k', ['pem-1', 'pem-2']), paraf: { assigned: ['pem-1', 'pem-2'], signers, complete: true } });
+
+  it('Kepala yang memberi dispensasi tetap dapat mengesahkan', () => {
+    expect(canHeadApproveItem(item([{ id: 'pem-1' }, { id: 'kepala-1', name: '[DISPENSASI KEPALA LPMQ] Kepala', dispensation: true }]), kepala)).toBe(true);
+  });
+
+  it('Kepala yang benar-benar memaraf tetap tidak dapat mengesahkan', () => {
+    expect(canHeadApproveItem(item([{ id: 'kepala-1', name: 'Kepala' }]), kepala)).toBe(false);
   });
 });

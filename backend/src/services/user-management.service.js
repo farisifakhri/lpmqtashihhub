@@ -5,6 +5,7 @@ import { audit, fail, requireRole } from './workflow-utils.js';
 import { emailProvider } from './email-provider.service.js';
 import { whatsAppProvider } from './whatsapp-provider.service.js';
 import { ENV } from '../config/env.js';
+import { reconcileParafsForUser } from './official-document.service.js';
 
 export const ALL_ROLE_CODES = [
   'SUPERADMIN',
@@ -392,6 +393,9 @@ export const updateUser = async (id, data, currentUser, req) => {
       });
     }
 
+    // Perubahan status/peran Pemaraf dapat melengkapi paraf yang menunggunya; segarkan agar antrean Kepala ikut berubah.
+    await reconcileParafsForUser(tx, id);
+
     await audit(tx, currentUser, 'UPDATE_USER', 'User', id, {
       updated_fields: Object.keys(updateFields),
       roles: data.roles,
@@ -511,6 +515,7 @@ export const deleteUser = async (id, currentUser, req) => {
       });
 
       await tx.userRole.deleteMany({ where: { user_id: id } });
+      await reconcileParafsForUser(tx, id);
       await tx.teamMember.deleteMany({ where: { user_id: id } });
       await tx.notification.deleteMany({ where: { user_id: id } });
 
@@ -535,6 +540,7 @@ export const deleteUser = async (id, currentUser, req) => {
     where: { id },
     data: { status: 'INACTIVE' },
   });
+  await prisma.$transaction(tx => reconcileParafsForUser(tx, id));
   await audit(prisma, currentUser, 'DEACTIVATE_USER', 'User', id, { reason: 'Memiliki riwayat transaksi resmi' }, req);
 
   return {

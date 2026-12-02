@@ -182,3 +182,12 @@ test('B-01 Sesi 0b: Edge Cases & Resolusi Deterministik vs Tebakan Teks', () => 
   assert.deepEqual(c5, ['BRAILLE']);
 });
 
+test('Tajwid dipisah: Tajwid Warna dan Kode Tajwid masing-masing satu unit', () => {
+  const res = calculateItemTarifAndSla(['JUZ30', 'TAJWID_WARNA', 'TAJWID_KODE']);
+  assert.equal(res.fee, 2000000);
+  assert.equal(res.sla_initial, 29);
+  assert.equal(res.sla_revision, 17);
+  assert.equal(res.sla_dummy, 11);
+  // Kode lama TAJWID tetap dihitung untuk pengajuan lama
+  assert.equal(calculateItemTarifAndSla(['JUZ30', 'TAJWID']).fee, 1500000);
+});

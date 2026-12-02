@@ -4,11 +4,15 @@ import { Button } from '@/components/ui/Button';
 import { verificationApi } from '@/api/verification.api';
 
 export const AssignVerificationDialog = ({ registration, onClose, onSuccess, onConflict }) => {
-  const suggestedVerifierId =
+  const teamVerifierId =
     registration?.core_verifier_id ||
     registration?.core_team?.verifier?.id ||
     registration?.core_team_verifier_id ||
     '';
+  // Pengajuan baru belum bertim: usulan diambil dari urutan rotasi tim inti.
+  const [rotationSuggestion, setRotationSuggestion] = useState(null);
+  const suggestedVerifierId = teamVerifierId || rotationSuggestion?.core_verifier_id || '';
+  const suggestedTeamNumber = registration?.core_team_number || rotationSuggestion?.core_team_number || null;
   const [verifiers, setVerifiers] = useState([]);
   const [verifierSearch, setVerifierSearch] = useState('');
   const [selectedVerifierId, setSelectedVerifierId] = useState(suggestedVerifierId);
@@ -63,6 +67,17 @@ export const AssignVerificationDialog = ({ registration, onClose, onSuccess, onC
       .finally(() => {
         if (isMounted) setLoading(false);
       });
+
+    if (!teamVerifierId) {
+      verificationApi.getNextCoreTeamSuggestion()
+        .then((res) => {
+          const suggestion = res?.data ?? null;
+          if (!isMounted || !suggestion) return;
+          setRotationSuggestion(suggestion);
+          setSelectedVerifierId((prev) => prev || suggestion.core_verifier_id);
+        })
+        .catch(() => {});
+    }
 
     verificationApi.getDispositionNumberPreview()
       .then((res) => {
@@ -201,27 +216,30 @@ export const AssignVerificationDialog = ({ registration, onClose, onSuccess, onC
         {/* Form Fields */}
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           {/* Core team recommendation notice if available */}
-          {registration?.core_team_number && (
+          {suggestedTeamNumber && (
             <div className="rounded-xl bg-brand-50 border border-brand-100 p-3 text-brand-900 flex items-start gap-2.5">
               <CheckCircle2 className="w-4 h-4 text-brand-700 shrink-0 mt-0.5" />
               <div className="space-y-1 w-full">
-                <p className="font-bold text-xs">Rekomendasi Tim Inti {registration.core_team_number}</p>
+                <p className="font-bold text-xs">
+                  {registration?.core_team_number ? 'Rekomendasi' : 'Urutan rotasi:'} Tim Inti {suggestedTeamNumber}
+                </p>
                 <p className="text-[11px] text-brand-800">
                   {selectedVerifier?.name ? `Petugas terpilih otomatis: ${selectedVerifier.name}. ` : ''}
-                  Anda dapat memilih verifikator aktif lain dari daftar bila petugas Tim Inti berhalangan.
+                  Bila petugas berhalangan (cuti/libur), pilih verifikator lain. Distributor dan dokumentator
+                  mengikuti tim verifikator terpilih{registration?.core_team_number ? '' : ', dan rotasi berikutnya dilanjutkan dari tim tersebut'}.
                 </p>
               </div>
             </div>
           )}
 
           {/* Peringatan pengalihan dari verifikator tim inti */}
-          {registration?.core_team_number && selectedVerifierId && selectedVerifierId !== suggestedVerifierId && (
+          {suggestedTeamNumber && selectedVerifierId && selectedVerifierId !== suggestedVerifierId && (
             <div className="p-3 rounded-xl bg-civic-warningSoft border border-civic-warningLine text-civic-warning text-xs flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">Pengalihan Verifikator Tim Inti</p>
                 <p className="text-[11px] mt-0.5 text-civic-warning">
-                  Verifikator untuk naskah Tim Inti {registration.core_team_number} akan dialihkan ke <strong>{selectedVerifier?.name || 'petugas terpilih'}</strong>.
+                  Verifikator untuk naskah Tim Inti {suggestedTeamNumber} akan dialihkan ke <strong>{selectedVerifier?.name || 'petugas terpilih'}</strong>; tim inti mengikuti tim verifikator tersebut.
                 </p>
               </div>
             </div>

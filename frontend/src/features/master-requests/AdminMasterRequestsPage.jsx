@@ -124,7 +124,7 @@ function MasterRequestDetailModal({ requestId, onClose, onChanged }) {
     }
     setLetterPemarafOpen(true);
   };
-  // Setiap pengajuan/perbaikan surat membuka ulang paraf: 2 Pemaraf ditunjuk lagi.
+  // Setiap pengajuan/perbaikan surat membuka ulang paraf: Pemaraf ditunjuk lagi.
   const confirmSubmitLetter = (pemarafIds) => {
     setLetterPemarafOpen(false);
     run('letter', () => masterRequestApi.submitLetter(requestId, { perihal: perihal.trim(), isi: isi.trim(), pemaraf_ids: pemarafIds.length ? pemarafIds : undefined }),
@@ -310,7 +310,7 @@ function MasterRequestDetailModal({ requestId, onClose, onChanged }) {
                       onClose={() => setLetterPemarafOpen(false)}
                       onConfirm={confirmSubmitLetter}
                       title="Ajukan Surat Persetujuan Master"
-                      description="Tunjuk 2 Pemaraf yang akan memaraf surat ini. Setelah keduanya memaraf, surat diteruskan ke Kepala LPMQ untuk TTE."
+                      description="Tunjuk Pemaraf yang akan memaraf surat ini. Setelah seluruh Pemaraf yang ditunjuk memaraf, surat diteruskan ke Kepala LPMQ untuk TTE."
                       objectName={detail.letter_number || detail.publisher?.legal_name}
                       loading={busy === 'letter'}
                     />

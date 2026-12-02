@@ -191,6 +191,80 @@ export async function allocateCoreTeam(tx, registrationId, user, req) {
   return snapshot;
 }
 
+const toSnapshot = roster => ({
+  core_team_number: roster.team_number,
+  core_team_version: roster.version,
+  core_verifier_id: roster.verifier_id,
+  core_distributor_id: roster.distributor_id,
+  core_documenter_id: roster.documenter_id,
+});
+
+export async function findTeamSnapshotForVerifier(tx, verifierId, preferredTeamNumber = null) {
+  const rotation = await tx.coreTeamRotation.findUnique({ where: { id: rotationId } });
+  if (!rotation) return null;
+  const rosters = await tx.coreTeamRoster.findMany({
+    where: { version: rotation.active_version, verifier_id: verifierId },
+    orderBy: { team_number: 'asc' },
+  });
+  const roster = rosters.find(item => item.team_number === preferredTeamNumber) || rosters[0];
+  return roster ? toSnapshot(roster) : null;
+}
+
+export async function suggestNextCoreTeam(db = prisma) {
+  const rotation = await db.coreTeamRotation.findUnique({ where: { id: rotationId } });
+  if (!rotation) return null;
+  const rosters = await db.coreTeamRoster.findMany({
+    where: { version: rotation.active_version },
+    orderBy: { team_number: 'asc' },
+  });
+  if (!rosters.length) return null;
+  const memberIds = rosters.flatMap(roster => [
+    roster.verifier_id,
+    roster.distributor_id,
+    roster.documenter_id,
+  ]);
+  const active = new Set((await db.user.findMany({
+    where: { id: { in: memberIds }, status: 'ACTIVE' },
+    select: { id: true },
+  })).map(user => user.id));
+  const start = rosters.findIndex(roster => roster.team_number >= rotation.next_team_number);
+  for (let offset = 0; offset < rosters.length; offset += 1) {
+    const roster = rosters[(Math.max(start, 0) + offset) % rosters.length];
+    if ([roster.verifier_id, roster.distributor_id, roster.documenter_id].every(id => active.has(id))) {
+      return toSnapshot(roster);
+    }
+  }
+  return null;
+}
+
+export async function assignCoreTeamForVerifier(tx, reg, verifierId, user, req) {
+  const rotation = await lockRotation(tx);
+  const team = await findTeamSnapshotForVerifier(
+    tx,
+    verifierId,
+    reg.core_team_number ?? rotation.next_team_number,
+  );
+  if (!team) {
+    if (reg.core_verifier_id !== verifierId) {
+      await tx.registration.update({ where: { id: reg.id }, data: { core_verifier_id: verifierId } });
+    }
+    return null;
+  }
+  await tx.registration.update({ where: { id: reg.id }, data: team });
+  if (!reg.core_team_number) {
+    await tx.coreTeamRotation.update({
+      where: { id: rotationId },
+      data: { next_team_number: await nextTeamNumber(tx, team.core_team_version, team.core_team_number) },
+    });
+  }
+  await audit(tx, user, 'ALLOCATE_CORE_TEAM', 'Registration', reg.id, {
+    ...team,
+    rotation_advanced: !reg.core_team_number,
+    previous_next_team_number: rotation.next_team_number,
+  }, req);
+  return team;
+}
+
 export async function getCoreTeamConfig(user) {
   requireRole(user, ['SUPERADMIN', 'ADMIN_INTERNAL']);
   const rotation = await prisma.coreTeamRotation.findUnique({ where: { id: rotationId } });

@@ -30,6 +30,7 @@ import { ConfirmationSummaryDialog } from '@/components/common/ConfirmationSumma
 import { showToast } from '@/components/ui/toast';
 import { invalidateQueueCounts } from '@/api/queue.api';
 import {
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   AlertTriangle,
@@ -100,6 +101,12 @@ const NEXT_WORKBENCH_STEP = {
   kalkulator: { tab: 'hasil', label: 'Hasil & Draf Surat' },
 };
 
+// Kebalikan langkah di atas; 'naskah' hanya ada di tampilan mobile sehingga Checklist tidak punya langkah sebelumnya.
+const PREV_WORKBENCH_STEP = {
+  konten: { tab: 'checklist', label: 'Checklist' },
+  kalkulator: { tab: 'konten', label: 'Konten Mushaf' },
+};
+
 export const VerificationInspectionPage = () => {
   const { id } = useParams(); // assignmentId
   const navigate = useNavigate();
@@ -166,8 +173,9 @@ export const VerificationInspectionPage = () => {
   const [billingUploading, setBillingUploading] = useState(false);
   const [validationErrors, setValidationErrors] = useState({});
   const [isDirty, setIsDirty] = useState(false);
+  const [hasUnsavedFee, setHasUnsavedFee] = useState(false);
 
-  const { detail, loading, error, setError, fetchDetail } = useInspection(id, async (data) => {
+  const { detail, setDetail, loading, error, setError, fetchDetail } = useInspection(id, async (data) => {
     if (data.assignment?.id && data.assignment.id !== id) {
       navigate(`/internal/verifications/${data.assignment.id}`, { replace: true });
     }
@@ -355,6 +363,7 @@ export const VerificationInspectionPage = () => {
     if (notes.trim().length > 2000) errors.notes = 'Catatan kesimpulan maksimal 2000 karakter.';
     if (letterText.trim().length > 10000) errors.letter_text = 'Teks draf surat maksimal 10000 karakter.';
     if (isSubmit && decision === 'PASSED' && billingNo.trim().length < 3) errors.billing_no = 'Kode billing PNBP wajib diisi sebelum surat lolos diajukan.';
+    if (isSubmit && decision === 'PASSED' && hasUnsavedFee) errors.billing_no = 'Kalkulator Tarif berisi perubahan yang belum disimpan. Simpan kalkulasi dulu agar nominal billing SIMPONI sesuai.';
     if (isSubmit && decision === 'PASSED' && !billingFileId) errors.billing_file_id = 'Unggah dokumen billing PNBP dalam format PDF sebelum surat diajukan.';
 
     if (decision === 'PASSED') {
@@ -444,7 +453,7 @@ export const VerificationInspectionPage = () => {
         billing_no: decision === 'PASSED' ? billingNo.trim() : undefined,
         billing_file_id: decision === 'PASSED' ? billingFileId || undefined : undefined,
         mushaf_content_review: contentReview || undefined,
-        pemaraf_ids: pemarafAvailable ? pemarafIds : undefined,
+        pemaraf_ids: pemarafAvailable && pemarafIds.length ? pemarafIds : undefined,
       };
       await verificationApi.submitDraft(assignmentId, payload);
       setPemarafIds([]);
@@ -492,7 +501,7 @@ export const VerificationInspectionPage = () => {
       });
       invalidateQueueCounts();
       setApproveConfirmOpen(false);
-      // Kedua Pemaraf wajib memaraf; baru setelah paraf terakhir surat diteruskan ke Kepala LPMQ.
+      // Seluruh Pemaraf yang ditunjuk wajib memaraf; baru setelah paraf terakhir surat diteruskan ke Kepala LPMQ.
       setSuccessMessage(isPemaraf
         ? (approved?.data?.paraf_complete
           ? 'Paraf dibubuhkan. Paraf seluruh Pemaraf lengkap; surat hasil verifikasi diteruskan ke Kepala LPMQ untuk disahkan.'
@@ -781,16 +790,24 @@ export const VerificationInspectionPage = () => {
 
   const renderNextStepButton = (from) => {
     const next = NEXT_WORKBENCH_STEP[from];
+    const prev = PREV_WORKBENCH_STEP[from];
+    const goTo = (tab) => {
+      setActiveWorkbenchTab(tab);
+      setActiveMobileTab(tab);
+      document.getElementById('inspection-workbench')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
     return (
-      <div className="flex justify-end pt-2">
+      <div className="flex justify-end gap-2 pt-2">
+        {prev && (
+          <Button variant="outline" className="text-xs" onClick={() => goTo(prev.tab)}>
+            <ArrowLeft className="w-4 h-4 mr-1.5" />
+            Kembali ke {prev.label}
+          </Button>
+        )}
         <Button
           variant="primary"
           className="text-xs"
-          onClick={() => {
-            setActiveWorkbenchTab(next.tab);
-            setActiveMobileTab(next.tab);
-            document.getElementById('inspection-workbench')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
+          onClick={() => goTo(next.tab)}
         >
           Lanjutkan ke {next.label}
           <ArrowRight className="w-4 h-4 ml-1.5" />
@@ -1279,6 +1296,7 @@ export const VerificationInspectionPage = () => {
               registration: { ...(prev?.registration || {}), fee_sla_snapshot: newSnap },
             }))}
             isReadOnly={isReadOnly}
+            onUnsavedChange={setHasUnsavedFee}
           />
           {renderNextStepButton('kalkulator')}
         </div>
