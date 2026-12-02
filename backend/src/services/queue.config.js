@@ -10,6 +10,7 @@ import {
 import { buildVerificationAssignmentWhere } from './verification-intake.service.js';
 import { buildHandoverWhere } from './handover.service.js';
 import { buildRegistrationScopeWhere } from './registration.service.js';
+import { listMyParafQueue } from './paraf-queue.service.js';
 
 const adminQueues = [
   {
@@ -133,6 +134,10 @@ const kepalaQueues = [
       { registration_status: 'WAITING_VERIFICATION_APPROVAL' },
       user,
     ),
+    // Pemaraf: hanya surat hasil yang masih menunggu parafnya; yang sudah ia paraf tidak menyalakan badge.
+    count: async (db, user) => (user.isPemaraf
+      ? (await listMyParafQueue(user)).filter(item => item.type === 'VERIFICATION_RESULT').length
+      : db.verificationAssignment.count({ where: buildVerificationAssignmentWhere({ registration_status: 'WAITING_VERIFICATION_APPROVAL' }, user) })),
   },
   {
     key: 'head_signature_pending',

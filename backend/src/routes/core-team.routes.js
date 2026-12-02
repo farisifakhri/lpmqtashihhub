@@ -3,23 +3,25 @@ import { z } from 'zod';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
-import { configureCoreTeams, getCoreTeamConfig, listLegacyCoreTeamCases, setNextCoreTeam } from '../services/core-team.service.js';
+import { configureCoreTeams, getCoreTeamConfig, listLegacyCoreTeamCases, setNextCoreTeam, suggestNextCoreTeam } from '../services/core-team.service.js';
 
 const router = Router();
 const uuid = z.string().uuid();
 const team = z.object({
-  team_number: z.number().int().min(1).max(9),
+  team_number: z.number().int().min(1).max(100),
   verifier_id: uuid,
   distributor_id: uuid,
   documenter_id: uuid,
 }).strict();
 const rosterSchema = { body: z.object({
-  teams: z.array(team).length(9).refine(items => new Set(items.map(item => item.team_number)).size === 9,
-    'Nomor tim 1–9 harus masing-masing muncul satu kali.'),
+  teams: z.array(team).min(1).max(100).refine(items => {
+    const numbers = items.map(item => item.team_number).sort((a, b) => a - b);
+    return numbers.every((number, index) => number === index + 1);
+  }, 'Nomor tim harus berurutan mulai dari 1.'),
   reason: z.string().trim().min(5).max(1000),
 }).strict() };
 const pointerSchema = { body: z.object({
-  next_team_number: z.number().int().min(1).max(9),
+  next_team_number: z.number().int().min(1).max(100),
   reason: z.string().trim().min(5).max(1000),
 }).strict() };
 const legacyQuerySchema = { query: z.object({
@@ -35,6 +37,8 @@ function action(handler, status = 200) {
 }
 
 router.get('/', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => getCoreTeamConfig(req.user)));
+// Usulan verifikator berikutnya sesuai urutan rotasi, untuk dialog penugasan verifikasi.
+router.get('/next-suggestion', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(() => suggestNextCoreTeam()));
 router.get('/legacy', authenticate, authorize('SUPERADMIN'), validate(legacyQuerySchema), action(req => listLegacyCoreTeamCases(req.user, req.query)));
 router.put('/roster', authenticate, authorize('SUPERADMIN'), validate(rosterSchema),
   action(req => configureCoreTeams(req.body.teams, req.body.reason, req.user, req)));

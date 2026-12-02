@@ -1,7 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { reportApi } from '@/api/report.api';
 import { subscribeToasts } from '@/components/ui/toast';
 import { ReportDashboardPage } from './ReportDashboardPage';
@@ -44,11 +44,144 @@ beforeEach(() => {
   vi.spyOn(reportApi, 'downloadDashboardReport').mockResolvedValue(
     new Blob(['report-file'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
   );
+  vi.spyOn(reportApi, 'getUserActivityRoles').mockResolvedValue({
+    data: [
+      { code: 'SUPERADMIN', name: 'Super Admin' },
+      { code: 'PENTASHIH', name: 'Pentashih' },
+    ],
+  });
+  vi.spyOn(reportApi, 'getUserActivityUsers').mockResolvedValue({
+    data: {
+      items: [{ id: 'u-pentashih-1', name: 'Pentashih Uji', status: 'ACTIVE', roles: ['PENTASHIH'] }],
+      pagination: { total: 1, page: 1, limit: 100, totalPages: 1 },
+    },
+  });
+  vi.spyOn(reportApi, 'getUserActivitySummary').mockResolvedValue({
+    data: { total: 1, completed: 0, in_progress: 1, not_completed: 0, cancelled: 0, by_type: [] },
+  });
+  vi.spyOn(reportApi, 'getUserActivityDetails').mockResolvedValue({
+    data: {
+      items: [{
+        activity_id: 'assignment:a-1',
+        user_id: 'u-pentashih-1',
+        user_name: 'Pentashih Uji',
+        role: 'PENTASHIH',
+        activity_type: 'PENTASHIH_ASSIGNMENT',
+        activity_title: 'Penugasan pentashihan INITIAL',
+        reference_number: 'REG-001',
+        assigned_at: '2026-03-01T01:00:00.000Z',
+        action_at: '2026-03-01T01:00:00.000Z',
+        normalized_status: 'IN_PROGRESS',
+        status: 'ASSIGNED',
+        result: null,
+        source_table: 'assignments',
+      }],
+      pagination: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    },
+  });
+  vi.spyOn(reportApi, 'downloadUserActivityReport').mockResolvedValue(
+    new Blob(['activity-report'], { type: 'application/pdf' })
+  );
 });
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
+function BrowserBackButton() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>Browser Back</button>;
+}
+
 describe('ReportDashboardPage', () => {
+  it('kembali ke dashboard dan mendukung akses langsung serta Browser Back', async () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/internal/reports']}>
+        <BrowserBackButton />
+        <ReportDashboardPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText('Periode laporan'), { target: { value: 'last7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Laporan Aktivitas Pengguna' }));
+    expect(await screen.findByRole('heading', { name: 'Dashboard Laporan Aktivitas Pengguna' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kembali ke Dashboard Laporan' }));
+    expect(await screen.findByRole('heading', { name: 'Ringkasan Statistik' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Periode laporan')).toHaveValue('last7');
+    expect(screen.getByRole('button', { name: 'Laporan Aktivitas Pengguna' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pendaftaran Penerbit' })).toBeInTheDocument();
+
+    unmount();
+    render(
+      <MemoryRouter initialEntries={['/internal/reports?view=user-activity']}>
+        <BrowserBackButton />
+        <ReportDashboardPage />
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('button', { name: 'Kembali ke Dashboard Laporan' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Kembali ke Dashboard Laporan' }));
+    expect(await screen.findByRole('heading', { name: 'Ringkasan Statistik' })).toBeInTheDocument();
+  });
+
+  it('mengembalikan tampilan dashboard dengan Browser Back setelah tab aktivitas dipilih', async () => {
+    render(
+      <MemoryRouter initialEntries={['/internal/reports']}>
+        <BrowserBackButton />
+        <ReportDashboardPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Laporan Aktivitas Pengguna' }));
+    expect(await screen.findByRole('heading', { name: 'Dashboard Laporan Aktivitas Pengguna' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Browser Back' }));
+
+    expect(await screen.findByRole('heading', { name: 'Ringkasan Statistik' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Laporan Aktivitas Pengguna' })).toBeInTheDocument();
+  });
+
+  it('menampilkan laporan aktivitas pengguna dari dropdown role dan pengguna', async () => {
+    render(<MemoryRouter><ReportDashboardPage /></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Laporan Aktivitas Pengguna' }));
+    expect(await screen.findByLabelText('Role')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'PENTASHIH' } });
+    await waitFor(() => expect(reportApi.getUserActivityUsers).toHaveBeenCalledWith(
+      expect.objectContaining({ role: 'PENTASHIH', limit: 100 })
+    ));
+
+    fireEvent.change(screen.getByLabelText('Pengguna'), { target: { value: 'u-pentashih-1' } });
+    await waitFor(() => expect(reportApi.getUserActivitySummary).toHaveBeenCalledWith(
+      expect.objectContaining({ role: 'PENTASHIH', user_id: 'u-pentashih-1' })
+    ));
+    expect(await screen.findByText('Penugasan pentashihan INITIAL')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat detail' }));
+    expect(await screen.findByRole('dialog', { name: 'Detail Aktivitas' })).toBeInTheDocument();
+    expect(screen.getByText('assignments')).toBeInTheDocument();
+  });
+
+  it('mengekspor laporan aktivitas dengan filter role dan pengguna yang aktif', async () => {
+    const NativeURL = globalThis.URL;
+    class URLWithBlobMethods extends NativeURL {}
+    URLWithBlobMethods.createObjectURL = vi.fn(() => 'blob:activity-report');
+    URLWithBlobMethods.revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', URLWithBlobMethods);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() {
+      expect(this.download).toMatch(/^laporan-aktivitas-pengguna-\d{4}-\d{2}-\d{2}\.pdf$/);
+    });
+    render(<MemoryRouter><ReportDashboardPage /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Laporan Aktivitas Pengguna' }));
+    fireEvent.change(await screen.findByLabelText('Role'), { target: { value: 'PENTASHIH' } });
+    fireEvent.change(await screen.findByLabelText('Pengguna'), { target: { value: 'u-pentashih-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ekspor PDF' }));
+    await waitFor(() => {
+      expect(reportApi.downloadUserActivityReport).toHaveBeenCalledWith(
+        'pdf',
+        expect.objectContaining({ role: 'PENTASHIH', user_id: 'u-pentashih-1' })
+      );
+    });
+  });
+
   it('renders actual report rows and applies status and backend pagination filters', async () => {
     render(<MemoryRouter><ReportDashboardPage /></MemoryRouter>);
 

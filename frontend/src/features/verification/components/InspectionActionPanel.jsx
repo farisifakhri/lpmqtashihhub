@@ -59,7 +59,7 @@ export const InspectionActionPanel = ({
           ) : !parafSatisfied && (isHead || assignment.status === 'WAITING_APPROVAL') ? (
             <span className="font-bold text-civic-warning flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-civic-warning shrink-0" />
-              Menunggu Paraf Pemaraf ({parafInfo.signers?.length || 0}/{parafInfo.required || 2}) sebelum Pengesahan Kepala LPMQ
+              Menunggu Paraf Pemaraf ({parafInfo.signers?.length || 0}/{parafInfo.required || 1}) sebelum Pengesahan Kepala LPMQ
             </span>
           ) : canHeadApprove ? (
             <span className="font-bold text-civic-warning">
@@ -179,7 +179,7 @@ export const InspectionActionPanel = ({
               title="Persetujuan Kepala LPMQ baru dapat dilakukan setelah seluruh Pemaraf membubuhkan paraf."
             >
               <AlertCircle className="w-3.5 h-3.5 mr-1.5 text-civic-warning" />
-              Menunggu Paraf Pemaraf ({parafInfo.signers?.length || 0}/{parafInfo.required || 2})
+              Menunggu Paraf Pemaraf ({parafInfo.signers?.length || 0}/{parafInfo.required || 1})
             </Button>
           ) : canHeadApprove ? (
             <Button

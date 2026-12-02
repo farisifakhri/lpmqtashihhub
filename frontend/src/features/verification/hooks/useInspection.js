@@ -26,5 +26,5 @@ export function useInspection(id, onLoaded) {
     fetchDetail();
   }, [id]);
 
-  return { detail, loading, error, setError, fetchDetail };
+  return { detail, setDetail, loading, error, setError, fetchDetail };
 }

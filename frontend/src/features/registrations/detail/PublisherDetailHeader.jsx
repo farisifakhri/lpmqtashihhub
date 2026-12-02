@@ -318,8 +318,8 @@ export function PublisherDetailHeader({
             </span>
           )}
 
-          {/* U-12: SLA Waktu Layanan saat tahap verifikasi aktif (Sedang Diverifikasi) */}
-          {['READY_FOR_VERIFICATION', 'VERIFICATION_ASSIGNED', 'IN_VERIFICATION', 'REVISION_REQUIRED'].includes(data.status) && (
+          {/* SLA telaah berjalan hingga Kepala LPMQ mengesahkan hasil verifikasi. */}
+          {['READY_FOR_VERIFICATION', 'VERIFICATION_ASSIGNED', 'IN_VERIFICATION', 'WAITING_VERIFICATION_APPROVAL'].includes(data.status) && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 text-brand-900 border border-brand-200 text-xs font-semibold">
               <Clock className="w-3.5 h-3.5 text-brand-700" />
               <span>SLA Verifikasi: <strong>Maks. 2 Hari Kerja</strong></span>

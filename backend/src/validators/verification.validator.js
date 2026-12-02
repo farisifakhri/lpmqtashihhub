@@ -97,7 +97,7 @@ export const verificationDraftSchema = {
     attachment_file_ids: z.array(z.string().uuid()).max(5).default([]),
     mushaf_content_review: z.record(z.any()).optional().nullable(),
     pemaraf_id: z.string().uuid().optional().nullable(),
-    pemaraf_ids: z.array(z.string().uuid('Pemaraf tidak valid.')).max(2).optional(),
+    pemaraf_ids: z.array(z.string().uuid('Pemaraf tidak valid.')).min(1).max(20).optional(),
   }).strict().superRefine((data, ctx) => {
     const codes = data.checklist.map(item => item.code);
     if (new Set(codes).size !== data.checklist.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['checklist'], message: 'Seluruh butir checklist harus diisi masing-masing satu kali tanpa duplikasi.' });
@@ -126,6 +126,7 @@ export const feeCalculationSchema = {
         ukuran: z.string().trim().max(100).optional(),
         oplah: z.number().int().min(0).optional(),
       })).optional(),
+      variant_count: z.number().int().min(1).max(100).optional(),
     })).min(1, 'Minimal satu naskah mushaf dalam kalkulasi.').max(20, 'Maksimal 20 naskah mushaf.'),
   }).strict(),
 };

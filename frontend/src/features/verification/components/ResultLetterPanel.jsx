@@ -237,7 +237,13 @@ export const ResultLetterPanel = ({
                     : (hasGroup3Content ? 500000 : 0))
                 );
                 const totalFee = Number(registration?.fee_sla_snapshot?.total_fee ?? (baseFee + addonsFee));
-                const serviceName = registration?.fee_sla_snapshot?.service_name || registration?.service_type?.name || "Mushaf Al-Qur'an";
+                const totalVariantCount = Number(registration?.fee_sla_snapshot?.total_variant_count || 1);
+                // layanan_display mencerminkan item/naskah yang benar-benar ditagih; service_name hanya jenis layanan awal.
+                const serviceName =
+                  registration?.fee_sla_snapshot?.layanan_display ||
+                  registration?.fee_sla_snapshot?.service_name ||
+                  registration?.service_type?.name ||
+                  "Mushaf Al-Qur'an";
 
                 return (
                   <div className="p-3 bg-brand-50/70 border border-brand-200 rounded-xl space-y-1 text-brand-950">
@@ -252,6 +258,7 @@ export const ResultLetterPanel = ({
                     </div>
                     <p className="text-xs text-ink-muted leading-relaxed">
                       Layanan: <strong>{serviceName}</strong>
+                      {totalVariantCount > 1 ? ` (${totalVariantCount} ukuran)` : ''}
                       {addonsFee > 0 ? ` (Tarif Dasar: Rp ${baseFee.toLocaleString('id-ID')} + Addon Konten Naskah: Rp ${addonsFee.toLocaleString('id-ID')})` : ''}.
                       Pastikan nominal pada surat billing Simponi sesuai dengan perhitungan resmi ini.
                     </p>

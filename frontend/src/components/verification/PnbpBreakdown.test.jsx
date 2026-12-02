@@ -60,5 +60,69 @@ describe('B-22: PnbpBreakdown Component', () => {
     expect(screen.getByText('Mushaf Standar Indonesia Ukuran B5')).toBeInTheDocument();
     expect(screen.getByText(/Ukuran: A4 \(21 x 29,7 cm\) \(5000 ekspl\)/i)).toBeInTheDocument();
     expect(screen.getByTestId('pnbp-breakdown-total')).toHaveTextContent(/Rp\s*2\.500\.000/);
+    expect(screen.getByRole('columnheader', { name: 'SLA Awal' })).toBeInTheDocument();
+    expect(screen.getByText(/Acuan waktu layanan mengikuti mode/i)).toHaveTextContent('Perdana');
+  });
+
+  it('Menyesuaikan header kolom menjadi SLA Perpanjangan dan keterangan footer saat is_extension aktif', () => {
+    const extensionSnapshot = {
+      base_fee: 4000000,
+      total_fee: 4000000,
+      sla_initial_days: 12,
+      sla_initial_pure: 45,
+      is_extension: true,
+      manuscripts: [
+        {
+          seq_number: 1,
+          title: 'Mushaf 30 Juz + Tafsir',
+          dasar: 'JUZ30',
+          fee: 4000000,
+          sla_initial: 12,
+          variant_count: 2,
+          unit_fee: 2000000,
+        },
+      ],
+    };
+
+    render(<PnbpBreakdown feeSlaSnapshot={extensionSnapshot} />);
+
+    const headers = screen.getAllByRole('columnheader').map((th) => th.textContent?.trim());
+    expect(headers).toEqual([
+      'No',
+      'Naskah / Ukuran',
+      'Item Dasar',
+      'Item Tambahan',
+      'Tarif PNBP',
+      'Volume',
+      'SLA Perpanjangan',
+    ]);
+    expect(screen.getByTestId('pnbp-breakdown-volume-0')).toHaveTextContent('2');
+    expect(screen.getByText(/Estimasi SLA Layanan:/i).closest('div')).toHaveTextContent('12 Hari Kerja');
+    expect(screen.getByText(/Acuan waktu layanan mengikuti mode/i)).toHaveTextContent(
+      'Perpanjangan / Tambah Oplah (SLA Dumi)'
+    );
+  });
+
+  it('Menampilkan kolom Volume tepat setelah Tarif PNBP dan mendukung size_count / fallback registration', () => {
+    const legacySnapshot = {
+      base_fee: 3000000,
+      total_fee: 3000000,
+      sla_initial_days: 15,
+      size_count: 3,
+    };
+
+    render(<PnbpBreakdown feeSlaSnapshot={legacySnapshot} />);
+
+    const headers = screen.getAllByRole('columnheader').map((th) => th.textContent?.trim());
+    expect(headers).toEqual([
+      'No',
+      'Naskah / Ukuran',
+      'Item Dasar',
+      'Item Tambahan',
+      'Tarif PNBP',
+      'Volume',
+      'SLA Awal',
+    ]);
+    expect(screen.getByTestId('pnbp-breakdown-volume-0')).toHaveTextContent('3');
   });
 });

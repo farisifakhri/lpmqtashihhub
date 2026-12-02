@@ -87,12 +87,14 @@ describe('AdminMasterRequestsPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Susun Surat Persetujuan' }));
     fireEvent.change(within(dialog).getByLabelText(/Isi tambahan surat/), { target: { value: 'Master dikirim melalui surel resmi LPMQ.' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Ajukan ke Kepala untuk TTE' }));
-    // Wajib menunjuk tepat 2 Pemaraf sebelum surat bisa diajukan
+    // Minimal 1 Pemaraf sebelum surat bisa diajukan; tidak ada batas atas
     const ajukan = await screen.findByRole('button', { name: 'Ajukan ke Pemaraf' });
-    fireEvent.click(await screen.findByLabelText(/Pemaraf Satu/));
     expect(ajukan).toBeDisabled();
+    expect(screen.getByText('Pilih minimal 1 Pemaraf.')).toBeInTheDocument();
+    fireEvent.click(await screen.findByLabelText(/Pemaraf Satu/));
+    expect(ajukan).toBeEnabled();
     fireEvent.click(screen.getByLabelText(/Pemaraf Tiga/));
-    expect(screen.getByLabelText(/Pemaraf Dua/)).toBeDisabled();
+    expect(screen.getByLabelText(/Pemaraf Dua/)).not.toBeDisabled();
     fireEvent.click(ajukan);
     await waitFor(() => expect(masterRequestApi.submitLetter).toHaveBeenCalledWith('req-1', {
       perihal: "Persetujuan Permohonan Master Mushaf Al-Qur'an",

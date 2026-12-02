@@ -236,7 +236,7 @@ export const SignatureCenterPage = () => {
         const isSubmittedToTu = Boolean(tuWorkflow?.submitted_at);
         const progress = sttParafProgress(tuWorkflow);
         const hasParaf = progress.complete;
-        // Draf baru hanya untuk 2 Pemaraf yang ditunjuk; draf lama (tanpa penunjukan) terbuka bagi semua Pemaraf.
+        // Draf baru hanya untuk Pemaraf yang ditunjuk; draf lama (tanpa penunjukan) terbuka bagi semua Pemaraf.
         const sttAssignedToMe = !Array.isArray(tuWorkflow?.pemaraf_ids) || tuWorkflow.pemaraf_ids.includes(currentUser?.id);
         const canUserParaf = isPemaraf && sttAssignedToMe && isSubmittedToTu && !hasParaf && !isCompleted && !progress.signedBy(currentUser?.id);
         const canUserSignHead = (isHead || isSuperadmin) && !isPemaraf && isSubmittedToTu && hasParaf && !isCompleted;
@@ -292,9 +292,9 @@ export const SignatureCenterPage = () => {
     masterLetters.forEach((letter) => {
       const isSigned = ['DITANDATANGANI', 'DIKIRIM'].includes(letter.status);
       const draftedByMe = letter.letter_drafted_by?.id === currentUser?.id;
-      // Kedua Pemaraf memaraf (urutan bebas, masing-masing sekali), baru TTE Kepala LPMQ.
+      // Seluruh Pemaraf yang ditunjuk memaraf (urutan bebas, masing-masing sekali), baru TTE Kepala LPMQ.
       const parafSigners = letter.paraf_signers || [];
-      const parafRequired = letter.paraf_required || 2;
+      const parafRequired = letter.paraf_required || 1;
       const parafComplete = letter.paraf_gate_active === false || Boolean(letter.paraf_signed_at);
       const waitingTte = letter.status === 'MENUNGGU_TTE' && !draftedByMe;
       const letterAssignedToMe = !Array.isArray(letter.paraf_assigned) || letter.paraf_assigned.includes(currentUser?.id);

@@ -172,3 +172,27 @@ describe('ReviewProgressPanel pencabutan pentashih', () => {
     expect(screen.queryByRole('button', { name: /Cabut penugasan/ })).not.toBeInTheDocument();
   });
 });
+
+describe('ReviewProgressPanel: label paraf keputusan sidang (U-08)', () => {
+  const base = {
+    id: 'reg-p', registration_no: 'REG-PARAF-1', title: 'Mushaf Paraf', publisher: { legal_name: 'PT Uji' },
+    assignments: [{ id: 'a1', status: 'COMPLETED', iteration: 1, assignee: { name: 'Pentashih A' }, reviews: [{ result: 'PASSED' }] }],
+  };
+  const renderReg = (reg) => render(
+    <ReviewProgressPanel inProgressRegistrations={[reg]} fetchDistributionData={() => {}} setReviewDialogRegId={() => {}} />
+  );
+
+  it('paraf belum lengkap: "Menunggu Paraf Pemaraf"', () => {
+    renderReg({ ...base, distribution_paraf_pending: true, distribution_paraf_awaiting_head: false });
+    expect(screen.getByText('Menunggu Paraf Pemaraf')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Menunggu Paraf · Lihat Keputusan/ })).toBeInTheDocument();
+  });
+
+  it('paraf lengkap: menunggu pengesahan Kepala, bukan lagi "Menunggu Paraf"', () => {
+    renderReg({ ...base, distribution_paraf_pending: true, distribution_paraf_awaiting_head: true });
+    expect(screen.queryByText('Menunggu Paraf Pemaraf')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Menunggu Paraf · Lihat Keputusan/)).not.toBeInTheDocument();
+    expect(screen.getByText('Paraf Lengkap · Menunggu Pengesahan Kepala LPMQ')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Menunggu Pengesahan · Lihat Keputusan/ })).toBeInTheDocument();
+  });
+});

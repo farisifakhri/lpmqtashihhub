@@ -39,6 +39,7 @@ describe('AssignVerificationDialog Component', () => {
       success: true,
       data: { document_no: 'ND.001/LPMQ.01/TP.26/11/2026', issued_at: '2026-11-26T05:00:00.000Z', is_preview: true },
     });
+    vi.spyOn(VerificationApiModule.verificationApi, 'getNextCoreTeamSuggestion').mockResolvedValue({ success: true, data: null });
     vi.spyOn(VerificationApiModule.verificationApi, 'listActiveVerifiers').mockResolvedValue({
       success: true,
       data: mockVerifiers,
@@ -288,5 +289,23 @@ describe('AssignVerificationDialog Component', () => {
         })
       );
     });
+  });
+
+  it('pengajuan tanpa tim: memilih otomatis verifikator sesuai urutan rotasi tim inti', async () => {
+    VerificationApiModule.verificationApi.getNextCoreTeamSuggestion.mockResolvedValue({
+      success: true,
+      data: { core_team_number: 5, core_verifier_id: 'v-2', core_distributor_id: 'd-5', core_documenter_id: 'k-5' },
+    });
+    render(<AssignVerificationDialog registration={mockRegistration} onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByText(/Urutan rotasi: Tim Inti 5/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('v-2'));
+    expect(screen.getByText(/rotasi berikutnya dilanjutkan dari tim tersebut/)).toBeInTheDocument();
+  });
+
+  it('pengajuan yang sudah bertim tidak meminta usulan rotasi', async () => {
+    render(<AssignVerificationDialog registration={{ ...mockRegistration, core_team_number: 3, core_verifier_id: 'v-1' }} onClose={vi.fn()} onSuccess={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText(/Rekomendasi Tim Inti 3/)).toBeInTheDocument());
+    expect(VerificationApiModule.verificationApi.getNextCoreTeamSuggestion).not.toHaveBeenCalled();
   });
 });

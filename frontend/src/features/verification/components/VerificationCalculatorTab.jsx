@@ -1,83 +1,219 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Calculator,
   RotateCcw,
   Sparkles,
-  Info,
   CheckCircle2,
   AlertTriangle,
   Plus,
+  Minus,
   Trash2,
   Layers,
   Clock,
   Coins,
   Save,
+  Ruler,
 } from 'lucide-react';
 import {
   ITEM_DASAR_MAP,
   ITEM_TAMBAHAN_MAP,
   calculateItemTarifAndSla,
   calculateRegistrationSummary,
+  normalizeVariants,
   SLA_INITIAL_CAP_DAYS,
 } from '@/lib/item-calculator';
 import { verificationApi } from '@/api/verification.api';
 import { PnbpBreakdown } from '@/components/verification/PnbpBreakdown';
+
+const formatUkuranLabel = (ukuran) => {
+  const raw = typeof ukuran === 'string' ? ukuran.trim() : '';
+  if (!raw) return 'Ukuran tidak dicantumkan';
+  return /\bcm\b/i.test(raw) ? raw : `${raw} cm`;
+};
+
+const extractRegistrationVariants = (registration, manuscript, idx = 0) => {
+  const direct = normalizeVariants(manuscript?.variants);
+  if (direct.length > 0) return direct;
+
+  if (idx === 0) {
+    const fromMeta = normalizeVariants(
+      registration?.foreign_metadata?.sizes ||
+      registration?.mushaf_details?.sizes ||
+      registration?.variants
+    );
+    if (fromMeta.length > 0) return fromMeta;
+  }
+
+  const snapList = registration?.fee_sla_snapshot?.manuscripts;
+  const snapMatch = Array.isArray(snapList)
+    ? snapList.find((sm) => manuscript?.id && sm.manuscript_id === manuscript.id) || snapList[idx]
+    : null;
+  return normalizeVariants(snapMatch?.variants);
+};
+
+const extractItemCodes = (items = []) =>
+  (Array.isArray(items) ? items : []).map((it) => it?.item?.code || it?.code).filter(Boolean);
+
+const resolveSnapshotItemOverrides = (snapMs) => {
+  if (!snapMs) return { dasar: null, tambahan: null };
+  const snapCodes = extractItemCodes(snapMs.items);
+  const dasar =
+    snapMs.dasar && ITEM_DASAR_MAP[snapMs.dasar]
+      ? snapMs.dasar
+      : snapCodes.find((c) => ITEM_DASAR_MAP[c]) || null;
+  const tambahan = Array.isArray(snapMs.tambahan)
+    ? snapMs.tambahan.filter((c) => ITEM_TAMBAHAN_MAP[c])
+    : snapCodes.length > 0
+      ? snapCodes.filter((c) => ITEM_TAMBAHAN_MAP[c])
+      : null;
+  return { dasar, tambahan };
+};
+
+const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = true } = {}) => {
+  const isVerifierSaved =
+    useSavedOverrides && registration?.fee_sla_snapshot?.source === 'VERIFIKATOR_CALCULATION';
+  const snapManuscripts = Array.isArray(registration?.fee_sla_snapshot?.manuscripts)
+    ? registration.fee_sla_snapshot.manuscripts
+    : [];
+
+  if (registration?.manuscripts && registration.manuscripts.length > 0 && !isVerifierSaved) {
+    return registration.manuscripts.map((m, idx) => {
+      const itemCodes = extractItemCodes(m.items);
+      const dasarCode = itemCodes.find((c) => ITEM_DASAR_MAP[c]) || 'JUZ30';
+      const tambahanCodes = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
+      const variants = extractRegistrationVariants(registration, m, idx);
+      return {
+        id: m.id || `m-${idx + 1}`,
+        title: m.title || `Naskah ${idx + 1}`,
+        dasar: dasarCode,
+        tambahan: tambahanCodes,
+        variants,
+        variantCount: Math.max(1, variants.length),
+      };
+    });
+  }
+
+  if (isVerifierSaved && registration?.manuscripts?.length > 0) {
+    return registration.manuscripts.map((m, idx) => {
+      const itemCodes = extractItemCodes(m.items);
+      const snapMs = snapManuscripts.find((sm) => sm.manuscript_id && sm.manuscript_id === m.id) || snapManuscripts[idx];
+      const { dasar: snapDasar, tambahan: snapTambahan } = resolveSnapshotItemOverrides(snapMs);
+      const dasarFromItems = itemCodes.find((c) => ITEM_DASAR_MAP[c]);
+      const tambahanFromItems = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
+
+      const variants = extractRegistrationVariants(registration, m, idx);
+      const savedCount = Number(snapMs?.variant_count);
+      const variantCount = Number.isInteger(savedCount) && savedCount >= 1
+        ? savedCount
+        : Math.max(1, variants.length);
+
+      return {
+        id: m.id || snapMs?.manuscript_id || `m-${idx + 1}`,
+        title: snapMs?.title || m.title || `Naskah ${idx + 1}`,
+        dasar: snapDasar || dasarFromItems || 'JUZ30',
+        tambahan: snapTambahan ?? tambahanFromItems,
+        variants,
+        variantCount,
+      };
+    });
+  }
+
+  if (snapManuscripts.length > 0) {
+    return snapManuscripts.map((sm, idx) => {
+      const { dasar: snapDasar, tambahan: snapTambahan } = resolveSnapshotItemOverrides(sm);
+      const variants = normalizeVariants(
+        sm.variants?.length
+          ? sm.variants
+          : idx === 0
+            ? (registration?.foreign_metadata?.sizes || registration?.mushaf_details?.sizes || [])
+            : []
+      );
+      const savedCount = Number(sm.variant_count);
+      const variantCount = Number.isInteger(savedCount) && savedCount >= 1
+        ? savedCount
+        : Math.max(1, variants.length);
+      return {
+        id: sm.manuscript_id || sm.id || `m-${idx + 1}`,
+        title: sm.title || `Naskah ${idx + 1}`,
+        dasar: snapDasar || 'JUZ30',
+        tambahan: snapTambahan || [],
+        variants,
+        variantCount,
+      };
+    });
+  }
+
+  const snapshotItems = registration?.fee_sla_snapshot?.items || [];
+  const dasarFromSnap = snapshotItems.find((i) => i.role === 'DASAR')?.code || 'JUZ30';
+  const tambahanFromSnap = snapshotItems.filter((i) => i.role === 'TAMBAHAN').map((i) => i.code);
+  const variants = extractRegistrationVariants(registration, null, 0);
+
+  return [
+    {
+      id: 'm-1',
+      title: registration?.title || "Mushaf Al-Qur'an 30 Juz",
+      dasar: dasarFromSnap,
+      tambahan: tambahanFromSnap,
+      variants,
+      variantCount: Math.max(1, variants.length),
+    },
+  ];
+};
 
 export const VerificationCalculatorTab = ({
   registration = null,
   assignmentId = null,
   onFeeSaved = null,
   isReadOnly = false,
+  onUnsavedChange = null,
 }) => {
-  const [isExtension, setIsExtension] = useState(
-    registration?.registration_type === 'EXTENSION' || false
+  // Mode perpanjangan yang tersimpan di snapshot verifikator menang atas jenis pengajuan.
+  const initialIsExtension = Boolean(
+    registration?.fee_sla_snapshot?.is_extension ?? (registration?.registration_type === 'EXTENSION')
   );
+  const [isExtension, setIsExtension] = useState(initialIsExtension);
   const [savingFee, setSavingFee] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState(null);
 
   const isPaymentLocked = useMemo(() => {
     return (registration?.payment_records || []).some(
-      (p) => !['CANCELLED', 'EXPIRED'].includes(p.status)
+      (p) =>
+        !['CANCELLED', 'EXPIRED'].includes(p.status) &&
+        !(p.status === 'UNPAID' && registration?.status === 'IN_VERIFICATION')
     );
   }, [registration]);
 
-  // Initial manuscripts simulation state
-  const initialManuscripts = useMemo(() => {
-    if (registration?.manuscripts && registration.manuscripts.length > 0) {
-      return registration.manuscripts.map((m, idx) => {
-        const itemCodes = (m.items || []).map((it) => it.item?.code || it.code).filter(Boolean);
-        const dasarCode = itemCodes.find((c) => ITEM_DASAR_MAP[c]) || 'JUZ30';
-        const tambahanCodes = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
-        return {
-          id: m.id || `m-${idx + 1}`,
-          title: m.title || `Naskah ${idx + 1}`,
-          dasar: dasarCode,
-          tambahan: tambahanCodes,
-        };
-      });
-    }
-
-    // Fallback from fee_sla_snapshot or default 30 Juz
-    const snapshotItems = registration?.fee_sla_snapshot?.items || [];
-    const dasarFromSnap = snapshotItems.find((i) => i.role === 'DASAR')?.code || 'JUZ30';
-    const tambahanFromSnap = snapshotItems.filter((i) => i.role === 'TAMBAHAN').map((i) => i.code);
-
-    return [
-      {
-        id: 'm-1',
-        title: registration?.title || "Mushaf Al-Qur'an 30 Juz",
-        dasar: dasarFromSnap,
-        tambahan: tambahanFromSnap,
-      },
-    ];
-  }, [registration]);
+  const initialManuscripts = useMemo(
+    () => buildManuscriptsFromRegistration(registration, { useSavedOverrides: true }),
+    [registration]
+  );
 
   const [simulatedManuscripts, setSimulatedManuscripts] = useState(initialManuscripts);
+  const prevRegIdRef = useRef(registration?.id ?? null);
+  // Isi kalkulator terakhir yang sudah tersimpan; perubahan dari sini disimpan otomatis.
+  const payloadKey = JSON.stringify({ m: simulatedManuscripts, e: isExtension });
+  const savedPayloadRef = useRef(payloadKey);
+  const failedPayloadRef = useRef(null); // isi yang gagal disimpan; tidak dicoba ulang otomatis
 
-  // Reset to registration actual data
+  useEffect(() => {
+    const nextRegId = registration?.id ?? null;
+    if (nextRegId !== prevRegIdRef.current) {
+      prevRegIdRef.current = nextRegId;
+      const nextManuscripts = buildManuscriptsFromRegistration(registration, { useSavedOverrides: true });
+      const nextExtension = Boolean(
+        registration?.fee_sla_snapshot?.is_extension ?? (registration?.registration_type === 'EXTENSION')
+      );
+      setSimulatedManuscripts(nextManuscripts);
+      setIsExtension(nextExtension);
+      savedPayloadRef.current = JSON.stringify({ m: nextManuscripts, e: nextExtension });
+      failedPayloadRef.current = null;
+    }
+  }, [registration]);
+
+  // Reset to registration actual data (membaca data asli pendaftaran termasuk ukuran & oplah)
   const handleResetToRegistration = () => {
-    setSimulatedManuscripts(initialManuscripts);
+    setSimulatedManuscripts(buildManuscriptsFromRegistration(registration, { useSavedOverrides: false }));
     setIsExtension(registration?.registration_type === 'EXTENSION' || false);
   };
 
@@ -92,6 +228,8 @@ export const VerificationCalculatorTab = ({
         title: `Naskah Mushaf ${nextIdx}`,
         dasar: 'JUZ30',
         tambahan: [],
+        variants: [],
+        variantCount: 1,
       },
     ]);
   };
@@ -119,13 +257,26 @@ export const VerificationCalculatorTab = ({
     setSimulatedManuscripts(next);
   };
 
-  // Calculate per-manuscript results
+  // Update variant/size multiplier count
+  const handleUpdateVariantCount = (index, rawValue) => {
+    const parsed = Math.max(1, Math.min(100, Math.trunc(Number(rawValue)) || 1));
+    const next = [...simulatedManuscripts];
+    next[index] = { ...next[index], variantCount: parsed };
+    setSimulatedManuscripts(next);
+  };
+
+  // Calculate per-manuscript results (termasuk pengali ukuran & oplah)
   const manuscriptResults = useMemo(() => {
     return simulatedManuscripts.map((m) => {
       const allCodes = [m.dasar, ...(m.tambahan || [])];
-      const calc = calculateItemTarifAndSla(allCodes, { isExtensionOrTambahOplah: isExtension });
+      const variantCount = Math.max(1, Math.trunc(Number(m.variantCount)) || 1);
+      const calc = calculateItemTarifAndSla(allCodes, {
+        isExtensionOrTambahOplah: isExtension,
+        variantCount,
+      });
       return {
         ...m,
+        variantCount,
         calc,
       };
     });
@@ -136,8 +287,35 @@ export const VerificationCalculatorTab = ({
     return calculateRegistrationSummary(manuscriptResults.map((r) => r.calc));
   }, [manuscriptResults]);
 
+  // Ringkasan sumber ukuran & oplah dari seluruh naskah
+  const allRegisteredVariants = useMemo(() => {
+    return simulatedManuscripts.flatMap((m, mIdx) =>
+      (m.variants || []).map((v) => ({
+        ...v,
+        manuscriptTitle: m.title || `Naskah ${mIdx + 1}`,
+      }))
+    );
+  }, [simulatedManuscripts]);
+
+  const totalRegisteredOplah = useMemo(() => {
+    return allRegisteredVariants.reduce((sum, v) => sum + (Number(v.oplah) || 0), 0);
+  }, [allRegisteredVariants]);
+
+  // Billing SIMPONI memakai snapshot tersimpan; tandai bila angka kalkulator berbeda darinya.
+  const savedSnap = registration?.fee_sla_snapshot;
+  const hasUnsavedFee = Boolean(assignmentId) && !isPaymentLocked && !isReadOnly && (
+    savedSnap?.total_fee == null ||
+    Number(savedSnap.total_fee) !== summary.totalFee ||
+    Number(savedSnap.sla_initial_days) !== summary.slaInitialDays
+  );
+
+  useEffect(() => {
+    onUnsavedChange?.(hasUnsavedFee);
+  }, [hasUnsavedFee, onUnsavedChange]);
+
   const handleSaveFee = async () => {
     if (!assignmentId || isPaymentLocked || isReadOnly) return;
+    const requestKey = payloadKey;
     setSavingFee(true);
     setSaveError(null);
     setSaveSuccess(false);
@@ -150,44 +328,80 @@ export const VerificationCalculatorTab = ({
           title: m.title || `Naskah ${idx + 1}`,
           dasar: m.dasar,
           tambahan: m.tambahan || [],
-          variants: m.variants || [],
+          variants: (m.variants || []).map((v) => ({
+            ukuran: v.ukuran || '',
+            oplah: Math.max(0, Math.trunc(Number(v.oplah) || 0)),
+          })),
+          variant_count: Math.max(1, Math.trunc(Number(m.variantCount)) || 1),
         })),
       };
 
       const res = await verificationApi.saveFeeCalculation(assignmentId, payload);
+      savedPayloadRef.current = requestKey;
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 4000);
-      if (onFeeSaved && res?.data?.fee_sla_snapshot) {
-        onFeeSaved(res.data.fee_sla_snapshot);
+      const savedSnapshot = res?.data?.fee_sla_snapshot || res?.data?.snapshot;
+      const updatedPayment = res?.data?.payment || null;
+      if (onFeeSaved && savedSnapshot) {
+        if (updatedPayment) {
+          onFeeSaved(savedSnapshot, updatedPayment);
+        } else {
+          onFeeSaved(savedSnapshot);
+        }
       }
     } catch (err) {
+      failedPayloadRef.current = requestKey;
       setSaveError(err.message || 'Gagal menyimpan kalkulasi tarif.');
     } finally {
       setSavingFee(false);
     }
   };
 
+  // Simpan otomatis (jeda singkat) agar nominal billing SIMPONI selalu mengikuti kalkulator.
+  // Satu permintaan pada satu waktu; perubahan selama menyimpan dikirim setelah permintaan selesai.
+  const autoSavePending = Boolean(assignmentId) && !isPaymentLocked && !isReadOnly
+    && payloadKey !== savedPayloadRef.current && payloadKey !== failedPayloadRef.current;
+  useEffect(() => {
+    if (!autoSavePending || savingFee) return undefined;
+    const timer = setTimeout(handleSaveFee, 700);
+    return () => clearTimeout(timer);
+  }, [autoSavePending, payloadKey, savingFee]);
+
   const summarySnapshot = useMemo(() => {
+    const layananDisplay = manuscriptResults.length === 1
+      ? manuscriptResults[0].calc.layanan_display
+      : `${manuscriptResults.length} Naskah: ${manuscriptResults.map((m) => m.title).join(', ')}`;
     return {
-      service_name: registration?.title || "Mushaf Al-Qur'an",
-      layanan_display: `${manuscriptResults.length} Naskah`,
+      service_name: layananDisplay || registration?.title || "Mushaf Al-Qur'an",
+      layanan_display: layananDisplay || `${manuscriptResults.length} Naskah`,
       base_fee: summary.totalFee,
+      unit_fee_total: summary.unitFeeTotal,
+      total_variant_count: summary.totalVariantCount,
+      addons_fee: 0,
       total_fee: summary.totalFee,
-      sla_initial_days: summary.slaInitialDays,
+      sla_initial_days: summary.effectiveSlaInitialDays,
+      sla_initial_pure: summary.pureSlaInitialDays,
+      working_days: summary.effectiveSlaInitialDays,
       sla_revision_days: summary.slaRevisionDays,
       sla_dummy_days: summary.slaDummyDays,
+      is_extension: isExtension,
       manuscripts: manuscriptResults.map((m, idx) => ({
         seq_number: idx + 1,
         title: m.title,
         dasar: m.dasar,
         tambahan: m.tambahan,
+        unit_fee: m.calc.unitFee,
+        variant_count: m.calc.variantCount,
         fee: m.calc.fee,
-        sla_initial: m.calc.slaInitial,
+        sla_initial: m.calc.effectiveSlaInitial,
+        sla_initial_pure: m.calc.pureSlaInitial,
+        sla_revision: m.calc.slaRevision,
+        sla_dummy: m.calc.slaDummy,
         items: m.calc.items,
         variants: m.variants || [],
       })),
     };
-  }, [manuscriptResults, summary, registration]);
+  }, [manuscriptResults, summary, registration, isExtension]);
 
   const formatRupiah = (val) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
@@ -216,13 +430,12 @@ export const VerificationCalculatorTab = ({
               type="button"
               onClick={handleSaveFee}
               disabled={savingFee || isPaymentLocked}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-2xs transition-all ${
-                isPaymentLocked
-                  ? 'bg-canvas text-ink-muted border border-line cursor-not-allowed'
-                  : saveSuccess
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-2xs transition-all ${isPaymentLocked
+                ? 'bg-canvas text-ink-muted border border-line cursor-not-allowed'
+                : saveSuccess
                   ? 'bg-civic-success text-white'
                   : 'bg-brand-900 text-white hover:bg-brand-800'
-              }`}
+                }`}
               title={
                 isPaymentLocked
                   ? 'Kalkulasi tarif telah terkunci karena tagihan PNBP sudah diterbitkan'
@@ -261,28 +474,37 @@ export const VerificationCalculatorTab = ({
             <button
               type="button"
               onClick={() => setIsExtension(false)}
-              className={`px-2.5 py-1 rounded-md transition-all ${
-                !isExtension
-                  ? 'bg-white text-brand-900 shadow-2xs font-bold border border-line'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
+              className={`px-2.5 py-1 rounded-md transition-all ${!isExtension
+                ? 'bg-white text-brand-900 shadow-2xs font-bold border border-line'
+                : 'text-ink-muted hover:text-ink'
+                }`}
             >
               Perdana
             </button>
             <button
               type="button"
               onClick={() => setIsExtension(true)}
-              className={`px-2.5 py-1 rounded-md transition-all ${
-                isExtension
-                  ? 'bg-white text-brand-900 shadow-2xs font-bold border border-line'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
+              className={`px-2.5 py-1 rounded-md transition-all ${isExtension
+                ? 'bg-white text-brand-900 shadow-2xs font-bold border border-line'
+                : 'text-ink-muted hover:text-ink'
+                }`}
             >
               Perpanjangan / Tambah Oplah
             </button>
           </div>
         </div>
       </div>
+
+      {hasUnsavedFee && !autoSavePending && !savingFee && (
+        <div role="status" className="flex items-center gap-2 p-3 bg-civic-warningSoft border border-civic-warningLine rounded-xl text-xs text-civic-warning font-medium">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>
+            Kalkulasi belum disimpan. Nominal billing SIMPONI masih{' '}
+            {savedSnap?.total_fee == null ? 'belum ditetapkan' : formatRupiah(Number(savedSnap.total_fee))}
+            {' '}— simpan kalkulasi agar sesuai dengan {formatRupiah(summary.totalFee)}.
+          </span>
+        </div>
+      )}
 
       {saveError && (
         <div className="p-3 bg-civic-dangerSoft border border-civic-dangerLine rounded-xl text-xs text-civic-danger">
@@ -307,30 +529,59 @@ export const VerificationCalculatorTab = ({
           <p data-testid="summary-total-fee" className="text-xl font-black text-brand-950">
             {formatRupiah(summary.totalFee)}
           </p>
-          <p className="text-xs text-brand-700">
-            {simulatedManuscripts.length} Tanda Tashih (per ukuran naskah)
+          <p data-testid="summary-tanda-tashih-label" className="text-xs font-semibold text-brand-800">
+            {summary.totalVariantCount} Tanda Tashih (per ukuran naskah)
           </p>
-        </div>
-
-        <div className="space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-ink uppercase tracking-wider">
-            <Clock className="w-4 h-4 text-brand-700" />
-            <span>SLA Perdana</span>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <span data-testid="summary-sla-initial" className="text-xl font-black text-ink">{summary.slaInitial}</span>
-            <span className="text-xs font-bold text-ink-muted">Hari Kerja (HK)</span>
-          </div>
-          {summary.slaInitial === SLA_INITIAL_CAP_DAYS && (
-            <p className="text-xs font-semibold text-civic-warning">
-              (Maksimal 60 HK per aturan)
+          {summary.totalVariantCount > 1 && (
+            <p data-testid="summary-fee-multiplier-detail" className="text-[11px] font-mono text-ink-muted">
+              {manuscriptResults.length === 1
+                ? `${summary.totalVariantCount} ukuran × ${formatRupiah(manuscriptResults[0].calc.unitFee)}`
+                : `${summary.totalVariantCount} total ukuran • Tarif/ukuran ${formatRupiah(summary.unitFeeTotal)}`}
             </p>
           )}
         </div>
 
-        <div className="space-y-1">
+        <div
+          data-testid="card-sla-initial"
+          className={`space-y-1 rounded-xl p-3 border transition-all ${
+            !isExtension
+              ? 'border-brand-700 bg-white shadow-2xs ring-1 ring-brand-700'
+              : 'border-line bg-white/70'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-ink uppercase tracking-wider">
+              <Clock className="w-4 h-4 text-brand-700 shrink-0" />
+              <span>SLA Perdana</span>
+            </div>
+            {!isExtension && (
+              <span
+                data-testid="active-sla-badge-initial"
+                className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-900 border border-brand-200 shrink-0"
+              >
+                Acuan Aktif
+              </span>
+            )}
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <span data-testid="summary-sla-initial" className="text-xl font-black text-ink">{summary.pureSlaInitial}</span>
+            <span className="text-xs font-bold text-ink-muted">Hari Kerja (HK)</span>
+          </div>
+          {summary.pureSlaInitial === SLA_INITIAL_CAP_DAYS ? (
+            <p className="text-xs font-semibold text-civic-warning">
+              (Maksimal 60 HK per aturan)
+            </p>
+          ) : (
+            <p className="text-xs text-ink-muted">Maksimal 60 HK</p>
+          )}
+        </div>
+
+        <div
+          data-testid="card-sla-revision"
+          className="space-y-1 rounded-xl p-3 border border-line bg-white/70"
+        >
           <div className="flex items-center gap-1.5 text-xs font-bold text-ink uppercase tracking-wider">
-            <Clock className="w-4 h-4 text-brand-700" />
+            <Clock className="w-4 h-4 text-brand-700 shrink-0" />
             <span>SLA Revisi</span>
           </div>
           <div className="flex items-baseline gap-1.5">
@@ -340,10 +591,27 @@ export const VerificationCalculatorTab = ({
           <p className="text-xs text-ink-muted">Tanpa batas plafon</p>
         </div>
 
-        <div className="space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-ink uppercase tracking-wider">
-            <Clock className="w-4 h-4 text-brand-700" />
-            <span>SLA Dumi / Perpanjangan</span>
+        <div
+          data-testid="card-sla-dummy"
+          className={`space-y-1 rounded-xl p-3 border transition-all ${
+            isExtension
+              ? 'border-brand-700 bg-white shadow-2xs ring-1 ring-brand-700'
+              : 'border-line bg-white/70'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-ink uppercase tracking-wider">
+              <Clock className="w-4 h-4 text-brand-700 shrink-0" />
+              <span>SLA Dumi / Perpanjangan</span>
+            </div>
+            {isExtension && (
+              <span
+                data-testid="active-sla-badge-dummy"
+                className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-900 border border-brand-200 shrink-0"
+              >
+                Acuan Aktif
+              </span>
+            )}
           </div>
           <div className="flex items-baseline gap-1.5">
             <span data-testid="summary-sla-dummy" className="text-xl font-black text-ink">{summary.slaDummy}</span>
@@ -352,6 +620,42 @@ export const VerificationCalculatorTab = ({
           <p className="text-xs text-ink-muted">Tanpa batas plafon</p>
         </div>
       </div>
+
+      {/* Ringkasan Sumber Ukuran (cm) & Oplah dari Data Mushaf */}
+      {allRegisteredVariants.length > 0 && (
+        <div
+          data-testid="registered-variants-summary"
+          className="rounded-xl border border-brand-200 bg-canvas p-4 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-ink">
+              <Ruler className="w-4 h-4 text-brand-700 shrink-0" />
+              <span>Daftar Ukuran (cm) &amp; Oplah (Data Mushaf)</span>
+            </div>
+            <span
+              data-testid="registered-variants-totals"
+              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-100 text-brand-900 border border-brand-200"
+            >
+              {allRegisteredVariants.length} Ukuran &bull; Total Oplah: {totalRegisteredOplah.toLocaleString('id-ID')} eks
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {allRegisteredVariants.map((v, vIdx) => (
+              <div
+                key={`${v.ukuran}-${vIdx}`}
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white border border-line text-xs"
+              >
+                <span className="font-semibold text-ink truncate">
+                  {vIdx + 1}. {formatUkuranLabel(v.ukuran)}
+                </span>
+                <span className="font-mono font-bold text-brand-800 shrink-0">
+                  {Number(v.oplah || 0).toLocaleString('id-ID')} eks
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Manuscripts List */}
       <div className="space-y-5">
@@ -403,7 +707,7 @@ export const VerificationCalculatorTab = ({
 
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-brand-900 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-md">
-                    {formatRupiah(calc.fee)} • {calc.slaInitial} HK
+                    {formatRupiah(calc.fee)} • {calc.effectiveSlaInitial} HK ({isExtension ? 'Perpanjangan' : 'Perdana'})
                   </span>
 
                   {simulatedManuscripts.length > 1 && (
@@ -431,11 +735,10 @@ export const VerificationCalculatorTab = ({
                       type="button"
                       aria-label={dasar.name}
                       onClick={() => handleUpdateDasar(idx, dasar.code)}
-                      className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${
-                        m.dasar === dasar.code
-                          ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
-                          : 'border-line bg-white/70 hover:bg-white text-ink'
-                      }`}
+                      className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${m.dasar === dasar.code
+                        ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
+                        : 'border-line bg-white/70 hover:bg-white text-ink'
+                        }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold">{dasar.name}</span>
@@ -466,7 +769,7 @@ export const VerificationCalculatorTab = ({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                  {Object.values(ITEM_TAMBAHAN_MAP).map((tamb) => {
+                  {Object.values(ITEM_TAMBAHAN_MAP).filter((tamb) => !tamb.legacy || (m.tambahan || []).includes(tamb.code)).map((tamb) => {
                     const isSelected = (m.tambahan || []).includes(tamb.code);
                     const isCoveredByOther =
                       tamb.code === 'TERJEMAH' &&
@@ -475,11 +778,10 @@ export const VerificationCalculatorTab = ({
                     return (
                       <label
                         key={tamb.code}
-                        className={`flex items-start gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
-                          isSelected
-                            ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs'
-                            : 'border-line bg-white/70 hover:bg-white text-ink'
-                        }`}
+                        className={`flex items-start gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${isSelected
+                          ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs'
+                          : 'border-line bg-white/70 hover:bg-white text-ink'
+                          }`}
                       >
                         <input
                           type="checkbox"
@@ -507,13 +809,82 @@ export const VerificationCalculatorTab = ({
                 </div>
               </div>
 
+              {/* 3. Pengali Ukuran (cm) & Oplah */}
+              <div className="rounded-xl border border-line bg-white p-3.5 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <label
+                      htmlFor={`variant-count-${idx}`}
+                      className="block text-xs font-bold text-ink"
+                    >
+                      3. Pengali Ukuran (cm) &amp; Oplah:
+                    </label>
+                    <p className="text-[11px] text-ink-muted">
+                      {m.variants?.length > 0
+                        ? `${m.variants.length} varian ukuran terdaftar (Total Oplah: ${m.variants.reduce((s, v) => s + (Number(v.oplah) || 0), 0).toLocaleString('id-ID')} eks)`
+                        : 'Belum ada rincian ukuran & oplah dari pendaftaran (pengali bawaan: 1 ukuran).'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex items-center rounded-lg border border-line bg-canvas p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateVariantCount(idx, m.variantCount - 1)}
+                        disabled={m.variantCount <= 1}
+                        aria-label={`Kurangi jumlah ukuran naskah ${idx + 1}`}
+                        className="p-1.5 rounded-md text-ink hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <input
+                        id={`variant-count-${idx}`}
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={m.variantCount}
+                        onChange={(e) => handleUpdateVariantCount(idx, e.target.value)}
+                        aria-label={`Jumlah ukuran naskah ${idx + 1}`}
+                        className="w-12 text-center text-xs font-mono font-bold text-ink bg-transparent focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateVariantCount(idx, m.variantCount + 1)}
+                        disabled={m.variantCount >= 100}
+                        aria-label={`Tambah jumlah ukuran naskah ${idx + 1}`}
+                        className="p-1.5 rounded-md text-ink hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {m.variants?.length > 0 && m.variantCount !== m.variants.length && (
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateVariantCount(idx, m.variants.length)}
+                        className="text-[11px] font-semibold text-brand-800 hover:text-brand-900 underline cursor-pointer"
+                      >
+                        Sesuai data ({m.variants.length})
+                      </button>
+                    )}
+
+                    <span className="text-xs font-mono font-bold text-brand-900 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-md">
+                      {m.variantCount} &times; {formatRupiah(calc.unitFee)} = {formatRupiah(calc.fee)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {/* Result Line */}
               <div className="p-2.5 rounded-lg bg-white border border-line flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-ink-muted font-medium">
                   Label Layanan: <strong className="text-ink">{calc.layananDisplay}</strong>
                 </span>
                 <span className="text-ink-muted font-medium">
-                  Rincian: <strong className="text-ink">{calc.items.length} item</strong> • Perdana: <strong className="text-brand-900">{calc.slaInitial} HK</strong> • Revisi: <strong>{calc.slaRevision} HK</strong> • Dumi: <strong>{calc.slaDummy} HK</strong>
+                  Rincian: <strong className="text-ink">{calc.items.length} item &times; {calc.variantCount} ukuran</strong> • Perdana: <strong className={!isExtension ? 'text-brand-900' : 'text-ink'}>{calc.pureSlaInitial} HK</strong> • Revisi: <strong>{calc.slaRevision} HK</strong> • Dumi/Perpanjangan: <strong className={isExtension ? 'text-brand-900' : 'text-ink'}>{calc.slaDummy} HK</strong>
+                  {isExtension ? (
+                    <> • Acuan Aktif: <strong className="text-brand-900">{calc.effectiveSlaInitial} HK</strong></>
+                  ) : null}
                 </span>
               </div>
             </div>
@@ -523,7 +894,7 @@ export const VerificationCalculatorTab = ({
 
       {/* Rincian Komponen PnbpBreakdown */}
       <div className="pt-2">
-        <PnbpBreakdown feeSlaSnapshot={summarySnapshot} />
+        <PnbpBreakdown feeSlaSnapshot={summarySnapshot} registration={registration} />
       </div>
     </div>
   );

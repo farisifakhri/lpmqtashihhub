@@ -8,7 +8,6 @@ import { statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
 import { syncRegistrationToExistingWebsite } from './external-sync.service.js';
-import { allocateCoreTeam } from './core-team.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppNotification } from './whatsapp-provider.service.js';
 import { renderRegistrationReceiptPdf, renderShippingLabelPdf } from './registration-receipt-pdf.service.js';
@@ -540,7 +539,8 @@ export const resolveLegacyItemsForManuscript = async (manuscriptTitle, data, ser
   const itemCodes = [dasarCode];
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TRANSLATION)) itemCodes.push('TERJEMAH');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TRANSLITERATION)) itemCodes.push('TRANSLITERASI');
-  if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_WARNA) || detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_KODE)) itemCodes.push('TAJWID');
+  if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_WARNA)) itemCodes.push('TAJWID_WARNA');
+  if (detectedEnums.includes(NASKAH_CONTENT_ENUM.TAJWID_KODE)) itemCodes.push('TAJWID_KODE');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.WAQAF_IBTIDA)) itemCodes.push('WAQAF');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.QIRAAT)) itemCodes.push('QIRAAT');
   if (detectedEnums.includes(NASKAH_CONTENT_ENUM.WORD_BY_WORD_TRANSLATION) || detectedEnums.includes(NASKAH_CONTENT_ENUM.WORD_BY_WORD_TRANSLITERATION)) itemCodes.push('PERKATA');
@@ -985,7 +985,10 @@ export const createDraft = async (data, user, req, registrationId = null) => {
         throw error;
       }
 
-      const mCalc = calculateManuscriptTarifAndSla(itemRecords);
+      const mCalc = calculateManuscriptTarifAndSla(itemRecords, {
+        isExtensionOrTambahOplah: registrationType === 'EXTENSION',
+        variants,
+      });
 
       validatedManuscripts.push({
         seq_number: m.seq_number || (i + 1),
@@ -1015,7 +1018,10 @@ export const createDraft = async (data, user, req, registrationId = null) => {
     }
 
     const variants = resolveLegacyVariantsForManuscript(data);
-    const mCalc = calculateManuscriptTarifAndSla(itemRecords);
+    const mCalc = calculateManuscriptTarifAndSla(itemRecords, {
+      isExtensionOrTambahOplah: registrationType === 'EXTENSION',
+      variants,
+    });
 
     validatedManuscripts.push({
       seq_number: 1,
@@ -1030,8 +1036,14 @@ export const createDraft = async (data, user, req, registrationId = null) => {
 
   // Hitung total tarif & SLA akumulatif
   const totalManuscriptsFee = validatedManuscripts.reduce((sum, m) => sum + m.calc.fee, 0);
-  const rawInitialSla = Math.max(...validatedManuscripts.map((m) => m.calc.rawSlaInitial));
-  const cappedInitialSla = Math.min(SLA_INITIAL_CAP_DAYS, rawInitialSla);
+  const unitFeeTotal = validatedManuscripts.reduce((sum, m) => sum + (m.calc.unitFee ?? m.calc.fee ?? 0), 0);
+  const totalVariantCount = validatedManuscripts.reduce((sum, m) => sum + (m.calc.variantCount || 1), 0);
+  const hasItemizedTambahan = validatedManuscripts.some((m) =>
+    (m.calc.items || []).some((it) => it.role === 'TAMBAHAN' && !it.is_covered)
+  );
+  const cappedInitialSla = validatedManuscripts.length > 0
+    ? Math.max(...validatedManuscripts.map((m) => m.calc.slaInitial || 0))
+    : 0;
   const rawRevisionSla = Math.max(...validatedManuscripts.map((m) => m.calc.slaRevision || 0));
   const rawDummySla = Math.max(...validatedManuscripts.map((m) => m.calc.slaDummy || 0));
 
@@ -1143,10 +1155,12 @@ export const createDraft = async (data, user, req, registrationId = null) => {
 
         let totalAddonsFee = 0;
         for (const add of activeAddons) {
+          if (hasItemizedTambahan && add.code === 'ADD-MATERI') continue;
           totalAddonsFee += Number(add.fee || 0);
         }
 
         const totalEstimatedFee = totalManuscriptsFee + totalAddonsFee;
+        const resolvedSlaInitialDays = cappedInitialSla > 0 ? cappedInitialSla : (serviceType.duration_initial || 15);
 
         const initialFeeSlaSnapshot = {
           service_name: serviceType.name,
@@ -1156,15 +1170,20 @@ export const createDraft = async (data, user, req, registrationId = null) => {
             : `${validatedManuscripts.length} Naskah: ${validatedManuscripts.map((m) => m.title).join(', ')}`,
           base_service_code: validatedManuscripts[0].calc.dasar_code || 'JUZ30',
           base_fee: totalManuscriptsFee > 0 ? totalManuscriptsFee : Number(serviceType.base_fee || 0),
+          unit_fee_total: unitFeeTotal,
+          total_variant_count: totalVariantCount,
           addons_fee: totalAddonsFee,
           total_fee: totalEstimatedFee,
-          sla_initial_days: cappedInitialSla > 0 ? cappedInitialSla : (serviceType.duration_initial || 15),
+          sla_initial_days: resolvedSlaInitialDays,
+          working_days: resolvedSlaInitialDays,
           sla_revision_days: rawRevisionSla > 0 ? rawRevisionSla : (serviceType.duration_revision || 7),
           sla_dummy_days: rawDummySla > 0 ? rawDummySla : (serviceType.duration_dummy || 3),
           items: validatedManuscripts.length === 1 ? validatedManuscripts[0].calc.items : [],
           manuscripts: validatedManuscripts.map((m) => ({
             seq_number: m.seq_number,
             title: m.title,
+            unit_fee: m.calc.unitFee ?? m.calc.fee,
+            variant_count: m.calc.variantCount || 1,
             fee: m.calc.fee,
             sla_initial: m.calc.slaInitial,
             sla_revision: m.calc.slaRevision,
@@ -1685,17 +1704,29 @@ export const submitRegistration = async (id, user, req) => {
 
   const manuscripts = Array.isArray(reg.manuscripts) ? reg.manuscripts : [];
   let totalBaseFee = 0;
+  let unitFeeTotal = 0;
+  let totalVariantCount = 0;
   let maxInitial = 0;
   let maxRevision = 0;
   let maxDummy = 0;
+  let hasItemizedTambahan = false;
   const manuscriptSnapshots = [];
   const isExt = reg.registration_type === 'EXTENSION';
 
   if (manuscripts.length > 0) {
     for (const m of manuscripts) {
       const items = (m.items || []).map((mi) => mi.item).filter(Boolean);
-      const mCalc = calculateManuscriptTarifAndSla(items, { isExtensionOrTambahOplah: isExt });
+      const variants = (m.variants || []).map((v) => ({ ukuran: v.ukuran, oplah: v.oplah }));
+      const mCalc = calculateManuscriptTarifAndSla(items, {
+        isExtensionOrTambahOplah: isExt,
+        variants,
+      });
       totalBaseFee += mCalc.fee;
+      unitFeeTotal += mCalc.unitFee ?? mCalc.fee ?? 0;
+      totalVariantCount += mCalc.variantCount || 1;
+      if ((mCalc.items || []).some((it) => it.role === 'TAMBAHAN' && !it.is_covered)) {
+        hasItemizedTambahan = true;
+      }
       if (mCalc.slaInitial > maxInitial) maxInitial = mCalc.slaInitial;
       if (mCalc.slaRevision > maxRevision) maxRevision = mCalc.slaRevision;
       if (mCalc.slaDummy > maxDummy) maxDummy = mCalc.slaDummy;
@@ -1703,12 +1734,14 @@ export const submitRegistration = async (id, user, req) => {
         manuscript_id: m.id,
         seq_number: m.seq_number,
         title: m.title,
+        unit_fee: mCalc.unitFee ?? mCalc.fee,
+        variant_count: mCalc.variantCount || 1,
         fee: mCalc.fee,
         sla_initial: mCalc.slaInitial,
         sla_revision: mCalc.slaRevision,
         sla_dummy: mCalc.slaDummy,
         items: mCalc.items,
-        variants: (m.variants || []).map((v) => ({ ukuran: v.ukuran, oplah: v.oplah })),
+        variants,
       });
     }
 
@@ -1720,8 +1753,15 @@ export const submitRegistration = async (id, user, req) => {
       ...(Array.isArray(reg.mushaf_details?.jenis_naskah) ? reg.mushaf_details.jenis_naskah : []),
     ];
     const itemCodes = normalizeLegacyToItemCodes(jenisNaskahList, { ...reg, ...reg.foreign_metadata });
-    const legacyCalc = calculateItemTarifAndSla(itemCodes, { isExtensionOrTambahOplah: isExt });
+    const legacyVariants = resolveLegacyVariantsForManuscript(reg);
+    const legacyCalc = calculateItemTarifAndSla(itemCodes, {
+      isExtensionOrTambahOplah: isExt,
+      variants: legacyVariants,
+    });
     totalBaseFee = legacyCalc.fee;
+    unitFeeTotal = legacyCalc.unitFee ?? legacyCalc.fee ?? 0;
+    totalVariantCount = legacyCalc.variantCount || 1;
+    hasItemizedTambahan = (legacyCalc.items || []).some((it) => it.role === 'TAMBAHAN' && !it.is_covered);
     maxInitial = legacyCalc.sla_initial;
     maxRevision = legacyCalc.sla_revision;
     maxDummy = legacyCalc.sla_dummy;
@@ -1729,6 +1769,7 @@ export const submitRegistration = async (id, user, req) => {
 
   const baseFee = totalBaseFee > 0 ? totalBaseFee : Number(reg.service_type?.base_fee || 0);
   const addonsTotal = reg.addons.reduce((sum, item) => {
+    if (hasItemizedTambahan && item.addon?.code === 'ADD-MATERI') return sum;
     const feeSnapshot = Number(item.fee_snapshot || 0);
     const quantity = Number(item.quantity || 1);
     const unitFee = item.addon ? Number(item.addon.fee || 0) : 0;
@@ -1738,6 +1779,7 @@ export const submitRegistration = async (id, user, req) => {
     return sum + feeSnapshot;
   }, 0);
   const totalFee = baseFee + addonsTotal;
+  const resolvedSlaInitialDays = maxInitial > 0 ? maxInitial : (reg.service_type?.duration_initial || 15);
 
   const feeSlaSnapshot = {
     submitted_at: new Date().toISOString(),
@@ -1752,9 +1794,12 @@ export const submitRegistration = async (id, user, req) => {
           : reg.service_type?.name),
     base_service_code: manuscriptSnapshots[0]?.items?.find(i => i.role === 'DASAR')?.code || 'JUZ30',
     base_fee: baseFee,
+    unit_fee_total: unitFeeTotal > 0 ? unitFeeTotal : baseFee,
+    total_variant_count: totalVariantCount > 0 ? totalVariantCount : 1,
     addons_fee: addonsTotal,
     total_fee: totalFee,
-    sla_initial_days: maxInitial > 0 ? maxInitial : (reg.service_type?.duration_initial || 15),
+    sla_initial_days: resolvedSlaInitialDays,
+    working_days: resolvedSlaInitialDays,
     sla_revision_days: maxRevision > 0 ? maxRevision : (reg.service_type?.duration_revision || 7),
     sla_dummy_days: maxDummy > 0 ? maxDummy : (reg.service_type?.duration_dummy || 3),
     items: manuscriptSnapshots.length === 1 ? manuscriptSnapshots[0].items : [],
@@ -1768,7 +1813,7 @@ export const submitRegistration = async (id, user, req) => {
     submitStatus = intake?.status === 'RECEIVED' ? 'WAITING_DISTRIBUTOR_RECEIPT' : 'REVISION_REQUIRED';
   }
 
-  // Lock registration, then rotation. A failed submit rolls both changes back.
+  // Lock registration; a failed submit rolls the status change back.
   const updated = await prisma.$transaction(async (tx) => {
     const current = await lockRegistration(tx, id);
     if (current.status !== reg.status) fail(409, 'Status pengajuan telah berubah. Muat ulang dan coba kembali.');
@@ -1795,7 +1840,7 @@ export const submitRegistration = async (id, user, req) => {
       throw conflictError;
     }
 
-    if (!current.core_team_number) await allocateCoreTeam(tx, id, user, req);
+    // Tim inti ditetapkan saat Admin menugaskan verifikator (urutan rotasi), bukan saat pengajuan dikirim.
 
     await tx.statusHistory.create({
       data: {
@@ -2217,13 +2262,14 @@ export const listRegistrations = async ({
     : [];
   const teamUserMap = new Map(teamUsers.map(u => [u.id, u]));
 
-  // Keputusan distributor yang sudah dikirim dan masih menunggu paraf Pemaraf (kartu menampilkan "Menunggu Paraf").
-  const parafPendingIds = !publisherScope && items.length > 0 && prisma.approvalParaf?.findMany
-    ? new Set((await prisma.approvalParaf.findMany({
+  // Keputusan distributor yang sudah dikirim dan masih menunggu paraf Pemaraf (kartu menampilkan "Menunggu Paraf"),
+  // atau parafnya sudah lengkap dan menunggu pengesahan Kepala (signed_at terisi).
+  const parafPending = !publisherScope && items.length > 0 && prisma.approvalParaf?.findMany
+    ? new Map((await prisma.approvalParaf.findMany({
         where: { ...OPEN_DISTRIBUTION_PARAF, subject_id: { in: items.map(item => item.id) } },
-        select: { subject_id: true },
-      })).map(paraf => paraf.subject_id))
-    : new Set();
+        select: { subject_id: true, signed_at: true },
+      })).map(paraf => [paraf.subject_id, paraf]))
+    : new Map();
 
   const enrichedItems = await Promise.all(items.map(async item => {
     const assignedVerifier = item.verification_assignments?.[0]?.verifier || teamUserMap.get(item.core_verifier_id) || null;
@@ -2248,7 +2294,8 @@ export const listRegistrations = async ({
     return {
       ...item,
       assigned_verifier: assignedVerifier,
-      distribution_paraf_pending: parafPendingIds.has(item.id),
+      distribution_paraf_pending: parafPending.has(item.id),
+      distribution_paraf_awaiting_head: Boolean(parafPending.get(item.id)?.signed_at),
       core_verifier: coreVerifier,
       core_distributor: coreDistributor,
       core_documenter: coreDocumenter,

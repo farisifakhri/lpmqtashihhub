@@ -45,8 +45,10 @@ export const tashihApi = {
   listPemaraf: async () => apiClient('/pemaraf'),
   getDistributionParaf: async (registrationId) => apiClient(`/registrations/${registrationId}/distribution-review/paraf`),
   parafDistribution: async (registrationId) => apiClient(`/registrations/${registrationId}/distribution-review/paraf`, { method: 'POST', body: {} }),
-  // Kepala LPMQ mengesahkan keputusan distributor setelah kedua Pemaraf yang ditunjuk memaraf
+  // Kepala LPMQ mengesahkan keputusan distributor setelah seluruh Pemaraf yang ditunjuk memaraf
   headApproveDistribution: async (registrationId) => apiClient(`/registrations/${registrationId}/distribution-review/approve`, { method: 'POST', body: {} }),
+  // D1-14: Pemaraf ditunjuk / Kepala LPMQ mengembalikan keputusan ke distributor (alasan minimal 10 karakter)
+  returnDistribution: async (registrationId, reason) => apiClient(`/registrations/${registrationId}/distribution-review/return`, { method: 'POST', body: { reason } }),
 
   /**
    * Mengambil beban kerja (workload) tim pentashihan

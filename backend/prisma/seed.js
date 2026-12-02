@@ -403,8 +403,21 @@ async function main() {
       covers_item_code: null,
     },
     {
-      code: 'TAJWID',
-      name: 'Tajwid Warna / Kode Tajwid',
+      code: 'TAJWID_WARNA',
+      name: 'Tajwid Warna',
+      group_number: 3,
+      role: 'TAMBAHAN',
+      service_kind: 'CETAK',
+      unit_fee_rate: 1,
+      fee_per_unit: 500000,
+      duration_initial: 7,
+      duration_revision: 5,
+      duration_dummy: 4,
+      covers_item_code: null,
+    },
+    {
+      code: 'TAJWID_KODE',
+      name: 'Kode Tajwid',
       group_number: 3,
       role: 'TAMBAHAN',
       service_kind: 'CETAK',
@@ -488,7 +501,7 @@ async function main() {
       create: { ...item, status: 'ACTIVE' },
     });
   }
-  console.log('✅ 16 Jenis Naskah Master Items seeded');
+  console.log('✅ 17 Jenis Naskah Master Items seeded');
 
   // 6. 90 Pentashih Roster & 6 Kelompok Utama (SK LPMQ 2025)
   const rosterFile = new URL('./pentashih-roster-2025.json', import.meta.url);
