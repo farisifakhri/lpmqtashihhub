@@ -21,6 +21,7 @@ import {
     FolderCheck,
     Settings,
     ShieldCheck,
+    History,
     CheckCircle2,
     PackageCheck,
     Send,
@@ -399,6 +400,12 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                             badgeKey: "distribution_paraf_pending",
                             icon: <ShieldCheck className="w-4 h-4 shrink-0" />,
                             description: "Keputusan sidang yang menunggu paraf",
+                        },
+                        {
+                            label: "Riwayat Penugasan",
+                            path: "/internal/distributions/history",
+                            icon: <History className="w-4 h-4 shrink-0" />,
+                            description: "Rekam jejak penugasan pentashih per iterasi",
                         },
                         {
                             label: "Pusat Tanda Tangan (TTE)",

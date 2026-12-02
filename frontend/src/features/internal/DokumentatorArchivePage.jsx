@@ -18,6 +18,7 @@ import {
   Send,
   X,
   FileCheck2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { registrationApi } from '@/api/registration.api';
@@ -151,6 +152,7 @@ export const DokumentatorArchivePage = () => {
   const [monthFilter, setMonthFilter] = useState('ALL');
   const [standardFilter, setStandardFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Modals state
   const [createDraftModalReg, setCreateDraftModalReg] = useState(null);
@@ -277,7 +279,9 @@ export const DokumentatorArchivePage = () => {
     [baseFilteredRegistrations, tabFilter]
   );
 
-  const hasActiveFilter = [yearFilter, monthFilter, standardFilter, categoryFilter].some((value) => value !== 'ALL');
+  const activeDropdownCount = [yearFilter, monthFilter, standardFilter, categoryFilter]
+    .filter((value) => value !== 'ALL').length;
+  const hasActiveFilter = activeDropdownCount > 0;
   const resetFilters = () => {
     setYearFilter('ALL');
     setMonthFilter('ALL');
@@ -364,24 +368,50 @@ export const DokumentatorArchivePage = () => {
       {/* Main Grid: Master List (Left) and Workspace (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Registration List / Cards per Mushaf (Paket B-11) */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className="lg:col-span-6 space-y-4">
           <div className="bg-surface rounded-2xl shadow-sm border border-line overflow-hidden">
            <div className="p-4 border-b border-line bg-surface-subtle/60">
-            {/* Search Input */}
-            <div className="relative">
-              <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Cari nomor registrasi atau judul..."
-                aria-label="Cari naskah"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-10 pl-9 pr-3 text-sm bg-surface border border-line-strong rounded-xl focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
-              />
+            {/* Search Input + toggle filter lanjutan */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Cari nomor registrasi atau judul..."
+                  aria-label="Cari naskah"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full h-10 pl-9 pr-3 text-sm bg-surface border border-line-strong rounded-xl focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((v) => !v)}
+                aria-expanded={filtersOpen}
+                aria-controls="arsip-filter-lanjutan"
+                className={clsx(
+                  'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700',
+                  filtersOpen || activeDropdownCount > 0
+                    ? 'bg-brand-50 border-brand-700 text-brand-fg'
+                    : 'bg-surface border-line-strong text-ink-muted hover:text-ink'
+                )}
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                <span className="hidden sm:inline">Filter</span>
+                {activeDropdownCount > 0 && (
+                  <span className="rounded-full bg-brand-700 px-1.5 text-[10px] leading-4 text-white tabular-nums">
+                    {activeDropdownCount}
+                  </span>
+                )}
+              </button>
             </div>
 
             {/* Quick Filter Bar: Tahun, Bulan, Standar, Kategori (B-11) */}
-            <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+            <div
+              id="arsip-filter-lanjutan"
+              hidden={!filtersOpen}
+              className="mt-2.5 grid grid-cols-2 gap-2 text-xs"
+            >
               <div>
                 <select
                   aria-label="Tahun"
@@ -507,7 +537,7 @@ export const DokumentatorArchivePage = () => {
                 <p className="text-xs text-ink-muted mt-1">Coba ubah kata kunci, filter, atau tab tahap.</p>
               </div>
             ) : (
-              <div className="space-y-3 p-3 max-h-[calc(100vh-300px)] overflow-y-auto">
+              <div className="space-y-3 p-3 max-h-[calc(100vh-15rem)] overflow-y-auto">
                 {filteredRegistrations.map((item) => {
                   const isSelected = item.id === selectedId;
                   const archiveCode = getArchiveCode(item);
@@ -621,7 +651,7 @@ export const DokumentatorArchivePage = () => {
         </div>
 
         {/* Right Column: Detailed Workspace */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-6 space-y-6 lg:sticky lg:top-6 lg:self-start">
           {loadingDetail ? (
             <div className="bg-surface rounded-2xl shadow-sm border border-line p-12 flex justify-center">
               <TashihLoader label="Menyiapkan berkas dan lembar arsip dokumentator..." />

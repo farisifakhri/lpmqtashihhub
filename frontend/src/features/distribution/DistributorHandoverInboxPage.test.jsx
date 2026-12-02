@@ -231,4 +231,38 @@ describe('DistributorHandoverInboxPage Component', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Lihat Hasil Anggota/i }));
     expect(await screen.findByText(/Reviu Hasil Pentashihan/i)).toBeInTheDocument();
   });
+
+  it('menampilkan tab riwayat penugasan hanya untuk Kepala LPMQ', async () => {
+    vi.spyOn(RegistrationApiModule.registrationApi, 'listRegistrations').mockResolvedValue({ data: { items: [], pagination: { total: 0 } } });
+    const { unmount } = render(<MemoryRouter><DistributorHandoverInboxPage /></MemoryRouter>);
+    expect(screen.queryByRole('button', { name: /4\. Riwayat Penugasan/i })).not.toBeInTheDocument();
+    unmount();
+
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ currentUser: { id: 'kepala-1', role: 'KEPALA_LPMQ', roles: ['KEPALA_LPMQ'] } });
+    render(<MemoryRouter><DistributorHandoverInboxPage /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /4\. Riwayat Penugasan/i }));
+    expect(await screen.findByText('Riwayat Penugasan Sidang')).toBeInTheDocument();
+  });
+
+  it('membuka tab riwayat langsung saat route sidebar menetapkan initialStage ASSIGNMENT_HISTORY', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ currentUser: { id: 'kepala-1', role: 'KEPALA_LPMQ', roles: ['KEPALA_LPMQ'] } });
+    vi.spyOn(RegistrationApiModule.registrationApi, 'listRegistrations').mockResolvedValue({ data: { items: [], pagination: { total: 0 } } });
+    render(
+      <MemoryRouter>
+        <DistributorHandoverInboxPage initialStage="ASSIGNMENT_HISTORY" />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Riwayat Penugasan Sidang')).toBeInTheDocument();
+  });
+
+  it('tidak membuka tab riwayat dari URL bila bukan Kepala LPMQ', async () => {
+    vi.spyOn(RegistrationApiModule.registrationApi, 'listRegistrations').mockResolvedValue({ data: { items: [], pagination: { total: 0 } } });
+    render(
+      <MemoryRouter initialEntries={['/?stage=ASSIGNMENT_HISTORY']}>
+        <DistributorHandoverInboxPage />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.queryByText('Riwayat Penugasan Sidang')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /Penugasan, Monitoring Sidang/i })).toHaveClass('bg-white');
+  });
 });

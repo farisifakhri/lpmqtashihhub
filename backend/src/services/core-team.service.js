@@ -199,17 +199,6 @@ const toSnapshot = roster => ({
   core_documenter_id: roster.documenter_id,
 });
 
-export async function findTeamSnapshotForVerifier(tx, verifierId, preferredTeamNumber = null) {
-  const rotation = await tx.coreTeamRotation.findUnique({ where: { id: rotationId } });
-  if (!rotation) return null;
-  const rosters = await tx.coreTeamRoster.findMany({
-    where: { version: rotation.active_version, verifier_id: verifierId },
-    orderBy: { team_number: 'asc' },
-  });
-  const roster = rosters.find(item => item.team_number === preferredTeamNumber) || rosters[0];
-  return roster ? toSnapshot(roster) : null;
-}
-
 export async function suggestNextCoreTeam(db = prisma) {
   const rotation = await db.coreTeamRotation.findUnique({ where: { id: rotationId } });
   if (!rotation) return null;
@@ -235,34 +224,6 @@ export async function suggestNextCoreTeam(db = prisma) {
     }
   }
   return null;
-}
-
-export async function assignCoreTeamForVerifier(tx, reg, verifierId, user, req) {
-  const rotation = await lockRotation(tx);
-  const team = await findTeamSnapshotForVerifier(
-    tx,
-    verifierId,
-    reg.core_team_number ?? rotation.next_team_number,
-  );
-  if (!team) {
-    if (reg.core_verifier_id !== verifierId) {
-      await tx.registration.update({ where: { id: reg.id }, data: { core_verifier_id: verifierId } });
-    }
-    return null;
-  }
-  await tx.registration.update({ where: { id: reg.id }, data: team });
-  if (!reg.core_team_number) {
-    await tx.coreTeamRotation.update({
-      where: { id: rotationId },
-      data: { next_team_number: await nextTeamNumber(tx, team.core_team_version, team.core_team_number) },
-    });
-  }
-  await audit(tx, user, 'ALLOCATE_CORE_TEAM', 'Registration', reg.id, {
-    ...team,
-    rotation_advanced: !reg.core_team_number,
-    previous_next_team_number: rotation.next_team_number,
-  }, req);
-  return team;
 }
 
 export async function getCoreTeamConfig(user) {

@@ -12,6 +12,7 @@ import { sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppNotification } from './whatsapp-provider.service.js';
 import { renderRegistrationReceiptPdf, renderShippingLabelPdf } from './registration-receipt-pdf.service.js';
 import { computeRegistrationSla } from './sla.service.js';
+import { allocateCoreTeam } from './core-team.service.js';
 export {
   SLA_INITIAL_CAP_DAYS,
 } from '../utils/item-calculator.js';
@@ -1795,7 +1796,7 @@ export const submitRegistration = async (id, user, req) => {
       throw conflictError;
     }
 
-    // Tim inti ditetapkan saat Admin menugaskan verifikator (urutan rotasi), bukan saat pengajuan dikirim.
+    if (!current.core_team_number) await allocateCoreTeam(tx, id, user, req);
 
     await tx.statusHistory.create({
       data: {
@@ -2117,6 +2118,9 @@ export const listRegistrations = async ({
     where.status = status;
   } else if (segment === 'MASTER_INTAKE') {
     Object.assign(where, buildMasterIntakeQueueWhere());
+  } else if (segment === 'TASHIH_HISTORY') {
+    // Riwayat penugasan sidang: naskah yang sudah pernah ditugaskan, termasuk yang sidangnya selesai.
+    where.assignments = { some: {} };
   } else if (REGISTRATION_SEGMENTS[segment]) {
     where.status = { in: REGISTRATION_SEGMENTS[segment] };
   } else if (queueOnly === true || queueOnly === 'true') {
@@ -2134,7 +2138,8 @@ export const listRegistrations = async ({
 
   const paging = queuePagination({ page, limit });
   const { skip, limit: take } = paging;
-  const fifo = !user.roles.includes('PENERBIT') || user.roles.includes('SUPERADMIN');
+  // Riwayat dibaca dari yang terbaru; antrean kerja tetap FIFO.
+  const fifo = segment !== 'TASHIH_HISTORY' && (!user.roles.includes('PENERBIT') || user.roles.includes('SUPERADMIN'));
 
   const [total, items, counts, issuedSTT] = await Promise.all([
     prisma.registration.count({ where }),
@@ -2190,6 +2195,9 @@ export const listRegistrations = async ({
             iteration: true,
             status: true,
             due_at: true,
+            created_at: true,
+            revoked_at: true,
+            revocation_reason: true,
             assignee_id: true,
             assignee: { select: { id: true, name: true, email: true } },
             reviews: {
@@ -2457,6 +2465,12 @@ export const getDetail = async (id, user) => {
         status: a.status,
         juz_numbers: a.juz_items?.map(item => item.juz_number) || [],
         assigned_at: a.assigned_at,
+        // SLA telaah verifikasi untuk penerbit: batas dari due_at (2 hari kerja sejak penugasan),
+        // hasilnya sudah dihitung sistem saat Kepala LPMQ mengesahkan.
+        due_at: a.due_at,
+        completed_at: a.completed_at,
+        sla_outcome: a.sla_outcome,
+        sla_working_days_used: a.sla_working_days_used,
         verifier: a.verifier ? { name: a.verifier.name } : null,
       }));
     }

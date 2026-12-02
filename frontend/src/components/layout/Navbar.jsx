@@ -168,6 +168,9 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     if (pathname.startsWith('/internal/distributions/assignment')) {
       return { parent: 'Distribusi', name: 'Penugasan Pentashih' };
     }
+    if (pathname.startsWith('/internal/distributions/history')) {
+      return { parent: 'Distribusi', name: 'Riwayat Penugasan Sidang' };
+    }
     if (pathname.startsWith('/internal/distributions/monitoring')) {
       return { parent: 'Distribusi', name: 'Monitoring Distribusi' };
     }
