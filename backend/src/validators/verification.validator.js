@@ -126,6 +126,7 @@ export const feeCalculationSchema = {
         ukuran: z.string().trim().max(100).optional(),
         oplah: z.number().int().min(0).optional(),
       })).optional(),
+      variant_count: z.number().int().min(1).max(100).optional(),
     })).min(1, 'Minimal satu naskah mushaf dalam kalkulasi.').max(20, 'Maksimal 20 naskah mushaf.'),
   }).strict(),
 };

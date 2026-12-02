@@ -287,4 +287,137 @@ export async function runVerificationDispatchTests({
     const paymentCount = await prisma.paymentRecord.count({ where: { registration_id: reg.id } });
     assert.equal(paymentCount, 1, 'Hanya boleh ada 1 PaymentRecord');
   });
+
+  await test('B22-Multi-Ukuran: Pengajuan 3 ukuran & oplah mengalikan tarif PNBP dari submit hingga billing terbit', async () => {
+    const threeSizes = [
+      { ukuran: '30 x 20', oplah: 500 },
+      { ukuran: '30 x 25', oplah: 200 },
+      { ukuran: '40 x 15', oplah: 300 },
+    ];
+    const multiReg = await expect(
+      '/registrations',
+      publisherToken,
+      'POST',
+      {
+        service_type_id: serviceId,
+        title: 'Mushaf B-22 Multi Ukuran Audio Visual Tafsir',
+        manuscripts: [
+          {
+            seq_number: 1,
+            title: 'Mushaf AV Tafsir 3 Ukuran',
+            items: ['AV', 'TAFSIR'],
+            variants: threeSizes,
+          },
+        ],
+        mushaf_details: {
+          penanggung_jawab_produk: 'Penanggung Jawab Multi',
+          jenis_mushaf: 'Mushaf Standar Usmani',
+          sizes: threeSizes,
+          surat_permohonan_file_id: 'mock-file-permohonan',
+          cover_file_id: 'mock-file-cover',
+          contoh_halaman_file_id: 'mock-file-contoh',
+        },
+      },
+      201
+    );
+
+    assert.equal(multiReg.fee_sla_snapshot.total_fee, 6000000, 'Draft awal 3 ukuran harus Rp 6.000.000');
+    assert.equal(multiReg.fee_sla_snapshot.sla_initial_days, 60);
+    assert.equal(multiReg.fee_sla_snapshot.working_days, 60);
+
+    await expect(`/registrations/${multiReg.id}/physical-master`, publisherToken, 'PUT', {
+      format: 'A4',
+      binding_method: 'PER_JUZ',
+      volume_count: 30,
+      delivery_method: 'LANGSUNG',
+    });
+    const submittedMulti = await expect(`/registrations/${multiReg.id}/submit`, publisherToken, 'POST');
+    assert.equal(submittedMulti.fee_sla_snapshot.total_fee, 6000000, 'Submit awal 3 ukuran harus Rp 6.000.000');
+    assert.equal(submittedMulti.fee_sla_snapshot.sla_initial_days, 60);
+    assert.equal(submittedMulti.fee_sla_snapshot.working_days, 60);
+
+    await expect(`/registrations/${multiReg.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'LOKET_LPMQ' });
+    await expect(`/registrations/${multiReg.id}/physical-master/receive`, adminToken, 'POST', {
+      decision: 'RECEIVED',
+      receipt_no: `TR-B22M-${Date.now()}`,
+      condition: 'Baik',
+      volume_count: 30,
+    });
+
+    const assignedMulti = await expect(
+      `/registrations/${multiReg.id}/verification-assignments`,
+      adminToken,
+      'POST',
+      { verifier_id: verifier.id, nota_no: `ND-B22M-${Date.now()}` },
+      201
+    );
+    const asgMulti = assignedMulti.assignment;
+    await expect(`/verification-assignments/${asgMulti.id}/start`, verifikatorToken, 'PATCH');
+
+    // Detail verifikasi harus menyertakan 3 variants
+    const detailMulti = await expect(`/verification-assignments/${asgMulti.id}`, verifikatorToken, 'GET');
+    assert.equal(detailMulti.registration.manuscripts[0].variants.length, 3);
+
+    // Terapkan ke Pengajuan -> harus menghasilkan Rp 6.000.000, addons_fee 0, working_days 60
+    const savedFee = await expect(
+      `/verification-assignments/${asgMulti.id}/fee-calculation`,
+      verifikatorToken,
+      'PUT',
+      {
+        is_extension: false,
+        manuscripts: [
+          {
+            id: detailMulti.registration.manuscripts[0].id,
+            title: 'Mushaf AV Tafsir 3 Ukuran',
+            dasar: 'AV',
+            tambahan: ['TAFSIR'],
+            variants: threeSizes,
+            variant_count: 3,
+          },
+        ],
+      },
+      200
+    );
+    assert.equal(savedFee.snapshot.total_fee, 6000000);
+    assert.equal(savedFee.snapshot.addons_fee, 0);
+    assert.equal(savedFee.snapshot.sla_initial_days, 60);
+    assert.equal(savedFee.snapshot.working_days, 60);
+
+    // Ajukan draf lolos & sahkan -> billing harus tepat Rp 6.000.000
+    const uploadRes = await fetch(`${base}/uploads`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${verifikatorToken}`, 'Content-Type': 'application/pdf' },
+      body: Buffer.from('%PDF-1.4\nBilling 6jt\n%%EOF'),
+    });
+    assert.equal(uploadRes.status, 201);
+    const billPdfId = (await uploadRes.json()).data.id;
+
+    const multiDoc = await expect(
+      `/verification-assignments/${asgMulti.id}/result-drafts`,
+      verifikatorToken,
+      'POST',
+      {
+        decision: 'PASSED',
+        billing_no: `SIMPONI-B22M-${Date.now()}`,
+        billing_file_id: billPdfId,
+        checklist: validChecklist,
+        letter_text: 'Naskah multi ukuran dinyatakan memenuhi persyaratan verifikasi LPMQ.',
+      },
+      201
+    );
+
+    await expect(
+      `/verification-documents/${multiDoc.id}/approve`,
+      kepalaToken,
+      'POST',
+      { auto_generate: true, auto_dispatch: true },
+      200
+    );
+
+    const multiPayment = await prisma.paymentRecord.findFirst({
+      where: { registration_id: multiReg.id },
+      orderBy: { created_at: 'desc' },
+    });
+    assert.equal(Number(multiPayment.amount), 6000000, 'Tagihan billing harus Rp 6.000.000');
+  });
 }

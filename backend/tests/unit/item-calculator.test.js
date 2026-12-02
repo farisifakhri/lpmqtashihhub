@@ -103,6 +103,32 @@ test('B-01 Sesi 0b: T11 - Tambah oplah 30 Juz (PNBP penuh, SLA perpanjangan/dumi
   const res = calculateItemTarifAndSla(['JUZ30'], { isExtensionOrTambahOplah: true });
   assert.equal(res.fee, 1000000, 'PNBP penuh tetap dikenakan untuk tambah oplah');
   assert.equal(res.sla_initial, 3, 'SLA memakai durasi perpanjangan/dumi (3 HK)');
+  assert.equal(res.effective_sla_initial, 3);
+  assert.equal(res.sla_initial_pure, 15, 'Acuan SLA Perdana murni tetap 15 HK');
+  assert.equal(res.pureSlaInitial, 15);
+});
+
+test('Pemisahan pureSlaInitial vs effectiveSlaInitial untuk JUZ30 + TAFSIR pada mode Perpanjangan / Tambah Oplah', () => {
+  const res = calculateItemTarifAndSla(['JUZ30', 'TAFSIR'], {
+    isExtensionOrTambahOplah: true,
+    variantCount: 2,
+  });
+  assert.equal(res.fee, 4000000);
+  assert.equal(res.sla_initial_pure, 45);
+  assert.equal(res.pureSlaInitial, 45);
+  assert.equal(res.sla_revision, 22);
+  assert.equal(res.sla_dummy, 12);
+  assert.equal(res.effective_sla_initial, 12);
+  assert.equal(res.effectiveSlaInitial, 12);
+  assert.equal(res.sla_initial, 12);
+
+  const summary = calculateRegistrationSummary([res]);
+  assert.equal(summary.totalFee, 4000000);
+  assert.equal(summary.pureSlaInitialDays, 45);
+  assert.equal(summary.effectiveSlaInitialDays, 12);
+  assert.equal(summary.slaInitialDays, 12);
+  assert.equal(summary.slaRevisionDays, 22);
+  assert.equal(summary.slaDummyDays, 12);
 });
 
 test('B-01 Sesi 0b: T12 - Kasus UAT (U-01): 30 Juz + Waqaf + Terjemah + Perkata + Tajwid', () => {
