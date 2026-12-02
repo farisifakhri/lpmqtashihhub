@@ -172,13 +172,34 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
     };
   }
 
-  const assignments = item.assignments || [];
+  // Ronde terbaru dulu: query daftar memuat penugasan tanpa urutan.
+  const assignments = [...(item.assignments || [])].sort((a, b) =>
+    (b.iteration || 0) - (a.iteration || 0) || new Date(b.created_at || 0) - new Date(a.created_at || 0));
   const latestAssignment = assignments[0];
-  const stage = latestAssignment?.stage || (item.registration_type === 'EXTENSION' ? 'DUMMY' : 'INITIAL');
+  // Ronde baru (perbaikan/dumi) yang belum ditugaskan tidak boleh memakai tenggat ronde lama.
+  const waitingNewRound = !latestAssignment || ['WAITING_DISTRIBUTOR_RECEIPT', 'WAITING_DISTRIBUTION'].includes(item.status);
+  const roundAssignments = waitingNewRound
+    ? []
+    : assignments.filter(a => a.iteration === latestAssignment.iteration && a.status !== 'REVOKED');
+  const roundRef = roundAssignments[0] || (waitingNewRound ? null : latestAssignment);
+  const dueMeta = roundRef?.due_meta || {};
+  // Tahap ronde baru dibaca dari surat pengembalian terakhir (version = nomor ronde), sama seperti saat loket menerima naskah.
+  const lastRevKind = (item.official_documents || [])
+    .filter(d => d.document_type === 'REVISION_RETURN_LETTER')
+    .sort((a, b) => (b.version || 0) - (a.version || 0))[0]?.content_snapshot?.revision_kind;
+  const stage = roundRef?.stage
+    || (latestAssignment
+      ? (lastRevKind === 'NASKAH_DUMI' || (!lastRevKind && latestAssignment.stage === 'DUMMY') ? 'DUMMY' : 'REVISION')
+      : (item.registration_type === 'EXTENSION' ? 'DUMMY' : 'INITIAL'));
 
-  // 1. Target working days (HK)
+  // Serah-terima fisik terakhir yang sudah diterima (awal hitung SLA ronde berjalan)
+  const receivedHandover = (Array.isArray(item.physical_handovers) ? item.physical_handovers : [])
+    .filter(h => h.status === 'RECEIVED' && h.received_at)
+    .sort((a, b) => new Date(b.received_at) - new Date(a.received_at))[0] || null;
+
+  // 1. Target working days (HK): SLA yang dipakai saat penugasan (due_meta), lalu hasil kalkulator verifikator
   const slaKey = `sla_${stage.toLowerCase()}_days`;
-  let targetWorkingDays = item.fee_sla_snapshot?.[slaKey];
+  let targetWorkingDays = dueMeta.sla_days || item.fee_sla_snapshot?.[slaKey];
   if (!targetWorkingDays && item.service_type) {
     targetWorkingDays = stage === 'INITIAL'
       ? item.service_type.duration_initial
@@ -188,20 +209,23 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
   }
   targetWorkingDays = Number(targetWorkingDays) || (stage === 'INITIAL' ? 15 : stage === 'REVISION' ? 7 : 3);
 
-  // 2. Start Date (dari BAST fisik received_at, atau stage_entered_at, atau created_at)
-  const receivedHandover = Array.isArray(item.physical_handovers)
-    ? item.physical_handovers.find(h => h.status === 'RECEIVED') || item.physical_handovers[0]
-    : null;
-
-  let startDate = receivedHandover?.received_at
+  // 2. Start Date: awal yang sama dengan perhitungan tenggat penugasan
+  let startDate = dueMeta.start
+    ? new Date(dueMeta.start)
+    : receivedHandover
     ? new Date(receivedHandover.received_at)
     : (item.stage_entered_at ? new Date(item.stage_entered_at) : new Date(item.created_at || now));
 
   // 3. Due At (tanggal jatuh tempo resmi)
-  const activeAssignment = assignments.find(a => ['ASSIGNED', 'IN_PROGRESS', 'OVERDUE'].includes(a.status)) || latestAssignment;
-  let dueAt = activeAssignment?.due_at
-    ? new Date(activeAssignment.due_at)
+  let dueAt = roundRef?.due_at
+    ? new Date(roundRef.due_at)
     : (receivedHandover?.tashih_due_at ? new Date(receivedHandover.tashih_due_at) : null);
+
+  // Tanpa surat pengembalian (mis. daftar portal penerbit), target = jumlah HK sampai tenggat loket,
+  // yang dihitung dari SLA tahap yang benar saat naskah diterima.
+  if (waitingNewRound && latestAssignment && !lastRevKind && dueAt) {
+    targetWorkingDays = await countWorkingDays(db, startDate, dueAt, { applyCutoff: true }) || targetWorkingDays;
+  }
 
   if (!dueAt) {
     try {
@@ -226,10 +250,10 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
   }
 
   // 4. Elapsed working days (hari kerja berjalan)
-  const allAssignmentsCompleted = assignments.length > 0 && assignments.every(a => a.status === 'COMPLETED');
+  const roundCompleted = roundAssignments.length > 0 && roundAssignments.every(a => a.status === 'COMPLETED');
   let endDate = now;
-  if (allAssignmentsCompleted) {
-    const reviews = assignments.flatMap(a => a.reviews || []);
+  if (roundCompleted) {
+    const reviews = roundAssignments.flatMap(a => a.reviews || []);
     const sortedReviews = reviews
       .filter(r => r.completed_at)
       .sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at));
@@ -259,10 +283,10 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
   if (item.status === 'REVISION_REQUIRED') {
     slaStatus = 'PAUSED';
     statusLabel = 'Jeda SLA';
-  } else if (dueAt && now.getTime() > dueAt.getTime()) {
+  } else if (dueAt && endDate.getTime() > dueAt.getTime()) {
     slaStatus = 'OVERDUE';
     statusLabel = 'Terlambat';
-  } else if (dueAt) {
+  } else if (dueAt && !roundCompleted) {
     const remainingMs = dueAt.getTime() - now.getTime();
     const remainingHours = Math.floor(remainingMs / (1000 * 60 * 60));
     if (remainingHours <= 24) {

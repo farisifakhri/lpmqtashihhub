@@ -1,14 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { registrationApi } from '@/api/registration.api';
+
+// SLA kartu (hari berjalan, status tenggat) dihitung server saat dimuat; segarkan berkala agar tetap hidup.
+export const DISTRIBUTION_REFRESH_MS = 60000;
 
 export function useDistributionQueues(hubStage) {
   const [waitingDistRegistrations, setWaitingDistRegistrations] = useState([]);
   const [inProgressRegistrations, setInProgressRegistrations] = useState([]);
   const [readyForSttRegistrations, setReadyForSttRegistrations] = useState([]);
   const [distLoading, setDistLoading] = useState(false);
+  const inFlight = useRef(false);
 
-  const fetchDistributionData = async () => {
-    setDistLoading(true);
+  // silent: penyegaran latar belakang tanpa spinner agar kartu tidak berkedip.
+  const loadQueues = async (silent = false) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    if (!silent) setDistLoading(true);
     try {
       const [waitingRes, progressRes, readySttRes, issuedSttRes] = await Promise.all([
         registrationApi.listRegistrations({ status: 'WAITING_DISTRIBUTION' }),
@@ -32,13 +39,28 @@ export function useDistributionQueues(hubStage) {
     } catch {
       // Keep the last successful queue while the operator retries.
     } finally {
-      setDistLoading(false);
+      inFlight.current = false;
+      if (!silent) setDistLoading(false);
     }
   };
 
+  const fetchDistributionData = () => loadQueues(false);
+
   useEffect(() => {
-    fetchDistributionData();
+    loadQueues(false);
   }, [hubStage]);
+
+  useEffect(() => {
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') loadQueues(true);
+    };
+    const timer = setInterval(refreshIfVisible, DISTRIBUTION_REFRESH_MS);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
+  }, []);
 
   return { waitingDistRegistrations, inProgressRegistrations, readyForSttRegistrations, distLoading, fetchDistributionData };
 }

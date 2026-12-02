@@ -1721,7 +1721,10 @@ export const submitRegistration = async (id, user, req) => {
       ...(Array.isArray(reg.mushaf_details?.jenis_naskah) ? reg.mushaf_details.jenis_naskah : []),
     ];
     const itemCodes = normalizeLegacyToItemCodes(jenisNaskahList, { ...reg, ...reg.foreign_metadata });
-    const legacyCalc = calculateItemTarifAndSla(itemCodes, { isExtensionOrTambahOplah: isExt });
+    const masterItems = prisma.jenisNaskahItem?.findMany
+      ? await prisma.jenisNaskahItem.findMany({ where: { code: { in: itemCodes } } })
+      : [];
+    const legacyCalc = calculateItemTarifAndSla(itemCodes, { isExtensionOrTambahOplah: isExt, masterItems });
     totalBaseFee = legacyCalc.fee;
     maxInitial = legacyCalc.sla_initial;
     maxRevision = legacyCalc.sla_revision;
@@ -2172,7 +2175,7 @@ export const listRegistrations = async ({
               orderBy: { version: 'desc' },
             },
         publisher: { select: { id: true, legal_name: true, entity_type: true } },
-        service_type: { select: { id: true, name: true, service_kind: true } },
+        service_type: { select: { id: true, name: true, service_kind: true, duration_initial: true, duration_revision: true, duration_dummy: true } },
         verification_assignments: {
           take: 1,
           orderBy: { assigned_at: 'desc' },
@@ -2195,6 +2198,7 @@ export const listRegistrations = async ({
             iteration: true,
             status: true,
             due_at: true,
+            due_meta: true,
             created_at: true,
             revoked_at: true,
             revocation_reason: true,

@@ -192,3 +192,92 @@ test('computeRegistrationSla: status PAUSED when registration is REVISION_REQUIR
   assert.equal(result.sla_status, 'PAUSED');
   assert.equal(result.status_label, 'Jeda SLA');
 });
+
+// Kalender Senin-Jumat lengkap untuk rentang 2026-11-01 s.d. 2027-01-31
+const fullCalendarDb = () => {
+  const days = [];
+  for (let t = Date.UTC(2026, 10, 1); t <= Date.UTC(2027, 0, 31); t += 86400000) {
+    const d = new Date(t);
+    days.push({ date: d, is_working_day: d.getUTCDay() !== 0 && d.getUTCDay() !== 6 });
+  }
+  const inRange = (d, w) => (!w?.gte || d.date >= w.gte) && (!w?.gt || d.date > w.gt) && (!w?.lte || d.date <= w.lte);
+  return {
+    workingDay: {
+      findMany: async ({ where }) => days.filter(d => inRange(d, where.date)),
+      count: async ({ where }) => days.filter(d => inRange(d, where.date) && (where.is_working_day === undefined || d.is_working_day === where.is_working_day)).length,
+    },
+  };
+};
+
+test('computeRegistrationSla: penugasan tak berurutan tetap memakai ronde terbaru dan SLA due_meta', async () => {
+  const reg = {
+    status: 'TASHIH_IN_PROGRESS',
+    fee_sla_snapshot: { sla_initial_days: 22, sla_revision_days: 12 },
+    physical_handovers: [{ status: 'RECEIVED', received_at: new Date('2026-12-01T02:00:00Z') }],
+    assignments: [
+      { iteration: 2, stage: 'REVISION', status: 'IN_PROGRESS', due_at: new Date('2026-12-16T16:59:59.999Z'), due_meta: { start: '2026-12-01T02:00:00Z', sla_days: 12 } },
+      { iteration: 1, stage: 'INITIAL', status: 'COMPLETED', due_at: new Date('2026-11-20T16:59:59.999Z'), reviews: [{ completed_at: new Date('2026-11-19T02:00:00Z') }] },
+    ].reverse(),
+  };
+  const result = await computeRegistrationSla(fullCalendarDb(), reg, new Date('2026-12-02T05:00:00Z'));
+  assert.equal(result.target_working_days, 12);
+  assert.equal(result.elapsed_working_days, 2);
+  assert.equal(result.due_at, '2026-12-16T16:59:59.999Z');
+  assert.equal(result.sla_status, 'ON_TIME');
+});
+
+test('computeRegistrationSla: ronde perbaikan menunggu penugasan memakai tenggat serah-terima baru, bukan ronde lama', async () => {
+  const db = fullCalendarDb();
+  const receivedAt = new Date('2026-12-01T02:00:00Z');
+  const tashihDueAt = await calculateDueAt(db, receivedAt, 12, { applyCutoff: true });
+  const reg = {
+    status: 'WAITING_DISTRIBUTION',
+    fee_sla_snapshot: { sla_initial_days: 22, sla_revision_days: 12 },
+    physical_handovers: [
+      { status: 'RECEIVED', received_at: new Date('2026-10-20T02:00:00Z'), tashih_due_at: new Date('2026-11-20T16:59:59.999Z') },
+      { status: 'RECEIVED', received_at: receivedAt, tashih_due_at: tashihDueAt },
+    ],
+    assignments: [
+      { iteration: 1, stage: 'INITIAL', status: 'COMPLETED', due_at: new Date('2026-11-20T16:59:59.999Z'), reviews: [{ completed_at: new Date('2026-11-19T02:00:00Z') }] },
+    ],
+  };
+  const result = await computeRegistrationSla(db, reg, new Date('2026-12-02T05:00:00Z'));
+  assert.equal(result.due_at, tashihDueAt.toISOString());
+  assert.equal(result.target_working_days, 12);
+  assert.equal(result.elapsed_working_days, 2);
+  assert.equal(result.sla_status, 'ON_TIME');
+});
+
+test('computeRegistrationSla: sidang selesai sebelum tenggat tidak menjadi Terlambat saat menunggu reviu', async () => {
+  const reg = {
+    status: 'TASHIH_IN_PROGRESS',
+    fee_sla_snapshot: { sla_initial_days: 5 },
+    assignments: [
+      { iteration: 1, stage: 'INITIAL', status: 'COMPLETED', due_at: new Date('2026-11-20T16:59:59.999Z'), due_meta: { start: '2026-11-16T02:00:00Z', sla_days: 5 }, reviews: [{ completed_at: new Date('2026-11-19T02:00:00Z') }] },
+    ],
+  };
+  const result = await computeRegistrationSla(fullCalendarDb(), reg, new Date('2026-12-02T05:00:00Z'));
+  assert.equal(result.sla_status, 'ON_TIME');
+  assert.equal(result.elapsed_working_days, 4);
+});
+
+test('computeRegistrationSla: tahap ronde menunggu dibaca dari surat pengembalian (dumi)', async () => {
+  const db = fullCalendarDb();
+  const receivedAt = new Date('2026-12-01T02:00:00Z');
+  const tashihDueAt = await calculateDueAt(db, receivedAt, 4, { applyCutoff: true });
+  const reg = {
+    status: 'WAITING_DISTRIBUTION',
+    fee_sla_snapshot: { sla_initial_days: 22, sla_revision_days: 12, sla_dummy_days: 4 },
+    official_documents: [
+      { document_type: 'REVISION_RETURN_LETTER', version: 1, content_snapshot: { revision_kind: 'NASKAH_PERBAIKAN' } },
+      { document_type: 'REVISION_RETURN_LETTER', version: 2, content_snapshot: { revision_kind: 'NASKAH_DUMI' } },
+    ],
+    physical_handovers: [{ status: 'RECEIVED', received_at: receivedAt, tashih_due_at: tashihDueAt }],
+    assignments: [
+      { iteration: 2, stage: 'REVISION', status: 'COMPLETED', due_at: new Date('2026-11-25T16:59:59.999Z') },
+    ],
+  };
+  const result = await computeRegistrationSla(db, reg, new Date('2026-12-02T05:00:00Z'));
+  assert.equal(result.target_working_days, 4);
+  assert.equal(result.due_at, tashihDueAt.toISOString());
+});
