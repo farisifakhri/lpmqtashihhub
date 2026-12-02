@@ -39,7 +39,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
   const [searchQuery, setSearchQuery] = useState('');
   const [selected, setSelected] = useState([]);
   const [juzByAssignee, setJuzByAssignee] = useState({});
-  const [reassignmentReason, setReassignmentReason] = useState(initialReason || 'ROTASI_TUGAS');
+  const [reassignmentReason, setReassignmentReason] = useState(initialReason || 'BEBAN_KERJA');
   const [reassignmentNotes, setReassignmentNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -750,7 +750,6 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                     className="rounded-lg border border-line-strong px-3 py-2 text-xs bg-surface"
                     aria-label="Alasan pergantian pentashih"
                   >
-                    <option value="ROTASI_TUGAS">Rotasi Penugasan Berkala</option>
                     <option value="BEBAN_KERJA">Penyesuaian Beban Kerja</option>
                     <option value="PENDELEGASIAN">Pendelegasian Tugas Tambahan</option>
                     <option value="PERMINTAAN_DISTRIBUTOR">Kebutuhan Penyesuaian oleh Distributor</option>
