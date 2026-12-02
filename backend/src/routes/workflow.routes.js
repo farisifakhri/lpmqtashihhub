@@ -46,7 +46,8 @@ router.post('/assignments/:id/review', authenticate, authorize('PENTASHIH', 'SUP
 router.patch('/assignments/:id/juz/:juzNumber', authenticate, authorize('PENTASHIH', 'SUPERADMIN'), validate(juzChecklistSchema), action(req => distribution.recordJuzChecklist(req.params.id, req.params.juzNumber, req.body, req.user)));
 router.post('/assignments/:id/revoke', authenticate, authorize('DISTRIBUTOR', 'SUPERADMIN'), validate(revokePentashihAssignmentSchema), action(req => distribution.revokeAssignment(req.params.id, req.body, req.user, req)));
 router.post('/registrations/:id/distribution-review', authenticate, authorize('DISTRIBUTOR', 'SUPERADMIN'), validate(distributorReviewSchema), action(req => distribution.approveDistribution(req.params.id, req.body, req.user)));
-// Antrean Paraf gabungan milik Pemaraf yang login (akses Pemaraf dipetakan ke KEPALA_LPMQ; layanan menolak selain Pemaraf).
+// Antrean gabungan keempat alur milik pengguna yang login: Pemaraf -> menunggu parafnya, Kepala -> paraf lengkap
+// dan menunggu pengesahannya (akses Pemaraf dipetakan ke KEPALA_LPMQ; peran dibedakan di dalam layanan).
 router.get('/paraf/queue', authenticate, authorize('KEPALA_LPMQ'), action(req => listMyParafQueue(req.user)));
 router.get('/pemaraf', authenticate, authorize('DISTRIBUTOR', 'VERIFIKATOR', 'ADMIN_INTERNAL', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(() => listPemaraf()));
 router.get('/registrations/:id/distribution-review/paraf', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => distribution.getDistributionParaf(req.params.id)));
