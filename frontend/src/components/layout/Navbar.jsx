@@ -16,6 +16,7 @@ import {
   Sparkles,
   Check,
   FileText,
+  UserRound,
 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAvatar } from '@/context/AvatarContext';
@@ -25,6 +26,7 @@ import { CommandSearchDialog } from './CommandSearchDialog';
 import { NotificationCenter } from './NotificationCenter';
 import { PublisherProfileModal } from '@/features/registrations/PublisherProfileModal';
 import { ChangePasswordModal } from '@/features/auth/ChangePasswordModal';
+import { UserProfileModal } from '@/features/auth/UserProfileModal';
 import Switcher from '@/features/darkmode/Switcher';
 import { publisherApi } from '@/api/publisher.api';
 import { showToast } from '@/components/ui/toast';
@@ -40,6 +42,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const roleDropdownRef = useRef(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [userProfileModalOpen, setUserProfileModalOpen] = useState(false);
   const { avatarId, setAvatarId } = useAvatar();
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [commandSearchOpen, setCommandSearchOpen] = useState(false);
@@ -499,6 +502,18 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                           type="button"
                           onClick={() => {
                             setProfileDropdownOpen(false);
+                            setUserProfileModalOpen(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-ink hover:bg-brand-50/80 hover:text-brand-900 rounded-lg transition-colors text-left cursor-pointer"
+                        >
+                          <UserRound className="w-4 h-4 text-brand-700" />
+                          <span>Profil Saya</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileDropdownOpen(false);
                             setAvatarPickerOpen(true);
                           }}
                           className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-ink hover:bg-brand-50/80 hover:text-brand-900 rounded-lg transition-colors text-left cursor-pointer group"
@@ -585,6 +600,15 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
       <CommandSearchDialog
         isOpen={commandSearchOpen}
         onClose={() => setCommandSearchOpen(false)}
+      />
+
+      <UserProfileModal
+        isOpen={userProfileModalOpen}
+        onClose={() => setUserProfileModalOpen(false)}
+        onChangeAvatar={() => setAvatarPickerOpen(true)}
+        currentUser={currentUser}
+        avatarId={avatarId}
+        activeRole={role}
       />
 
       {/* Avatar Picker Modal */}
