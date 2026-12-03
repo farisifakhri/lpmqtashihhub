@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { showToast } from '@/components/ui/toast';
+import { DateRangeField } from '@/features/information/DateRangeField';
 import {
   inputClass, STATUS_BADGE, formatDate, formatDateTime, unsurLabel, unsurForSurvey,
   SATISFACTION_LABELS, ANTI_CORRUPTION_STATEMENTS, IKM_CATEGORIES,
@@ -12,12 +13,13 @@ import {
 
 // Tampilan per survei untuk sub-menu Pemilihan, Jawaban, Responden, dan Laporan Survei.
 
-function useReport(surveyId) {
+function useReport(surveyId, range = {}) {
   const [report, setReport] = useState(null);
+  const { from, to } = range;
   useEffect(() => {
     setReport(null);
-    surveyApi.getReport(surveyId).then((r) => setReport(r.data)).catch(() => {});
-  }, [surveyId]);
+    surveyApi.getReport(surveyId, { from, to }).then((r) => setReport(r.data)).catch(() => {});
+  }, [surveyId, from, to]);
   return report;
 }
 
@@ -271,11 +273,33 @@ const StatCard = ({ label, value, hint }) => (
 );
 
 export function ReportView({ surveyId }) {
-  const report = useReport(surveyId);
-  if (!report) return <p className="text-sm text-ink-muted">Memuat laporan…</p>;
+  const [range, setRange] = useState({ from: '', to: '' });
+  const report = useReport(surveyId, range);
+
+  // Penyaring tanggal tetap terlihat saat laporan dimuat ulang, agar pilihan tidak hilang.
+  const filter = (
+    <div className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-white p-4">
+      <div className="min-w-[16rem]">
+        <label htmlFor="laporan-rentang" className="text-xs font-semibold text-ink-muted">Rentang tanggal</label>
+        <DateRangeField id="laporan-rentang" from={range.from} to={range.to} onChange={setRange} />
+      </div>
+      {(range.from || range.to) && (
+        <button
+          type="button"
+          onClick={() => setRange({ from: '', to: '' })}
+          className="rounded-lg border border-line-strong bg-white px-3 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+        >
+          Semua periode
+        </button>
+      )}
+    </div>
+  );
+
+  if (!report) return <div className="space-y-4">{filter}<p className="text-sm text-ink-muted">Memuat laporan…</p></div>;
 
   return (
     <div className="space-y-4">
+      {filter}
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="Responden" value={report.respondents} />
         <StatCard label="Indeks Kepuasan Masyarakat (25–100)" value={report.index} />

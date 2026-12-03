@@ -126,12 +126,42 @@ describe('SurveyManagementPage (Super Admin)', () => {
     await screen.findByRole('option', { name: 'Survei IKM 2027' });
     fireEvent.change(screen.getByLabelText('Nama Survei'), { target: { value: 's1' } });
     expect((await screen.findAllByText('B · Baik')).length).toBe(2); // mutu keseluruhan + mutu per unsur
-    expect(getReport).toHaveBeenCalledWith('s1');
+    expect(getReport).toHaveBeenCalledWith('s1', { from: '', to: '' });
     expect(screen.getByText('Kategori Indeks Kepuasan Masyarakat')).toBeInTheDocument();
     expect(screen.getByText('Kepuasan secara keseluruhan (1–5)')).toBeInTheDocument();
     expect(screen.getByText('1 promotor (9–10) · 0 pasif (7–8) · 1 detraktor (1–6)')).toBeInTheDocument();
     expect(screen.getByText('Tidak ada pungutan liar (pungli) oleh petugas pada unit ini.')).toBeInTheDocument();
     expect(screen.getByText('Layanan cepat.')).toBeInTheDocument();
+  });
+
+  it('Laporan Survei menyaring laporan berdasarkan rentang tanggal', async () => {
+    const getReport = vi.spyOn(surveyApi, 'getReport').mockResolvedValue({ data: {
+      respondents: 2, index: 87.5, mutu: { grade: 'B', label: 'Baik' }, essays: [],
+      unsur: [],
+      demographics: { gender: [], age: [], education: [], occupation: [], disability: [], disability_type: [], service_type: [], service_category: [] },
+      satisfaction: { average: 4.5, distribution: [] },
+      nps: { score: 0, respondents: 2, promoters: 1, passives: 0, detractors: 1 },
+      anti_corruption: [],
+    } });
+    renderPage('/internal/surveys?tab=laporan');
+
+    await screen.findByRole('option', { name: 'Survei IKM 2027' });
+    fireEvent.change(screen.getByLabelText('Nama Survei'), { target: { value: 's1' } });
+    await screen.findByText('Rentang tanggal');
+
+    // Satu kolom tanggal: klik tanggal 10 lalu 3 → rentang otomatis diurutkan.
+    fireEvent.click(screen.getByLabelText('Rentang tanggal'));
+    const now = new Date();
+    const day = (n) => new Date(now.getFullYear(), now.getMonth(), n);
+    const label = (d) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    fireEvent.click(screen.getByRole('button', { name: label(day(10)) }));
+    fireEvent.click(screen.getByRole('button', { name: label(day(3)) }));
+
+    await waitFor(() => expect(getReport).toHaveBeenLastCalledWith('s1', { from: iso(day(3)), to: iso(day(10)) }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Semua periode' }));
+    await waitFor(() => expect(getReport).toHaveBeenLastCalledWith('s1', { from: '', to: '' }));
   });
 
   it('Nama Unsur menampilkan unsur baku beserta definisinya; unsur baku yang tidak dipakai dapat dihapus', async () => {

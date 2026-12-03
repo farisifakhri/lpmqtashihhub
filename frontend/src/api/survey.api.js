@@ -31,7 +31,8 @@ export const surveyApi = {
   deactivateSurvey: (id) => apiClient(`/admin/surveys/${id}/deactivate`, { method: 'POST' }),
   duplicateSurvey: (id) => apiClient(`/admin/surveys/${id}/duplicate`, { method: 'POST' }),
   listResponses: (id, params) => apiClient(`/admin/surveys/${id}/responses${qs(params)}`),
-  getReport: (id) => apiClient(`/admin/surveys/${id}/report`),
+  // { from, to } format YYYY-MM-DD, opsional — sama dengan laporan publik.
+  getReport: (id, range = {}) => apiClient(`/admin/surveys/${id}/report${qs(range)}`),
   deleteResponse: (surveyId, responseId) => apiClient(`/admin/surveys/${surveyId}/responses/${responseId}`, { method: 'DELETE' }),
   restoreStandardUnsur: () => apiClient('/admin/survey-unsur/restore-standard', { method: 'POST' }),
 };
