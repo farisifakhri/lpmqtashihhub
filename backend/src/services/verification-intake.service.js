@@ -402,13 +402,14 @@ export const buildVerificationAssignmentWhere = (query, user) => {
       ],
     };
   }
-  if (query.search) {
+  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  if (cleanSearch) {
     where.registration = {
       ...(where.registration || {}),
       AND: [{ OR: [
-        { registration_no: { contains: query.search } },
-        { title: { contains: query.search } },
-        { publisher: { legal_name: { contains: query.search } } },
+        { registration_no: { contains: cleanSearch } },
+        { title: { contains: cleanSearch } },
+        { publisher: { legal_name: { contains: cleanSearch } } },
       ] }],
     };
   }
@@ -525,12 +526,13 @@ export const listVerifiers = async (queryOrUser, maybeUser) => {
     ],
   };
 
-  if (query.search) {
+  const cleanVerifierSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  if (cleanVerifierSearch) {
     where.AND = [
       {
         OR: [
-          { name: { contains: query.search } },
-          { nip: { contains: query.search } },
+          { name: { contains: cleanVerifierSearch } },
+          { nip: { contains: cleanVerifierSearch } },
         ],
       },
     ];

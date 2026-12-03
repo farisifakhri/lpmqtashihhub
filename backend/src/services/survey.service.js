@@ -204,8 +204,9 @@ const optionRows = (type, options) =>
   type === 'PILIHAN' ? options.map((o, i) => ({ label: o.label, value: o.value, sort_order: i })) : [];
 
 export async function listQuestions({ search, type, unsur_id } = {}) {
+  const cleanSearch = typeof search === 'string' ? search.trim() : '';
   return prisma.surveyQuestion.findMany({
-    where: { ...(type ? { type } : {}), ...(unsur_id ? { unsur_id } : {}), ...(search ? { text: { contains: search } } : {}) },
+    where: { ...(type ? { type } : {}), ...(unsur_id ? { unsur_id } : {}), ...(cleanSearch ? { text: { contains: cleanSearch } } : {}) },
     // Dikelompokkan per unsur sesuai urutan Pedoman; pertanyaan tanpa unsur (data lama) tampil terakhir.
     orderBy: [{ unsur: { sort_order: 'asc' } }, { created_at: 'asc' }],
     include: questionInclude,
@@ -284,8 +285,9 @@ async function requireSurvey(tx, id, include = surveyListInclude) {
 }
 
 export async function listSurveys({ search, status } = {}) {
+  const cleanSearch = typeof search === 'string' ? search.trim() : '';
   const surveys = await prisma.survey.findMany({
-    where: { ...(status ? { status } : {}), ...(search ? { name: { contains: search } } : {}) },
+    where: { ...(status ? { status } : {}), ...(cleanSearch ? { name: { contains: cleanSearch } } : {}) },
     orderBy: [{ sort_order: 'asc' }, { created_at: 'desc' }],
     include: surveyListInclude,
   });

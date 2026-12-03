@@ -284,14 +284,16 @@ export const buildPaymentWhere = (query, user) => {
     where.status = query.status;
   }
 
-  if (query.search) {
-    where.OR = [
-      { billing_no: { contains: query.search } },
-      { external_ref: { contains: query.search } },
-      { registration: { registration_no: { contains: query.search } } },
-      { registration: { title: { contains: query.search } } },
-      { registration: { publisher: { legal_name: { contains: query.search } } } },
+  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  if (cleanSearch) {
+    const searchOr = [
+      { billing_no: { contains: cleanSearch } },
+      { external_ref: { contains: cleanSearch } },
+      { registration: { registration_no: { contains: cleanSearch } } },
+      { registration: { title: { contains: cleanSearch } } },
+      { registration: { publisher: { legal_name: { contains: cleanSearch } } } },
     ];
+    where.AND = [...(Array.isArray(where.AND) ? where.AND : []), { OR: searchOr }];
   }
   return where;
 };

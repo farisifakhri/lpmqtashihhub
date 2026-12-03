@@ -44,9 +44,9 @@ function createQuery(params = {}) {
 }
 
 export const informationGuideApi = {
-  listPublic: (params = {}) => apiClient(`/information-guides${createQuery(params)}`, { method: 'GET' }),
+  listPublic: (params = {}, options) => apiClient(`/information-guides${createQuery(params)}`, { method: 'GET', ...(options || {}) }),
   getPublic: (id, { section } = {}) => apiClient(`/information-guides/${encodeURIComponent(id)}${createQuery({ section })}`, { method: 'GET' }),
-  listAdmin: (params = {}) => apiClient(`/admin/information-guides${createQuery(params)}`, { method: 'GET' }),
+  listAdmin: (params = {}, options) => apiClient(`/admin/information-guides${createQuery(params)}`, { method: 'GET', ...(options || {}) }),
   getAdmin: (id, { section } = {}) => apiClient(`/admin/information-guides/${encodeURIComponent(id)}${createQuery({ section })}`, { method: 'GET' }),
   create: (data) => apiClient('/admin/information-guides', { method: 'POST', body: data }),
   update: (id, data, { section } = {}) => apiClient(`/admin/information-guides/${encodeURIComponent(id)}${createQuery({ section })}`, { method: 'PUT', body: data }),

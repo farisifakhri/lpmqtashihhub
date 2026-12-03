@@ -54,9 +54,11 @@ export const RegulationInfoPage = () => {
 
   // Download indicator state
   const [downloadingId, setDownloadingId] = useState(null);
+  const requestId = React.useRef(0);
 
   // Fetch regulations from backend
   const fetchRegulations = useCallback(async () => {
+    const req = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
@@ -66,6 +68,7 @@ export const RegulationInfoPage = () => {
         category: selectedCategory,
         search: activeSearch,
       });
+      if (req !== requestId.current) return;
 
       if (response && response.success) {
         setRegulations(response.data || []);
@@ -76,23 +79,29 @@ export const RegulationInfoPage = () => {
         setRegulations([]);
       }
     } catch (err) {
+      if (req !== requestId.current) return;
       console.error('Gagal mengambil data regulasi:', err);
       setError(err.message || 'Terjadi kendala saat memuat dokumen regulasi. Silakan periksa koneksi Anda.');
       setRegulations([]);
     } finally {
-      setLoading(false);
+      if (req === requestId.current) setLoading(false);
     }
   }, [page, limit, selectedCategory, activeSearch]);
 
   useEffect(() => {
     fetchRegulations();
+    return () => { requestId.current += 1; };
   }, [fetchRegulations]);
 
   // Handle live search debounce
   useEffect(() => {
     const timer = setTimeout(() => {
-      setActiveSearch(searchInput);
-      setPage(1);
+      const next = searchInput.trim();
+      setActiveSearch((prev) => {
+        if (prev === next) return prev;
+        setPage(1);
+        return next;
+      });
     }, 350);
     return () => clearTimeout(timer);
   }, [searchInput]);

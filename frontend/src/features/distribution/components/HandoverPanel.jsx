@@ -124,7 +124,14 @@ export const HandoverPanel = ({
               aria-label="Cari serah-terima naskah"
               value={searchQuery}
               maxLength={191}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSearchQuery(next);
+                if (!next.trim() && submittedSearch) {
+                  setSubmittedSearch('');
+                  setPagination(prev => ({ ...prev, page: 1 }));
+                }
+              }}
               placeholder="Cari BAST, no reg, judul..."
               className="w-full text-xs pl-9 pr-8 py-2 rounded-xl border border-line-strong focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700"
             />

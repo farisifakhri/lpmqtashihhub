@@ -25,19 +25,22 @@ const queryString = (params = {}) => {
 export const reportApi = {
   getUserActivityRoles: async () => apiClient('/reports/user-activity/roles'),
 
-  getUserActivityUsers: async (params = {}) => {
+  getUserActivityUsers: async (params = {}, options) => {
     const qs = queryString(params);
-    return apiClient(qs ? `/reports/user-activity/users?${qs}` : '/reports/user-activity/users');
+    const endpoint = qs ? `/reports/user-activity/users?${qs}` : '/reports/user-activity/users';
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
-  getUserActivitySummary: async (params = {}) => {
+  getUserActivitySummary: async (params = {}, options) => {
     const qs = queryString(params);
-    return apiClient(qs ? `/reports/user-activity/summary?${qs}` : '/reports/user-activity/summary');
+    const endpoint = qs ? `/reports/user-activity/summary?${qs}` : '/reports/user-activity/summary';
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
-  getUserActivityDetails: async (params = {}) => {
+  getUserActivityDetails: async (params = {}, options) => {
     const qs = queryString(params);
-    return apiClient(qs ? `/reports/user-activity/details?${qs}` : '/reports/user-activity/details');
+    const endpoint = qs ? `/reports/user-activity/details?${qs}` : '/reports/user-activity/details';
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
   downloadUserActivityReport: async (format, filters = {}) => {
@@ -68,16 +71,18 @@ export const reportApi = {
     return apiClient(endpoint);
   },
 
-  getDashboardSummary: async (params = {}) => {
+  getDashboardSummary: async (params = {}, options) => {
     const qs = queryString(params);
-    return apiClient(qs ? `/reports/dashboard-summary?${qs}` : '/reports/dashboard-summary');
+    const endpoint = qs ? `/reports/dashboard-summary?${qs}` : '/reports/dashboard-summary';
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
-  getDashboardReport: async (reportId, params = {}) => {
+  getDashboardReport: async (reportId, params = {}, options) => {
     const endpoint = dashboardReportEndpoints[reportId];
     if (!endpoint) throw new Error('Jenis laporan tidak dikenal.');
     const qs = queryString(params);
-    return apiClient(qs ? `${endpoint}?${qs}` : endpoint);
+    const url = qs ? `${endpoint}?${qs}` : endpoint;
+    return options ? apiClient(url, options) : apiClient(url);
   },
 
   downloadDashboardReport: async (reportId, format, filters = {}) => {

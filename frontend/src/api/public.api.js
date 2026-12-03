@@ -46,20 +46,27 @@ export const publicApi = {
     };
   },
   // { letter, province, search, page, limit } — tanpa NPWP/NIB
-  publisherDirectory: (params = {}) => {
+  publisherDirectory: (params = {}, options) => {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') query.append(key, String(value));
+      if (value !== undefined && value !== null && value !== '') {
+        const normalized = key === 'search' ? String(value).trim() : String(value);
+        if (normalized) query.append(key, normalized);
+      }
     });
     const queryString = query.toString();
-    return apiClient(`/public/publisher-directory${queryString ? `?${queryString}` : ''}`);
+    const endpoint = `/public/publisher-directory${queryString ? `?${queryString}` : ''}`;
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
-  tashihSearch: (params = {}) => {
+  tashihSearch: (params = {}, options) => {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') query.append(key, String(value));
+      if (value !== undefined && value !== null && value !== '') {
+        const normalized = key === 'keyword' ? String(value).trim() : String(value);
+        if (normalized) query.append(key, normalized);
+      }
     });
-    return apiClient(`/public/tashih-search?${query.toString()}`, { silent: true });
+    return apiClient(`/public/tashih-search?${query.toString()}`, { silent: true, ...(options || {}) });
   },
   surveys: () => apiClient('/public/surveys'),
   // { from, to } dalam format YYYY-MM-DD, opsional

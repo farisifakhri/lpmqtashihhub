@@ -16,13 +16,14 @@ export const complaintApi = {
   track: (kode) => apiClient('/complaints/track', { method: 'POST', body: { kode }, silent: true }),
 
   // ---- Admin (Helper Admin & Super Admin) ----
-  listAdmin: (params = {}) => {
+  listAdmin: (params = {}, options) => {
     const query = new URLSearchParams({ type: params.type });
     if (params.page) query.append('page', params.page);
     if (params.limit) query.append('limit', params.limit);
     if (params.status && params.status !== 'SEMUA') query.append('status', params.status);
-    if (params.search) query.append('search', params.search);
-    return apiClient(`/admin/complaints?${query.toString()}`);
+    if (params.search && String(params.search).trim()) query.append('search', String(params.search).trim());
+    const endpoint = `/admin/complaints?${query.toString()}`;
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
   getAdminDetail: (id) => apiClient(`/admin/complaints/${enc(id)}`),
   accept: (id, catatan = '') => apiClient(`/admin/complaints/${enc(id)}/accept`, { method: 'POST', body: { catatan } }),

@@ -167,7 +167,9 @@ export const PublisherVerificationPage = () => {
     };
 
     // Load list from backend
+    const listRequestId = React.useRef(0);
     const loadRegistrations = useCallback(async () => {
+        const req = ++listRequestId.current;
         setIsLoading(true);
         setError("");
         try {
@@ -177,6 +179,7 @@ export const PublisherVerificationPage = () => {
                 page: pagination.page,
                 limit: 10,
             });
+            if (req !== listRequestId.current) return;
             setItems(res.data || []);
             if (res.pagination) {
                 setPagination((prev) => ({
@@ -188,22 +191,31 @@ export const PublisherVerificationPage = () => {
                 }));
             }
         } catch (err) {
-            setError(err.message || "Gagal memuat daftar pendaftaran penerbit.");
+            if (req === listRequestId.current) {
+                setError(err.message || "Gagal memuat daftar pendaftaran penerbit.");
+            }
         } finally {
-            setIsLoading(false);
+            if (req === listRequestId.current) {
+                setIsLoading(false);
+            }
         }
     }, [selectedStatus, activeSearch, pagination.page]);
 
     useEffect(() => {
         loadRegistrations();
+        return () => { listRequestId.current += 1; };
     }, [loadRegistrations]);
 
     // Search debounce
     useEffect(() => {
         const timer = setTimeout(() => {
-            setActiveSearch(searchTerm);
-            setPagination((p) => ({ ...p, page: 1 }));
-        }, 400);
+            const next = searchTerm.trim();
+            setActiveSearch((prev) => {
+                if (prev === next) return prev;
+                setPagination((p) => ({ ...p, page: 1 }));
+                return next;
+            });
+        }, 350);
         return () => clearTimeout(timer);
     }, [searchTerm]);
 

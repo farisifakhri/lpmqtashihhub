@@ -801,6 +801,21 @@ export async function listMyAssignments(user, query = {}) {
   const page = query.page ?? 1;
   const limit = query.limit ?? 20;
   const where = buildMyAssignmentsWhere(user, query);
+  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  if (cleanSearch) {
+    where.AND = [
+      ...(Array.isArray(where.AND) ? where.AND : []),
+      {
+        OR: [
+          { registration: { registration_no: { contains: cleanSearch } } },
+          { registration: { title: { contains: cleanSearch } } },
+          { registration: { publisher: { legal_name: { contains: cleanSearch } } } },
+          { registration: { manuscripts: { some: { title: { contains: cleanSearch } } } } },
+          { team: { name: { contains: cleanSearch } } },
+        ],
+      },
+    ];
+  }
 
   return prisma.assignment.findMany({
     where,
@@ -841,7 +856,7 @@ export async function listMyAssignments(user, query = {}) {
       reviews: { orderBy: { completed_at: 'desc' } },
       juz_items: { orderBy: { juz_number: 'asc' } },
     },
-    orderBy: { created_at: 'desc' },
+    orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
   });
 }
 

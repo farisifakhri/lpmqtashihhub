@@ -360,23 +360,29 @@ export const AdminMasterRequestsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const requestId = React.useRef(0);
 
   const load = useCallback(async () => {
+    const req = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
       const res = await masterRequestApi.listAdmin({ page, limit: 10, status, search });
+      if (req !== requestId.current) return;
       setRows(res?.data || []);
       setCounts(res?.counts || {});
       if (res?.pagination) setPagination(res.pagination);
     } catch (err) {
-      setError(err?.message || 'Daftar permohonan master belum dapat dimuat.');
+      if (req === requestId.current) setError(err?.message || 'Daftar permohonan master belum dapat dimuat.');
     } finally {
-      setLoading(false);
+      if (req === requestId.current) setLoading(false);
     }
   }, [page, status, search]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    return () => { requestId.current += 1; };
+  }, [load]);
 
   const totalAll = Object.values(counts).reduce((sum, value) => sum + (Number(value) || 0), 0);
 
@@ -420,7 +426,11 @@ export const AdminMasterRequestsPage = () => {
         <form onSubmit={submitSearch} className="flex w-full gap-2 xl:w-auto" role="search">
           <div className="relative flex-1 xl:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
-            <input type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
+            <input type="search" value={searchInput} onChange={(e) => {
+              const next = e.target.value;
+              setSearchInput(next);
+              if (!next.trim() && search) { setPage(1); setSearch(''); }
+            }}
               aria-label="Cari permohonan master"
               placeholder="Cari kode, nama, lembaga, email, nomor surat"
               className="w-full rounded-lg border border-line bg-surface py-2 pl-8 pr-3 text-xs text-ink outline-none focus:border-lpmq-green" />

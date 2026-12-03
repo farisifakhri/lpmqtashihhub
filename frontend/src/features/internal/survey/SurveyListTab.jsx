@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Pencil, Trash2, Eye, Power, PowerOff, ListChecks, GripVertical, ArrowUp, ArrowDown } from 'lucide-react';
 import { surveyApi } from '@/api/survey.api';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useRowDrag, moveItem } from './useRowDrag';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -98,17 +99,20 @@ export function SurveyListTab({ onOpen }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [form, setForm] = useState(null);
   const [viewId, setViewId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const requestId = useRef(0);
 
   const load = useCallback(() => {
+    const req = ++requestId.current;
     setLoading(true);
-    surveyApi.listSurveys({ search: search.trim() || undefined })
-      .then((res) => setItems(res.data || []))
+    surveyApi.listSurveys({ search: debouncedSearch || undefined })
+      .then((res) => { if (req === requestId.current) setItems(res.data || []); })
       .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [search]);
+      .finally(() => { if (req === requestId.current) setLoading(false); });
+  }, [debouncedSearch]);
 
   useEffect(load, [load]);
   const closeView = useCallback(() => setViewId(null), []);

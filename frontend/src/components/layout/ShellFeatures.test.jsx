@@ -42,6 +42,69 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
     expect(handleClose).toHaveBeenCalled();
   });
 
+  it('CommandSearchDialog menampilkan menu akurat untuk role PEMARAF, PENTASHIH, dan alias keyword PENERBIT', () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: {
+        id: 'pem-1',
+        name: 'Petugas Pemaraf',
+        role: 'PEMARAF',
+        activeRole: 'PEMARAF',
+        roles: ['PEMARAF'],
+        isPemaraf: true,
+      },
+    });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <CommandSearchDialog isOpen={true} onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Antrean Paraf & Pengesahan')).toBeInTheDocument();
+    expect(screen.queryByText('Manajemen Pengguna & Peran')).not.toBeInTheDocument();
+    unmount();
+
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: {
+        id: 'pen-1',
+        name: 'Ustadz Pentashih',
+        role: 'PENTASHIH',
+        roles: ['PENTASHIH'],
+      },
+    });
+
+    const { unmount: unmountPentashih } = render(
+      <MemoryRouter>
+        <CommandSearchDialog isOpen={true} onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    const pentashihInput = screen.getByLabelText('Cari perintah atau halaman');
+    fireEvent.change(pentashihInput, { target: { value: '  juz  ' } });
+    expect(screen.getByText('Ruang Kerja Sidang Pentashihan')).toBeInTheDocument();
+    unmountPentashih();
+
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: {
+        id: 'pub-1',
+        name: 'Penerbit Al-Huda',
+        role: 'PENERBIT',
+        roles: ['PENERBIT'],
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <CommandSearchDialog isOpen={true} onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    const pubInput = screen.getByLabelText('Cari perintah atau halaman');
+    fireEvent.change(pubInput, { target: { value: 'simponi' } });
+    expect(screen.getByText('Tagihan PNBP & Kode Billing')).toBeInTheDocument();
+    expect(screen.queryByText('Pusat Kendali Operasional')).not.toBeInTheDocument();
+  });
+
   it('NotificationCenter membuka panel notifikasi dan berpindah tab dengan data API riil', async () => {
     const mockNotifications = [
       {

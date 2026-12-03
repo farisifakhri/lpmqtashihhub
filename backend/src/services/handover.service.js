@@ -414,13 +414,15 @@ export const buildHandoverWhere = (query, user) => {
     }
   }
 
-  if (query.search) {
-    where.OR = [
-      { receipt_no: { contains: query.search } },
-      { registration: { registration_no: { contains: query.search } } },
-      { registration: { title: { contains: query.search } } },
-      { registration: { publisher: { legal_name: { contains: query.search } } } },
+  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  if (cleanSearch) {
+    const searchOr = [
+      { receipt_no: { contains: cleanSearch } },
+      { registration: { registration_no: { contains: cleanSearch } } },
+      { registration: { title: { contains: cleanSearch } } },
+      { registration: { publisher: { legal_name: { contains: cleanSearch } } } },
     ];
+    where.AND = [...(Array.isArray(where.AND) ? where.AND : []), { OR: searchOr }];
   }
   return where;
 };

@@ -5,9 +5,9 @@ export const userApi = {
    * Mengambil daftar pengguna sistem dengan filter dan pagination
    * @param {Object} params - { search, role, status, page, limit }
    */
-  listUsers: async (params = {}) => {
+  listUsers: async (params = {}, options) => {
     const query = new URLSearchParams();
-    if (params.search) query.append('search', params.search);
+    if (params.search && String(params.search).trim()) query.append('search', String(params.search).trim());
     if (params.role) query.append('role', params.role);
     if (params.status) query.append('status', params.status);
     if (params.page) query.append('page', params.page);
@@ -15,7 +15,7 @@ export const userApi = {
 
     const queryString = query.toString();
     const endpoint = queryString ? `/users?${queryString}` : '/users';
-    return apiClient(endpoint);
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
   /**

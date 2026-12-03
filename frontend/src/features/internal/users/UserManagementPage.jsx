@@ -51,6 +51,7 @@ export const UserManagementPage = () => {
   const [submittedSearch, setSubmittedSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const listRequestId = React.useRef(0);
 
   // Modal States
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -74,6 +75,7 @@ export const UserManagementPage = () => {
 
   const fetchUsers = useCallback(
     async (overrides = {}) => {
+      const req = ++listRequestId.current;
       setLoading(true);
       setError(null);
       try {
@@ -91,14 +93,19 @@ export const UserManagementPage = () => {
         if (targetStatus) params.status = targetStatus;
 
         const res = await userApi.listUsers(params);
+        if (req !== listRequestId.current) return;
         if (res?.data) {
           setUsers(res.data.items || []);
           if (res.data.pagination) setPagination(res.data.pagination);
         }
       } catch (err) {
-        setError(err.message || 'Gagal memuat data pengguna.');
+        if (req === listRequestId.current) {
+          setError(err.message || 'Gagal memuat data pengguna.');
+        }
       } finally {
-        setLoading(false);
+        if (req === listRequestId.current) {
+          setLoading(false);
+        }
       }
     },
     [pagination.page, pagination.limit, submittedSearch, roleFilter, statusFilter]
@@ -106,27 +113,31 @@ export const UserManagementPage = () => {
 
   useEffect(() => {
     fetchUsers();
+    return () => { listRequestId.current += 1; };
   }, [pagination.page, submittedSearch, roleFilter, statusFilter]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     const query = search.trim();
-    setSubmittedSearch(query);
     if (pagination.page !== 1) {
+      setSubmittedSearch(query);
       setPagination((prev) => ({ ...prev, page: 1 }));
+    } else if (submittedSearch !== query) {
+      setSubmittedSearch(query);
     } else {
       fetchUsers({ page: 1, search: query });
     }
   };
 
   const handleResetFilters = () => {
+    const alreadyClean = pagination.page === 1 && !submittedSearch && !roleFilter && !statusFilter;
     setSearch('');
     setSubmittedSearch('');
     setRoleFilter('');
     setStatusFilter('');
     if (pagination.page !== 1) {
       setPagination((prev) => ({ ...prev, page: 1 }));
-    } else {
+    } else if (alreadyClean) {
       fetchUsers({ page: 1, search: '', role: '', status: '' });
     }
   };
@@ -351,7 +362,14 @@ export const UserManagementPage = () => {
               <input
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setSearch(next);
+                  if (!next.trim() && submittedSearch) {
+                    setSubmittedSearch('');
+                    if (pagination.page !== 1) setPagination((prev) => ({ ...prev, page: 1 }));
+                  }
+                }}
                 placeholder="Cari nama, email, atau NIP..."
                 className="w-full pl-9 pr-8 py-2 text-xs rounded-lg border border-line-strong focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700"
               />

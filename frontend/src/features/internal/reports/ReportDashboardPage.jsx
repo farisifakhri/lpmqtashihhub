@@ -87,8 +87,12 @@ export function ReportDashboardPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const next = search.trim();
+      setDebouncedSearch((prev) => {
+        if (prev === next) return prev;
+        setPage(1);
+        return next;
+      });
     }, 300);
     return () => clearTimeout(timer);
   }, [search]);
@@ -461,7 +465,7 @@ export function ReportDashboardPage() {
                 id="report-search"
                 type="search"
                 value={search}
-                onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+                onChange={(event) => setSearch(event.target.value)}
                 placeholder="Cari kode, penerbit, atau petugas"
                 className="min-h-11 w-full rounded-lg border border-line-strong bg-white py-2 pl-9 pr-3 text-sm focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
               />

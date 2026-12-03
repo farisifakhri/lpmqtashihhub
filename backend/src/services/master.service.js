@@ -115,7 +115,7 @@ export const getServiceTypes = async (filters = {}) => {
   let categoryId = typeof filters === 'string' ? filters : filters.category_id || filters.categoryId;
   const status = typeof filters === 'object' ? filters.status : null;
   const includeInactive = typeof filters === 'object' && (filters.include_inactive === true || filters.include_inactive === 'true');
-  const search = typeof filters === 'object' ? filters.search : null;
+  const search = typeof filters === 'object' && typeof filters.search === 'string' ? filters.search.trim() : '';
   const serviceKind = typeof filters === 'object' ? filters.service_kind : null;
 
   const where = {};
