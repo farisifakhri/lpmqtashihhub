@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { RotateCcw, RefreshCw, Search, FileText, Clock, Truck, PackageCheck, BellRing, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { registrationApi } from '@/api/registration.api';
+import { reminderState, cooldownLabel } from '../reminder-cooldown';
 
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
 
@@ -12,10 +13,24 @@ const formatDate = (value) => {
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-const waitingDays = (reg) => {
+const startOfDay = (value) => {
+  const d = new Date(value);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+};
+
+// Selisih tanggal kalender, bukan selisih jam: naskah yang dikembalikan kemarin sore
+// sudah terhitung 1 hari, bukan 0 hari seperti pembulatan ke bawah atas selisih jam.
+export const waitingDays = (reg, now = Date.now()) => {
   const entered = reg.stage_entered_at || reg.updated_at || reg.created_at;
   if (!entered) return 0;
-  return Math.max(0, Math.floor((Date.now() - new Date(entered).getTime()) / 86400000));
+  return Math.max(0, Math.round((startOfDay(now) - startOfDay(entered)) / 86400000));
+};
+
+const formatDateTime = (value) => {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 
 const lastRevisionLetter = (reg) =>
@@ -119,6 +134,8 @@ export const RevisionInPublisherPanel = () => {
     try {
       await registrationApi.remindPublisher(reg.id);
       setNotice({ type: 'success', text: `Pengingat terkirim ke penerbit untuk ${reg.registration_no}.` });
+      // Muat ulang agar jejak pengingat dan masa jeda tombol ikut terbarui.
+      setRefreshToken((t) => t + 1);
     } catch (err) {
       setNotice({ type: 'error', text: err?.message || 'Pengingat belum dapat dikirim.' });
     } finally {
@@ -205,6 +222,7 @@ export const RevisionInPublisherPanel = () => {
             const round = letter?.content_snapshot?.revision_round || letter?.version || 1;
             const isDummy = letter?.content_snapshot?.revision_kind === 'NASKAH_DUMI';
             const days = waitingDays(reg);
+            const remind = reminderState(reg);
 
             return (
               <div
@@ -232,10 +250,15 @@ export const RevisionInPublisherPanel = () => {
                       variant="outline"
                       size="sm"
                       onClick={() => handleRemind(reg)}
-                      disabled={remindingId === reg.id}
+                      disabled={remindingId === reg.id || remind.msLeft > 0}
+                      title={remind.msLeft > 0 ? `Pengingat baru saja dikirim. Bisa dikirim lagi ${cooldownLabel(remind.msLeft)}.` : undefined}
                       icon={<BellRing className={`w-3.5 h-3.5 ${remindingId === reg.id ? 'animate-pulse' : ''}`} />}
                     >
-                      {remindingId === reg.id ? 'Mengirim...' : 'Kirim Pengingat'}
+                      {remindingId === reg.id
+                        ? 'Mengirim...'
+                        : remind.msLeft > 0
+                        ? `Bisa diingatkan ${cooldownLabel(remind.msLeft)}`
+                        : 'Kirim Pengingat'}
                     </Button>
                   )}
                 </div>
@@ -251,16 +274,30 @@ export const RevisionInPublisherPanel = () => {
                   </p>
                 </div>
 
-                <div className="border-t border-line pt-4 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-8">
+                <div className="border-t border-line pt-4 grid gap-4 sm:grid-cols-3 sm:gap-6">
                   <div>
                     <div className="text-xs font-medium text-ink-muted">Status kiriman</div>
                     <div className="text-sm text-ink mt-0.5">{dispatch.detail}</div>
                   </div>
-                  <div className="sm:border-l sm:border-line sm:pl-8">
+                  <div className="sm:border-l sm:border-line sm:pl-6">
                     <div className="text-xs font-medium text-ink-muted">Dikembalikan</div>
                     <div className="text-sm text-ink mt-0.5">
                       {formatDate(reg.stage_entered_at)}
-                      <span className="text-ink-muted"> · menunggu {days} hari</span>
+                      <span className={days >= 14 ? 'text-civic-danger font-semibold' : 'text-ink-muted'}>
+                        {' '}· menunggu {days} hari
+                      </span>
+                    </div>
+                  </div>
+                  <div className="sm:border-l sm:border-line sm:pl-6">
+                    <div className="text-xs font-medium text-ink-muted">Pengingat terkirim</div>
+                    <div className="text-sm text-ink mt-0.5">
+                      {remind.lastAt ? (
+                        <>
+                          {remind.count}&times; · terakhir {formatDateTime(remind.lastAt)}
+                        </>
+                      ) : (
+                        <span className="text-ink-muted">Belum pernah diingatkan</span>
+                      )}
                     </div>
                   </div>
                 </div>

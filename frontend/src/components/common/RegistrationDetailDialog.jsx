@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Clock, AlertCircle, UserCheck, ArrowRight, Send, Users, Layers } from 'lucide-react';
 import { registrationApi } from '@/api/registration.api';
+import { reminderState, cooldownLabel } from '@/features/distribution/reminder-cooldown';
 import { reportApi } from '@/api/report.api';
 import { useOptionalAuth } from '@/features/auth/AuthContext';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -255,18 +256,26 @@ export function RegistrationDetailDialog({ id, onClose }) {
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             )}
-            {data.status === 'REVISION_REQUIRED' && isAdmin && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-xs font-bold border-civic-warningLine text-civic-warning bg-civic-warningSoft hover:bg-civic-warningSoft/80"
-                onClick={handleRemindPublisher}
-                disabled={reminding}
-              >
-                <Send className="w-3.5 h-3.5 mr-1" />
-                {reminding ? 'Mengirim Pengingat…' : 'Kirim Pengingat Penerbit'}
-              </Button>
-            )}
+            {data.status === 'REVISION_REQUIRED' && isAdmin && (() => {
+              const remind = reminderState(data);
+              return (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs font-bold border-civic-warningLine text-civic-warning bg-civic-warningSoft hover:bg-civic-warningSoft/80"
+                  onClick={handleRemindPublisher}
+                  disabled={reminding || remind.msLeft > 0}
+                  title={remind.msLeft > 0 ? `Pengingat baru saja dikirim. Bisa dikirim lagi ${cooldownLabel(remind.msLeft)}.` : undefined}
+                >
+                  <Send className="w-3.5 h-3.5 mr-1" />
+                  {reminding
+                    ? 'Mengirim Pengingat…'
+                    : remind.msLeft > 0
+                    ? `Bisa diingatkan ${cooldownLabel(remind.msLeft)}`
+                    : 'Kirim Pengingat Penerbit'}
+                </Button>
+              );
+            })()}
             <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>
               Tutup
             </Button>
