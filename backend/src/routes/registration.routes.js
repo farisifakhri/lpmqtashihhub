@@ -35,7 +35,8 @@ router.get(
 );
 router.get(
   '/:id/shipping-label-pdf',
-  authorize('PENERBIT', 'SUPERADMIN', 'ADMIN_INTERNAL', 'VERIFIKATOR', 'DOKUMENTATOR'),
+  // Distributor mengunduhnya saat mengirim naskah perbaikan/dumi kembali ke penerbit.
+  authorize('PENERBIT', 'SUPERADMIN', 'ADMIN_INTERNAL', 'VERIFIKATOR', 'DOKUMENTATOR', 'DISTRIBUTOR'),
   validate(registrationIdParamSchema),
   registrationController.downloadShippingLabelPdf
 );

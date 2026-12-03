@@ -145,7 +145,7 @@ test('B-01 Sesi 0b: T12 - Kasus UAT (U-01): 30 Juz + Waqaf + Terjemah + Perkata 
   assert.ok(normalizedCodes.includes('JUZ30'), 'Wajib mendeteksi item dasar JUZ30');
   assert.ok(normalizedCodes.includes('WAQAF'), 'Wajib mendeteksi WAQAF');
   assert.ok(normalizedCodes.includes('PERKATA'), 'Wajib mendeteksi PERKATA');
-  assert.ok(normalizedCodes.includes('TAJWID'), 'Wajib mendeteksi TAJWID');
+  assert.ok(normalizedCodes.includes('TAJWID_WARNA'), 'Wajib mendeteksi TAJWID_WARNA');
 
   const res = calculateItemTarifAndSla(normalizedCodes);
 
@@ -209,6 +209,14 @@ test('B-01 Sesi 0b: Edge Cases & Resolusi Deterministik vs Tebakan Teks', () => 
 });
 
 test('Tajwid dipisah: Tajwid Warna dan Kode Tajwid masing-masing satu unit', () => {
+  const tajwidWarna = normalizeLegacyToItemCodes(["1. Al-Qur'an 30 Juz", '3. Tajwid Warna']);
+  const tajwidKode = normalizeLegacyToItemCodes(["1. Al-Qur'an 30 Juz", '3. Kode Tajwid']);
+  const legacyTajwid = normalizeLegacyToItemCodes(["1. Al-Qur'an 30 Juz", '3. Tajwid Warna / Kode Tajwid']);
+
+  assert.deepEqual(tajwidWarna, ['JUZ30', 'TAJWID_WARNA']);
+  assert.deepEqual(tajwidKode, ['JUZ30', 'TAJWID_KODE']);
+  assert.deepEqual(legacyTajwid, ['JUZ30', 'TAJWID']);
+
   const res = calculateItemTarifAndSla(['JUZ30', 'TAJWID_WARNA', 'TAJWID_KODE']);
   assert.equal(res.fee, 2000000);
   assert.equal(res.sla_initial, 29);

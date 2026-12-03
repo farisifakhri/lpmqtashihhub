@@ -147,6 +147,36 @@ describe('SurveyManagementPage (Super Admin)', () => {
     await waitFor(() => expect(getReport).toHaveBeenLastCalledWith('s1', { from: iso(day(3)), to: iso(day(10)) }));
   });
 
+  it('Laporan Survei menyaring laporan berdasarkan rentang tanggal', async () => {
+    const getReport = vi.spyOn(surveyApi, 'getReport').mockResolvedValue({ data: {
+      respondents: 2, index: 87.5, mutu: { grade: 'B', label: 'Baik' }, essays: [],
+      unsur: [],
+      demographics: { gender: [], age: [], education: [], occupation: [], disability: [], disability_type: [], service_type: [], service_category: [] },
+      satisfaction: { average: 4.5, distribution: [] },
+      nps: { score: 0, respondents: 2, promoters: 1, passives: 0, detractors: 1 },
+      anti_corruption: [],
+    } });
+    renderPage('/internal/surveys?tab=laporan');
+
+    await screen.findByRole('option', { name: 'Survei IKM 2027' });
+    fireEvent.change(screen.getByLabelText('Nama Survei'), { target: { value: 's1' } });
+    // Pilih rentang tanggal pada pemilih laporan, lalu terapkan.
+    fireEvent.click(await screen.findByLabelText('Tanggal'));
+    const now = new Date();
+    const day = (n) => new Date(now.getFullYear(), now.getMonth(), n);
+    const label = (d) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    fireEvent.click(screen.getByRole('button', { name: label(day(10)) }));
+    fireEvent.click(screen.getByRole('button', { name: label(day(3)) }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat Laporan' }));
+    await waitFor(() => expect(getReport).toHaveBeenLastCalledWith('s1', { from: iso(day(3)), to: iso(day(10)) }));
+
+    fireEvent.click(screen.getByLabelText('Tanggal'));
+    fireEvent.click(screen.getByRole('button', { name: 'Semua waktu' }));
+    await waitFor(() => expect(getReport).toHaveBeenLastCalledWith('s1'));
+  });
+
   it('Nama Unsur menampilkan unsur baku beserta definisinya; unsur baku yang tidak dipakai dapat dihapus', async () => {
     const update = vi.spyOn(surveyApi, 'updateUnsur').mockResolvedValue({ data: unsur });
     renderPage('/internal/surveys?tab=unsur');

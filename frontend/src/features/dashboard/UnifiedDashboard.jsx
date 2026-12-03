@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { registrationApi } from '@/api/registration.api';
+import { reminderState, cooldownLabel } from '@/features/distribution/reminder-cooldown';
 import { reportApi } from '@/api/report.api';
 import { GreetingHeroCard } from '@/components/dashboard/GreetingHeroCard';
 import { DailyQuranWidget } from '@/components/dashboard/DailyQuranWidget';
@@ -867,18 +868,26 @@ export const UnifiedDashboard = () => {
                       <div className="mt-2"><QueueItemMeta item={item} /></div>
                     </td>
                     <td className="py-4 px-6 text-right">
-                      {isAdmin && item.status === 'REVISION_REQUIRED' && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-xs mb-2 block ml-auto font-bold border-civic-warningLine text-civic-warning bg-civic-warningSoft hover:bg-civic-warningSoft/80"
-                          onClick={() => handleRemindPublisher(item)}
-                          disabled={remindingId === item.id}
-                        >
-                          <Send className="w-3.5 h-3.5 mr-1 inline" />
-                          {remindingId === item.id ? 'Mengirim...' : 'Kirim Pengingat'}
-                        </Button>
-                      )}
+                      {isAdmin && item.status === 'REVISION_REQUIRED' && (() => {
+                        const remind = reminderState(item);
+                        return (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-xs mb-2 block ml-auto font-bold border-civic-warningLine text-civic-warning bg-civic-warningSoft hover:bg-civic-warningSoft/80"
+                            onClick={() => handleRemindPublisher(item)}
+                            disabled={remindingId === item.id || remind.msLeft > 0}
+                            title={remind.msLeft > 0 ? `Pengingat baru saja dikirim. Bisa dikirim lagi ${cooldownLabel(remind.msLeft)}.` : undefined}
+                          >
+                            <Send className="w-3.5 h-3.5 mr-1 inline" />
+                            {remindingId === item.id
+                              ? 'Mengirim...'
+                              : remind.msLeft > 0
+                              ? `Bisa diingatkan ${cooldownLabel(remind.msLeft)}`
+                              : 'Kirim Pengingat'}
+                          </Button>
+                        );
+                      })()}
                       {canAssignTeam && item.status === 'WAITING_DISTRIBUTION' && (
                         <Button variant="primary" size="sm" className="text-xs mb-2 block ml-auto" onClick={() => setAssignmentId(item.id)}>
                           Tetapkan Tim

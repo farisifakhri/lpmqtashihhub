@@ -1,3 +1,5 @@
+import jwt from 'jsonwebtoken';
+import { ENV } from '../config/env.js';
 import authService from '../services/auth.service.js';
 
 export const login = async (req, res, next) => {
@@ -37,8 +39,30 @@ export const getMe = async (req, res, next) => {
     res.status(200).json({
       success: true,
       // Klien menerima role identitas (PEMARAF tetap PEMARAF), bukan role hak akses server
-      data: { ...req.user, roles: req.user.identityRoles || req.user.roles },
+      // idleMinutes dipakai klien untuk menghitung mundur logout otomatis.
+      data: { ...req.user, roles: req.user.identityRoles || req.user.roles, idle_minutes: req.user.idleMinutes },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Memperpanjang sesi saat pengguna masih beraktivitas: token baru menggeser iat,
+// sehingga hitungan diam (idle) di authenticate dimulai lagi dari nol.
+export const refreshSession = async (req, res, next) => {
+  try {
+    const token = jwt.sign(
+      {
+        userId: req.user.id,
+        email: req.user.email,
+        roles: req.user.roles,
+        publisherId: req.user.publisherId,
+        type: 'access',
+      },
+      ENV.JWT_SECRET,
+      { expiresIn: ENV.JWT_EXPIRES_IN }
+    );
+    res.status(200).json({ success: true, data: { token, idle_minutes: req.user.idleMinutes } });
   } catch (error) {
     next(error);
   }
@@ -103,4 +127,4 @@ export const changePassword = async (req, res, next) => {
   }
 };
 
-export default { login, registerPublisher, getMe, updateProfileImage, forgotPassword, resetPassword, changePassword };
+export default { login, registerPublisher, getMe, refreshSession, updateProfileImage, forgotPassword, resetPassword, changePassword };

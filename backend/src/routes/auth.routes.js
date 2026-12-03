@@ -25,6 +25,8 @@ router.post('/forgot-password', forgotPasswordRateLimiter, validate(forgotPasswo
 router.post('/reset-password', authRateLimiter, validate(resetPasswordSchema), authController.resetPassword);
 router.post('/change-password', authenticate, validate(changePasswordSchema), authController.changePassword);
 router.get('/me', authenticate, authController.getMe);
+// Memperpanjang sesi selama pengguna masih aktif (logout otomatis saat diam).
+router.post('/refresh', authenticate, authController.refreshSession);
 router.put('/me/profile-image', authenticate, validate(profileImageSchema), authController.updateProfileImage);
 
 export default router;

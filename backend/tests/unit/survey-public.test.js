@@ -2,7 +2,7 @@ import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
-import { getPublicSurveyReport, listPublicSurveys } from '../../src/services/survey.service.js';
+import { getPublicSurveyReport, getSurveyReport, listPublicSurveys } from '../../src/services/survey.service.js';
 import { publicSurveyReportSchema, surveyReportSchema } from '../../src/validators/survey.validator.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -59,12 +59,11 @@ test('laporan publik: NRR, jumlah nilai, responden per unsur, IKM terkonversi da
     assert.equal(calls.responses.where.submitted_at.gte.getDate(), 1);
     assert.equal(calls.responses.where.submitted_at.lte.getHours(), 23);
     assert.deepEqual(calls.answers.where.response, calls.responses.where);
-    // kritik & saran tampil anonim (isi + tanggal saja), tanpa nama responden
-    assert.deepEqual(report.suggestions.map((s) => [s.question, s.text]).sort(), [['Kritik dan saran', 'kritik pribadi'], ['Saran', 'esai pribadi']]);
-    for (const s of report.suggestions) assert.deepEqual(Object.keys(s).sort(), ['question', 'submitted_at', 'text']);
-    // tidak membocorkan data pribadi
+    // kritik & saran hanya untuk SUPERADMIN, tidak ikut ke halaman publik
+    assert.equal(report.suggestions, undefined);
+    // tidak membocorkan data pribadi maupun isi kritik/saran
     const json = JSON.stringify(report);
-    for (const secret of ['Budi Rahasia', 'Siti', 'respondent_name', 'disability']) assert.ok(!json.includes(secret), secret);
+    for (const secret of ['Budi Rahasia', 'Siti', 'respondent_name', 'disability', 'kritik pribadi', 'esai pribadi']) assert.ok(!json.includes(secret), secret);
     assert.deepEqual(Object.keys(report.demographics).sort(), ['age', 'education', 'gender', 'occupation']);
     // usia per tahun seperti situs lama, urut naik
     assert.deepEqual(report.demographics.age.map((r) => r.label), ['35 Tahun', '52 Tahun']);
@@ -199,4 +198,31 @@ test('label mutu kustom dari Super Admin menggantikan label bawaan', async () =>
   assert.equal(parse({ A: '', B: '' }), null); // semua kosong = kembali ke bawaan
   assert.equal(updateSurveySchema.body.safeParse({ mutu_labels: { E: 'x' } }).success, false);
   assert.equal(updateSurveySchema.body.safeParse({ mutu_labels: { A: 'x'.repeat(61) } }).success, false);
+});
+
+test('laporan Super Admin menyaring responden sesuai rentang tanggal', async () => {
+  const { calls, restore } = mockPrisma('AKTIF');
+  try {
+    const report = await getSurveyReport(ID, { from: '2026-03-02', to: '2026-03-05' });
+    assert.equal(calls.responses.where.submitted_at.gte.getDate(), 2);
+    assert.equal(calls.responses.where.submitted_at.lte.getDate(), 5);
+    assert.equal(calls.responses.where.submitted_at.lte.getHours(), 23);
+    assert.deepEqual(calls.answers.where.response, calls.responses.where);
+    // kritik & saran tetap tersedia untuk Super Admin (tidak seperti laporan publik)
+    assert.deepEqual(report.essays.map((e) => e.text).sort(), ['esai pribadi', 'kritik pribadi']);
+  } finally { restore(); }
+});
+
+test('tanpa rentang, laporan Super Admin mengambil seluruh periode', async () => {
+  const { calls, restore } = mockPrisma('AKTIF');
+  try {
+    await getSurveyReport(ID);
+    assert.equal(calls.responses.where.submitted_at, undefined);
+  } finally { restore(); }
+});
+
+test('rentang laporan admin divalidasi sama dengan laporan publik', () => {
+  assert.equal(publicSurveyReportSchema.query.safeParse({ from: '2026-03-05', to: '2026-03-02' }).success, false);
+  assert.equal(publicSurveyReportSchema.query.safeParse({ from: '05-03-2026' }).success, false);
+  assert.equal(publicSurveyReportSchema.query.safeParse({}).success, true);
 });
