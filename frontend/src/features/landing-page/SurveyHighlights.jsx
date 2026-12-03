@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { publicApi } from '@/api/public.api';
@@ -7,7 +7,31 @@ import { SURVEY_RESULTS_PATH, UnsurChart, indexTitle, indexCode } from '@/featur
 
 const fmt = (value) => (value == null ? '-' : Number(value).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-function SurveyCard({ report }) {
+/**
+ * Menghitung rentang awal sampai akhir bulan berjalan (WIB) beserta label bulan-tahun Bahasa Indonesia.
+ */
+export function getCurrentMonthRange(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(now);
+  const year = Number(parts.find((p) => p.type === 'year')?.value);
+  const month = Number(parts.find((p) => p.type === 'month')?.value);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const mm = String(month).padStart(2, '0');
+  const dd = String(lastDay).padStart(2, '0');
+  const from = `${year}-${mm}-01`;
+  const to = `${year}-${mm}-${dd}`;
+  const label = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(Date.UTC(year, month - 1, 15)));
+  return { from, to, label };
+}
+
+function SurveyCard({ report, from, to }) {
   return (
     <article className="space-y-4 rounded-2xl border border-line bg-white p-5" aria-label={report.survey.name}>
       <div className="flex items-start justify-between gap-3">
@@ -16,7 +40,7 @@ function SurveyCard({ report }) {
           <h3 className="mt-1 text-lg font-black text-ink">{report.survey.name}</h3>
         </div>
         <Link
-          to={`${SURVEY_RESULTS_PATH}?survey=${report.survey.id}`}
+          to={`${SURVEY_RESULTS_PATH}?survey=${report.survey.id}&from=${from}&to=${to}`}
           className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold text-lpmq-green hover:bg-lpmq-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lpmq-green"
         >
           Rincian <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
@@ -36,9 +60,10 @@ function SurveyCard({ report }) {
   );
 }
 
-// Ringkasan survei IKM & IPAK terbaru di landing page; tidak tampil bila belum ada responden.
+// Ringkasan survei IKM & IPAK bulan berjalan di landing page; tidak tampil bila belum ada responden.
 export default function SurveyHighlights() {
   const [reports, setReports] = useState([]);
+  const { from, to, label: monthLabel } = useMemo(() => getCurrentMonthRange(), []);
 
   useEffect(() => {
     let active = true;
@@ -46,22 +71,26 @@ export default function SurveyHighlights() {
       .then((res) => {
         const list = res?.data || [];
         const picks = ['IKM', 'IPAK'].map((kind) => list.find((s) => s.kind === kind)).filter(Boolean);
-        return Promise.all(picks.map((s) => publicApi.surveyReport(s.id).then((r) => r?.data).catch(() => null)));
+        return Promise.all(picks.map((s) => publicApi.surveyReport(s.id, { from, to }).then((r) => r?.data).catch(() => null)));
       })
       .then((items) => active && setReports(items.filter((r) => r?.respondents > 0)))
       .catch(() => active && setReports([]));
     return () => { active = false; };
-  }, []);
+  }, [from, to]);
 
   if (!reports.length) return null;
   return (
     <section id="survei-ikm-ipak" aria-labelledby="survei-ikm-ipak-title" className="space-y-6 rounded-2xl border border-line bg-surface p-6 sm:p-8">
       <div className="border-b border-line pb-4">
-        <h2 id="survei-ikm-ipak-title" className="mt-1 text-2xl font-black text-ink">Survei IKM dan IPAK</h2>
-        <p className="mt-1 text-xs text-ink-muted sm:text-sm">Hasil survei kepuasan dan persepsi anti korupsi pengguna layanan Surat Tanda Tashih.</p>
+        <h2 id="survei-ikm-ipak-title" className="mt-1 text-2xl font-black text-ink">
+          Survei IKM dan IPAK — {monthLabel}
+        </h2>
+        <p className="mt-1 text-xs text-ink-muted sm:text-sm">
+          Hasil survei kepuasan masyarakat dan persepsi anti korupsi pengguna layanan Surat Tanda Tashih periode {monthLabel}.
+        </p>
       </div>
       <div className={`grid gap-6 ${reports.length > 1 ? 'xl:grid-cols-2' : ''}`}>
-        {reports.map((r) => <SurveyCard key={r.survey.id} report={r} />)}
+        {reports.map((r) => <SurveyCard key={r.survey.id} report={r} from={from} to={to} />)}
       </div>
     </section>
   );

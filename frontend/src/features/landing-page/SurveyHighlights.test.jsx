@@ -2,7 +2,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import SurveyHighlights from './SurveyHighlights';
+import SurveyHighlights, { getCurrentMonthRange } from './SurveyHighlights';
 import { publicApi } from '@/api/public.api';
 
 vi.mock('@/api/public.api', () => ({ publicApi: { surveys: vi.fn(), surveyReport: vi.fn() } }));
@@ -29,17 +29,43 @@ describe('SurveyHighlights', () => {
     }));
   });
 
-  it('menampilkan survei IKM dan IPAK pertama beserta diagram dan tautan rincian', async () => {
+  it('menampilkan survei IKM dan IPAK bulan berjalan beserta diagram dan tautan rincian', async () => {
+    const { from, to, label } = getCurrentMonthRange();
     render(<MemoryRouter><SurveyHighlights /></MemoryRouter>);
     const ikm = await screen.findByRole('article', { name: 'Indeks Persepsi Kualitas Pelayanan' });
     const ipak = screen.getByRole('article', { name: 'Indeks Persepsi Anti Korupsi' });
     expect(publicApi.surveyReport).toHaveBeenCalledTimes(2);
+    expect(publicApi.surveyReport).toHaveBeenCalledWith('uji', { from, to });
+    expect(publicApi.surveyReport).toHaveBeenCalledWith('ipak', { from, to });
+    expect(screen.getByRole('heading', { level: 2, name: `Survei IKM dan IPAK — ${label}` })).toBeInTheDocument();
+    expect(screen.getByText(/Hasil survei kepuasan masyarakat dan persepsi anti korupsi pengguna layanan Surat Tanda Tashih/)).toBeInTheDocument();
     expect(within(ikm).getByText('Indeks Kepuasan Masyarakat')).toBeInTheDocument();
     expect(within(ipak).getByText('Indeks Persepsi Anti Korupsi', { selector: 'p' })).toBeInTheDocument();
     expect(within(ikm).getByText('Nilai Konversi per Unsur')).toBeInTheDocument();
     expect(within(ikm).getByText('Persyaratan')).toBeInTheDocument();
     expect(within(ikm).getByRole('img', { name: /Jenis Kelamin: Laki-laki 90%/ })).toBeInTheDocument();
-    expect(within(ikm).getByRole('link', { name: /Rincian/ })).toHaveAttribute('href', '/informasi/survei-ikm-ipak-pelayanan-surat-tanda-tashih?survey=uji');
+    expect(within(ikm).getByRole('link', { name: /Rincian/ })).toHaveAttribute(
+      'href',
+      `/informasi/survei-ikm-ipak-pelayanan-surat-tanda-tashih?survey=uji&from=${from}&to=${to}`
+    );
+  });
+
+  it('getCurrentMonthRange menghitung awal dan akhir bulan secara akurat termasuk tahun kabisat', () => {
+    expect(getCurrentMonthRange(new Date('2026-12-03T06:00:00Z'))).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      label: 'Desember 2026',
+    });
+    expect(getCurrentMonthRange(new Date('2024-02-15T06:00:00Z'))).toEqual({
+      from: '2024-02-01',
+      to: '2024-02-29',
+      label: 'Februari 2024',
+    });
+    expect(getCurrentMonthRange(new Date('2026-02-15T06:00:00Z'))).toEqual({
+      from: '2026-02-01',
+      to: '2026-02-28',
+      label: 'Februari 2026',
+    });
   });
 
   it('tidak menampilkan bagian apa pun bila belum ada responden', async () => {
