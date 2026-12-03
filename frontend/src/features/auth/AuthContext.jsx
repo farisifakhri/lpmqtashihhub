@@ -65,7 +65,7 @@ export const AuthProvider = ({ children }) => {
   const [isInitializing, setIsInitializing] = useState(Boolean(getAuthToken()));
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState(null);
-  // Batas diam sebelum logout otomatis; diatur Super Admin, dikirim server saat login / /auth/me.
+  // Batas diam sebelum logout otomatis (60 menit), dikirim server saat login / /auth/me.
   const [idleMinutes, setIdleMinutes] = useState(null);
 
   // Sync session on mount with /api/v1/auth/me if token exists

@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import { ENV } from '../config/env.js';
 import { prisma } from '../config/database.js';
 import { withPemaraf, toAccessRole } from '../utils/pemaraf.js';
-import { resolveIdleMinutes } from '../services/session-policy.service.js';
+import { SESSION_IDLE_MINUTES } from '../config/session.js';
 
 export const authenticate = async (req, res, next) => {
   try {
@@ -57,12 +57,11 @@ export const authenticate = async (req, res, next) => {
     // Logout otomatis saat diam: token lebih tua dari batas idle ditolak, dan klien
     // menukarnya dengan token baru lewat /auth/refresh setiap kali pengguna beraktivitas.
     // Diperiksa di server agar tidak bisa dilewati dengan memakai token lama langsung.
-    const idleMinutes = await resolveIdleMinutes(userRoleCodes);
-    if (decoded.iat && Date.now() / 1000 - decoded.iat > idleMinutes * 60) {
+    if (decoded.iat && Date.now() / 1000 - decoded.iat > SESSION_IDLE_MINUTES * 60) {
       return res.status(401).json({
         success: false,
         code: 'SESSION_IDLE_TIMEOUT',
-        message: `Sesi Anda berakhir karena tidak ada aktivitas selama ${idleMinutes} menit. Silakan masuk kembali.`,
+        message: `Sesi Anda berakhir karena tidak ada aktivitas selama ${SESSION_IDLE_MINUTES} menit. Silakan masuk kembali.`,
       });
     }
     const { roles: roleCodes, isPemaraf, identityRoles } = withPemaraf(userRoleCodes, activeRoleHeader);
@@ -83,7 +82,7 @@ export const authenticate = async (req, res, next) => {
       activeRole,
       publisherId: user.publisher ? user.publisher.id : null,
       publisher: user.publisher || null,
-      idleMinutes,
+      idleMinutes: SESSION_IDLE_MINUTES,
     };
 
     next();

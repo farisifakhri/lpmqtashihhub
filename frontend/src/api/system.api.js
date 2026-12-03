@@ -22,11 +22,6 @@ export const systemApi = {
     return await apiClient(`/system/diagnostics/${moduleCode}`);
   },
 
-  // Batas diam (idle) sebelum logout otomatis — khusus SUPERADMIN.
-  getSessionIdlePolicies: async () => apiClient('/system/session-idle-policies'),
-  setSessionIdlePolicy: async (body) => apiClient('/system/session-idle-policies', { method: 'PUT', body }),
-  deleteSessionIdlePolicy: async (role) => apiClient(`/system/session-idle-policies/${encodeURIComponent(role)}`, { method: 'DELETE' }),
-
   /**
    * Menjalankan custom probe / test call ke endpoint tertentu
    */

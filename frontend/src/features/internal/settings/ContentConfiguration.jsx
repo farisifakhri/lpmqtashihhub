@@ -5,7 +5,6 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { JenisNaskahItemSettings } from './JenisNaskahItemSettings';
-import { SessionIdleSettings } from './SessionIdleSettings';
 import {
   Plus,
   Pencil,
@@ -644,7 +643,6 @@ export const ContentConfiguration = () => {
         </Card>
       </div>
 
-      <SessionIdleSettings />
       <JenisNaskahItemSettings />
 
       {/* ── Filter & Search Bar ─────────────────────────────────────── */}
