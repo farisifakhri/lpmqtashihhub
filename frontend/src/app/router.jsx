@@ -43,6 +43,7 @@ const ContentConfiguration = withSuspense(lazy(() => import('@/features/internal
 const CoreTeamPage = withSuspense(lazy(() => import('@/features/internal/settings/CoreTeamPage')));
 const PentashihWorkspacePage = withSuspense(lazy(() => import('@/features/tashih/PentashihWorkspacePage').then(m => ({ default: m.PentashihWorkspacePage }))));
 const DokumentatorArchivePage = withSuspense(lazy(() => import('@/features/internal/DokumentatorArchivePage').then(m => ({ default: m.DokumentatorArchivePage }))));
+const RevisionProcessPage = withSuspense(lazy(() => import('@/features/internal/RevisionProcessPage').then(m => ({ default: m.RevisionProcessPage }))));
 const PublicDocumentVerification = withSuspense(lazy(() => import('@/features/verification/PublicDocumentVerification').then(m => ({ default: m.PublicDocumentVerification }))));
 const SttAuthenticityCheck = withSuspense(lazy(() => import('@/features/verification/SttAuthenticityCheck').then(m => ({ default: m.SttAuthenticityCheck }))));
 const PublicTashihSearchPage = withSuspense(lazy(() => import('@/features/landing-page/PublicTashihSearchPage')));
@@ -358,6 +359,14 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
         element: (
           <ProtectedRoute portalType="internal" allowedRoles={['PENTASHIH', 'ADMIN_INTERNAL', 'SUPERADMIN']}>
             <PentashihWorkspacePage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'internal/revision-process',
+        element: (
+          <ProtectedRoute portalType="internal" allowedRoles={['ADMIN_INTERNAL', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'SUPERADMIN']}>
+            <RevisionProcessPage />
           </ProtectedRoute>
         ),
       },
