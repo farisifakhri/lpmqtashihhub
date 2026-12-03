@@ -116,12 +116,13 @@ export async function listUserActivityUsers(query, user, db) {
       },
     },
   };
+  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
   if (query.status) where.status = query.status;
-  if (query.search) {
+  if (cleanSearch) {
     where.OR = [
-      { name: { contains: query.search } },
-      { email: { contains: query.search } },
-      { nip: { contains: query.search } },
+      { name: { contains: cleanSearch } },
+      { email: { contains: cleanSearch } },
+      { nip: { contains: cleanSearch } },
     ];
   }
 
@@ -550,7 +551,8 @@ export async function collectUserActivities(db, query, user) {
       if (query.status) {
         if (activity.status !== query.status && activity.normalized_status !== query.status) return false;
       }
-      if (query.search) {
+      const cleanSearch = typeof query.search === 'string' ? query.search.trim().toLowerCase() : '';
+      if (cleanSearch) {
         const text = [
           activity.activity_title,
           activity.reference_number,
@@ -558,7 +560,7 @@ export async function collectUserActivities(db, query, user) {
           activity.notes,
           activity.result,
         ].filter((value) => value !== null && value !== undefined).join(' ').toLowerCase();
-        if (!text.includes(query.search.toLowerCase())) return false;
+        if (!text.includes(cleanSearch)) return false;
       }
       return true;
     }).sort((a, b) => {

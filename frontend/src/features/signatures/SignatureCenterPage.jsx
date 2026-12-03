@@ -369,11 +369,11 @@ export const SignatureCenterPage = () => {
 
       // Search Query
       if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchNo = doc.document_no?.toLowerCase().includes(query);
-        const matchReg = doc.registration_no?.toLowerCase().includes(query);
-        const matchTitle = doc.manuscript_title?.toLowerCase().includes(query);
-        const matchPub = doc.publisher_name?.toLowerCase().includes(query);
+        const query = searchQuery.trim().toLowerCase();
+        const matchNo = String(doc.document_no || '').toLowerCase().includes(query);
+        const matchReg = String(doc.registration_no || '').toLowerCase().includes(query);
+        const matchTitle = String(doc.manuscript_title || '').toLowerCase().includes(query);
+        const matchPub = String(doc.publisher_name || '').toLowerCase().includes(query);
         return matchNo || matchReg || matchTitle || matchPub;
       }
 

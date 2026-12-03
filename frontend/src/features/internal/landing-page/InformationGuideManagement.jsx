@@ -91,6 +91,7 @@ export function InformationGuideManagement({ section = 'GUIDE' }) {
   const [previewError, setPreviewError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const requestId = React.useRef(0);
 
   // ── Toast helper (auto-dismiss after 4 s) ──
   const showToast = useCallback((message, type = 'success') => {
@@ -99,6 +100,7 @@ export function InformationGuideManagement({ section = 'GUIDE' }) {
   }, []);
 
   const fetchGuides = useCallback(async () => {
+    const req = ++requestId.current;
     setLoading(true);
     setError('');
     try {
@@ -109,24 +111,31 @@ export function InformationGuideManagement({ section = 'GUIDE' }) {
         is_published: published,
         ...(hasSection ? { section } : {}),
       });
+      if (req !== requestId.current) return;
       setGuides(response.data || []);
       setPagination(response.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
     } catch (requestError) {
+      if (req !== requestId.current) return;
       setError(getErrorMessage(requestError, itemName));
       setGuides([]);
     } finally {
-      setLoading(false);
+      if (req === requestId.current) setLoading(false);
     }
   }, [page, pagination.limit, search, published, section, hasSection, itemName]);
 
   useEffect(() => {
     fetchGuides();
+    return () => { requestId.current += 1; };
   }, [fetchGuides]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSearch(searchValue.trim());
-      setPage(1);
+      const next = searchValue.trim();
+      setSearch((prev) => {
+        if (prev === next) return prev;
+        setPage(1);
+        return next;
+      });
     }, 350);
     return () => clearTimeout(timer);
   }, [searchValue]);

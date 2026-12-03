@@ -90,6 +90,7 @@ export const AdminMasterIntakePage = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searchError, setSearchError] = useState(null);
+  const searchRequestId = React.useRef(0);
   const [receiveError, setReceiveError] = useState(null);
   const [returnModalError, setReturnModalError] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
@@ -165,11 +166,13 @@ export const AdminMasterIntakePage = () => {
 
   const loadRegistrationById = async (id) => {
     if (!id) return;
+    const req = ++searchRequestId.current;
     setLoading(true);
     setError(null);
     setSuccessMessage(null);
     try {
       const detailRes = await registrationApi.getDetail(id);
+      if (req !== searchRequestId.current) return;
       const data = detailRes?.data || detailRes;
       if (data) {
         setSelectedReg(data);
@@ -177,15 +180,16 @@ export const AdminMasterIntakePage = () => {
         prefillForm(data);
       }
     } catch (err) {
-      setError(err.message || 'Gagal memuat detail naskah.');
+      if (req === searchRequestId.current) setError(err.message || 'Gagal memuat detail naskah.');
     } finally {
-      setLoading(false);
+      if (req === searchRequestId.current) setLoading(false);
     }
   };
 
   const handleSearch = async (query = searchQuery) => {
     const trimmed = (query || '').trim();
     if (!trimmed) return;
+    const req = ++searchRequestId.current;
 
     setLoading(true);
     setSearchError(null);
@@ -193,20 +197,22 @@ export const AdminMasterIntakePage = () => {
     setSuccessMessage(null);
     try {
       const res = await registrationApi.listRegistrations({ search: trimmed, limit: 10 });
+      if (req !== searchRequestId.current) return;
       const items = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
       if (items.length === 0) {
         setSelectedReg(null);
         setSearchError(`Tidak ditemukan pendaftaran dengan nomor atau kata kunci '${trimmed}'.`);
       } else {
         const detailRes = await registrationApi.getDetail(items[0].id);
+        if (req !== searchRequestId.current) return;
         const data = detailRes?.data || items[0];
         setSelectedReg(data);
         prefillForm(data);
       }
     } catch (err) {
-      setSearchError(err.message || 'Gagal mencari pendaftaran.');
+      if (req === searchRequestId.current) setSearchError(err.message || 'Gagal mencari pendaftaran.');
     } finally {
-      setLoading(false);
+      if (req === searchRequestId.current) setLoading(false);
     }
   };
 

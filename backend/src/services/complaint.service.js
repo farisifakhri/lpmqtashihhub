@@ -389,22 +389,23 @@ const listSelect = {
 };
 
 export async function listAdminComplaints({ type, page = 1, limit = 10, status, search } = {}) {
+  const cleanSearch = typeof search === 'string' ? search.trim() : '';
   const base = { type };
   const where = { ...base };
   if (status) where.status = status;
-  if (search) {
+  if (cleanSearch) {
     where.OR = [
-      { complaint_code: { contains: search } },
-      { reporter_name: { contains: search } },
-      { email: { contains: search } },
+      { complaint_code: { contains: cleanSearch } },
+      { reporter_name: { contains: cleanSearch } },
+      { email: { contains: cleanSearch } },
       ...(type === 'KESALAHAN_CETAK'
-        ? [{ publisher_name: { contains: search } }, { mushaf_name: { contains: search } }, { tashih_number: { contains: search } }]
-        : [{ registration_number: { contains: search } }, { registrant_publisher: { contains: search } }]),
+        ? [{ publisher_name: { contains: cleanSearch } }, { mushaf_name: { contains: cleanSearch } }, { tashih_number: { contains: cleanSearch } }]
+        : [{ registration_number: { contains: cleanSearch } }, { registrant_publisher: { contains: cleanSearch } }]),
     ];
   }
   const [total, rows, grouped] = await Promise.all([
     prisma.complaint.count({ where }),
-    prisma.complaint.findMany({ where, select: listSelect, orderBy: { created_at: 'desc' }, skip: (page - 1) * limit, take: limit }),
+    prisma.complaint.findMany({ where, select: listSelect, orderBy: [{ created_at: 'desc' }, { id: 'asc' }], skip: (page - 1) * limit, take: limit }),
     prisma.complaint.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
   ]);
   const counts = Object.fromEntries(Object.keys(COMPLAINT_STATUS_LABELS).map((key) => [key, 0]));

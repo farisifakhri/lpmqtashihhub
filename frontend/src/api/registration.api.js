@@ -1,11 +1,11 @@
 import apiClient, { getAuthToken } from './client';
 
 export const registrationApi = {
-  listRegistrations: async (params = {}) => {
+  listRegistrations: async (params = {}, options) => {
     const query = new URLSearchParams();
     if (params.my_tasks !== undefined) query.append('my_tasks', params.my_tasks);
     if (params.status) query.append('status', params.status);
-    if (params.search) query.append('search', params.search);
+    if (params.search && String(params.search).trim()) query.append('search', String(params.search).trim());
     if (params.page) query.append('page', params.page);
     if (params.limit) query.append('limit', params.limit);
     if (params.segment) query.append('segment', params.segment);
@@ -13,7 +13,7 @@ export const registrationApi = {
 
     const queryString = query.toString();
     const endpoint = queryString ? `/registrations?${queryString}` : '/registrations';
-    return apiClient(endpoint);
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
   getDetail: async (id) => {

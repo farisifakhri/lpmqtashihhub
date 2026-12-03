@@ -53,14 +53,15 @@ export const publisherRegistrationApi = {
    * Mengambil daftar pendaftaran penerbit untuk internal admin
    * GET /api/v1/admin/publisher-registrations
    */
-  listAdmin: async (params = {}) => {
+  listAdmin: async (params = {}, options) => {
     const query = new URLSearchParams();
     if (params.page) query.append('page', params.page);
     if (params.limit) query.append('limit', params.limit);
     if (params.status && params.status !== 'SEMUA') query.append('status', params.status);
-    if (params.search) query.append('search', params.search);
+    if (params.search && String(params.search).trim()) query.append('search', String(params.search).trim());
     const queryString = query.toString();
-    return apiClient(`/admin/publisher-registrations${queryString ? `?${queryString}` : ''}`);
+    const endpoint = `/admin/publisher-registrations${queryString ? `?${queryString}` : ''}`;
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
   /**

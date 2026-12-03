@@ -1,8 +1,9 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { tashihApi } from '@/api/tashih.api';
 import { invalidateQueueCounts } from '@/api/queue.api';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { ReviewForm } from './components/ReviewForm';
 import { AssignmentListPanel } from './components/AssignmentListPanel';
 import { useAssignments } from './hooks/useAssignments';
@@ -36,9 +37,19 @@ export const PentashihWorkspacePage = () => {
     }
   }, [searchParams]);
 
-  // Muat seluruh penugasan agar seluruh tab badge & statistik mencerminkan jumlah akurat secara bersamaan
-  const { assignments, hasMore, loading, error, fetchAssignments } = useAssignments(undefined, page);
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebouncedValue(searchQuery, 300);
+  const prevSearchRef = useRef(debouncedSearch);
+
+  useEffect(() => {
+    if (prevSearchRef.current !== debouncedSearch) {
+      prevSearchRef.current = debouncedSearch;
+      setPage(1);
+    }
+  }, [debouncedSearch]);
+
+  // Muat seluruh penugasan agar seluruh tab badge & statistik mencerminkan jumlah akurat secara bersamaan
+  const { assignments, hasMore, loading, error, fetchAssignments } = useAssignments(undefined, page, debouncedSearch);
   const [successMessage, setSuccessMessage] = useState(null);
 
   // Review Dialog State
@@ -99,12 +110,13 @@ export const PentashihWorkspacePage = () => {
     }
 
     if (!searchQuery.trim()) return source;
-    const q = searchQuery.toLowerCase();
+    const q = searchQuery.trim().toLowerCase();
     return source.filter((item) => {
-      const regNo = item.registration?.registration_no?.toLowerCase() || '';
-      const title = item.registration?.title?.toLowerCase() || '';
-      const publisher = item.registration?.publisher?.legal_name?.toLowerCase() || '';
-      return regNo.includes(q) || title.includes(q) || publisher.includes(q);
+      const regNo = String(item.registration?.registration_no || '').toLowerCase();
+      const title = String(item.registration?.title || '').toLowerCase();
+      const publisher = String(item.registration?.publisher?.legal_name || '').toLowerCase();
+      const teamName = String(item.team?.name || '').toLowerCase();
+      return regNo.includes(q) || title.includes(q) || publisher.includes(q) || teamName.includes(q);
     });
   }, [initialActiveAssignments, revisionAssignments, completedAssignments, activeTab, searchQuery]);
 

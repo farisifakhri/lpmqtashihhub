@@ -462,23 +462,29 @@ export function ComplaintManagement({ type }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null); // { id, mode }
+  const requestId = React.useRef(0);
 
   const load = useCallback(async () => {
+    const req = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
       const res = await complaintApi.listAdmin({ type, page, limit, status, search });
+      if (req !== requestId.current) return;
       setRows(res?.data || []);
       setCounts(res?.counts || {});
       if (res?.pagination) setPagination(res.pagination);
     } catch (err) {
-      setError(err?.message || 'Daftar pengaduan belum dapat dimuat.');
+      if (req === requestId.current) setError(err?.message || 'Daftar pengaduan belum dapat dimuat.');
     } finally {
-      setLoading(false);
+      if (req === requestId.current) setLoading(false);
     }
   }, [type, page, limit, status, search]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    return () => { requestId.current += 1; };
+  }, [load]);
 
   // Ganti jenis pengaduan: kembali ke halaman pertama tanpa filter
   useEffect(() => {
@@ -532,7 +538,11 @@ export function ComplaintManagement({ type }) {
         <form onSubmit={submitSearch} className="flex w-full gap-2 xl:w-auto" role="search">
           <div className="relative flex-1 xl:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
-            <input type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
+            <input type="search" value={searchInput} onChange={(e) => {
+              const next = e.target.value;
+              setSearchInput(next);
+              if (!next.trim() && search) { setPage(1); setSearch(''); }
+            }}
               aria-label="Cari pengaduan"
               placeholder={isPrint ? 'Cari kode, pengadu, penerbit, mushaf' : 'Cari kode, pengadu, nomor pendaftaran, penerbit'}
               className="w-full rounded-lg border border-line bg-surface py-2 pl-8 pr-3 text-xs text-ink outline-none focus:border-lpmq-green" />

@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FileText, ChevronRight, Search } from 'lucide-react';
 import { registrationApi } from '@/api/registration.api';
 import { DocumentArchive } from '@/components/common/DocumentArchive';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useAuth } from '@/features/auth/AuthContext';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { DokumentasiArsipView } from './DokumentasiArsipView';
 
 // Sama dengan authorize GET /registrations/:id/documentation di backend
@@ -17,17 +18,27 @@ export function DocumentArchivePage() {
 
 function RegistrationArchiveList() {
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [page, setPage] = useState(1);
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState(null);
+  const prevSearchRef = useRef(debouncedSearch);
 
   useEffect(() => {
+    if (prevSearchRef.current !== debouncedSearch) {
+      prevSearchRef.current = debouncedSearch;
+      setSelectedId(null);
+      if (page !== 1) {
+        setPage(1);
+        return undefined;
+      }
+    }
     let active = true;
     setLoading(true);
-    registrationApi.listRegistrations({ page, limit: 20, search: search || undefined })
+    registrationApi.listRegistrations({ page, limit: 20, search: debouncedSearch || undefined })
       .then(response => {
         if (!active) return;
         setItems(response.data || []);
@@ -37,7 +48,7 @@ function RegistrationArchiveList() {
       .catch(err => { if (active) setError(err.message || 'Arsip tidak dapat dimuat.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [page, search]);
+  }, [page, debouncedSearch]);
 
   const selectedItem = items.find(item => item.id === selectedId);
 
@@ -56,7 +67,7 @@ function RegistrationArchiveList() {
             className="w-full h-10 pl-9 pr-3 text-sm rounded-lg border border-line-strong bg-surface focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
             placeholder="Cari naskah atau nomor permohonan..."
             value={search}
-            onChange={event => { setSearch(event.target.value); setPage(1); setSelectedId(null); }}
+            onChange={event => setSearch(event.target.value)}
           />
         </div>
 

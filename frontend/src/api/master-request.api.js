@@ -43,14 +43,15 @@ export const masterRequestApi = {
   openMyLetter: (id) => openProtectedPdf(`/publisher/master-requests/${enc(id)}/letter`),
 
   // ---- Admin ----
-  listAdmin: (params = {}) => {
+  listAdmin: (params = {}, options) => {
     const query = new URLSearchParams();
     if (params.page) query.append('page', params.page);
     if (params.limit) query.append('limit', params.limit);
     if (params.status && params.status !== 'SEMUA') query.append('status', params.status);
-    if (params.search) query.append('search', params.search);
+    if (params.search && String(params.search).trim()) query.append('search', String(params.search).trim());
     const qs = query.toString();
-    return apiClient(`/admin/master-requests${qs ? `?${qs}` : ''}`);
+    const endpoint = `/admin/master-requests${qs ? `?${qs}` : ''}`;
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
   getAdminDetail: (id) => apiClient(`/admin/master-requests/${enc(id)}`),
   reject: (id, alasan) => apiClient(`/admin/master-requests/${enc(id)}/reject`, { method: 'POST', body: { alasan } }),

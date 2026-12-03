@@ -3,6 +3,7 @@ import { logAudit } from './audit.service.js';
 import { forbidPemaraf } from '../utils/pemaraf.js';
 import { getPublisherCertificatePdf } from './publisher-registration.service.js';
 import { detectProvince, PROVINCE_NAMES, UNKNOWN_PROVINCE } from '../utils/province.js';
+import { normalizeSearch } from '../utils/search.js';
 
 export const getProfile = async (publisherId) => {
   const publisher = await prisma.publisher.findUnique({
@@ -101,15 +102,17 @@ export const permitPublisherProfileEdit = async (publisherId, { allowed = true, 
 };
 
 export const listPublishers = async ({ status, search, page = 1, limit = 10 }) => {
+  const cleanSearch = normalizeSearch(search);
   const where = {};
   if (status) {
     where.verification_status = status;
   }
-  if (search) {
+  if (cleanSearch) {
     where.OR = [
-      { legal_name: { contains: search } },
-      { user: { name: { contains: search } } },
-      { user: { email: { contains: search } } },
+      { legal_name: { contains: cleanSearch } },
+      { user: { name: { contains: cleanSearch } } },
+      { user: { email: { contains: cleanSearch } } },
+      { nomor_induk_penerbit: { contains: cleanSearch } },
     ];
   }
 
@@ -315,14 +318,14 @@ export const getPublisherDirectory = async ({ letter, province, search, page = 1
     provinceCounts[row.province] = (provinceCounts[row.province] || 0) + 1;
   }
 
-  const keyword = search?.toLowerCase();
+  const keyword = normalizeSearch(search).toLowerCase();
   const filtered = all.filter((row) =>
     (!letter || row.letter === letter)
     && (!province || row.province === province)
     && (!keyword || (isPublic
       ? [row.name, row.address, row.nomor_induk_penerbit]
       : [row.name, row.address, row.pic_name, row.email, row.phone, row.nomor_induk_penerbit])
-      .some((value) => value.toLowerCase().includes(keyword))));
+      .some((value) => String(value || '').toLowerCase().includes(keyword))));
 
   const start = (page - 1) * limit;
   return {
