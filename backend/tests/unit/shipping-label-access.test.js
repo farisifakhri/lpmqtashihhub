@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { prisma } from '../../src/config/database.js';
+import { generateShippingLabelPdf } from '../../src/services/registration.service.js';
+
+// Distributor mengunduh label ini saat mengirim naskah perbaikan/dumi kembali ke penerbit.
+
+const REG = {
+  id: 'reg-1',
+  registration_no: 'REG-2026-0099',
+  title: "Mushaf Al-Qur'an Standar Indonesia",
+  status: 'REVISION_REQUIRED',
+  revision_round: 2,
+  publisher_id: 'pub-1',
+  publisher: { legal_name: 'PT Percetakan Menara Kudus', address: 'Jl. Menara No. 25, Kudus', phone: '081234567890' },
+  service_type: { name: 'Mushaf Standar Usmani', category: { name: 'Tanda Tashih Baru' } },
+  physical_master_intake: { volume_count: 30 },
+  foreign_metadata: {},
+};
+
+const withPrisma = async ({ lastLetter = null } = {}, fn) => {
+  const originals = {
+    find: prisma.registration.findUnique,
+    update: prisma.registration.update,
+    doc: prisma.officialDocument.findFirst,
+  };
+  prisma.registration.findUnique = async () => REG;
+  prisma.registration.update = async () => REG;
+  prisma.officialDocument.findFirst = async () => lastLetter;
+  try {
+    return await fn();
+  } finally {
+    prisma.registration.findUnique = originals.find;
+    prisma.registration.update = originals.update;
+    prisma.officialDocument.findFirst = originals.doc;
+  }
+};
+
+test('distributor boleh mengunduh label pengiriman naskah perbaikan', async () => {
+  await withPrisma({
+    lastLetter: { content_snapshot: { revision_kind: 'NASKAH_PERBAIKAN', revision_round: 2 } },
+  }, async () => {
+    const { buffer, filename } = await generateShippingLabelPdf('reg-1', { roles: ['DISTRIBUTOR'], publisherId: null });
+    assert.ok(buffer.length > 1000, 'PDF label harus terbentuk');
+    assert.match(filename, /^Label-Pengiriman-Perbaikan-REG-2026-0099-R2\.pdf$/);
+  });
+});
+
+test('nama berkas menandai naskah dumi beserta nomor rondenya', async () => {
+  await withPrisma({
+    lastLetter: { content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 3 } },
+  }, async () => {
+    const { filename } = await generateShippingLabelPdf('reg-1', { roles: ['DISTRIBUTOR'], publisherId: null });
+    assert.match(filename, /^Label-Pengiriman-Dumi-REG-2026-0099-R3\.pdf$/);
+  });
+});
+
+test('penerbit lain tetap ditolak mengunduh label milik pengajuan orang', async () => {
+  await withPrisma({}, async () => {
+    await assert.rejects(
+      () => generateShippingLabelPdf('reg-1', { roles: ['PENERBIT'], publisherId: 'pub-lain' }),
+      (error) => error.statusCode === 403,
+    );
+  });
+});
+
+test('pentashih bukan pihak yang mengirim naskah, jadi tidak boleh mengunduh label', async () => {
+  await withPrisma({}, async () => {
+    await assert.rejects(
+      () => generateShippingLabelPdf('reg-1', { roles: ['PENTASHIH'], publisherId: null }),
+      (error) => error.statusCode === 403,
+    );
+  });
+});

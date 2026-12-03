@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import {
   CheckCircle2,
   Truck,
+  Download,
   AlertTriangle,
   AlertCircle,
   X,
@@ -114,6 +115,20 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
   const [outgoingCourier, setOutgoingCourier] = useState('');
   const [outgoingTrackingNo, setOutgoingTrackingNo] = useState('');
   const [outgoingNotes, setOutgoingNotes] = useState('');
+  const [labelLoading, setLabelLoading] = useState(false);
+
+  // Label pengiriman naskah perbaikan/dumi kembali ke penerbit; varian dan nomor ronde
+  // ditentukan server dari surat pengembalian terakhir, jadi tidak dikirim dari sini.
+  const handleDownloadLabel = async () => {
+    setLabelLoading(true);
+    try {
+      await registrationApi.downloadShippingLabelPdf(registrationId, 'Label-Pengiriman.pdf');
+    } catch (err) {
+      showToast(err.message || 'Gagal mengunduh label pengiriman.', 'error');
+    } finally {
+      setLabelLoading(false);
+    }
+  };
 
   const handleDecisionChange = (val) => {
     setDecision(val);
@@ -448,6 +463,22 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                           <p className="text-[11px] text-ink-muted">
                             Catat kurir dan nomor resi pengiriman naskah fisik kembali ke penerbit.
                           </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={labelLoading}
+                              onClick={handleDownloadLabel}
+                              className="text-xs py-1.5"
+                              icon={<Download className="w-3.5 h-3.5" />}
+                            >
+                              {labelLoading ? 'Menyiapkan...' : 'Unduh Label Pengiriman'}
+                            </Button>
+                            <span className="text-[11px] text-ink-muted">
+                              Berisi nama mushaf, nomor registrasi, dan jenis permintaan. Tempel pada paket naskah.
+                            </span>
+                          </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                             <div>
                               <label className="block text-[11px] font-semibold text-ink mb-1">Kurir / Ekspedisi</label>

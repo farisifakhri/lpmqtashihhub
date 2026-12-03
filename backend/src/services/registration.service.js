@@ -2800,7 +2800,7 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
   }
 
   const isInternal = user.roles.some((r) =>
-    ['SUPERADMIN', 'ADMIN_INTERNAL', 'VERIFIKATOR', 'DOKUMENTATOR', 'KEPALA_LPMQ'].includes(r)
+    ['SUPERADMIN', 'ADMIN_INTERNAL', 'VERIFIKATOR', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'DISTRIBUTOR'].includes(r)
   );
   if (!isInternal && reg.publisher_id !== user.publisherId) {
     const error = new Error('Akses ditolak. Anda tidak memiliki izin untuk mengunduh label pengiriman ini.');

@@ -1,0 +1,69 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { DistributorReviewDialog } from './DistributorReviewDialog';
+import * as AuthContextModule from '@/features/auth/AuthContext';
+import { registrationApi } from '@/api/registration.api';
+
+// Label pengiriman naskah kembali ke penerbit, diunduh distributor saat menutup sidang.
+
+const SEND = /Simpan Keputusan Distributor|Kirim ke Pemaraf/i;
+
+const openSendPath = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Selesai' }));
+  fireEvent.click(screen.getAllByRole('button', { name: SEND }).find((b) => b.hasAttribute('aria-pressed')));
+};
+
+const detailWith = (id, result) => ({
+  success: true,
+  data: {
+    id,
+    title: 'Mushaf Al-Qur`an Standar',
+    status: 'TASHIH_IN_PROGRESS',
+    assignments: [
+      {
+        id: 'asg-1',
+        iteration: 1,
+        stage: 'INITIAL',
+        status: 'COMPLETED',
+        assignee: { name: 'Pentashih 1' },
+        reviews: [{ id: 'rev-1', result, recap_file_id: 'recap-1', notes: 'Catatan sidang' }],
+        juz_items: [{ id: 'j-1', juz_number: 1, result, notes: 'Catatan juz' }],
+      },
+    ],
+  },
+});
+
+describe('DistributorReviewDialog — label pengiriman', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: { id: 'dist-1', name: 'Ahmad Fauzi, S.Ag', role: 'DISTRIBUTOR', roles: ['DISTRIBUTOR'] },
+    });
+  });
+
+  it('menyediakan unduh label saat naskah dikembalikan untuk perbaikan', async () => {
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue(detailWith('reg-label', 'REVISION_REQUIRED'));
+    const labelSpy = vi.spyOn(registrationApi, 'downloadShippingLabelPdf').mockResolvedValue(undefined);
+
+    render(<DistributorReviewDialog registrationId="reg-label" onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+    await screen.findByText(/Reviu Hasil Sidang Pentashihan/i);
+    openSendPath();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Unduh Label Pengiriman/i }));
+    await waitFor(() => expect(labelSpy).toHaveBeenCalledWith('reg-label', 'Label-Pengiriman.pdf'));
+  });
+
+  it('tidak menampilkan unduh label bila sidang dinyatakan lolos', async () => {
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue(detailWith('reg-lolos', 'PASSED'));
+
+    render(<DistributorReviewDialog registrationId="reg-lolos" onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+    await screen.findByText(/Reviu Hasil Sidang Pentashihan/i);
+    openSendPath();
+
+    // Label hanya untuk pengiriman balik ke penerbit, yang tidak terjadi pada naskah lolos.
+    expect(screen.queryByRole('button', { name: /Unduh Label Pengiriman/i })).toBeNull();
+  });
+});
