@@ -15,6 +15,7 @@ import { ReviewProgressPanel } from './components/ReviewProgressPanel';
 import { SttWorkflowPanel } from './components/SttWorkflowPanel';
 import { HandoverPanel } from './components/HandoverPanel';
 import { AssignmentHistoryPanel } from './components/AssignmentHistoryPanel';
+import { RevisionInPublisherPanel } from './components/RevisionInPublisherPanel';
 import { HandoverDialogs } from './components/HandoverDialogs';
 import {
   PackageCheck,
@@ -477,6 +478,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
 
 
       {hubStage === 'MONITORING' && (
+        <div className="space-y-4">
         <ReviewProgressPanel
           distLoading={distLoading}
           waitingDistRegistrations={waitingDistRegistrations}
@@ -489,6 +491,8 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
           // Sama dengan distribution.revokeAssignment: Distributor (tim inti: hanya distributornya) atau Super Admin.
           canRevoke={(reg) => isSuperAdmin || (isDistributor && (!reg.core_team_number || reg.core_distributor_id === currentUser?.id))}
         />
+        <RevisionInPublisherPanel />
+        </div>
       )}
 
       {hubStage === 'STT_LIFECYCLE' && (

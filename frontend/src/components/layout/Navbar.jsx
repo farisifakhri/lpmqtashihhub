@@ -195,6 +195,9 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     if (pathname.startsWith('/internal/surveys')) {
       return { parent: 'Tata Kelola Sistem', name: 'Survei' };
     }
+    if (pathname.startsWith('/internal/revision-process')) {
+      return { parent: 'Pentashihan', name: 'Proses Perbaikan' };
+    }
     if (pathname.startsWith('/internal/archive')) {
       return { parent: 'Dokumentasi', name: 'Arsip Dokumen & Naskah' };
     }

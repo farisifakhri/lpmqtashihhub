@@ -104,8 +104,9 @@ describe('Komponen tata letak portal operasional', () => {
     expect(screen.getByText('4. Pembayaran PNBP')).toBeDefined();
     expect(screen.getByText('5. Distribusi Sidang Tashih')).toBeDefined();
     expect(screen.getByText('6. Sidang Pentashihan')).toBeDefined();
-    expect(screen.getByText('7. Pengesahan & Terbit STT')).toBeDefined();
-    expect(screen.getByText('8. Pengarsipan Naskah')).toBeDefined();
+    expect(screen.getByText('7. Proses Perbaikan')).toBeDefined();
+    expect(screen.getByText('8. Pengesahan & Terbit STT')).toBeDefined();
+    expect(screen.getByText('9. Pengarsipan Naskah')).toBeDefined();
     expect(screen.getByText('Identitas dan Akses')).toBeDefined();
   });
 
