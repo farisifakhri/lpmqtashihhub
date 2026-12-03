@@ -12,11 +12,12 @@ export const reorderSchema = {
 export const questionIdSchema = { ...idParams, ...forceQuery };
 export const surveyIdSchema = { ...idParams, ...forceQuery };
 
-const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal harus YYYY-MM-DD.').optional();
+const DATE = z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal harus YYYY-MM-DD.').optional());
 export const publicSurveyReportSchema = {
   ...idParams,
   query: z.object({ from: DATE, to: DATE }).refine((q) => !q.from || !q.to || q.from <= q.to, { message: 'Tanggal awal harus sebelum tanggal akhir.' }),
 };
+export const surveyReportSchema = publicSurveyReportSchema;
 
 export const listUnsurSchema = {
   query: z.object({ kind: KIND.optional(), include_archived: z.enum(['true', 'false']).optional() }),

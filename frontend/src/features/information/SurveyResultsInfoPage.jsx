@@ -70,7 +70,7 @@ export function SurveySummary({ report }) {
   return (
     <>
       <div className="rounded-xl bg-brand-700 px-6 py-5 text-center text-white">
-        <p className="text-sm">{indexTitle(report.survey.kind)}</p>
+        <p className="text-sm">{report.survey?.name || indexTitle(report.survey?.kind)}</p>
         <p className="mt-1 text-2xl font-extrabold">{report.mutu?.label || '-'}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -311,7 +311,7 @@ export function SurveyResultsInfoPage() {
         <section aria-labelledby="survey-results-title" className="space-y-6 rounded-2xl border border-line bg-surface px-4 py-6 sm:px-6 sm:py-8">
           <div>
             <h1 id="survey-results-title" className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{TITLE}</h1>
-            <p className="mt-2 text-sm text-ink-muted">Rekap hasil survei kepuasan dan persepsi anti korupsi pengguna layanan Surat Tanda Tashih.</p>
+            <p className="mt-2 text-sm text-ink-muted">Rekap hasil survei kepuasan masyarakat dan persepsi anti korupsi pengguna layanan Surat Tanda Tashih.</p>
           </div>
 
           <form onSubmit={submit} className="grid gap-3 rounded-xl border border-line bg-white p-4 md:grid-cols-[2fr_1fr_auto] md:items-end">

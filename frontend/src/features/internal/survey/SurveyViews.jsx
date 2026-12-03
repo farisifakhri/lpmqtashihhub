@@ -12,12 +12,16 @@ import {
 
 // Tampilan per survei untuk sub-menu Pemilihan, Jawaban, Responden, dan Laporan Survei.
 
-function useReport(surveyId) {
+function useReport(surveyId, from = '', to = '') {
   const [report, setReport] = useState(null);
   useEffect(() => {
+    let active = true;
     setReport(null);
-    surveyApi.getReport(surveyId).then((r) => setReport(r.data)).catch(() => {});
-  }, [surveyId]);
+    const range = from || to ? { from, to } : undefined;
+    const req = range ? surveyApi.getReport(surveyId, range) : surveyApi.getReport(surveyId);
+    req.then((r) => { if (active) setReport(r.data); }).catch(() => {});
+    return () => { active = false; };
+  }, [surveyId, from, to]);
   return report;
 }
 
@@ -270,12 +274,17 @@ const StatCard = ({ label, value, hint }) => (
   </div>
 );
 
-export function ReportView({ surveyId }) {
-  const report = useReport(surveyId);
+export function ReportView({ surveyId, from = '', to = '' }) {
+  const report = useReport(surveyId, from, to);
   if (!report) return <p className="text-sm text-ink-muted">Memuat laporan…</p>;
 
   return (
     <div className="space-y-4">
+      {(from || to) && (
+        <p className="text-xs font-medium text-ink-muted">
+          Periode laporan: {from ? formatDate(`${from}T00:00:00`) : 'Awal'} – {to ? formatDate(`${to}T00:00:00`) : (from ? formatDate(`${from}T00:00:00`) : 'Sekarang')}
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="Responden" value={report.respondents} />
         <StatCard label="Indeks Kepuasan Masyarakat (25–100)" value={report.index} />

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
 import { getPublicSurveyReport, listPublicSurveys } from '../../src/services/survey.service.js';
-import { publicSurveyReportSchema } from '../../src/validators/survey.validator.js';
+import { publicSurveyReportSchema, surveyReportSchema } from '../../src/validators/survey.validator.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const unsurA = { id: 'ua', code: 'A', name: 'Persyaratan', definition: 'Definisi unsur A', sort_order: 1 };
@@ -89,11 +89,14 @@ test('daftar survei publik hanya AKTIF/NONAKTIF', async () => {
 });
 
 test('query rentang tanggal divalidasi', () => {
-  const q = publicSurveyReportSchema.query;
-  assert.equal(q.safeParse({ from: '2026-01-01', to: '2026-02-01' }).success, true);
-  assert.equal(q.safeParse({ from: '2026-02-01', to: '2026-01-01' }).success, false);
-  assert.equal(q.safeParse({ from: '01-01-2026' }).success, false);
-  assert.equal(q.safeParse({}).success, true);
+  for (const schema of [publicSurveyReportSchema, surveyReportSchema]) {
+    const q = schema.query;
+    assert.equal(q.safeParse({ from: '2026-01-01', to: '2026-02-01' }).success, true);
+    assert.equal(q.safeParse({ from: '', to: '' }).success, true);
+    assert.equal(q.safeParse({ from: '2026-02-01', to: '2026-01-01' }).success, false);
+    assert.equal(q.safeParse({ from: '01-01-2026' }).success, false);
+    assert.equal(q.safeParse({}).success, true);
+  }
 });
 
 test('unsur baku: 9 unsur IKM (A–I) dan 12 unsur IPAK (1–10 sistem lama + 2 anti-korupsi)', async () => {
