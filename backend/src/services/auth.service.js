@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { resolveIdleMinutes } from './session-policy.service.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../config/database.js';
@@ -84,6 +85,8 @@ export const login = async ({ email, password, req }) => {
 
   return {
     token,
+    // Batas diam dikirim sejak login agar klien bisa langsung menghitung mundur.
+    idle_minutes: await resolveIdleMinutes(roles),
     user: {
       id: user.id,
       name: user.name,

@@ -75,6 +75,7 @@ model User {
   landing_page_slides_updated      LandingPageSlide[]               @relation("LandingPageSlideUpdatedBy")
   landing_page_quick_links_created LandingPageQuickLink[]           @relation("LandingPageQuickLinkCreatedBy")
   landing_page_quick_links_updated LandingPageQuickLink[]           @relation("LandingPageQuickLinkUpdatedBy")
+  session_idle_policies_updated   SessionIdlePolicy[]              @relation("SessionIdlePolicyUpdatedBy")
 
   @@map("users")
 }
@@ -1596,6 +1597,20 @@ model LandingPageSlide {
   @@index([display_order])
   @@index([is_published])
   @@map("landing_page_slides")
+}
+
+// Batas diam (idle) sebelum sesi berakhir, diatur Super Admin.
+// role = null berarti nilai umum yang dipakai peran tanpa aturan sendiri.
+model SessionIdlePolicy {
+  id            String    @id @default(uuid())
+  role          RoleCode? @unique
+  idle_minutes  Int
+  updated_by_id String?
+  updated_by    User?     @relation("SessionIdlePolicyUpdatedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  @@map("session_idle_policies")
 }
 
 // Pintasan "Akses Menu Cepat" di landing page; teks, tautan dan ikon diatur admin.

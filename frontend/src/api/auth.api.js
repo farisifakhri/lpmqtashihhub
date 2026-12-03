@@ -21,6 +21,11 @@ export const authApi = {
     });
   },
 
+  // Menggeser iat token agar hitungan diam (idle) dimulai lagi dari nol.
+  refreshSession: async () => {
+    return apiClient('/auth/refresh', { method: 'POST', silent: true });
+  },
+
   forgotPassword: async (identifier, method = 'email') => {
     return apiClient('/auth/forgot-password', {
       method: 'POST',

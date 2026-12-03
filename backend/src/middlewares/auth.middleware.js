@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { ENV } from '../config/env.js';
 import { prisma } from '../config/database.js';
 import { withPemaraf, toAccessRole } from '../utils/pemaraf.js';
+import { resolveIdleMinutes } from '../services/session-policy.service.js';
 
 export const authenticate = async (req, res, next) => {
   try {
@@ -52,6 +53,18 @@ export const authenticate = async (req, res, next) => {
 
     const activeRoleHeader = (req.headers['x-active-role'] || '').toString().trim();
     const userRoleCodes = user.roles.map((ur) => ur.role.code);
+
+    // Logout otomatis saat diam: token lebih tua dari batas idle ditolak, dan klien
+    // menukarnya dengan token baru lewat /auth/refresh setiap kali pengguna beraktivitas.
+    // Diperiksa di server agar tidak bisa dilewati dengan memakai token lama langsung.
+    const idleMinutes = await resolveIdleMinutes(userRoleCodes);
+    if (decoded.iat && Date.now() / 1000 - decoded.iat > idleMinutes * 60) {
+      return res.status(401).json({
+        success: false,
+        code: 'SESSION_IDLE_TIMEOUT',
+        message: `Sesi Anda berakhir karena tidak ada aktivitas selama ${idleMinutes} menit. Silakan masuk kembali.`,
+      });
+    }
     const { roles: roleCodes, isPemaraf, identityRoles } = withPemaraf(userRoleCodes, activeRoleHeader);
     // Peran aktif dikirim dari client via header X-Active-Role; backend memakainya untuk
     // menyaring badge dan menu agar pengguna multi-role bisa berganti peran dengan benar.
@@ -70,6 +83,7 @@ export const authenticate = async (req, res, next) => {
       activeRole,
       publisherId: user.publisher ? user.publisher.id : null,
       publisher: user.publisher || null,
+      idleMinutes,
     };
 
     next();

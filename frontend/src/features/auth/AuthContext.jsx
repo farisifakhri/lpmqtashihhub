@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authApi } from '@/api/auth.api';
 import { setAuthToken, getAuthToken } from '@/api/client';
+import { useIdleTimeout } from './useIdleTimeout';
+import { SessionTimeoutDialog } from './SessionTimeoutDialog';
 
 export const SEED_ACCOUNTS = [
   {
@@ -63,6 +65,8 @@ export const AuthProvider = ({ children }) => {
   const [isInitializing, setIsInitializing] = useState(Boolean(getAuthToken()));
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState(null);
+  // Batas diam sebelum logout otomatis; diatur Super Admin, dikirim server saat login / /auth/me.
+  const [idleMinutes, setIdleMinutes] = useState(null);
 
   // Sync session on mount with /api/v1/auth/me if token exists
   useEffect(() => {
@@ -105,6 +109,7 @@ export const AuthProvider = ({ children }) => {
             verificationStatus: u.publisher?.verification_status || null,
           };
           setCurrentUser(userObj);
+          setIdleMinutes(res.data.idle_minutes ?? null);
           localStorage.setItem('lpmq_active_role', effectiveRole);
         }
       } catch (err) {
@@ -131,6 +136,7 @@ export const AuthProvider = ({ children }) => {
       const response = await authApi.login({ email, password });
       if (response.success && response.data) {
         const { token: receivedToken, user: u } = response.data;
+        setIdleMinutes(response.data.idle_minutes ?? null);
         setAuthToken(receivedToken);
         setTokenState(receivedToken);
         setIsInitializing(false);
@@ -206,6 +212,7 @@ export const AuthProvider = ({ children }) => {
       // sessionStorage not available
     }
     setCurrentUser(null);
+    setIdleMinutes(null);
   };
 
   // Ganti peran aktif untuk pengguna yang memiliki multi-role (Item 21)
@@ -253,6 +260,14 @@ export const AuthProvider = ({ children }) => {
     'PEMARAF',
   ];
 
+  // Logout otomatis saat sesi didiamkan; server tetap menolak token lewat batas,
+  // jadi ini hanya memberi peringatan dan membersihkan sesi lebih cepat di browser.
+  const { secondsLeft, staySignedIn } = useIdleTimeout({
+    idleMinutes,
+    enabled: Boolean(currentUser && idleMinutes),
+    onTimeout: logout,
+  });
+
   return (
     <AuthContext.Provider
       value={{
@@ -268,10 +283,12 @@ export const AuthProvider = ({ children }) => {
         setRole,
         switchActiveRole,
         availableRoles,
+        idleMinutes,
         seedAccounts: import.meta.env.DEV ? SEED_ACCOUNTS : [],
       }}
     >
       {children}
+      <SessionTimeoutDialog secondsLeft={secondsLeft} onStay={staySignedIn} onLogout={logout} />
     </AuthContext.Provider>
   );
 };
