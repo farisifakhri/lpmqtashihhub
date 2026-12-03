@@ -42,8 +42,7 @@ router.post('/admin/surveys/:id/deactivate', ...superadmin, validate(v.surveyIdS
 router.post('/admin/surveys/:id/duplicate', ...superadmin, validate(v.surveyIdSchema), action(req => survey.duplicateSurvey(req.params.id, req.user, req), 201));
 router.get('/admin/surveys/:id/responses', ...superadmin, validate(v.listResponsesSchema), action(req => survey.listResponses(req.params.id, req.query)));
 router.delete('/admin/surveys/:id/responses/:responseId', ...superadmin, validate(v.deleteResponseSchema), action(req => survey.deleteSurveyResponse(req.params.id, req.params.responseId, req.user, req)));
-// Rentang tanggal sama dengan laporan publik, agar Super Admin bisa menyaring periode.
-router.get('/admin/surveys/:id/report', ...superadmin, validate(v.publicSurveyReportSchema), action(req => survey.getSurveyReport(req.params.id, req.query)));
+router.get('/admin/surveys/:id/report', ...superadmin, validate(v.surveyReportSchema), action(req => survey.getSurveyReport(req.params.id, req.query)));
 
 // Survei untuk penerbit: wajib diisi sebelum STT dapat dicetak.
 const penerbit = [authenticate, authorize('PENERBIT', 'SUPERADMIN')];

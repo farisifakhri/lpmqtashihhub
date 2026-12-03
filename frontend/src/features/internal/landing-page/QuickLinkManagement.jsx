@@ -176,7 +176,7 @@ export const QuickLinkManagement = () => {
         <p
           role="status"
           className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${
-            message.type === 'success' ? 'bg-lpmq-soft text-lpmq-green' : 'bg-red-50 text-red-700'
+            message.type === 'success' ? 'bg-lpmq-soft text-lpmq-green' : 'bg-civic-dangerSoft text-civic-danger'
           }`}
         >
           {message.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
@@ -209,7 +209,7 @@ export const QuickLinkManagement = () => {
                   </Button>
                   <Button type="button" variant="ghost" size="sm" disabled={busy}
                     aria-label={`Hapus ${item.title}`} onClick={() => handleDelete(item)}>
-                    <Trash2 className="h-4 w-4 text-red-600" />
+                    <Trash2 className="h-4 w-4 text-civic-danger" />
                   </Button>
                 </div>
               </div>

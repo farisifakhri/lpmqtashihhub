@@ -126,12 +126,25 @@ describe('SurveyManagementPage (Super Admin)', () => {
     await screen.findByRole('option', { name: 'Survei IKM 2027' });
     fireEvent.change(screen.getByLabelText('Nama Survei'), { target: { value: 's1' } });
     expect((await screen.findAllByText('B · Baik')).length).toBe(2); // mutu keseluruhan + mutu per unsur
-    expect(getReport).toHaveBeenCalledWith('s1', { from: '', to: '' });
+    expect(getReport).toHaveBeenCalledWith('s1');
     expect(screen.getByText('Kategori Indeks Kepuasan Masyarakat')).toBeInTheDocument();
     expect(screen.getByText('Kepuasan secara keseluruhan (1–5)')).toBeInTheDocument();
     expect(screen.getByText('1 promotor (9–10) · 0 pasif (7–8) · 1 detraktor (1–6)')).toBeInTheDocument();
     expect(screen.getByText('Tidak ada pungutan liar (pungli) oleh petugas pada unit ini.')).toBeInTheDocument();
     expect(screen.getByText('Layanan cepat.')).toBeInTheDocument();
+
+    // Pilih rentang tanggal pada Laporan Survei lalu klik Lihat Laporan
+    fireEvent.click(screen.getByLabelText('Tanggal'));
+    const now = new Date();
+    const day = (n) => new Date(now.getFullYear(), now.getMonth(), n);
+    const label = (d) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    fireEvent.click(screen.getByRole('button', { name: label(day(10)) }));
+    fireEvent.click(screen.getByRole('button', { name: label(day(3)) }));
+    expect(screen.getByLabelText('Tanggal')).toHaveTextContent(`${label(day(3))} – ${label(day(10))}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat Laporan' }));
+
+    await waitFor(() => expect(getReport).toHaveBeenLastCalledWith('s1', { from: iso(day(3)), to: iso(day(10)) }));
   });
 
   it('Laporan Survei menyaring laporan berdasarkan rentang tanggal', async () => {
@@ -147,10 +160,8 @@ describe('SurveyManagementPage (Super Admin)', () => {
 
     await screen.findByRole('option', { name: 'Survei IKM 2027' });
     fireEvent.change(screen.getByLabelText('Nama Survei'), { target: { value: 's1' } });
-    await screen.findByText('Rentang tanggal');
-
-    // Satu kolom tanggal: klik tanggal 10 lalu 3 → rentang otomatis diurutkan.
-    fireEvent.click(screen.getByLabelText('Rentang tanggal'));
+    // Pilih rentang tanggal pada pemilih laporan, lalu terapkan.
+    fireEvent.click(await screen.findByLabelText('Tanggal'));
     const now = new Date();
     const day = (n) => new Date(now.getFullYear(), now.getMonth(), n);
     const label = (d) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -158,10 +169,12 @@ describe('SurveyManagementPage (Super Admin)', () => {
     fireEvent.click(screen.getByRole('button', { name: label(day(10)) }));
     fireEvent.click(screen.getByRole('button', { name: label(day(3)) }));
 
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat Laporan' }));
     await waitFor(() => expect(getReport).toHaveBeenLastCalledWith('s1', { from: iso(day(3)), to: iso(day(10)) }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Semua periode' }));
-    await waitFor(() => expect(getReport).toHaveBeenLastCalledWith('s1', { from: '', to: '' }));
+    fireEvent.click(screen.getByLabelText('Tanggal'));
+    fireEvent.click(screen.getByRole('button', { name: 'Semua waktu' }));
+    await waitFor(() => expect(getReport).toHaveBeenLastCalledWith('s1'));
   });
 
   it('Nama Unsur menampilkan unsur baku beserta definisinya; unsur baku yang tidak dipakai dapat dihapus', async () => {

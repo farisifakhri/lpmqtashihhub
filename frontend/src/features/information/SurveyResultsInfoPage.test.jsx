@@ -38,7 +38,7 @@ describe('SurveyResultsInfoPage', () => {
     expect(await screen.findByText('Data Rekap Indeks Persepsi Kualitas Pelayanan')).toBeInTheDocument();
     expect(publicApi.surveyReport).toHaveBeenCalledWith('ikm', { from: '', to: '' });
     expect(screen.queryByText('Halaman sedang dalam proses pembuatan.')).not.toBeInTheDocument();
-    expect(screen.getByText('Indeks Kepuasan Masyarakat')).toBeInTheDocument();
+    expect(screen.getByText('Indeks Persepsi Kualitas Pelayanan', { selector: 'p' })).toBeInTheDocument();
 
     const table = screen.getAllByRole('table')[0]; // tabel Nilai Unsur (tabel kedua = definisi kategori)
     expect(screen.getByRole('heading', { name: 'Definisi Kategori IKM' })).toBeInTheDocument();
