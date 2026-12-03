@@ -96,6 +96,8 @@ router.get('/tashih-search', mapLimit, validate(publicTashihSearchSchema), publi
 router.get('/verify-document/:token', qrLimit, publicController.verifyDocumentByQrToken);
 // Issue #40: pratinjau/unduh STT asli dan pembandingan PDF kiriman dengan arsip final.
 router.get('/verify-document/:token/file', qrLimit, publicController.getOriginalSttFile);
+// Pratinjau publik Cek Tanda Tashih: contoh halaman kiriman penerbit, bukan STT.
+router.get('/verify-document/:token/sample-page', qrLimit, publicController.getPublicSamplePage);
 router.post('/verify-document/:token/check-file', qrLimit, express.raw({ type: 'application/pdf', limit: '10mb' }), publicController.checkSttFile);
 router.get('/verify-internal/:token', qrLimit, async (req, res, next) => {
   try { res.json({ success: true, data: await publicVerification(req.params.token) }); }

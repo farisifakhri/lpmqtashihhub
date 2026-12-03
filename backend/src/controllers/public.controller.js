@@ -42,11 +42,12 @@ export const searchPublicTashih = async (req, res, next) => {
         take: limit,
         select: {
           id: true, document_no: true, qr_token: true, status: true, valid_until: true, content_snapshot: true,
-          file_id: true,
           registration: { select: {
             title: true,
             publisher: { select: { legal_name: true } },
             manuscripts: { select: { title: true, variants: { select: { ukuran: true } } } },
+            // Pratinjau publik: contoh halaman kiriman penerbit, bukan berkas STT.
+            manuscript_files: { where: { type: { in: ['SAMPLE_PAGE_1_5', 'SAMPLE_PAGE'] } }, select: { id: true }, take: 1 },
           } },
         },
       }),
@@ -63,7 +64,9 @@ export const searchPublicTashih = async (req, res, next) => {
         ...doc.registration.manuscripts.flatMap((item) => item.variants.map((variant) => variant.ukuran)),
         ...(doc.content_snapshot?.sizes_formatted ? [doc.content_snapshot.sizes_formatted] : []),
       ])].join(', '),
-      preview_url: doc.file_id ? `/api/v1/public/verify-document/${encodeURIComponent(doc.qr_token)}/file` : null,
+      preview_url: doc.registration.manuscript_files.length
+        ? `/api/v1/public/verify-document/${encodeURIComponent(doc.qr_token)}/sample-page`
+        : null,
     })), pagination: { page, limit, total, total_pages: Math.ceil(total / limit) } });
   } catch (error) { return next(error); }
 };
@@ -117,6 +120,8 @@ const unavailable = (res, message = 'STT ini terdaftar di LPMQ, tetapi berkas as
 
 const isStt = (doc) => doc?.document_type === 'SURAT_TANDA_TASHIH';
 
+const SAMPLE_UNAVAILABLE_MESSAGE = 'Contoh halaman naskah untuk mushaf ini belum tersedia.';
+
 // Arsip PDF final STT (issue log #40); hanya STT yang dibuka ke publik, dokumen lain tetap metadata saja.
 const readOriginalStt = async (doc) => {
   if (!doc.file_id) return null;
@@ -155,6 +160,43 @@ export const getOriginalSttFile = async (req, res, next) => {
   }
 };
 
+// Pencarian publik menampilkan contoh halaman 1-5 yang diunggah penerbit, bukan STT-nya.
+// STT hanya boleh diunduh penerbit lewat portalnya (setelah survei wajib), sehingga
+// halaman publik ini tidak menjadi jalan pintas yang melewati survei.
+export const getPublicSamplePage = async (req, res, next) => {
+  try {
+    const doc = await findPublicDocument(req.params.token);
+    if (!isStt(doc)) return notFound(res);
+
+    const sample = await prisma.manuscriptFile.findFirst({
+      where: { registration_id: doc.registration_id, type: { in: ['SAMPLE_PAGE_1_5', 'SAMPLE_PAGE'] } },
+      orderBy: [{ version: 'desc' }, { created_at: 'desc' }],
+    });
+    if (!sample) return unavailable(res, SAMPLE_UNAVAILABLE_MESSAGE);
+
+    const file = await prisma.storedFile.findUnique({ where: { id: sample.file_id } });
+    if (!file || file.mime_type !== 'application/pdf') return unavailable(res, SAMPLE_UNAVAILABLE_MESSAGE);
+
+    let bytes;
+    try { bytes = await readStoredFile(file.id); }
+    catch (error) {
+      if (error.statusCode === 404) return unavailable(res, SAMPLE_UNAVAILABLE_MESSAGE);
+      throw error;
+    }
+
+    const filename = `Contoh-Halaman-${(doc.document_no || 'Naskah').replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`;
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${filename}"`,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return res.send(bytes);
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const checkSttFile = async (req, res, next) => {
   try {
     if (!Buffer.isBuffer(req.body) || req.body.length < 5 || req.body.subarray(0, 5).toString() !== '%PDF-') {
@@ -187,4 +229,4 @@ export const verifyDocumentByQrToken = async (req, res, next) => {
   }
 };
 
-export default { verifyDocumentByQrToken, getOriginalSttFile, checkSttFile, getLandingStatistics, searchPublicTashih };
+export default { verifyDocumentByQrToken, getOriginalSttFile, getPublicSamplePage, checkSttFile, getLandingStatistics, searchPublicTashih };
