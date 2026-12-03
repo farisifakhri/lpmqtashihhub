@@ -13,9 +13,11 @@ import {
   COMPLAINT_MAX_ERROR_ITEMS,
   COMPLAINT_MAX_FILE_BYTES,
   acceptComplaintSchema,
+  assignComplaintSchema,
+  completeComplaintSchema,
+  createFollowUpSchema,
   createPrintErrorComplaintSchema,
   createServiceComplaintSchema,
-  finalReportSchema,
   listComplaintsSchema,
   rejectComplaintSchema,
   trackComplaintSchema,
@@ -62,12 +64,28 @@ router.post('/complaints/track', complaintTrackRateLimiter, validate(trackCompla
 // ---------------------------------------------------------------------------
 const adminAuth = [authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN')];
 
-router.get('/admin/complaints', ...adminAuth, validate(listComplaintsSchema), controller.listAdmin);
-router.get('/admin/complaints/:id', ...adminAuth, controller.getAdminDetail);
-router.get('/admin/complaints/:id/attachments/:attachmentId', ...adminAuth, controller.getAttachment);
+const managementRoutes = (base, auth, handlers) => {
+  router.get(base, ...auth, validate(listComplaintsSchema), handlers.list);
+  router.get(`${base}/:id`, ...auth, handlers.detail);
+  router.get(`${base}/:id/attachments/:attachmentId`, ...auth, handlers.attachment);
+  router.post(`${base}/:id/follow-ups`, ...auth, upload.single('berkas'), validate(createFollowUpSchema), handlers.followUp);
+  router.post(`${base}/:id/complete`, ...auth, validate(completeComplaintSchema), handlers.complete);
+};
+
+managementRoutes('/admin/complaints', adminAuth, controller.admin);
 router.post('/admin/complaints/:id/accept', ...adminAuth, validate(acceptComplaintSchema), controller.accept);
 router.post('/admin/complaints/:id/reject', ...adminAuth, validate(rejectComplaintSchema), controller.reject);
 router.post('/admin/complaints/:id/status', ...adminAuth, validate(updateComplaintStatusSchema), controller.updateStatus);
-router.post('/admin/complaints/:id/final-report', ...adminAuth, validate(finalReportSchema), controller.finalReport);
+router.get('/admin/complaints/:id/assignee-candidates', ...adminAuth, controller.listCandidates);
+router.post('/admin/complaints/:id/assignees', ...adminAuth, validate(assignComplaintSchema), controller.assign);
+
+// ---------------------------------------------------------------------------
+// Penindaklanjut: menu Pengaduan, hanya pengaduan yang ditugaskan kepada pengguna
+// ---------------------------------------------------------------------------
+managementRoutes(
+  '/assigned-complaints',
+  [authenticate, authorize('VERIFIKATOR', 'DISTRIBUTOR', 'DOKUMENTATOR', 'PENTASHIH')],
+  controller.assigned,
+);
 
 export default router;

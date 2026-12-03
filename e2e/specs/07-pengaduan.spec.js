@@ -1,6 +1,6 @@
 // Sistem Pengaduan (publik, tanpa login):
 //   Pengadu mengirim formulir (+CAPTCHA) -> kode pengaduan -> Admin (Kelola Landing Page > Pengaduan)
-//   menerima/menolak -> mengubah status -> laporan akhir -> pengadu melacak dengan kode.
+//   menerima/menolak -> memilih penindaklanjut -> tindak lanjut -> selesai -> pengadu melacak dengan kode.
 import { test, expect, buka } from '../support/fixtures.js';
 import { api, API_URL } from '../support/session.js';
 import { pantauCaptcha } from '../support/captcha.js';
@@ -58,6 +58,10 @@ test.describe('Pengaduan — menu & akses', () => {
     expect((await api('ADMIN_INTERNAL', 'GET', '/admin/complaints?type=PELAYANAN')).status).toBe(200);
     expect((await api('SUPERADMIN', 'GET', '/admin/complaints?type=KESALAHAN_CETAK')).status).toBe(200);
     expect((await api('VERIFIKATOR', 'POST', '/admin/complaints/x/accept', {})).status).toBe(403);
+    expect((await api('PENTASHIH', 'GET', '/admin/complaints?type=KESALAHAN_CETAK')).status).toBe(403);
+    expect((await api('PENTASHIH', 'GET', '/assigned-complaints?type=KESALAHAN_CETAK')).status).toBe(200);
+    expect((await api('VERIFIKATOR', 'GET', '/assigned-complaints?type=PELAYANAN')).status).toBe(200);
+    expect((await api('ADMIN_INTERNAL', 'GET', '/assigned-complaints?type=PELAYANAN')).status).toBe(403);
   });
 
   test('menu Kelola Landing Page > Pengaduan tidak memuat Lacak Pengaduan', async ({ bukaSebagai }) => {
@@ -71,7 +75,7 @@ test.describe('Pengaduan — menu & akses', () => {
   });
 });
 
-test.describe.serial('Pengaduan kesalahan cetak — dari pengadu sampai laporan akhir', () => {
+test.describe.serial('Pengaduan kesalahan cetak — dari pengadu sampai selesai', () => {
   let kode;
 
   test('1. pengadu mengirim dua kesalahan cetak dan mendapat kode pengaduan', async ({ page }) => {
@@ -126,37 +130,48 @@ test.describe.serial('Pengaduan kesalahan cetak — dari pengadu sampai laporan 
     await dialog.getByRole('button', { name: 'Terima', exact: true }).click();
     await dialog.getByRole('button', { name: 'Ya, Terima Pengaduan' }).click();
     await expect(dialog.getByRole('status')).toContainText('Pengaduan diterima');
-    await expect(dialog.getByRole('button', { name: 'Ubah Status' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Pilih Penindaklanjut' }).click();
+    await dialog.getByRole('button', { name: 'Pilih semua' }).click();
+    await dialog.getByRole('button', { name: 'Simpan Penindaklanjut' }).click();
+    await expect(dialog.getByRole('status')).toContainText('Penindaklanjut berhasil ditetapkan');
   });
 
-  test('3. admin memproses, menunggu tindak lanjut, lalu membuat laporan akhir', async ({ bukaSebagai }) => {
+  test('3. pentashih menindaklanjuti dengan teks dan PDF', async ({ bukaSebagai }) => {
+    test.skip(!kode, 'Pengaduan gagal dikirim.');
+    const page = await bukaSebagai('PENTASHIH');
+    await buka(page, '/internal/complaints');
+    await page.getByRole('searchbox', { name: 'Cari pengaduan' }).fill(kode);
+    await page.getByRole('button', { name: 'Cari', exact: true }).click();
+    await page.getByRole('button', { name: `Input Tindak Lanjut ${kode}` }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Ayat ketiga tidak tercetak pada halaman 440 (uji E2E).')).toBeVisible();
+    await dialog.getByLabel(/^Tindak Lanjut/).fill('Kesalahan terbukti pada halaman 440 (uji E2E).');
+    await dialog.getByLabel('Unggah PDF (opsional)').setInputFiles({
+      name: 'hasil-telaah.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF'),
+    });
+    await dialog.getByRole('button', { name: 'Simpan Tindak Lanjut' }).click();
+    await expect(dialog.getByRole('status')).toContainText('Tindak lanjut berhasil disimpan');
+    await expect(dialog.getByRole('button', { name: /^Buka Berkas Tindak Lanjut/ })).toBeVisible();
+  });
+
+  test('4. admin membaca tindak lanjut lalu menyelesaikan aduan', async ({ bukaSebagai }) => {
     test.skip(!kode, 'Pengaduan gagal dikirim.');
     const page = await bukaSebagai('SUPERADMIN');
     const baris = await bukaPengaduanAdmin(page, kode);
     await baris.getByRole('button', { name: `Lihat pengaduan ${kode}` }).click();
     const dialog = page.getByRole('dialog');
 
-    for (const [status, keterangan] of [
-      ['Dalam Proses', 'Penerbit dipanggil untuk klarifikasi (uji E2E).'],
-      ['Menunggu Tindak Lanjut', 'Menunggu penarikan mushaf dari peredaran (uji E2E).'],
-    ]) {
-      await dialog.getByRole('button', { name: 'Ubah Status' }).click();
-      await dialog.getByLabel(status, { exact: true }).check();
-      await dialog.getByLabel(/Keterangan perubahan/).fill(keterangan);
-      await dialog.getByRole('button', { name: 'Simpan Status' }).click();
-      await expect(dialog.getByText(keterangan)).toBeVisible();
-    }
-
-    await dialog.getByRole('button', { name: 'Buat Laporan Akhir' }).click();
-    await dialog.getByLabel(/Hasil Penanganan/).fill('Mushaf ditarik dan dicetak ulang');
-    await dialog.getByLabel(/Keterangan atau Penjelasan/).fill('Penerbit menarik seluruh cetakan bermasalah dan mencetak ulang (uji E2E).');
-    await dialog.getByRole('checkbox').check();
-    await dialog.getByRole('button', { name: 'Kirim Laporan Akhir' }).click();
-    await expect(dialog.getByRole('heading', { name: 'Laporan Akhir' })).toBeVisible();
+    await expect(dialog.getByText('Kesalahan terbukti pada halaman 440 (uji E2E).')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Selesaikan Tindak Lanjut Aduan' }).click();
+    await dialog.getByLabel(/Keterangan untuk pengadu/).fill('Mushaf ditarik dan dicetak ulang (uji E2E).');
+    await dialog.getByRole('button', { name: 'Ya, Selesaikan' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Penyelesaian Aduan' })).toBeVisible();
     await expect(dialog.getByText('Pengaduan telah selesai ditangani.')).toBeVisible();
   });
 
-  test('4. pengadu melacak kode dan melihat riwayat serta hasil penanganan (tanpa data pribadi)', async ({ page }) => {
+  test('5. pengadu melacak kode dan melihat riwayat serta hasil penanganan (tanpa data pribadi)', async ({ page }) => {
     test.skip(!kode, 'Pengaduan gagal dikirim.');
     await buka(page, '/pengaduan/lacak');
     await page.getByPlaceholder('Masukkan kode pengaduan Anda').fill(kode.toLowerCase());
@@ -165,13 +180,14 @@ test.describe.serial('Pengaduan kesalahan cetak — dari pengadu sampai laporan 
     await expect(page.getByRole('heading', { name: 'Informasi Pengaduan' })).toBeVisible();
     await expect(page.getByText('Pe*** Uj*** E2***')).toBeVisible();
     const riwayat = page.getByRole('region', { name: 'Riwayat Status Pengaduan' });
-    for (const status of ['Menunggu Verifikasi', 'Diterima', 'Dalam Proses', 'Menunggu Tindak Lanjut', 'Selesai']) {
+    for (const status of ['Menunggu Verifikasi', 'Diterima', 'Tindak Lanjut', 'Selesai']) {
       await expect(riwayat.getByText(status, { exact: true }).first()).toBeVisible();
     }
-    await expect(riwayat.getByText('Menunggu penarikan mushaf dari peredaran (uji E2E).')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Hasil Penanganan' })).toContainText('Mushaf ditarik dan dicetak ulang');
     await expect(page.getByText('pengadu.e2e@example.com')).toHaveCount(0);
     await expect(page.getByText('081234567899')).toHaveCount(0);
+    // Isi tindak lanjut pentashih hanya untuk internal LPMQ
+    await expect(page.getByText('Kesalahan terbukti pada halaman 440 (uji E2E).')).toHaveCount(0);
   });
 });
 

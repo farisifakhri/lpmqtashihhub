@@ -1,7 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { complaintApi } from '@/api/complaint.api';
+import { assignedComplaintApi, complaintApi } from '@/api/complaint.api';
 import { ComplaintManagement } from './ComplaintManagement';
 
 const printRow = {
@@ -42,7 +42,7 @@ const detail = (overrides = {}) => ({
 });
 
 beforeEach(() => {
-  vi.spyOn(complaintApi, 'listAdmin').mockResolvedValue({
+  vi.spyOn(complaintApi, 'list').mockResolvedValue({
     data: [printRow, { ...printRow, id: 'c-2', complaint_code: 'ADU-KC-20261111-ZZZZ2345', status: 'SELESAI', allowed_actions: [] }],
     counts: { MENUNGGU_VERIFIKASI: 1, SELESAI: 1 },
     pagination: { page: 1, limit: 10, total: 2, totalPages: 1 },
@@ -64,11 +64,11 @@ describe('ComplaintManagement', () => {
     expect(screen.getByRole('button', { name: 'Tolak pengaduan ADU-KC-20261111-ZZZZ2345' })).toBeDisabled();
     expect(screen.getByLabelText('Tampilkan')).toHaveValue('10');
     fireEvent.change(screen.getByLabelText('Tampilkan'), { target: { value: '25' } });
-    await waitFor(() => expect(complaintApi.listAdmin).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'KESALAHAN_CETAK', limit: 25, page: 1 })));
+    await waitFor(() => expect(complaintApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'KESALAHAN_CETAK', limit: 25, page: 1 })));
   });
 
   it('menampilkan kolom khusus pengaduan pelayanan', async () => {
-    complaintApi.listAdmin.mockResolvedValue({
+    complaintApi.list.mockResolvedValue({
       data: [{ ...printRow, type: 'PELAYANAN', registration_number: 'REG-1', registrant_publisher: 'PT A', service_category: 'BIAYA_PNBP' }],
       counts: {}, pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
     });
@@ -80,7 +80,7 @@ describe('ComplaintManagement', () => {
   });
 
   it('menampilkan detail lengkap dan membuka lampiran', async () => {
-    vi.spyOn(complaintApi, 'getAdminDetail').mockResolvedValue({ data: detail() });
+    vi.spyOn(complaintApi, 'getDetail').mockResolvedValue({ data: detail() });
     const open = vi.spyOn(complaintApi, 'openAttachment').mockResolvedValue();
     render(<ComplaintManagement type="KESALAHAN_CETAK" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Lihat pengaduan ADU-KC-20261111-ABCD2345' }));
@@ -94,10 +94,10 @@ describe('ComplaintManagement', () => {
   });
 
   it('meminta konfirmasi sebelum menerima pengaduan', async () => {
-    vi.spyOn(complaintApi, 'getAdminDetail').mockResolvedValue({ data: detail() });
+    vi.spyOn(complaintApi, 'getDetail').mockResolvedValue({ data: detail() });
     const accept = vi.spyOn(complaintApi, 'accept').mockResolvedValue({
       message: 'Pengaduan diterima.',
-      data: detail({ status: 'DITERIMA', allowed_actions: ['DALAM_PROSES'] }),
+      data: detail({ status: 'MENUNGGU_TINDAK_LANJUT', decided_at: '2026-11-11T04:00:00.000Z', allowed_actions: ['PILIH_PENINDAKLANJUT', 'TINDAK_LANJUT', 'DALAM_PROSES'] }),
     });
     render(<ComplaintManagement type="KESALAHAN_CETAK" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Terima pengaduan ADU-KC-20261111-ABCD2345' }));
@@ -107,11 +107,34 @@ describe('ComplaintManagement', () => {
     fireEvent.click(within(form).getByRole('button', { name: 'Ya, Terima Pengaduan' }));
     await waitFor(() => expect(accept).toHaveBeenCalledWith('c-1', ''));
     expect(await within(dialog).findByRole('status')).toHaveTextContent('Pengaduan diterima.');
-    expect(within(dialog).getByRole('button', { name: 'Ubah Status' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Pilih Penindaklanjut' })).toBeInTheDocument();
+  });
+
+  it('menampilkan tindak lanjut beserta PDF-nya kepada admin', async () => {
+    const attachment = { id: 'a-9', attachment_type: 'TINDAK_LANJUT', original_filename: 'hasil.pdf', file_size: 1024, mime_type: 'application/pdf', error_item_id: null, follow_up_id: 'f-1' };
+    const base = detail();
+    vi.spyOn(complaintApi, 'getDetail').mockResolvedValue({
+      data: {
+        ...base,
+        status: 'DALAM_PROSES',
+        decided_at: '2026-11-11T04:00:00.000Z',
+        allowed_actions: ['SELESAIKAN'],
+        attachments: [...base.attachments, attachment],
+        follow_ups: [{ id: 'f-1', note: 'Kesalahan terbukti.', created_at: '2026-11-11T05:00:00.000Z', user: { id: 'u-1', name: 'Ustaz Pentashih' }, attachments: [attachment] }],
+      },
+    });
+    const open = vi.spyOn(complaintApi, 'openAttachment').mockResolvedValue();
+    render(<ComplaintManagement type="KESALAHAN_CETAK" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lihat pengaduan ADU-KC-20261111-ABCD2345' }));
+    expect(await screen.findByRole('heading', { name: 'Tindak Lanjut (1)' })).toBeInTheDocument();
+    expect(screen.getByText('Ustaz Pentashih')).toBeInTheDocument();
+    // Tampil sekali saja: tidak ikut tercampur di lampiran milik pengadu
+    fireEvent.click(screen.getByRole('button', { name: 'Buka Berkas Tindak Lanjut hasil.pdf' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('c-1', 'a-9'));
   });
 
   it('mewajibkan alasan dan konfirmasi untuk menolak pengaduan', async () => {
-    vi.spyOn(complaintApi, 'getAdminDetail').mockResolvedValue({ data: detail() });
+    vi.spyOn(complaintApi, 'getDetail').mockResolvedValue({ data: detail() });
     const reject = vi.spyOn(complaintApi, 'reject').mockResolvedValue({ data: detail({ status: 'DITOLAK', allowed_actions: [], rejection_reason: 'Data tidak lengkap sama sekali.' }) });
     render(<ComplaintManagement type="KESALAHAN_CETAK" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Tolak pengaduan ADU-KC-20261111-ABCD2345' }));
@@ -126,38 +149,63 @@ describe('ComplaintManagement', () => {
     await waitFor(() => expect(reject).toHaveBeenCalledWith('c-1', 'Data tidak lengkap sama sekali.'));
   });
 
-  it('mengubah status penanganan dan membuat laporan akhir', async () => {
-    vi.spyOn(complaintApi, 'getAdminDetail').mockResolvedValue({ data: detail({ status: 'DALAM_PROSES', allowed_actions: ['MENUNGGU_TINDAK_LANJUT', 'LAPORAN_AKHIR'] }) });
-    const updateStatus = vi.spyOn(complaintApi, 'updateStatus').mockResolvedValue({
-      data: detail({ status: 'MENUNGGU_TINDAK_LANJUT', allowed_actions: ['DALAM_PROSES', 'LAPORAN_AKHIR'] }),
-    });
-    const finalReport = vi.spyOn(complaintApi, 'submitFinalReport').mockResolvedValue({
-      data: detail({ status: 'SELESAI', allowed_actions: [], final_result: 'Mushaf ditarik', final_explanation: 'Penerbit menarik cetakan.', resolved_on: '2026-11-12T00:00:00.000Z' }),
-    });
-    render(<ComplaintManagement type="KESALAHAN_CETAK" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Lihat pengaduan ADU-KC-20261111-ABCD2345' }));
-    const dialog = await screen.findByRole('dialog');
+  describe('tindak lanjut', () => {
+    const open = (overrides = {}) => detail({ status: 'MENUNGGU_TINDAK_LANJUT', decided_at: '2026-11-11T04:00:00.000Z', assignees: [], follow_ups: [], allowed_actions: ['PILIH_PENINDAKLANJUT', 'TINDAK_LANJUT'], ...overrides });
+    const showRow = (api, row) => api.list.mockResolvedValue({ data: [row], counts: { MENUNGGU_TINDAK_LANJUT: 1 }, pagination: { page: 1, limit: 10, total: 1, totalPages: 1 } });
+    const pdf = new File(['%PDF-1.4'], 'hasil.pdf', { type: 'application/pdf' });
 
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'Ubah Status' }));
-    const statusForm = within(dialog).getByRole('form', { name: 'Form perubahan status' });
-    expect(within(statusForm).getByLabelText('Menunggu Tindak Lanjut')).toBeChecked();
-    fireEvent.change(within(statusForm).getByLabelText(/Keterangan perubahan/), { target: { value: 'Menunggu penarikan mushaf.' } });
-    fireEvent.click(within(statusForm).getByRole('button', { name: 'Simpan Status' }));
-    await waitFor(() => expect(updateStatus).toHaveBeenCalledWith('c-1', 'MENUNGGU_TINDAK_LANJUT', 'Menunggu penarikan mushaf.'));
+    it('admin memilih penindaklanjut dari tab Tindak Lanjut', async () => {
+      showRow(complaintApi, open());
+      vi.spyOn(complaintApi, 'getDetail').mockResolvedValue({ data: open() });
+      vi.spyOn(complaintApi, 'listCandidates').mockResolvedValue({ data: [{ id: 'u-1', name: 'Ustaz A', roles: ['PENTASHIH'] }, { id: 'u-2', name: 'Ustaz B', roles: ['PENTASHIH'] }] });
+      const assign = vi.spyOn(complaintApi, 'assign').mockResolvedValue({ data: open({ assignees: [{ id: 'u-2', name: 'Ustaz B' }] }) });
+      render(<ComplaintManagement type="KESALAHAN_CETAK" />);
+      expect(await screen.findByRole('tab', { name: /^Tindak Lanjut/ })).toBeInTheDocument();
+      expect(screen.queryByText('Menunggu Tindak Lanjut')).not.toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: /^Pilih Penindaklanjut ADU/ }));
+      const form = await screen.findByRole('form', { name: 'Form pilih penindaklanjut' });
+      const submit = within(form).getByRole('button', { name: 'Simpan Penindaklanjut' });
+      expect(submit).toBeDisabled();
+      fireEvent.click(await within(form).findByRole('checkbox', { name: /Ustaz B/ }));
+      fireEvent.click(submit);
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('c-1', ['u-2']));
+      expect(await screen.findByText('Ustaz B')).toBeInTheDocument();
+    });
 
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'Buat Laporan Akhir' }));
-    const finalForm = within(dialog).getByRole('form', { name: 'Form laporan akhir' });
-    fireEvent.change(within(finalForm).getByLabelText(/Hasil Penanganan/), { target: { value: 'Mushaf ditarik' } });
-    fireEvent.change(within(finalForm).getByLabelText(/Keterangan atau Penjelasan/), { target: { value: 'Penerbit menarik cetakan.' } });
-    // Tanggal default = hari ini (WIB); tanggal di masa depan ditolak oleh atribut max
-    const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
-    expect(within(finalForm).getByLabelText(/Tanggal Penyelesaian/)).toHaveValue(today);
-    fireEvent.click(within(finalForm).getByRole('checkbox'));
-    fireEvent.click(within(finalForm).getByRole('button', { name: 'Kirim Laporan Akhir' }));
-    await waitFor(() => expect(finalReport).toHaveBeenCalledWith('c-1', {
-      hasil: 'Mushaf ditarik', keterangan: 'Penerbit menarik cetakan.', tanggal_selesai: today,
-    }));
-    expect(await within(dialog).findByRole('heading', { name: 'Laporan Akhir' })).toBeInTheDocument();
-    expect(within(dialog).getByText('Pengaduan telah selesai ditangani.')).toBeInTheDocument();
+    it('penindaklanjut kesalahan cetak mengirim teks dengan PDF opsional, lalu menyelesaikan aduan', async () => {
+      const row = open({ allowed_actions: ['TINDAK_LANJUT'] });
+      vi.spyOn(assignedComplaintApi, 'list');
+      showRow(assignedComplaintApi, row);
+      vi.spyOn(assignedComplaintApi, 'getDetail').mockResolvedValue({ data: row });
+      const submitFollowUp = vi.spyOn(assignedComplaintApi, 'submitFollowUp').mockResolvedValue({ data: open({ allowed_actions: ['TINDAK_LANJUT', 'SELESAIKAN'] }) });
+      const complete = vi.spyOn(assignedComplaintApi, 'complete').mockResolvedValue({ data: open({ status: 'SELESAI', allowed_actions: [] }) });
+      render(<ComplaintManagement type="KESALAHAN_CETAK" assigned />);
+      fireEvent.click(await screen.findByRole('button', { name: /^Input Tindak Lanjut ADU/ }));
+      expect(screen.queryByRole('button', { name: /^Terima pengaduan/ })).not.toBeInTheDocument();
+      const form = await screen.findByRole('form', { name: 'Form tindak lanjut' });
+      fireEvent.change(within(form).getByLabelText(/^Tindak Lanjut/), { target: { value: 'Kesalahan terbukti.' } });
+      const save = within(form).getByRole('button', { name: 'Simpan Tindak Lanjut' });
+      expect(save).toBeEnabled();
+      const input = within(form).getByLabelText('Unggah PDF (opsional)');
+      fireEvent.change(input, { target: { files: [new File(['x'], 'foto.png', { type: 'image/png' })] } });
+      expect(save).toBeDisabled();
+      fireEvent.change(input, { target: { files: [pdf] } });
+      fireEvent.click(save);
+      await waitFor(() => expect(submitFollowUp).toHaveBeenCalledWith('c-1', 'Kesalahan terbukti.', pdf));
+      fireEvent.click(await screen.findByRole('button', { name: 'Selesaikan Tindak Lanjut Aduan' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ya, Selesaikan' }));
+      await waitFor(() => expect(complete).toHaveBeenCalledWith('c-1', ''));
+      expect(await screen.findByText('Pengaduan telah selesai ditangani.')).toBeInTheDocument();
+    });
+
+    it('tindak lanjut pengaduan pelayanan hanya berupa teks', async () => {
+      const row = open({ type: 'PELAYANAN' });
+      showRow(complaintApi, row);
+      vi.spyOn(complaintApi, 'getDetail').mockResolvedValue({ data: row });
+      render(<ComplaintManagement type="PELAYANAN" />);
+      fireEvent.click(await screen.findByRole('button', { name: /^Input Tindak Lanjut ADU/ }));
+      expect(await screen.findByRole('form', { name: 'Form tindak lanjut' })).toBeInTheDocument();
+      expect(screen.queryByLabelText('Unggah PDF (opsional)')).not.toBeInTheDocument();
+    });
   });
 });

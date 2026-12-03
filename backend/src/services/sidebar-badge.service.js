@@ -7,6 +7,7 @@ import { buildHandoverWhere } from './handover.service.js';
 import { buildRegistrationScopeWhere } from './registration.service.js';
 import { parafSigners, assignedPemarafIds, OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { listMyParafQueue } from './paraf-queue.service.js';
+import { countAssignedComplaints } from './complaint.service.js';
 
 /**
  * Badge notifikasi sidebar: jumlah pekerjaan yang menunggu tindakan pada tiap menu.
@@ -180,6 +181,12 @@ export const SIDEBAR_BADGES = [
     key: 'tashih_revision',
     roles: ['PENTASHIH', 'SUPERADMIN'],
     count: user => prisma.assignment.count({ where: tashihWhere(user, true) }),
+  },
+  {
+    // Menu Pengaduan: aduan yang ditugaskan kepada pengguna dan belum selesai
+    key: 'assigned_complaints',
+    roles: ['VERIFIKATOR', 'DISTRIBUTOR', 'DOKUMENTATOR', 'PENTASHIH'],
+    count: countAssignedComplaints,
   },
 
   // Pengesahan STT & dokumentasi
