@@ -59,12 +59,11 @@ test('laporan publik: NRR, jumlah nilai, responden per unsur, IKM terkonversi da
     assert.equal(calls.responses.where.submitted_at.gte.getDate(), 1);
     assert.equal(calls.responses.where.submitted_at.lte.getHours(), 23);
     assert.deepEqual(calls.answers.where.response, calls.responses.where);
-    // kritik & saran tampil anonim (isi + tanggal saja), tanpa nama responden
-    assert.deepEqual(report.suggestions.map((s) => [s.question, s.text]).sort(), [['Kritik dan saran', 'kritik pribadi'], ['Saran', 'esai pribadi']]);
-    for (const s of report.suggestions) assert.deepEqual(Object.keys(s).sort(), ['question', 'submitted_at', 'text']);
-    // tidak membocorkan data pribadi
+    // kritik & saran hanya untuk SUPERADMIN, tidak ikut ke halaman publik
+    assert.equal(report.suggestions, undefined);
+    // tidak membocorkan data pribadi maupun isi kritik/saran
     const json = JSON.stringify(report);
-    for (const secret of ['Budi Rahasia', 'Siti', 'respondent_name', 'disability']) assert.ok(!json.includes(secret), secret);
+    for (const secret of ['Budi Rahasia', 'Siti', 'respondent_name', 'disability', 'kritik pribadi', 'esai pribadi']) assert.ok(!json.includes(secret), secret);
     assert.deepEqual(Object.keys(report.demographics).sort(), ['age', 'education', 'gender', 'occupation']);
     // usia per tahun seperti situs lama, urut naik
     assert.deepEqual(report.demographics.age.map((r) => r.label), ['35 Tahun', '52 Tahun']);

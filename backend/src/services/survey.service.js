@@ -529,7 +529,8 @@ export async function listPublicSurveys() {
   });
 }
 
-// Agregat (+ definisi unsur) dan kritik/saran anonim: tanpa nama responden atau data disabilitas.
+// Agregat (+ definisi unsur) saja. Kritik & saran responden tidak dibuka ke publik:
+// hanya SUPERADMIN yang membacanya lewat /admin/surveys/:id/report.
 export async function getPublicSurveyReport(id, range = {}) {
   const survey = await prisma.survey.findUnique({ where: { id }, select: { status: true } });
   if (!survey || !PUBLIC_STATUSES.includes(survey.status)) fail(404, 'Survei tidak ditemukan.');
@@ -548,11 +549,6 @@ export async function getPublicSurveyReport(id, range = {}) {
       occupation: report.demographics.occupation,
       age: report.demographics.age_years,
     },
-    // shortcut: hanya 100 saran terbaru yang dikirim; tambahkan paginasi bila saran per periode melebihi itu.
-    suggestions: report.essays
-      .map(({ question, text, submitted_at }) => ({ question, text: text.trim(), submitted_at }))
-      .sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at))
-      .slice(0, 100),
   };
 }
 
