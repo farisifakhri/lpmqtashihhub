@@ -17,20 +17,20 @@ export const verificationApi = {
    * Mengambil daftar penugasan verifikasi
    * @param {Object} params - { status, my_tasks, search, page, limit }
    */
-  listAssignments: async (params = {}) => {
+  listAssignments: async (params = {}, options) => {
     const query = new URLSearchParams();
     if (params.status) query.append('status', params.status);
     if (params.registration_status) query.append('registration_status', params.registration_status);
     if (params.handover_ready) query.append('handover_ready', 'true');
     if (params.history) query.append('history', 'true');
     if (params.my_tasks !== undefined) query.append('my_tasks', params.my_tasks);
-    if (params.search) query.append('search', params.search);
+    if (params.search && String(params.search).trim()) query.append('search', String(params.search).trim());
     if (params.page) query.append('page', params.page);
     if (params.limit) query.append('limit', params.limit);
 
     const queryString = query.toString();
     const endpoint = queryString ? `/verification-assignments?${queryString}` : '/verification-assignments';
-    return apiClient(endpoint);
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
   /**

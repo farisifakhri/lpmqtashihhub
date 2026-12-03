@@ -38,7 +38,7 @@ describe('SurveyResultsInfoPage', () => {
     expect(await screen.findByText('Data Rekap Indeks Persepsi Kualitas Pelayanan')).toBeInTheDocument();
     expect(publicApi.surveyReport).toHaveBeenCalledWith('ikm', { from: '', to: '' });
     expect(screen.queryByText('Halaman sedang dalam proses pembuatan.')).not.toBeInTheDocument();
-    expect(screen.getByText('Indeks Kepuasan Masyarakat')).toBeInTheDocument();
+    expect(screen.getByText('Indeks Persepsi Kualitas Pelayanan', { selector: 'p' })).toBeInTheDocument();
 
     const table = screen.getAllByRole('table')[0]; // tabel Nilai Unsur (tabel kedua = definisi kategori)
     expect(screen.getByRole('heading', { name: 'Definisi Kategori IKM' })).toBeInTheDocument();
@@ -71,32 +71,14 @@ describe('SurveyResultsInfoPage', () => {
     await vi.waitFor(() => expect(publicApi.surveyReport).toHaveBeenLastCalledWith('ipak', { from: iso(day(3)), to: iso(day(10)) }));
   });
 
-  it('menampilkan kritik & saran anonim, 6 pertama lalu bisa dibuka semua', async () => {
-    const suggestions = Array.from({ length: 8 }, (_, i) => ({
-      question: i === 0 ? 'Kritik dan saran' : 'Saran untuk peningkatan layanan',
-      text: `Saran nomor ${i + 1}`,
-      submitted_at: '2026-11-20T10:00:00Z',
-    }));
+  it('tidak menampilkan kritik & saran responden (hanya untuk SUPERADMIN)', async () => {
+    const suggestions = [{ question: 'Kritik dan saran', text: 'Saran nomor 1', submitted_at: '2026-11-20T10:00:00Z' }];
     publicApi.surveyReport.mockResolvedValue({ success: true, data: { ...report, suggestions } });
     render(<MemoryRouter><SurveyResultsInfoPage /></MemoryRouter>);
 
-    const section = (await screen.findByRole('heading', { name: /Kritik & Saran Responden/ })).closest('section');
-    expect(within(section).getByText('8 saran')).toBeInTheDocument();
-    expect(within(section).getByText('Saran nomor 1')).toBeInTheDocument();
-    expect(within(section).getByText('Saran nomor 6')).toBeInTheDocument();
-    expect(within(section).queryByText('Saran nomor 7')).not.toBeInTheDocument();
-    expect(within(section).getAllByText('20 Nov 2026').length).toBe(6);
-
-    fireEvent.click(within(section).getByRole('button', { name: /Tampilkan semua \(8\)/ }));
-    expect(within(section).getByText('Saran nomor 8')).toBeInTheDocument();
-    fireEvent.click(within(section).getByRole('button', { name: /Tampilkan lebih sedikit/ }));
-    expect(within(section).queryByText('Saran nomor 8')).not.toBeInTheDocument();
-  });
-
-  it('kritik & saran menampilkan pesan ramah bila belum ada saran', async () => {
-    render(<MemoryRouter><SurveyResultsInfoPage /></MemoryRouter>);
-    const section = (await screen.findByRole('heading', { name: /Kritik & Saran Responden/ })).closest('section');
-    expect(within(section).getByText(/Belum ada kritik atau saran/)).toBeInTheDocument();
+    await screen.findByText('Data Responden');
+    expect(screen.queryByRole('heading', { name: /Kritik & Saran Responden/ })).toBeNull();
+    expect(screen.queryByText('Saran nomor 1')).toBeNull();
   });
 
   it('menampilkan pesan bila belum ada responden', async () => {

@@ -63,6 +63,7 @@ describe('LandingPageManagementPage navigation', () => {
       'Pengaduan',
       'FAQ',
       'Slideshow',
+      'Akses Menu Cepat',
     ]);
     expect(mainNavigation.queryByRole('button', { name: 'Permohonan Master' })).not.toBeInTheDocument();
 
@@ -98,6 +99,7 @@ describe('LandingPageManagementPage navigation', () => {
       'Pengaduan',
       'FAQ',
       'Slideshow',
+      'Akses Menu Cepat',
     ]);
     expect(mainNavigation.queryByRole('button', { name: 'Permohonan Master' })).not.toBeInTheDocument();
   });

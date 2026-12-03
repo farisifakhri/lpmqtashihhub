@@ -137,9 +137,10 @@ export const InternalPaymentQueuePage = () => {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    if (pagination.page === 1 && submittedSearch === searchQuery.trim()) fetchPayments();
-    setSubmittedSearch(searchQuery.trim());
-    setPagination((prev) => ({ ...prev, page: 1 }));
+    const nextSearch = searchQuery.trim();
+    if (pagination.page === 1 && submittedSearch === nextSearch) fetchPayments();
+    setSubmittedSearch(nextSearch);
+    setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
   };
 
   const handleCopyText = (text, key) => {
@@ -280,7 +281,14 @@ export const InternalPaymentQueuePage = () => {
         <input
           type="text"
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setSearchQuery(next);
+            if (!next.trim() && submittedSearch) {
+              setPagination((prev) => ({ ...prev, page: 1 }));
+              setSubmittedSearch('');
+            }
+          }}
           placeholder="Cari billing, naskah, pemohon..."
           className="w-full text-xs pl-9 pr-14 py-2.5 rounded-xl border border-line bg-white focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700"
         />

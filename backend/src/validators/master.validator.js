@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+export const masterListQuerySchema = {
+  query: z.object({
+    status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
+    category_id: z.string().uuid('ID Kategori tidak valid').optional(),
+    category: z.string().trim().max(64).optional(),
+    search: z.string().trim().max(100).optional(),
+    team_id: z.string().uuid('ID Tim tidak valid').optional(),
+  }),
+};
+
 export const idParamSchema = {
   params: z.object({
     id: z.string().uuid('ID tidak valid atau bukan format UUID'),

@@ -309,30 +309,6 @@ export function PublisherStatusAlerts({
         </section>
       )}
 
-      {/* 7. STT Issued Callout */}
-      {['STT_ISSUED', 'READY_FOR_STT', 'COMPLETED'].includes(data.status) && (
-        <section className="rounded-xl border border-brand-100 bg-brand-50/70 p-5 space-y-3 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-100/80 pb-3">
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-5 h-5 text-brand-700 shrink-0" />
-              <div>
-                <h2 className="font-bold text-ink text-sm">Alhamdulillah, Surat Tanda Tashih (STT) Telah Terbit</h2>
-                <p className="text-xs text-ink-muted">
-                  Naskah Anda dinyatakan sahih dan Surat Tanda Tashih resmi telah disahkan oleh Kepala LPMQ Kemenag RI.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleTabChange('dokumen', 'official')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer"
-            >
-              Buka Dokumen STT
-            </button>
-          </div>
-        </section>
-      )}
-
       {action && !editable && (
         <Link
           to={action.path}

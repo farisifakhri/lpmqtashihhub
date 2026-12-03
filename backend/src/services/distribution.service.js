@@ -801,6 +801,21 @@ export async function listMyAssignments(user, query = {}) {
   const page = query.page ?? 1;
   const limit = query.limit ?? 20;
   const where = buildMyAssignmentsWhere(user, query);
+  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  if (cleanSearch) {
+    where.AND = [
+      ...(Array.isArray(where.AND) ? where.AND : []),
+      {
+        OR: [
+          { registration: { registration_no: { contains: cleanSearch } } },
+          { registration: { title: { contains: cleanSearch } } },
+          { registration: { publisher: { legal_name: { contains: cleanSearch } } } },
+          { registration: { manuscripts: { some: { title: { contains: cleanSearch } } } } },
+          { team: { name: { contains: cleanSearch } } },
+        ],
+      },
+    ];
+  }
 
   return prisma.assignment.findMany({
     where,
@@ -841,7 +856,7 @@ export async function listMyAssignments(user, query = {}) {
       reviews: { orderBy: { completed_at: 'desc' } },
       juz_items: { orderBy: { juz_number: 'asc' } },
     },
-    orderBy: { created_at: 'desc' },
+    orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
   });
 }
 
@@ -1346,8 +1361,29 @@ export const recordOutgoingDispatch = async (registrationId, data, user, req) =>
   }, { isolationLevel: 'ReadCommitted' });
 };
 
+// Jeda antar pengingat ke penerbit yang sama. Ditegakkan di service, bukan di tombol,
+// agar berlaku untuk semua pemanggil (panel perbaikan, dasbor, dialog detail) dan tidak
+// bisa dilewati dengan menekan tombol berulang atau memanggil API langsung.
+export const REMINDER_COOLDOWN_HOURS = 24;
+
+// Sisa jeda dalam milidetik; 0 berarti pengingat sudah boleh dikirim lagi.
+export const reminderCooldownLeft = (lastReminderAt, now = Date.now()) => {
+  if (!lastReminderAt) return 0;
+  const last = new Date(lastReminderAt).getTime();
+  if (Number.isNaN(last)) return 0;
+  return Math.max(0, REMINDER_COOLDOWN_HOURS * 3600000 - (now - last));
+};
+
+const cooldownLabel = (msLeft) => {
+  const hours = Math.floor(msLeft / 3600000);
+  const minutes = Math.ceil((msLeft % 3600000) / 60000);
+  if (hours > 0) return `${hours} jam ${minutes} menit`;
+  return `${Math.max(1, minutes)} menit`;
+};
+
 export const sendPublisherReminder = async (registrationId, user, req) => {
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM registrations WHERE id = ${registrationId} FOR UPDATE`;
     const reg = await tx.registration.findUnique({
       where: { id: registrationId },
       include: {
@@ -1377,6 +1413,11 @@ export const sendPublisherReminder = async (registrationId, user, req) => {
         : typeof reg.foreign_metadata === 'string'
         ? JSON.parse(reg.foreign_metadata || '{}')
         : {};
+
+    const cooldownLeft = reminderCooldownLeft(existingMeta.last_reminder_at);
+    if (cooldownLeft > 0) {
+      fail(429, `Pengingat untuk pengajuan ini baru saja dikirim. Tunggu ${cooldownLabel(cooldownLeft)} lagi sebelum mengirim ulang.`);
+    }
 
     const lastLetter = await tx.officialDocument.findFirst({
       where: { registration_id: registrationId, document_type: 'REVISION_RETURN_LETTER' },

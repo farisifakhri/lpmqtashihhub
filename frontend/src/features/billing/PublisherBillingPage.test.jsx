@@ -190,4 +190,95 @@ describe('PublisherBillingPage Component', () => {
 
     expect(screen.queryByText('Konfirmasi Pembayaran')).not.toBeInTheDocument();
   });
+
+  it('me-reset halaman ke page 1 saat mencari dari halaman > 1 tanpa race condition request lama', async () => {
+    let resolveSlowSearch;
+    const slowPromise = new Promise((resolve) => {
+      resolveSlowSearch = resolve;
+    });
+
+    const spy = vi.spyOn(PaymentApiModule.paymentApi, 'listPayments');
+    // 1. Initial load returning 2 pages
+    spy.mockResolvedValueOnce({
+      success: true,
+      data: {
+        items: mockPayments,
+        pagination: { total: 25, page: 1, limit: 20, total_pages: 2 },
+      },
+    });
+    // 2. Navigate to page 2
+    spy.mockResolvedValueOnce({
+      success: true,
+      data: {
+        items: mockPayments,
+        pagination: { total: 25, page: 2, limit: 20, total_pages: 2 },
+      },
+    });
+    // 3. First search (slow/stale)
+    spy.mockImplementationOnce(() => slowPromise);
+    // 4. Second search (fast/latest)
+    spy.mockResolvedValueOnce({
+      success: true,
+      data: {
+        items: [
+          {
+            ...mockPayments[0],
+            id: 'pay-latest',
+            billing_no: 'BILL-TERBARU-999',
+          },
+        ],
+        pagination: { total: 1, page: 1, limit: 20, total_pages: 1 },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <PublisherBillingPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('BILL-REG2026001-A1B2')).toBeInTheDocument();
+    });
+
+    // Pindah ke halaman 2
+    fireEvent.click(screen.getByRole('button', { name: /Selanjutnya/i }));
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }));
+    });
+
+    const searchInput = screen.getByPlaceholderText(/Cari no\. billing/i);
+
+    // Ketik dan kirim pencarian pertama (lambat) dari page 2 -> harus me-reset ke page 1
+    fireEvent.change(searchInput, { target: { value: '  BILL-LAMA  ' } });
+    fireEvent.submit(searchInput.closest('form'));
+
+    await waitFor(() => {
+      expect(spy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, search: 'BILL-LAMA' })
+      );
+    });
+
+    // Kirim pencarian kedua (cepat) sebelum pencarian pertama selesai
+    fireEvent.change(searchInput, { target: { value: 'BILL-TERBARU' } });
+    fireEvent.submit(searchInput.closest('form'));
+
+    await waitFor(() => {
+      expect(screen.getByText('BILL-TERBARU-999')).toBeInTheDocument();
+    });
+
+    // Selesaikan respons lama belakangan -> UI tidak boleh tertimpa data lama
+    resolveSlowSearch({
+      success: true,
+      data: {
+        items: [{ ...mockPayments[0], id: 'pay-stale', billing_no: 'BILL-STALE-000' }],
+        pagination: { total: 1, page: 1, limit: 20, total_pages: 1 },
+      },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('BILL-TERBARU-999')).toBeInTheDocument();
+      expect(screen.queryByText('BILL-STALE-000')).not.toBeInTheDocument();
+    });
+  });
 });

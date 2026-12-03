@@ -76,6 +76,8 @@ model User {
   landing_page_faqs_updated        LandingPageFaq[]                @relation("LandingPageFaqUpdatedBy")
   landing_page_slides_created      LandingPageSlide[]               @relation("LandingPageSlideCreatedBy")
   landing_page_slides_updated      LandingPageSlide[]               @relation("LandingPageSlideUpdatedBy")
+  landing_page_quick_links_created LandingPageQuickLink[]           @relation("LandingPageQuickLinkCreatedBy")
+  landing_page_quick_links_updated LandingPageQuickLink[]           @relation("LandingPageQuickLinkUpdatedBy")
 
   @@map("users")
 }
@@ -1630,6 +1632,28 @@ model LandingPageSlide {
   @@index([display_order])
   @@index([is_published])
   @@map("landing_page_slides")
+}
+
+// Pintasan "Akses Menu Cepat" di landing page; teks, tautan dan ikon diatur admin.
+model LandingPageQuickLink {
+  id            String   @id @default(uuid())
+  title         String   @db.VarChar(120)
+  description   String   @db.VarChar(255)
+  href          String   @db.VarChar(500)
+  icon          String   @db.VarChar(60)
+  open_new_tab  Boolean  @default(false)
+  display_order Int      @default(0)
+  is_published  Boolean  @default(true)
+  created_by_id String?
+  created_by    User?    @relation("LandingPageQuickLinkCreatedBy", fields: [created_by_id], references: [id], onDelete: SetNull)
+  updated_by_id String?
+  updated_by    User?    @relation("LandingPageQuickLinkUpdatedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@index([display_order])
+  @@index([is_published])
+  @@map("landing_page_quick_links")
 }
 
 // ============================================================================

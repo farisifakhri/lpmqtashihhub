@@ -141,11 +141,11 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
     }
 
     if (!searchQuery.trim()) return pool;
-    const q = searchQuery.toLowerCase().trim();
-    return pool.filter(p =>
-      p.name?.toLowerCase().includes(q) ||
-      p.nip?.includes(q) ||
-      p.email?.toLowerCase().includes(q)
+    const q = searchQuery.trim().toLowerCase();
+    return pool.filter((p) =>
+      String(p.name || '').toLowerCase().includes(q) ||
+      String(p.nip || '').toLowerCase().includes(q) ||
+      String(p.email || '').toLowerCase().includes(q)
     );
   }, [assignmentMode, team, allCandidates, searchQuery]);
 

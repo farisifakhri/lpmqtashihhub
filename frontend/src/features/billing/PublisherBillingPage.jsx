@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { paymentApi } from '@/api/payment.api';
@@ -48,6 +48,8 @@ export const PublisherBillingPage = () => {
 
   const [activeTab, setActiveTab] = useState(BILLING_TABS.includes(requestedTab) ? requestedTab : 'ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
+  const requestId = useRef(0);
   const [copiedBilling, setCopiedBilling] = useState(null);
   const [downloadingDocId, setDownloadingDocId] = useState(null);
 
@@ -63,7 +65,7 @@ export const PublisherBillingPage = () => {
         try {
           const errData = await response.json();
           if (errData?.message) msg = errData.message;
-        } catch (_) {}
+        } catch (_) { }
         throw new Error(msg);
       }
       const blob = await response.blob();
@@ -91,10 +93,12 @@ export const PublisherBillingPage = () => {
   const [modalError, setModalError] = useState(null);
 
   // Fetch payments
-  const fetchPayments = async () => {
+  const fetchPayments = async (searchOverride) => {
+    const req = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
+      const activeSearch = searchOverride !== undefined ? searchOverride : submittedSearch;
       const params = {
         page: pagination.page,
         limit: pagination.limit,
@@ -102,11 +106,12 @@ export const PublisherBillingPage = () => {
       if (activeTab !== 'ALL') {
         params.status = activeTab;
       }
-      if (searchQuery.trim()) {
-        params.search = searchQuery.trim();
+      if (activeSearch) {
+        params.search = activeSearch;
       }
 
       const res = await paymentApi.listPayments(params);
+      if (req !== requestId.current) return;
       if (res?.data) {
         const items = res.data.items || [];
         setPayments(items);
@@ -116,9 +121,9 @@ export const PublisherBillingPage = () => {
 
       }
     } catch (err) {
-      setError(err.message || 'Gagal memuat daftar tagihan pembayaran.');
+      if (req === requestId.current) setError(err.message || 'Gagal memuat daftar tagihan pembayaran.');
     } finally {
-      setLoading(false);
+      if (req === requestId.current) setLoading(false);
     }
   };
 
@@ -130,12 +135,18 @@ export const PublisherBillingPage = () => {
 
   useEffect(() => {
     fetchPayments();
-  }, [activeTab, pagination.page]);
+    return () => { requestId.current += 1; };
+  }, [activeTab, pagination.page, submittedSearch]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    setPagination((prev) => ({ ...prev, page: 1 }));
-    fetchPayments();
+    const nextSearch = searchQuery.trim();
+    if (pagination.page === 1 && submittedSearch === nextSearch) {
+      fetchPayments(nextSearch);
+    } else {
+      setSubmittedSearch(nextSearch);
+      setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+    }
   };
 
   const handleCopyText = (text, key) => {
@@ -380,50 +391,50 @@ export const PublisherBillingPage = () => {
             </p>
           </div>
 
-            <Button
-              onClick={fetchPayments}
-              disabled={loading}
-              variant="outline"
-              className="text-xs border-brand-700/50 text-white hover:bg-brand-800/60 shrink-0 self-start sm:self-center"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
-              Muat Ulang
-            </Button>
+          <Button
+            onClick={fetchPayments}
+            disabled={loading}
+            variant="outline"
+            className="text-xs border-brand-700/50 text-white hover:bg-brand-800/60 shrink-0 self-start sm:self-center"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+            Muat Ulang
+          </Button>
+        </div>
+
+        {/* Quick Metrics Bar */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+          <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
+            <div className="p-2.5 rounded-lg bg-civic-warningLine/20 text-civic-warning">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs text-brand-100/80 font-medium">Menunggu Bayar</p>
+              <p className="text-lg font-extrabold text-white">{metrics.unpaidCount} Tagihan</p>
+            </div>
           </div>
 
-          {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-            <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-civic-warningLine/20 text-civic-warning">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs text-brand-100/80 font-medium">Menunggu Bayar</p>
-                <p className="text-lg font-extrabold text-white">{metrics.unpaidCount} Tagihan</p>
-              </div>
+          <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
+            <div className="p-2.5 rounded-lg bg-civic-infoLine/20 text-civic-info">
+              <Receipt className="w-5 h-5" />
             </div>
-
-            <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-civic-infoLine/20 text-civic-info">
-                <Receipt className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs text-brand-100/80 font-medium">Dalam Verifikasi</p>
-                <p className="text-lg font-extrabold text-white">{metrics.paidCount} Tagihan</p>
-              </div>
+            <div>
+              <p className="text-xs text-brand-100/80 font-medium">Dalam Verifikasi</p>
+              <p className="text-lg font-extrabold text-white">{metrics.paidCount} Tagihan</p>
             </div>
+          </div>
 
-            <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-              <div className="p-2.5 rounded-lg bg-brand-700/20 text-brand-100">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs text-brand-100/80 font-medium">Lunas & Sah</p>
-                <p className="text-lg font-extrabold text-white">{metrics.verifiedCount} Tagihan</p>
-              </div>
+          <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
+            <div className="p-2.5 rounded-lg bg-brand-700/20 text-brand-100">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs text-brand-100/80 font-medium">Lunas & Sah</p>
+              <p className="text-lg font-extrabold text-white">{metrics.verifiedCount} Tagihan</p>
             </div>
           </div>
         </div>
+      </div>
 
       {/* Filter Tabs & Search Controls */}
       <div className="bg-white rounded-2xl p-4 border border-line shadow-xs space-y-3">
@@ -448,11 +459,10 @@ export const PublisherBillingPage = () => {
                   }, { replace: true });
                   setPagination((p) => ({ ...p, page: 1 }));
                 }}
-                className={`px-3.5 py-1.5 rounded-lg font-bold transition-all whitespace-nowrap ${
-                  activeTab === tab.key
-                    ? 'bg-white text-brand-800 shadow-2xs'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
+                className={`px-3.5 py-1.5 rounded-lg font-bold transition-all whitespace-nowrap ${activeTab === tab.key
+                  ? 'bg-white text-brand-800 shadow-2xs'
+                  : 'text-ink-muted hover:text-ink'
+                  }`}
               >
                 {tab.label}
               </button>
@@ -466,7 +476,14 @@ export const PublisherBillingPage = () => {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setSearchQuery(next);
+                  if (!next.trim() && submittedSearch) {
+                    setSubmittedSearch('');
+                    setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+                  }
+                }}
                 placeholder="Cari no. billing, judul, naskah..."
                 className="w-full text-xs pl-9 pr-3 py-2 rounded-xl border border-line focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700"
               />
@@ -535,7 +552,7 @@ export const PublisherBillingPage = () => {
         <div className="space-y-4">
           {payments.map((item) => {
             const reg = item.registration || {};
-                const verDoc = reg.verification_documents?.[0];
+            const verDoc = reg.verification_documents?.[0];
             const sla = getSlaDisplay(item);
             const isUnpaid = item.status === 'UNPAID';
             const isPaid = item.status === 'PAID';
@@ -592,13 +609,12 @@ export const PublisherBillingPage = () => {
                   <div className="flex items-center gap-2">
                     {sla && (
                       <span
-                        className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border ${
-                          sla.isExpired
-                            ? 'bg-civic-dangerSoft text-civic-danger border-civic-dangerLine'
-                            : sla.isWarning
+                        className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border ${sla.isExpired
+                          ? 'bg-civic-dangerSoft text-civic-danger border-civic-dangerLine'
+                          : sla.isWarning
                             ? 'bg-civic-warningSoft text-civic-warning border-civic-warningLine'
                             : 'bg-canvas text-ink-muted border-line'
-                        }`}
+                          }`}
                       >
                         <Clock className="w-3 h-3" />
                         {sla.label}
@@ -700,6 +716,33 @@ export const PublisherBillingPage = () => {
               </div>
             );
           })}
+          {(pagination.totalPages > 1 || pagination.total_pages > 1) && (
+            <div className="flex items-center justify-between gap-3 pt-2 text-xs text-ink-muted">
+              <span>
+                Halaman {pagination.page} dari {pagination.totalPages || pagination.total_pages}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={pagination.page <= 1 || loading}
+                  onClick={() => setPagination((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
+                >
+                  Sebelumnya
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={pagination.page >= (pagination.totalPages || pagination.total_pages || 1) || loading}
+                  onClick={() => setPagination((prev) => ({ ...prev, page: prev.page + 1 }))}
+                >
+                  Selanjutnya
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

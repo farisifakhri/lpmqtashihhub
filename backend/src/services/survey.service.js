@@ -204,8 +204,9 @@ const optionRows = (type, options) =>
   type === 'PILIHAN' ? options.map((o, i) => ({ label: o.label, value: o.value, sort_order: i })) : [];
 
 export async function listQuestions({ search, type, unsur_id } = {}) {
+  const cleanSearch = typeof search === 'string' ? search.trim() : '';
   return prisma.surveyQuestion.findMany({
-    where: { ...(type ? { type } : {}), ...(unsur_id ? { unsur_id } : {}), ...(search ? { text: { contains: search } } : {}) },
+    where: { ...(type ? { type } : {}), ...(unsur_id ? { unsur_id } : {}), ...(cleanSearch ? { text: { contains: cleanSearch } } : {}) },
     // Dikelompokkan per unsur sesuai urutan Pedoman; pertanyaan tanpa unsur (data lama) tampil terakhir.
     orderBy: [{ unsur: { sort_order: 'asc' } }, { created_at: 'asc' }],
     include: questionInclude,
@@ -284,8 +285,9 @@ async function requireSurvey(tx, id, include = surveyListInclude) {
 }
 
 export async function listSurveys({ search, status } = {}) {
+  const cleanSearch = typeof search === 'string' ? search.trim() : '';
   const surveys = await prisma.survey.findMany({
-    where: { ...(status ? { status } : {}), ...(search ? { name: { contains: search } } : {}) },
+    where: { ...(status ? { status } : {}), ...(cleanSearch ? { name: { contains: cleanSearch } } : {}) },
     orderBy: [{ sort_order: 'asc' }, { created_at: 'desc' }],
     include: surveyListInclude,
   });
@@ -529,7 +531,8 @@ export async function listPublicSurveys() {
   });
 }
 
-// Agregat (+ definisi unsur) dan kritik/saran anonim: tanpa nama responden atau data disabilitas.
+// Agregat (+ definisi unsur) saja. Kritik & saran responden tidak dibuka ke publik:
+// hanya SUPERADMIN yang membacanya lewat /admin/surveys/:id/report.
 export async function getPublicSurveyReport(id, range = {}) {
   const survey = await prisma.survey.findUnique({ where: { id }, select: { status: true } });
   if (!survey || !PUBLIC_STATUSES.includes(survey.status)) fail(404, 'Survei tidak ditemukan.');
@@ -548,11 +551,6 @@ export async function getPublicSurveyReport(id, range = {}) {
       occupation: report.demographics.occupation,
       age: report.demographics.age_years,
     },
-    // shortcut: hanya 100 saran terbaru yang dikirim; tambahkan paginasi bila saran per periode melebihi itu.
-    suggestions: report.essays
-      .map(({ question, text, submitted_at }) => ({ question, text: text.trim(), submitted_at }))
-      .sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at))
-      .slice(0, 100),
   };
 }
 

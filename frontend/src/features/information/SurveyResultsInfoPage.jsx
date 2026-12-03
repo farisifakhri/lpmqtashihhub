@@ -70,7 +70,7 @@ export function SurveySummary({ report }) {
   return (
     <>
       <div className="rounded-xl bg-brand-700 px-6 py-5 text-center text-white">
-        <p className="text-sm">{indexTitle(report.survey.kind)}</p>
+        <p className="text-sm">{report.survey?.name || indexTitle(report.survey?.kind)}</p>
         <p className="mt-1 text-2xl font-extrabold">{report.mutu?.label || '-'}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -163,61 +163,6 @@ function MutuTable({ kind, labels, current }) {
   );
 }
 
-const SUGGESTION_PREVIEW = 6;
-const fmtDay = (value) => (value ? new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-
-// Kritik & saran responden, anonim: kartu kutipan, 6 pertama lalu bisa dibuka semua.
-function SuggestionList({ items = [] }) {
-  const [showAll, setShowAll] = useState(false);
-  const visible = showAll ? items : items.slice(0, SUGGESTION_PREVIEW);
-  return (
-    <section aria-labelledby="kritik-saran" className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 id="kritik-saran" className="text-base font-bold text-ink">Kritik & Saran Responden</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">Masukan pengguna layanan, ditampilkan tanpa nama responden.</p>
-        </div>
-        {items.length > 0 && (
-          <span className="rounded-full border border-line bg-white px-2.5 py-1 text-xs font-semibold text-ink-muted">{items.length} saran</span>
-        )}
-      </div>
-
-      {!items.length ? (
-        <p role="status" className="rounded-xl border border-dashed border-line-strong bg-white p-6 text-center text-sm text-ink-muted">
-          Belum ada kritik atau saran pada periode ini.
-        </p>
-      ) : (
-        <>
-          <ul className="grid gap-3 md:grid-cols-2">
-            {visible.map((s, i) => (
-              <li key={`${s.submitted_at}-${i}`} className="flex flex-col rounded-xl border border-line border-l-4 border-l-brand-700 bg-white p-4">
-                <span aria-hidden="true" className="text-3xl font-black leading-none text-brand-700/30">“</span>
-                <p className="-mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-ink">{s.text}</p>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-[11px] text-ink-muted">
-                  <span className="rounded-full bg-surface-subtle px-2 py-0.5 font-semibold">{s.question}</span>
-                  <time dateTime={s.submitted_at}>{fmtDay(s.submitted_at)}</time>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {items.length > SUGGESTION_PREVIEW && (
-            <div className="text-center">
-              <button
-                type="button"
-                aria-expanded={showAll}
-                onClick={() => setShowAll((v) => !v)}
-                className="rounded-lg border border-line-strong bg-white px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-surface-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
-              >
-                {showAll ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${items.length})`}
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
 function SurveyReport({ report }) {
   if (!report.respondents) {
     return <p role="status" className="rounded-xl border border-line bg-white p-6 text-center text-sm text-ink-muted">Belum ada responden pada periode ini.</p>;
@@ -241,8 +186,6 @@ function SurveyReport({ report }) {
         </div>
         <BarChart title="Usia" rows={d.age.map((r) => ({ label: r.label, value: r.count, display: `${r.count} · ${r.percent}%` }))} />
       </section>
-      {/* key: ganti survei/periode → daftar kembali ringkas */}
-      <SuggestionList key={`${report.survey.id}-${report.respondents}`} items={report.suggestions} />
     </div>
   );
 }
@@ -311,7 +254,7 @@ export function SurveyResultsInfoPage() {
         <section aria-labelledby="survey-results-title" className="space-y-6 rounded-2xl border border-line bg-surface px-4 py-6 sm:px-6 sm:py-8">
           <div>
             <h1 id="survey-results-title" className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{TITLE}</h1>
-            <p className="mt-2 text-sm text-ink-muted">Rekap hasil survei kepuasan dan persepsi anti korupsi pengguna layanan Surat Tanda Tashih.</p>
+            <p className="mt-2 text-sm text-ink-muted">Rekap hasil survei kepuasan masyarakat dan persepsi anti korupsi pengguna layanan Surat Tanda Tashih.</p>
           </div>
 
           <form onSubmit={submit} className="grid gap-3 rounded-xl border border-line bg-white p-4 md:grid-cols-[2fr_1fr_auto] md:items-end">

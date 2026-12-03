@@ -5,18 +5,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
-  BookOpen,
   FileCheck2,
-  Clock,
-  ShieldCheck,
   Building2,
-  LogIn,
-  UserPlus,
   Target,
   List,
   Quote,
   FileCheck,
-  FileSearch,
   FilePlus,
   Users,
 } from 'lucide-react';
@@ -25,6 +19,7 @@ import { PublicHeader } from '@/components/public/PublicHeader';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
 import { publicApi } from '@/api/public.api';
+import { quickLinkIcon } from './quick-link-icons';
 import { DATA_MUTATED_EVENT } from '@/api/client';
 import heroImageFirst from '@/assets/hero-beranda.webp';
 import heroImageSecond from '@/assets/berandakii.webp';
@@ -88,50 +83,15 @@ const pentashihanServices = [
   },
 ];
 
-const quickAccessItems = [
-  {
-    title: 'Login Penerbit',
-    desc: 'Masuk ke portal akun resmi penerbit mushaf',
-    href: '/login',
-    isInternal: true,
-    icon: LogIn,
-  },
-  {
-    title: 'Pendaftaran Penerbit',
-    desc: 'Registrasi akun perorangan atau lembaga penerbit',
-    href: '/register',
-    isInternal: true,
-    icon: UserPlus,
-  },
-  {
-    title: 'Alur Pelayanan',
-    desc: 'Panduan 6 tahapan proses penerbitan STT resmi',
-    href: '#informasi-pelayanan',
-    isInternal: false,
-    icon: Clock,
-  },
-  {
-    title: 'Prosedur Pelayanan',
-    desc: 'Tata cara dan SOP pengajuan naskah Al-Qur\'an',
-    href: '#informasi-pelayanan',
-    isInternal: false,
-    icon: BookOpen,
-  },
-  {
-    title: 'Standar Pelayanan',
-    desc: 'Maklumat mutu, jangka waktu SLA, dan tarif PNBP',
-    href: '#informasi-pelayanan',
-    isInternal: false,
-    icon: ShieldCheck,
-  },
-  {
-    title: 'Cek Keaslian STT',
-    desc: 'Unggah PDF STT untuk dicocokkan dengan arsip resmi LPMQ',
-    href: '/cek-tanda-tashih',
-    isInternal: false,
-    newTab: true,
-    icon: FileSearch,
-  },
+// Dipakai hanya bila API pintasan gagal dimuat; sumber sebenarnya ada di
+// tabel landing_page_quick_links yang diatur admin.
+const FALLBACK_QUICK_LINKS = [
+  { id: 'fallback-login', title: 'Login Penerbit', description: 'Masuk ke portal akun resmi penerbit mushaf', href: '/login', icon: 'LogIn', open_new_tab: false },
+  { id: 'fallback-register', title: 'Pendaftaran Penerbit', description: 'Registrasi akun perorangan atau lembaga penerbit', href: '/register', icon: 'UserPlus', open_new_tab: false },
+  { id: 'fallback-alur', title: 'Alur Pelayanan', description: 'Panduan 6 tahapan proses penerbitan STT resmi', href: '#informasi-pelayanan', icon: 'Clock', open_new_tab: false },
+  { id: 'fallback-prosedur', title: 'Prosedur Pelayanan', description: 'Tata cara dan SOP pengajuan naskah Al-Qur\'an', href: '#informasi-pelayanan', icon: 'BookOpen', open_new_tab: false },
+  { id: 'fallback-standar', title: 'Standar Pelayanan', description: 'Maklumat mutu, jangka waktu SLA, dan tarif PNBP', href: '#informasi-pelayanan', icon: 'ShieldCheck', open_new_tab: false },
+  { id: 'fallback-cek', title: 'Cek Keaslian STT', description: 'Unggah PDF STT untuk dicocokkan dengan arsip resmi LPMQ', href: '/cek-tanda-tashih', icon: 'FileSearch', open_new_tab: true },
 ];
 
 const fallbackHeroSlides = [
@@ -240,6 +200,21 @@ export const LandingPage = ({ initialStatistics } = {}) => {
       }
     }).catch((error) => {
       console.warn('Gagal memuat slideshow beranda:', error.message);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Pintasan Akses Menu Cepat diatur admin; konstanta lokal hanya cadangan saat API gagal.
+  const [quickLinks, setQuickLinks] = useState(FALLBACK_QUICK_LINKS);
+
+  useEffect(() => {
+    let active = true;
+    publicApi.getLandingPageQuickLinks().then((response) => {
+      if (active && response.data?.length) setQuickLinks(response.data);
+    }).catch((error) => {
+      console.warn('Gagal memuat pintasan beranda:', error.message);
     });
     return () => {
       active = false;
@@ -623,9 +598,12 @@ export const LandingPage = ({ initialStatistics } = {}) => {
             </h2>
           </div>
 
-          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-            {quickAccessItems.map((item) => {
-              const Icon = item.icon;
+          {/* Kartu dibatasi lebarnya lalu dipusatkan, sehingga jumlah kotak berapa pun tetap rapi di tengah. */}
+          <div className="flex flex-wrap justify-center gap-4">
+            {quickLinks.map((item) => {
+              const Icon = quickLinkIcon(item.icon);
+              // Rute aplikasi diawali "/"; anchor dan tautan luar tetap <a> biasa.
+              const isInternal = item.href.startsWith('/') && !item.open_new_tab;
               const CardContent = (
                 <>
                   <div className="flex items-center justify-between mb-3">
@@ -644,7 +622,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                     <div className="grid grid-rows-[0fr] group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr] transition-all duration-300 ease-in-out opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
                       <div className="overflow-hidden">
                         <p className="pt-1.5 text-xs text-ink-muted leading-relaxed">
-                          {item.desc}
+                          {item.description}
                         </p>
                       </div>
                     </div>
@@ -653,12 +631,12 @@ export const LandingPage = ({ initialStatistics } = {}) => {
               );
 
               const cardClasses =
-                "group flex min-w-0 flex-col justify-between rounded-2xl border border-line bg-surface p-5 shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-lpmq-green/50 hover:bg-lpmq-soft hover:shadow-md";
+                "group flex w-full min-w-0 flex-col justify-between rounded-2xl border border-line bg-surface p-5 shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-lpmq-green/50 hover:bg-lpmq-soft hover:shadow-md sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)] xl:w-60";
 
-              if (item.isInternal) {
+              if (isInternal) {
                 return (
                   <Link
-                    key={item.title}
+                    key={item.id}
                     to={item.href}
                     onClick={(e) => handleNavigate(item.href, e)}
                     className={cardClasses}
@@ -668,12 +646,12 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                 );
               }
 
-              if (item.newTab) {
-                return <a key={item.title} href={item.href} target="_blank" rel="noopener noreferrer" className={cardClasses}>{CardContent}</a>;
+              if (item.open_new_tab) {
+                return <a key={item.id} href={item.href} target="_blank" rel="noopener noreferrer" className={cardClasses}>{CardContent}</a>;
               }
 
               return (
-                <a key={item.title} href={item.href} className={cardClasses}>
+                <a key={item.id} href={item.href} className={cardClasses}>
                   {CardContent}
                 </a>
               );

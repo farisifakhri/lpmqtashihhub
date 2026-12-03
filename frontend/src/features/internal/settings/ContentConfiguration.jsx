@@ -409,12 +409,14 @@ export const ContentConfiguration = () => {
   }, []);
 
   // ── Filter & Sort ─────────────────────────────────────────────────────
+  const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredItems = contentItems
     .filter((item) => {
       const matchesSearch =
-        !searchQuery ||
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.category.toLowerCase().includes(searchQuery.toLowerCase());
+        !normalizedQuery ||
+        String(item.name || '').toLowerCase().includes(normalizedQuery) ||
+        String(item.category || '').toLowerCase().includes(normalizedQuery) ||
+        String(item.service_kind || '').toLowerCase().includes(normalizedQuery);
       const matchesCategory = !filterCategory || item.category === filterCategory;
       return matchesSearch && matchesCategory;
     })

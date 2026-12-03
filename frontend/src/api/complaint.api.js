@@ -5,13 +5,14 @@ const enc = encodeURIComponent;
 
 /** Aksi pengelolaan yang sama untuk admin (semua pengaduan) dan penindaklanjut (yang ditugaskan kepadanya). */
 const managementApi = (base) => ({
-  list: (params = {}) => {
+  list: (params = {}, options) => {
     const query = new URLSearchParams({ type: params.type });
     if (params.page) query.append('page', params.page);
     if (params.limit) query.append('limit', params.limit);
     if (params.status && params.status !== 'SEMUA') query.append('status', params.status);
-    if (params.search) query.append('search', params.search);
-    return apiClient(`${base}?${query.toString()}`);
+    if (params.search && String(params.search).trim()) query.append('search', String(params.search).trim());
+    const endpoint = `${base}?${query.toString()}`;
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
   getDetail: (id) => apiClient(`${base}/${enc(id)}`),
   submitFollowUp: (id, tindakLanjut, berkas = null) => {

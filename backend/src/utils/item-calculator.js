@@ -546,6 +546,12 @@ export function normalizeLegacyToItemCodes(jenisNaskahList = [], metadata = {}) 
       itemCodes.add('TERJEMAH');
     } else if (lower.includes('transliterasi')) {
       itemCodes.add('TRANSLITERASI');
+    } else if (lower.includes('tajwid warna') && lower.includes('kode tajwid')) {
+      itemCodes.add('TAJWID');
+    } else if (lower.includes('tajwid warna')) {
+      itemCodes.add('TAJWID_WARNA');
+    } else if (lower.includes('kode tajwid')) {
+      itemCodes.add('TAJWID_KODE');
     } else if (lower.includes('tajwid')) {
       itemCodes.add('TAJWID');
     } else if (lower.includes('waqaf') || lower.includes('ibtida')) {

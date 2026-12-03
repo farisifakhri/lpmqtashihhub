@@ -53,8 +53,10 @@ export function InformationGuidePage({
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewError, setPreviewError] = useState('');
+  const requestId = React.useRef(0);
 
   const fetchGuides = useCallback(async () => {
+    const req = ++requestId.current;
     setLoading(true);
     setError('');
     try {
@@ -64,13 +66,15 @@ export function InformationGuidePage({
         search,
         ...(hasSection ? { section } : {}),
       });
+      if (req !== requestId.current) return;
       setGuides(response.data || []);
       setPagination(response.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
     } catch (requestError) {
+      if (req !== requestId.current) return;
       setError(requestError.message || `Daftar ${itemName} tidak dapat dimuat.`);
       setGuides([]);
     } finally {
-      setLoading(false);
+      if (req === requestId.current) setLoading(false);
     }
   }, [page, pagination.limit, search, section, hasSection]);
 
@@ -78,7 +82,7 @@ export function InformationGuidePage({
     if (id) return undefined;
     setGuide(null);
     fetchGuides();
-    return undefined;
+    return () => { requestId.current += 1; };
   }, [fetchGuides, id]);
 
   useEffect(() => {
@@ -95,8 +99,12 @@ export function InformationGuidePage({
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSearch(searchValue.trim());
-      setPage(1);
+      const next = searchValue.trim();
+      setSearch((prev) => {
+        if (prev === next) return prev;
+        setPage(1);
+        return next;
+      });
     }, 350);
     return () => clearTimeout(timer);
   }, [searchValue]);
@@ -260,7 +268,7 @@ export function InformationGuidePage({
               </label>
             </div>
 
-            {loading &&             <div className="space-y-3 rounded-2xl border border-line bg-surface p-5" aria-busy="true" aria-label={`Memuat daftar ${itemName}`}>{[1, 2, 3].map((row) => <div key={row} className="h-16 animate-pulse rounded-xl bg-surface-subtle" />)}</div>}
+            {loading && <div className="space-y-3 rounded-2xl border border-line bg-surface p-5" aria-busy="true" aria-label={`Memuat daftar ${itemName}`}>{[1, 2, 3].map((row) => <div key={row} className="h-16 animate-pulse rounded-xl bg-surface-subtle" />)}</div>}
             {!loading && error && (
               <div className="rounded-2xl border border-civic-dangerLine bg-civic-dangerSoft p-8 text-center">
                 <AlertCircle className="mx-auto h-6 w-6 text-civic-danger" />

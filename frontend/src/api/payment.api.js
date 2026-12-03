@@ -5,16 +5,16 @@ export const paymentApi = {
    * Mengambil daftar pembayaran / antrean billing
    * @param {Object} params - { status, search, page, limit }
    */
-  listPayments: async (params = {}) => {
+  listPayments: async (params = {}, options) => {
     const query = new URLSearchParams();
     if (params.status) query.append('status', params.status);
-    if (params.search) query.append('search', params.search);
+    if (params.search && String(params.search).trim()) query.append('search', String(params.search).trim());
     if (params.page) query.append('page', params.page);
     if (params.limit) query.append('limit', params.limit);
 
     const queryString = query.toString();
     const endpoint = queryString ? `/payments?${queryString}` : '/payments';
-    return apiClient(endpoint);
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
   /**

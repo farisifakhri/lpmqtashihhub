@@ -8,6 +8,7 @@ test('B-08: sendPublisherReminder fails if registration is not in REVISION_REQUI
   try {
     prisma.$transaction = async (callback) => {
       const mockTx = {
+        $queryRaw: async () => [],
         registration: {
           findUnique: async () => ({
             id: 'reg-b08-not-rev',
@@ -41,6 +42,7 @@ test('B-08: sendPublisherReminder enforces DISTRIBUTOR or ADMIN_INTERNAL permiss
   try {
     prisma.$transaction = async (callback) => {
       const mockTx = {
+        $queryRaw: async () => [],
         registration: {
           findUnique: async () => ({
             id: 'reg-b08-perm',
@@ -79,6 +81,7 @@ test('B-08: sendPublisherReminder creates in-app notification, updates metadata,
     const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
     prisma.$transaction = async (callback) => {
       const mockTx = {
+        $queryRaw: async () => [],
         registration: {
           findUnique: async () => ({
             id: 'reg-b08-success',
