@@ -132,6 +132,19 @@ describe('SurveyManagementPage (Super Admin)', () => {
     expect(screen.getByText('1 promotor (9–10) · 0 pasif (7–8) · 1 detraktor (1–6)')).toBeInTheDocument();
     expect(screen.getByText('Tidak ada pungutan liar (pungli) oleh petugas pada unit ini.')).toBeInTheDocument();
     expect(screen.getByText('Layanan cepat.')).toBeInTheDocument();
+
+    // Pilih rentang tanggal pada Laporan Survei lalu klik Lihat Laporan
+    fireEvent.click(screen.getByLabelText('Tanggal'));
+    const now = new Date();
+    const day = (n) => new Date(now.getFullYear(), now.getMonth(), n);
+    const label = (d) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    fireEvent.click(screen.getByRole('button', { name: label(day(10)) }));
+    fireEvent.click(screen.getByRole('button', { name: label(day(3)) }));
+    expect(screen.getByLabelText('Tanggal')).toHaveTextContent(`${label(day(3))} – ${label(day(10))}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat Laporan' }));
+
+    await waitFor(() => expect(getReport).toHaveBeenLastCalledWith('s1', { from: iso(day(3)), to: iso(day(10)) }));
   });
 
   it('Nama Unsur menampilkan unsur baku beserta definisinya; unsur baku yang tidak dipakai dapat dihapus', async () => {
