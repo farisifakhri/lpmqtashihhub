@@ -41,7 +41,7 @@ export const COMPLAINT_STATUS_META = {
   DITERIMA: { label: 'Diterima', className: 'border-brand-200 bg-brand-50 text-brand-800' },
   DITOLAK: { label: 'Ditolak', className: 'border-civic-dangerLine bg-civic-dangerSoft text-civic-danger' },
   DALAM_PROSES: { label: 'Dalam Proses', className: 'border-civic-warningLine bg-civic-warningSoft text-civic-warning' },
-  MENUNGGU_TINDAK_LANJUT: { label: 'Menunggu Tindak Lanjut', className: 'border-civic-warningLine bg-civic-warningSoft text-civic-warning' },
+  MENUNGGU_TINDAK_LANJUT: { label: 'Tindak Lanjut', className: 'border-civic-warningLine bg-civic-warningSoft text-civic-warning' },
   SELESAI: { label: 'Selesai', className: 'border-civic-successLine bg-civic-successSoft text-civic-success' },
 };
 

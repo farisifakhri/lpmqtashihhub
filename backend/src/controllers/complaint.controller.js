@@ -33,27 +33,43 @@ export const track = handle(async (req, res) => {
   return res.json({ success: true, data: await complaintService.trackComplaint(req.body.kode) });
 });
 
-// ---- Admin ----
-export const listAdmin = handle(async (req, res) => {
-  const result = await complaintService.listAdminComplaints(req.query);
-  return res.json({ success: true, data: result.data, counts: result.counts, pagination: result.pagination });
-});
-
-export const getAdminDetail = handle(async (req, res) =>
-  res.json({ success: true, data: await complaintService.getAdminComplaintDetail(req.params.id) }));
-
-export const getAttachment = handle(async (req, res) => {
-  const file = await complaintService.getComplaintAttachment(req.params.id, req.params.attachmentId, req.user, req);
+// ---- Pengelolaan ----
+const sendAttachment = (req, res, file) => {
   res.setHeader('Content-Type', file.mime_type);
   res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${encodeURIComponent(file.filename)}"`);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   return res.send(file.content);
+};
+
+/** Handler yang sama untuk admin (semua data) dan penindaklanjut (hanya yang ditugaskan kepadanya). */
+const managementHandlers = (assigneeOf) => ({
+  list: handle(async (req, res) => {
+    const result = await complaintService.listComplaints(req.query, assigneeOf(req));
+    return res.json({ success: true, data: result.data, counts: result.counts, pagination: result.pagination });
+  }),
+  detail: handle(async (req, res) =>
+    res.json({ success: true, data: await complaintService.getComplaintDetail(req.params.id, assigneeOf(req)) })),
+  attachment: handle(async (req, res) =>
+    sendAttachment(req, res, await complaintService.getComplaintAttachment(req.params.id, req.params.attachmentId, req.user, req, assigneeOf(req)))),
+  followUp: handle(async (req, res) => res.status(201).json({
+    success: true,
+    message: 'Tindak lanjut berhasil disimpan.',
+    data: await complaintService.createComplaintFollowUp(req.params.id, req.body, req.file, req.user, req, assigneeOf(req)),
+  })),
+  complete: handle(async (req, res) => res.json({
+    success: true,
+    message: 'Tindak lanjut aduan diselesaikan.',
+    data: await complaintService.completeComplaint(req.params.id, req.body, req.user, req, assigneeOf(req)),
+  })),
 });
+
+export const admin = managementHandlers(() => null);
+export const assigned = managementHandlers((req) => req.user);
 
 export const accept = handle(async (req, res) => res.json({
   success: true,
-  message: 'Pengaduan diterima.',
+  message: 'Pengaduan diterima dan masuk ke tab Tindak Lanjut.',
   data: await complaintService.acceptComplaint(req.params.id, req.body, req.user, req),
 }));
 
@@ -69,8 +85,11 @@ export const updateStatus = handle(async (req, res) => res.json({
   data: await complaintService.updateComplaintStatus(req.params.id, req.body, req.user, req),
 }));
 
-export const finalReport = handle(async (req, res) => res.json({
+export const listCandidates = handle(async (req, res) =>
+  res.json({ success: true, data: await complaintService.listAssigneeCandidates(req.params.id) }));
+
+export const assign = handle(async (req, res) => res.json({
   success: true,
-  message: 'Laporan akhir disimpan dan pengaduan dinyatakan selesai.',
-  data: await complaintService.submitFinalReport(req.params.id, req.body, req.user, req),
+  message: 'Penindaklanjut berhasil ditetapkan.',
+  data: await complaintService.assignComplaint(req.params.id, req.body, req.user, req),
 }));

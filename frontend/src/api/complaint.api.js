@@ -3,6 +3,27 @@ import { masterRequestApi, openProtectedPdf } from './master-request.api';
 
 const enc = encodeURIComponent;
 
+/** Aksi pengelolaan yang sama untuk admin (semua pengaduan) dan penindaklanjut (yang ditugaskan kepadanya). */
+const managementApi = (base) => ({
+  list: (params = {}) => {
+    const query = new URLSearchParams({ type: params.type });
+    if (params.page) query.append('page', params.page);
+    if (params.limit) query.append('limit', params.limit);
+    if (params.status && params.status !== 'SEMUA') query.append('status', params.status);
+    if (params.search) query.append('search', params.search);
+    return apiClient(`${base}?${query.toString()}`);
+  },
+  getDetail: (id) => apiClient(`${base}/${enc(id)}`),
+  submitFollowUp: (id, tindakLanjut, berkas = null) => {
+    const formData = new FormData();
+    formData.append('tindak_lanjut', tindakLanjut);
+    if (berkas) formData.append('berkas', berkas);
+    return apiClient(`${base}/${enc(id)}/follow-ups`, { method: 'POST', body: formData });
+  },
+  complete: (id, keterangan = '') => apiClient(`${base}/${enc(id)}/complete`, { method: 'POST', body: { keterangan } }),
+  openAttachment: (complaintId, attachmentId) => openProtectedPdf(`${base}/${enc(complaintId)}/attachments/${enc(attachmentId)}`),
+});
+
 /** Sistem Pengaduan: formulir publik, pelacakan dengan kode, dan pengelolaan oleh admin. */
 export const complaintApi = {
   // ---- Publik ----
@@ -16,23 +37,16 @@ export const complaintApi = {
   track: (kode) => apiClient('/complaints/track', { method: 'POST', body: { kode }, silent: true }),
 
   // ---- Admin (Helper Admin & Super Admin) ----
-  listAdmin: (params = {}) => {
-    const query = new URLSearchParams({ type: params.type });
-    if (params.page) query.append('page', params.page);
-    if (params.limit) query.append('limit', params.limit);
-    if (params.status && params.status !== 'SEMUA') query.append('status', params.status);
-    if (params.search) query.append('search', params.search);
-    return apiClient(`/admin/complaints?${query.toString()}`);
-  },
-  getAdminDetail: (id) => apiClient(`/admin/complaints/${enc(id)}`),
+  ...managementApi('/admin/complaints'),
   accept: (id, catatan = '') => apiClient(`/admin/complaints/${enc(id)}/accept`, { method: 'POST', body: { catatan } }),
   reject: (id, alasan) => apiClient(`/admin/complaints/${enc(id)}/reject`, { method: 'POST', body: { alasan } }),
   updateStatus: (id, status, keterangan) =>
     apiClient(`/admin/complaints/${enc(id)}/status`, { method: 'POST', body: { status, keterangan } }),
-  submitFinalReport: (id, { hasil, keterangan, tanggal_selesai }) =>
-    apiClient(`/admin/complaints/${enc(id)}/final-report`, { method: 'POST', body: { hasil, keterangan, tanggal_selesai } }),
-  openAttachment: (complaintId, attachmentId) =>
-    openProtectedPdf(`/admin/complaints/${enc(complaintId)}/attachments/${enc(attachmentId)}`),
+  listCandidates: (id) => apiClient(`/admin/complaints/${enc(id)}/assignee-candidates`),
+  assign: (id, userIds) => apiClient(`/admin/complaints/${enc(id)}/assignees`, { method: 'POST', body: { user_ids: userIds } }),
 };
+
+/** Menu Pengaduan penindaklanjut (verifikator, distributor, dokumentator, pentashih). */
+export const assignedComplaintApi = managementApi('/assigned-complaints');
 
 export default complaintApi;

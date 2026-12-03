@@ -18,6 +18,7 @@ function stubPrisma(overrides = {}) {
     stub(model, 'count', overrides[model] || (() => 2));
   }
   stub('verificationDocumentSignatory', 'findMany', overrides.signatories || (() => []));
+  stub('complaint', 'count', overrides.complaint || (() => 0));
   stub('masterMushafRequest', 'count', overrides.masterMushafRequest || (() => 0));
   stub('approvalParaf', 'count', overrides.approvalParafCount || (() => 0));
   stub('approvalParaf', 'findMany', overrides.approvalParafFindMany || (() => []));
@@ -87,6 +88,20 @@ test('Pentashih memisahkan sidang awal dan revisi, hanya untuk tugas miliknya ya
       assert.equal(call.where.assignee_id, 'u-tas');
       assert.deepEqual(call.where.reviews, { none: {} });
     }
+  } finally { restore(); }
+});
+
+test('Badge pengaduan menghitung aduan yang ditugaskan kepada penindaklanjut dan belum selesai', async () => {
+  const { calls, restore } = stubPrisma({ complaint: () => 4 });
+  try {
+    for (const [role, type] of [['VERIFIKATOR', 'PELAYANAN'], ['DISTRIBUTOR', 'PELAYANAN'], ['DOKUMENTATOR', 'PELAYANAN'], ['PENTASHIH', 'KESALAHAN_CETAK']]) {
+      calls.length = 0;
+      assert.equal((await getSidebarBadges({ id: 'u-1', roles: [role] })).assigned_complaints, 4);
+      assert.deepEqual(calls.find(c => c.model === 'complaint').where, {
+        type, status: { in: ['MENUNGGU_TINDAK_LANJUT', 'DALAM_PROSES'] }, assignees: { some: { user_id: 'u-1' } },
+      });
+    }
+    assert.ok(!('assigned_complaints' in await getSidebarBadges({ id: 'u-adm', roles: ['ADMIN_INTERNAL'] })));
   } finally { restore(); }
 });
 

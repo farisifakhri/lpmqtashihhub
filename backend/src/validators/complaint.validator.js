@@ -22,7 +22,7 @@ export const COMPLAINT_STATUS_LABELS = {
   DITERIMA: 'Diterima',
   DITOLAK: 'Ditolak',
   DALAM_PROSES: 'Dalam Proses',
-  MENUNGGU_TINDAK_LANJUT: 'Menunggu Tindak Lanjut',
+  MENUNGGU_TINDAK_LANJUT: 'Tindak Lanjut',
   SELESAI: 'Selesai',
 };
 
@@ -137,6 +137,26 @@ export const listComplaintsSchema = {
   }),
 };
 
+// Peran yang dapat dipilih sebagai penindaklanjut untuk tiap jenis pengaduan
+export const COMPLAINT_ASSIGNEE_ROLES = {
+  PELAYANAN: ['VERIFIKATOR', 'DISTRIBUTOR', 'DOKUMENTATOR'],
+  KESALAHAN_CETAK: ['PENTASHIH'],
+};
+
+export const assignComplaintSchema = {
+  body: z.object({
+    user_ids: z.array(z.string().trim().min(1).max(191), { error: 'Pilih minimal satu penindaklanjut.' })
+      .min(1, 'Pilih minimal satu penindaklanjut.').max(500).transform((ids) => [...new Set(ids)]),
+  }),
+};
+
+// Berkas PDF (opsional, hanya kesalahan cetak) dikirim pada kolom multipart `berkas`
+export const createFollowUpSchema = {
+  body: z.object({
+    tindak_lanjut: text('Tindak lanjut', 10, 5000),
+  }),
+};
+
 export const acceptComplaintSchema = {
   body: z.object({
     catatan: z.string().trim().max(2000, 'Catatan maksimal 2000 karakter.').optional().default(''),
@@ -149,7 +169,7 @@ export const rejectComplaintSchema = {
   }),
 };
 
-// Perubahan status selama penanganan (Selesai hanya melalui laporan akhir)
+// Perubahan status selama penanganan (Selesai hanya melalui penyelesaian tindak lanjut)
 export const updateComplaintStatusSchema = {
   body: z.object({
     status: z.enum(['DALAM_PROSES', 'MENUNGGU_TINDAK_LANJUT'], { error: 'Status tujuan tidak valid.' }),
@@ -157,11 +177,8 @@ export const updateComplaintStatusSchema = {
   }),
 };
 
-export const finalReportSchema = {
+export const completeComplaintSchema = {
   body: z.object({
-    hasil: text('Hasil penanganan', 5, 255),
-    keterangan: text('Keterangan atau penjelasan', 10, 5000),
-    tanggal_selesai: z.string({ error: 'Tanggal penyelesaian wajib diisi.' }).trim()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal penyelesaian wajib diisi (format YYYY-MM-DD).'),
+    keterangan: z.string().trim().max(5000, 'Keterangan maksimal 5000 karakter.').optional().default(''),
   }),
 };

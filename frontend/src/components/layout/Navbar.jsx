@@ -183,6 +183,9 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     if (pathname.startsWith('/internal/tashih')) {
       return { parent: 'Pentashihan', name: 'Sidang & Telaah Tashih' };
     }
+    if (pathname.startsWith('/internal/complaints')) {
+      return { parent: null, name: 'Pengaduan' };
+    }
     if (pathname.startsWith('/internal/documents')) {
       return { parent: 'Dokumen Resmi', name: 'Berita Acara & STT' };
     }

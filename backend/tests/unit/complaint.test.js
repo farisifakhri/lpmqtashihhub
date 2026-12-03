@@ -15,23 +15,29 @@ import {
 } from '../../src/services/captcha.service.js';
 import {
   acceptComplaint,
-  adminActionsFor,
+  assignComplaint,
+  completeComplaint,
+  complaintActionsFor,
+  countAssignedComplaints,
+  createComplaintFollowUp,
   createPrintErrorComplaint,
   createServiceComplaint,
   detectComplaintFileType,
   generateComplaintCode,
+  getComplaintAttachment,
+  getComplaintDetail,
   inspectComplaintFile,
-  listAdminComplaints,
+  listComplaints,
   maskName,
   rejectComplaint,
-  submitFinalReport,
   trackComplaint,
   updateComplaintStatus,
 } from '../../src/services/complaint.service.js';
 import {
+  assignComplaintSchema,
+  createFollowUpSchema,
   createPrintErrorComplaintSchema,
   createServiceComplaintSchema,
-  finalReportSchema,
   rejectComplaintSchema,
   trackComplaintSchema,
   updateComplaintStatusSchema,
@@ -192,7 +198,7 @@ test('validasi formulir kesalahan cetak: minimal satu kesalahan, jenis kesalahan
   assert.throws(() => createPrintErrorComplaintSchema.body.parse({ ...base, website: 'http://spam', kesalahan: '[]' }));
 });
 
-test('validasi formulir pelayanan, pelacakan, keputusan, dan laporan akhir', () => {
+test('validasi formulir pelayanan, pelacakan, dan keputusan', () => {
   const body = serviceBody();
   assert.equal(createServiceComplaintSchema.body.parse(body).jenis_pengaduan, 'BIAYA_PNBP');
   assert.throws(() => createServiceComplaintSchema.body.parse({ ...body, jenis_pengaduan: 'LAIN' }), /Jenis pengaduan wajib dipilih/);
@@ -200,7 +206,6 @@ test('validasi formulir pelayanan, pelacakan, keputusan, dan laporan akhir', () 
   assert.equal(trackComplaintSchema.body.parse({ kode: ' adu-pl-1 ' }).kode, 'ADU-PL-1');
   assert.throws(() => rejectComplaintSchema.body.parse({ alasan: 'pendek' }), /minimal 10 karakter/);
   assert.throws(() => updateComplaintStatusSchema.body.parse({ status: 'SELESAI', keterangan: 'langsung selesai' }), /Status tujuan tidak valid/);
-  assert.throws(() => finalReportSchema.body.parse({ hasil: 'Selesai', keterangan: 'Sudah ditangani.', tanggal_selesai: '11/11/2026' }), /format YYYY-MM-DD/);
 });
 
 // ---------------------------------------------------------------------------
@@ -343,32 +348,49 @@ test('pelacakan tidak membocorkan data pribadi dan hanya menampilkan hasil sesua
 // Admin: alur status
 // ---------------------------------------------------------------------------
 
-test('aksi admin mengikuti alur status pengaduan', () => {
-  assert.deepEqual(adminActionsFor('MENUNGGU_VERIFIKASI'), ['TERIMA', 'TOLAK']);
-  assert.deepEqual(adminActionsFor('DITERIMA'), ['DALAM_PROSES']);
-  assert.deepEqual(adminActionsFor('DALAM_PROSES'), ['MENUNGGU_TINDAK_LANJUT', 'LAPORAN_AKHIR']);
-  assert.deepEqual(adminActionsFor('MENUNGGU_TINDAK_LANJUT'), ['DALAM_PROSES', 'LAPORAN_AKHIR']);
-  assert.deepEqual(adminActionsFor('DITOLAK'), []);
-  assert.deepEqual(adminActionsFor('SELESAI'), []);
+test('aksi mengikuti status, peran, dan adanya tindak lanjut', () => {
+  assert.deepEqual(complaintActionsFor('MENUNGGU_VERIFIKASI'), ['TERIMA', 'TOLAK']);
+  assert.deepEqual(complaintActionsFor('MENUNGGU_TINDAK_LANJUT'), ['PILIH_PENINDAKLANJUT', 'TINDAK_LANJUT', 'DALAM_PROSES']);
+  assert.deepEqual(complaintActionsFor('DALAM_PROSES', { followUpCount: 1 }), ['PILIH_PENINDAKLANJUT', 'TINDAK_LANJUT', 'SELESAIKAN', 'MENUNGGU_TINDAK_LANJUT']);
+  assert.deepEqual(complaintActionsFor('MENUNGGU_TINDAK_LANJUT', { assigned: true }), ['TINDAK_LANJUT']);
+  assert.deepEqual(complaintActionsFor('MENUNGGU_TINDAK_LANJUT', { assigned: true, followUpCount: 2 }), ['TINDAK_LANJUT', 'SELESAIKAN']);
+  assert.deepEqual(complaintActionsFor('MENUNGGU_VERIFIKASI', { assigned: true }), []);
+  for (const status of ['DITOLAK', 'SELESAI']) assert.deepEqual(complaintActionsFor(status), []);
 });
 
 /** Delegate Prisma tiruan untuk satu pengaduan yang statusnya bisa berubah. */
 function fakeStore(initial) {
-  const state = { row: { ...initial }, histories: [], audits: [] };
+  const state = { row: { ...initial }, histories: [], audits: [], followUps: [], attachments: [], assignees: [] };
+  const detail = () => ({
+    ...state.row, attachments: state.attachments, error_items: [], histories: state.histories, follow_ups: state.followUps,
+    assignees: state.assignees.map((id) => ({ user: { id, name: id } })),
+  });
   const complaint = {
-    findUnique: async () => ({ ...state.row, attachments: [], error_items: [], histories: state.histories }),
+    findUnique: async () => detail(),
+    // Menerapkan cakupan penindaklanjut seperti database
+    findFirst: async ({ where }) => (!where.assignees || state.assignees.includes(where.assignees.some.user_id) ? detail() : null),
     updateMany: async ({ where, data }) => {
       if (!where.status.in.includes(state.row.status)) return { count: 0 };
       Object.assign(state.row, data);
       return { count: 1 };
     },
   };
+  const complaintFollowUp = {
+    count: async () => state.followUps.length,
+    create: async ({ data }) => { const row = { id: `f-${state.followUps.length + 1}`, ...data }; state.followUps.push(row); return row; },
+  };
   const tx = {
     complaint,
+    complaintFollowUp,
     complaintStatusHistory: { create: async ({ data }) => state.histories.push(data) },
+    complaintAttachment: { create: async ({ data }) => { state.attachments.push(data); return data; } },
+    complaintAssignee: {
+      deleteMany: async ({ where }) => { state.assignees = state.assignees.filter((id) => where.user_id.notIn.includes(id)); },
+      createMany: async ({ data }) => { state.assignees = [...new Set([...state.assignees, ...data.map((item) => item.user_id)])]; },
+    },
     auditLog: { create: async ({ data }) => state.audits.push(data) },
   };
-  return { state, delegates: { complaint, $transaction: async (fn) => fn(tx) } };
+  return { state, tx, delegates: { complaint, complaintFollowUp, $transaction: async (fn) => fn(tx) } };
 }
 
 const admin = { id: 'admin-1', roles: ['ADMIN_INTERNAL'] };
@@ -382,37 +404,59 @@ const pending = {
   created_at: new Date('2026-11-01T03:00:00Z'),
 };
 
-test('alur lengkap: terima -> dalam proses -> tindak lanjut -> laporan akhir (selesai)', async () => {
-  const { state, delegates } = fakeStore(pending);
-  await withDelegates(delegates, async () => {
-    // Belum boleh diproses atau diselesaikan sebelum diterima
-    await assert.rejects(updateComplaintStatus('c-1', { status: 'DALAM_PROSES', keterangan: 'Mulai diproses' }, admin), (err) => err.statusCode === 409);
-    await assert.rejects(submitFinalReport('c-1', { hasil: 'Selesai', keterangan: 'Sudah ditangani.', tanggal_selesai: '2026-11-05' }, admin), (err) => err.statusCode === 409);
+const officer = { id: 'ver-1', roles: ['VERIFIKATOR'] };
+const followUp = { tindak_lanjut: 'Biaya PNBP sudah dikoreksi.' };
 
+test('alur lengkap: terima -> pilih penindaklanjut -> tindak lanjut -> selesai', async () => {
+  const { state, delegates } = fakeStore(pending);
+  let candidateWhere;
+  delegates.user = { count: async ({ where }) => { candidateWhere = where; return where.id.in.filter((id) => id !== 'penerbit-1').length; } };
+  await withDelegates(delegates, async () => {
+    await assert.rejects(assignComplaint('c-1', { user_ids: ['ver-1'] }, admin), (err) => err.statusCode === 409);
     const accepted = await acceptComplaint('c-1', { catatan: '' }, admin);
-    assert.equal(accepted.status, 'DITERIMA');
+    assert.equal(accepted.status, 'MENUNGGU_TINDAK_LANJUT');
     assert.equal(state.row.decided_by_id, 'admin-1');
-    assert.ok(state.row.decided_at instanceof Date);
-    assert.deepEqual(accepted.allowed_actions, ['DALAM_PROSES']);
     await assert.rejects(rejectComplaint('c-1', { alasan: 'Sudah terlanjur diterima' }, admin), (err) => err.statusCode === 409);
 
-    await updateComplaintStatus('c-1', { status: 'DALAM_PROSES', keterangan: 'Penerbit dipanggil untuk klarifikasi.' }, admin);
-    await updateComplaintStatus('c-1', { status: 'MENUNGGU_TINDAK_LANJUT', keterangan: 'Menunggu penarikan mushaf.' }, admin);
+    // Belum ditugaskan: tidak dapat melihat maupun menindaklanjuti
+    for (const call of [
+      () => getComplaintDetail('c-1', officer),
+      () => getComplaintAttachment('c-1', 'a-1', officer, undefined, officer),
+      () => createComplaintFollowUp('c-1', followUp, undefined, officer, undefined, officer),
+      () => completeComplaint('c-1', {}, officer, undefined, officer),
+    ]) await assert.rejects(call(), (err) => err.statusCode === 404);
 
-    await assert.rejects(submitFinalReport('c-1', { hasil: 'Selesai', keterangan: 'Sudah ditangani.', tanggal_selesai: '2099-01-01' }, admin), /melewati hari ini/);
-    await assert.rejects(submitFinalReport('c-1', { hasil: 'Selesai', keterangan: 'Sudah ditangani.', tanggal_selesai: '2026-10-01' }, admin), /sebelum tanggal pengaduan/);
-    const done = await submitFinalReport('c-1', { hasil: 'Mushaf ditarik', keterangan: 'Penerbit menarik seluruh cetakan.', tanggal_selesai: '2026-11-05' }, admin);
+    await assert.rejects(assignComplaint('c-1', { user_ids: ['ver-1', 'penerbit-1'] }, admin), (err) => err.statusCode === 400);
+    await assignComplaint('c-1', { user_ids: ['dok-1'] }, admin);
+    const assigned = await assignComplaint('c-1', { user_ids: ['ver-1'] }, admin);
+    assert.deepEqual(assigned.assignees.map((user) => user.id), ['ver-1']);
+    assert.deepEqual(candidateWhere.roles.some.role.code.in, ['VERIFIKATOR', 'DISTRIBUTOR', 'DOKUMENTATOR']);
+
+    await assert.rejects(completeComplaint('c-1', {}, officer, undefined, officer), /Isi tindak lanjut terlebih dahulu/);
+    const followed = await createComplaintFollowUp('c-1', followUp, undefined, officer, undefined, officer);
+    assert.equal(followed.status, 'MENUNGGU_TINDAK_LANJUT');
+    assert.deepEqual(followed.allowed_actions, ['TINDAK_LANJUT', 'SELESAIKAN']);
+    const done = await completeComplaint('c-1', {}, officer, undefined, officer);
     assert.equal(done.status, 'SELESAI');
-    assert.equal(state.row.final_result, 'Mushaf ditarik');
-    assert.equal(state.row.resolved_on.toISOString(), '2026-11-05T00:00:00.000Z');
-    assert.equal(state.row.final_report_by_id, 'admin-1');
-    await assert.rejects(updateComplaintStatus('c-1', { status: 'DALAM_PROSES', keterangan: 'Buka lagi' }, admin), (err) => err.statusCode === 409);
+    assert.deepEqual(done.allowed_actions, []);
+    await assert.rejects(createComplaintFollowUp('c-1', followUp, undefined, admin), (err) => err.statusCode === 409);
   });
-  assert.deepEqual(state.histories.map((h) => h.status), ['DITERIMA', 'DALAM_PROSES', 'MENUNGGU_TINDAK_LANJUT', 'SELESAI']);
-  assert.ok(state.histories.every((h) => h.changed_by_id === 'admin-1' && h.note));
+  assert.equal(state.row.final_report_by_id, 'ver-1');
+  assert.deepEqual(state.histories.map((h) => h.status), ['DITERIMA', 'MENUNGGU_TINDAK_LANJUT', 'SELESAI']);
+  // Isi tindak lanjut tidak masuk ke data yang dapat dilacak publik
+  assert.ok(!JSON.stringify([state.histories, state.row.final_explanation]).includes(followUp.tindak_lanjut));
   assert.deepEqual(state.audits.map((a) => a.action), [
-    'COMPLAINT_ACCEPTED', 'COMPLAINT_STATUS_CHANGED', 'COMPLAINT_STATUS_CHANGED', 'COMPLAINT_FINAL_REPORT_SUBMITTED',
+    'COMPLAINT_ACCEPTED', 'COMPLAINT_ASSIGNED', 'COMPLAINT_ASSIGNED', 'COMPLAINT_FOLLOW_UP_SUBMITTED', 'COMPLAINT_COMPLETED',
   ]);
+});
+
+test('admin dapat memindahkan aduan antara Tindak Lanjut dan Dalam Proses', async () => {
+  const { state, delegates } = fakeStore({ ...pending, status: 'MENUNGGU_TINDAK_LANJUT' });
+  await withDelegates(delegates, async () => {
+    await updateComplaintStatus('c-1', { status: 'DALAM_PROSES', keterangan: 'Sedang diproses.' }, admin);
+    await updateComplaintStatus('c-1', { status: 'MENUNGGU_TINDAK_LANJUT', keterangan: 'Perlu tindak lanjut.' }, admin);
+  });
+  assert.deepEqual(state.histories.map((h) => h.status), ['DALAM_PROSES', 'MENUNGGU_TINDAK_LANJUT']);
 });
 
 test('penolakan menyimpan alasan, admin, waktu, dan riwayat', async () => {
@@ -448,10 +492,84 @@ test('daftar admin difilter per jenis dan menghitung jumlah per status', async (
       },
     },
   }, async () => {
-    const result = await listAdminComplaints({ type: 'KESALAHAN_CETAK', page: 2, limit: 25, status: 'DITERIMA', search: 'Mushaf' });
+    const result = await listComplaints({ type: 'KESALAHAN_CETAK', page: 2, limit: 25, status: 'DITERIMA', search: 'Mushaf' });
     assert.equal(result.counts.MENUNGGU_VERIFIKASI, 4);
     assert.equal(result.counts.SELESAI, 0);
-    assert.deepEqual(result.data[0].allowed_actions, ['DALAM_PROSES']);
+    assert.deepEqual(result.data[0].allowed_actions, ['MENUNGGU_TINDAK_LANJUT']);
     assert.deepEqual(result.pagination, { page: 2, limit: 25, total: 1, totalPages: 1 });
   });
+});
+
+// ---------------------------------------------------------------------------
+// Penindaklanjut
+// ---------------------------------------------------------------------------
+
+const pentashih = { id: 'tashih-1', roles: ['PENTASHIH'] };
+const printOpen = { ...pending, complaint_code: 'ADU-KC-20261111-ABCD2345', type: 'KESALAHAN_CETAK', status: 'MENUNGGU_TINDAK_LANJUT' };
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF');
+
+test('penindaklanjut kesalahan cetak hanya dari pentashih', async () => {
+  const { delegates } = fakeStore(printOpen);
+  let where;
+  delegates.user = { count: async (args) => { where = args.where; return 1; } };
+  await withDelegates(delegates, () => assignComplaint('c-1', { user_ids: ['tashih-1'] }, admin));
+  assert.deepEqual(where.roles.some.role.code.in, ['PENTASHIH']);
+  assert.equal(where.status, 'ACTIVE');
+});
+
+test('lampiran tindak lanjut: hanya PDF, hanya kesalahan cetak, dibersihkan bila penyimpanan gagal', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'lpmq-follow-ups-'));
+  process.env.COMPLAINT_FILES_DIR = dir;
+  const { state, delegates, tx } = fakeStore(printOpen);
+  state.assignees = ['tashih-1'];
+  const send = (upload) => createComplaintFollowUp('c-1', followUp, upload, pentashih, undefined, pentashih);
+  try {
+    await withDelegates(delegates, async () => {
+      await assert.rejects(send(file(PNG, 'hasil.pdf')), (err) => err.statusCode === 400 && /harus PDF/.test(err.message));
+      const create = tx.complaintFollowUp.create;
+      tx.complaintFollowUp.create = async () => { throw new Error('DB down'); };
+      await assert.rejects(send(file(PDF, 'hasil.pdf')), /DB down/);
+      assert.deepEqual(await readdir(dir), []);
+      tx.complaintFollowUp.create = create;
+      await send(file(PDF, 'hasil.pdf'));
+      await send(undefined);
+    });
+    assert.equal(state.followUps.length, 2);
+    assert.deepEqual(state.attachments.map((a) => [a.attachment_type, a.follow_up_id]), [['TINDAK_LANJUT', 'f-1']]);
+    const service = fakeStore({ ...pending, status: 'MENUNGGU_TINDAK_LANJUT' });
+    await withDelegates(service.delegates, () => assert.rejects(createComplaintFollowUp('c-1', followUp, file(PDF, 'a.pdf'), admin), /hanya menerima tindak lanjut berupa teks/));
+    assert.equal((await readdir(dir)).length, 1);
+  } finally {
+    delete process.env.COMPLAINT_FILES_DIR;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('daftar dan badge penindaklanjut dibatasi pada aduan yang ditugaskan kepadanya', async () => {
+  const wheres = [];
+  await withDelegates({
+    complaint: {
+      count: async ({ where }) => { wheres.push(where); return 1; },
+      findMany: async ({ where }) => {
+        wheres.push(where);
+        return [{ id: 'c-1', status: 'MENUNGGU_TINDAK_LANJUT', assignees: [{ user: { id: 'ver-1', name: 'V' } }], _count: { follow_ups: 1 } }];
+      },
+      groupBy: async ({ where }) => { wheres.push(where); return []; },
+    },
+  }, async () => {
+    const result = await listComplaints({ type: 'PELAYANAN' }, officer);
+    assert.deepEqual(result.data[0].assignees, [{ id: 'ver-1', name: 'V' }]);
+    assert.deepEqual(result.data[0].allowed_actions, ['TINDAK_LANJUT', 'SELESAIKAN']);
+    await countAssignedComplaints(officer);
+    await countAssignedComplaints({ ...officer, roles: ['VERIFIKATOR', 'PENTASHIH'], activeRole: 'PENTASHIH' });
+  });
+  assert.ok(wheres.every((where) => where.assignees.some.user_id === 'ver-1'));
+  assert.deepEqual(wheres.slice(-2).map((where) => where.type), ['PELAYANAN', 'KESALAHAN_CETAK']);
+});
+
+test('validasi tindak lanjut dan penindaklanjut', () => {
+  assert.throws(() => createFollowUpSchema.body.parse({}), /Tindak lanjut wajib diisi/);
+  assert.throws(() => createFollowUpSchema.body.parse({ tindak_lanjut: 'ok' }), /minimal 10 karakter/);
+  assert.throws(() => assignComplaintSchema.body.parse({ user_ids: [] }), /Pilih minimal satu penindaklanjut/);
+  assert.deepEqual(assignComplaintSchema.body.parse({ user_ids: ['a', 'a', 'b'] }).user_ids, ['a', 'b']);
 });

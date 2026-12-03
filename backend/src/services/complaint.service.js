@@ -1,8 +1,10 @@
 // Sistem Pengaduan Layanan Pentashihan LPMQ (publik, tanpa login).
 //   1. Pengadu mengirim formulir (kesalahan cetak mushaf / pelayanan STT) + CAPTCHA -> MENUNGGU_VERIFIKASI
 //   2. Admin (Helper Admin/ADMIN_INTERNAL, SUPERADMIN) menerima -> DITERIMA, atau menolak dengan alasan -> DITOLAK
-//   3. Penanganan: DITERIMA -> DALAM_PROSES <-> MENUNGGU_TINDAK_LANJUT
-//   4. Laporan akhir (hasil, keterangan, tanggal selesai) -> SELESAI
+//      Begitu diterima, pengaduan langsung diteruskan ke tab Tindak Lanjut (MENUNGGU_TINDAK_LANJUT)
+//   3. Admin memilih penindaklanjut (pelayanan: verifikator/distributor/dokumentator; kesalahan cetak: pentashih);
+//      penindaklanjut atau admin mengisi tindak lanjut (teks; kesalahan cetak boleh dilampiri PDF)
+//   4. Setelah ada tindak lanjut, aduan dapat diselesaikan -> SELESAI
 //   5. Pengadu memantau perkembangan melalui kode pengaduan (tanpa data pribadi).
 // Setiap perubahan status dicatat pada complaint_status_histories dan audit log.
 import crypto from 'node:crypto';
@@ -16,6 +18,7 @@ import { verifyCaptcha } from './captcha.service.js';
 import { executeAntivirusScan } from './clamav.service.js';
 import { scanPdfSecurity, readSecurePublisherDocument } from './secure-document.service.js';
 import {
+  COMPLAINT_ASSIGNEE_ROLES,
   COMPLAINT_MAX_ERROR_ITEMS,
   COMPLAINT_MAX_FILE_BYTES,
   COMPLAINT_SERVICE_CATEGORIES,
@@ -358,19 +361,31 @@ export async function trackComplaint(kode) {
 }
 
 // ---------------------------------------------------------------------------
-// Admin (Helper Admin/ADMIN_INTERNAL, SUPERADMIN)
+// Pengelolaan. `assignee` = null untuk admin (ADMIN_INTERNAL, SUPERADMIN); bila diisi user,
+// datanya dibatasi pada pengaduan yang ditugaskan kepada user tersebut.
 // ---------------------------------------------------------------------------
 
-/** Aksi yang tersedia untuk tiap status (juga dipakai untuk validasi di server). */
-export function adminActionsFor(status) {
-  switch (status) {
-    case 'MENUNGGU_VERIFIKASI': return ['TERIMA', 'TOLAK'];
-    case 'DITERIMA': return ['DALAM_PROSES'];
-    case 'DALAM_PROSES': return ['MENUNGGU_TINDAK_LANJUT', 'LAPORAN_AKHIR'];
-    case 'MENUNGGU_TINDAK_LANJUT': return ['DALAM_PROSES', 'LAPORAN_AKHIR'];
-    default: return [];
+const OPEN_STATUSES = ['MENUNGGU_TINDAK_LANJUT', 'DALAM_PROSES'];
+const assignedTo = (assignee) => (assignee ? { assignees: { some: { user_id: assignee.id } } } : {});
+
+/** Aksi yang tersedia. Menyelesaikan aduan mensyaratkan minimal satu tindak lanjut. */
+export function complaintActionsFor(status, { assigned = false, followUpCount = 0 } = {}) {
+  if (OPEN_STATUSES.includes(status)) {
+    return [
+      ...(assigned ? [] : ['PILIH_PENINDAKLANJUT']),
+      'TINDAK_LANJUT',
+      ...(followUpCount > 0 ? ['SELESAIKAN'] : []),
+      ...(assigned ? [] : [status === 'DALAM_PROSES' ? 'MENUNGGU_TINDAK_LANJUT' : 'DALAM_PROSES']),
+    ];
   }
+  if (assigned) return [];
+  if (status === 'MENUNGGU_VERIFIKASI') return ['TERIMA', 'TOLAK'];
+  return status === 'DITERIMA' ? ['MENUNGGU_TINDAK_LANJUT'] : [];
 }
+
+const userBrief = { select: { id: true, name: true } };
+const assigneesInclude = { orderBy: { created_at: 'asc' }, select: { user: userBrief } };
+const flattenAssignees = (assignees = []) => assignees.map((item) => item.user);
 
 const listSelect = {
   id: true,
@@ -386,10 +401,12 @@ const listSelect = {
   service_category: true,
   created_at: true,
   updated_at: true,
+  assignees: assigneesInclude,
+  _count: { select: { follow_ups: true } },
 };
 
-export async function listAdminComplaints({ type, page = 1, limit = 10, status, search } = {}) {
-  const base = { type };
+export async function listComplaints({ type, page = 1, limit = 10, status, search } = {}, assignee = null) {
+  const base = { type, ...assignedTo(assignee) };
   const where = { ...base };
   if (status) where.status = status;
   if (search) {
@@ -410,33 +427,59 @@ export async function listAdminComplaints({ type, page = 1, limit = 10, status, 
   const counts = Object.fromEntries(Object.keys(COMPLAINT_STATUS_LABELS).map((key) => [key, 0]));
   for (const row of grouped) counts[row.status] = row._count._all;
   return {
-    data: rows.map((row) => ({ ...row, allowed_actions: adminActionsFor(row.status) })),
+    data: rows.map(({ _count, assignees, ...row }) => {
+      const followUpCount = _count?.follow_ups || 0;
+      return {
+        ...row,
+        assignees: flattenAssignees(assignees),
+        follow_up_count: followUpCount,
+        allowed_actions: complaintActionsFor(row.status, { assigned: Boolean(assignee), followUpCount }),
+      };
+    }),
     counts,
     pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
   };
 }
 
-const userBrief = { select: { id: true, name: true } };
 const attachmentSelect = {
-  id: true, attachment_type: true, original_filename: true, file_size: true, mime_type: true, error_item_id: true,
+  id: true, attachment_type: true, original_filename: true, file_size: true, mime_type: true, error_item_id: true, follow_up_id: true,
+};
+const errorItemsInclude = { orderBy: { position: 'asc' }, include: { attachments: { select: attachmentSelect } } };
+const followUpsInclude = {
+  orderBy: { created_at: 'asc' },
+  select: { id: true, note: true, created_at: true, user: userBrief, attachments: { select: attachmentSelect } },
 };
 
-export async function getAdminComplaintDetail(id) {
-  const complaint = await prisma.complaint.findUnique({
-    where: { id },
+export async function getComplaintDetail(id, assignee = null) {
+  const complaint = await prisma.complaint.findFirst({
+    where: { id, ...assignedTo(assignee) },
     include: {
       decided_by: userBrief,
       final_report_by: userBrief,
       attachments: { select: attachmentSelect, orderBy: { created_at: 'asc' } },
-      error_items: { orderBy: { position: 'asc' }, include: { attachments: { select: attachmentSelect } } },
+      error_items: errorItemsInclude,
+      follow_ups: followUpsInclude,
+      assignees: assigneesInclude,
       histories: { orderBy: { created_at: 'asc' }, include: { changed_by: userBrief } },
     },
   });
   if (!complaint) fail(404, 'Pengaduan tidak ditemukan.');
-  return { ...complaint, allowed_actions: adminActionsFor(complaint.status) };
+  return {
+    ...complaint,
+    assignees: flattenAssignees(complaint.assignees),
+    allowed_actions: complaintActionsFor(complaint.status, { assigned: Boolean(assignee), followUpCount: complaint.follow_ups?.length || 0 }),
+  };
 }
 
-export async function getComplaintAttachment(id, attachmentId, user, req) {
+/** Pengaduan dalam cakupan pengguna; 404 bila tidak ada atau tidak ditugaskan kepadanya. */
+async function findScoped(id, assignee) {
+  const complaint = await prisma.complaint.findFirst({ where: { id, ...assignedTo(assignee) }, select: { id: true, type: true, status: true } });
+  if (!complaint) fail(404, 'Pengaduan tidak ditemukan.');
+  return complaint;
+}
+
+export async function getComplaintAttachment(id, attachmentId, user, req, assignee = null) {
+  await findScoped(id, assignee);
   const attachment = await prisma.complaintAttachment.findFirst({ where: { id: attachmentId, complaint_id: id } });
   if (!attachment) fail(404, 'Lampiran pengaduan tidak ditemukan.');
   const file = await readSecurePublisherDocument(attachment.storage_path);
@@ -450,26 +493,37 @@ export async function getComplaintAttachment(id, attachmentId, user, req) {
 /**
  * Ubah status secara atomik: hanya berhasil bila status saat ini masih salah satu dari `from`
  * (mencegah dua petugas memproses pengaduan yang sama bersamaan), lalu catat riwayat & audit.
+ * `forward` ({ status, note }) meneruskan ke status berikutnya dalam transaksi yang sama; keduanya masuk riwayat.
  */
-async function transition(id, from, to, data, note, user, req, action) {
+async function transition(id, from, to, data, note, user, req, action, forward = null) {
   const complaint = await prisma.complaint.findUnique({ where: { id } });
   if (!complaint) fail(404, 'Pengaduan tidak ditemukan.');
+  const finalStatus = forward?.status || to;
   const updated = await prisma.$transaction(async (tx) => {
-    const result = await tx.complaint.updateMany({ where: { id, status: { in: [].concat(from) } }, data: { ...data, status: to } });
+    const result = await tx.complaint.updateMany({ where: { id, status: { in: [].concat(from) } }, data: { ...data, status: finalStatus } });
     if (result.count !== 1) fail(409, 'Status pengaduan sudah berubah atau tindakan ini tidak tersedia. Muat ulang data sebelum mencoba lagi.');
     await tx.complaintStatusHistory.create({ data: { complaint_id: id, status: to, note, changed_by_id: user.id } });
-    await audit(tx, user, action, 'Complaint', id, { from: complaint.status, to, note }, req);
+    if (forward) {
+      // +1 ms agar urutan riwayat tetap pasti walau kedua baris dibuat pada milidetik yang sama
+      await tx.complaintStatusHistory.create({
+        data: { complaint_id: id, status: forward.status, note: forward.note, changed_by_id: user.id, created_at: new Date(Date.now() + 1) },
+      });
+    }
+    await audit(tx, user, action, 'Complaint', id, { from: complaint.status, to: finalStatus, note }, req);
     return tx.complaint.findUnique({ where: { id } });
   });
   return updated;
 }
 
+const FORWARDED_NOTE = 'Pengaduan diteruskan kepada petugas LPMQ untuk ditindaklanjuti.';
+
 export async function acceptComplaint(id, { catatan } = {}, user, req) {
   const now = new Date();
   const note = catatan?.trim() || 'Pengaduan telah diverifikasi dan diterima untuk ditindaklanjuti oleh LPMQ.';
-  const updated = await transition(id, 'MENUNGGU_VERIFIKASI', 'DITERIMA', { decided_at: now, decided_by_id: user.id }, note, user, req, 'COMPLAINT_ACCEPTED');
-  await emailReporter(updated, 'STATUS');
-  return getAdminComplaintDetail(id);
+  const forward = { status: 'MENUNGGU_TINDAK_LANJUT', note: FORWARDED_NOTE };
+  const updated = await transition(id, 'MENUNGGU_VERIFIKASI', 'DITERIMA', { decided_at: now, decided_by_id: user.id }, note, user, req, 'COMPLAINT_ACCEPTED', forward);
+  await emailReporter(updated, 'STATUS', `Pengaduan Anda telah diterima. ${FORWARDED_NOTE}`);
+  return getComplaintDetail(id);
 }
 
 export async function rejectComplaint(id, { alasan }, user, req) {
@@ -478,12 +532,12 @@ export async function rejectComplaint(id, { alasan }, user, req) {
     decided_at: now, decided_by_id: user.id, rejection_reason: alasan,
   }, alasan, user, req, 'COMPLAINT_REJECTED');
   await emailReporter(updated, 'STATUS', `Alasan: ${alasan}`);
-  return getAdminComplaintDetail(id);
+  return getComplaintDetail(id);
 }
 
 const STATUS_SOURCES = {
-  DALAM_PROSES: ['DITERIMA', 'MENUNGGU_TINDAK_LANJUT'],
-  MENUNGGU_TINDAK_LANJUT: ['DALAM_PROSES'],
+  DALAM_PROSES: ['MENUNGGU_TINDAK_LANJUT'],
+  MENUNGGU_TINDAK_LANJUT: ['DITERIMA', 'DALAM_PROSES'],
 };
 
 export async function updateComplaintStatus(id, { status, keterangan }, user, req) {
@@ -491,29 +545,109 @@ export async function updateComplaintStatus(id, { status, keterangan }, user, re
   if (!from) fail(400, 'Status tujuan tidak valid.');
   const updated = await transition(id, from, status, {}, keterangan, user, req, 'COMPLAINT_STATUS_CHANGED');
   await emailReporter(updated, 'STATUS', keterangan);
-  return getAdminComplaintDetail(id);
+  return getComplaintDetail(id);
 }
 
-const toDateOnly = (value) => new Date(`${value}T00:00:00.000Z`);
+// ---------------------------------------------------------------------------
+// Penindaklanjut & tindak lanjut
+// ---------------------------------------------------------------------------
+
+const candidateWhere = (type) => ({ status: 'ACTIVE', roles: { some: { role: { code: { in: COMPLAINT_ASSIGNEE_ROLES[type] } } } } });
+
+export async function listAssigneeCandidates(id) {
+  const { type } = await findScoped(id, null);
+  const users = await prisma.user.findMany({
+    where: candidateWhere(type),
+    select: { id: true, name: true, roles: { select: { role: { select: { code: true } } } } },
+    orderBy: { name: 'asc' },
+  });
+  return users.map((user) => ({
+    id: user.id,
+    name: user.name,
+    roles: user.roles.map((item) => item.role.code).filter((code) => COMPLAINT_ASSIGNEE_ROLES[type].includes(code)),
+  }));
+}
+
+/** Tetapkan (atau ganti) daftar penindaklanjut. */
+export async function assignComplaint(id, { user_ids: userIds }, user, req) {
+  const { type } = await findScoped(id, null);
+  const valid = await prisma.user.count({ where: { id: { in: userIds }, ...candidateWhere(type) } });
+  if (valid !== userIds.length) fail(400, 'Penindaklanjut yang dipilih tidak aktif atau perannya tidak sesuai dengan jenis pengaduan ini.');
+  await prisma.$transaction(async (tx) => {
+    await touchOpen(tx, id);
+    await tx.complaintAssignee.deleteMany({ where: { complaint_id: id, user_id: { notIn: userIds } } });
+    await tx.complaintAssignee.createMany({ data: userIds.map((userId) => ({ complaint_id: id, user_id: userId })), skipDuplicates: true });
+    await audit(tx, user, 'COMPLAINT_ASSIGNED', 'Complaint', id, { user_ids: userIds }, req);
+  });
+  return getComplaintDetail(id);
+}
+
+/** Kunci baris pengaduan dan pastikan masih dalam penanganan. */
+async function touchOpen(tx, id) {
+  const touched = await tx.complaint.updateMany({ where: { id, status: { in: OPEN_STATUSES } }, data: { updated_at: new Date() } });
+  if (touched.count !== 1) fail(409, 'Pengaduan ini tidak sedang dalam tahap tindak lanjut. Muat ulang data sebelum mencoba lagi.');
+}
+
+/** Teks wajib; PDF opsional hanya untuk kesalahan cetak. Isinya internal LPMQ (tidak tampil di Lacak Pengaduan). */
+export async function createComplaintFollowUp(id, { tindak_lanjut: note }, file, user, req, assignee = null) {
+  const complaint = await findScoped(id, assignee);
+  if (!OPEN_STATUSES.includes(complaint.status)) fail(409, 'Pengaduan ini tidak sedang dalam tahap tindak lanjut.');
+
+  let stored = null;
+  if (file) {
+    if (complaint.type !== 'KESALAHAN_CETAK') throw fileError('Berkas Tindak Lanjut', 'pengaduan pelayanan hanya menerima tindak lanjut berupa teks.', 'berkas');
+    if (file.buffer?.length > 0 && detectComplaintFileType(file.buffer) !== 'application/pdf') {
+      throw fileError('Berkas Tindak Lanjut', 'format berkas harus PDF.', 'berkas');
+    }
+    const inspected = await inspectComplaintFile(file, 'Berkas Tindak Lanjut', 'berkas');
+    stored = await storeComplaintFile(inspected, file.originalname);
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await touchOpen(tx, id);
+      const followUp = await tx.complaintFollowUp.create({ data: { complaint_id: id, note, user_id: user.id } });
+      if (stored) {
+        const { absolute_path, ...attachment } = stored;
+        await tx.complaintAttachment.create({
+          data: { complaint_id: id, follow_up_id: followUp.id, attachment_type: 'TINDAK_LANJUT', ...attachment },
+        });
+      }
+      await audit(tx, user, 'COMPLAINT_FOLLOW_UP_SUBMITTED', 'Complaint', id, { follow_up_id: followUp.id, has_file: Boolean(stored) }, req);
+    });
+  } catch (error) {
+    if (stored) await unlink(stored.absolute_path).catch(() => {});
+    throw error;
+  }
+  return getComplaintDetail(id, assignee);
+}
+
+const COMPLETED_RESULT = 'Tindak lanjut aduan telah diselesaikan';
 const todayJakarta = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
-export async function submitFinalReport(id, { hasil, keterangan, tanggal_selesai }, user, req) {
-  const complaint = await prisma.complaint.findUnique({ where: { id }, select: { created_at: true } });
-  if (!complaint) fail(404, 'Pengaduan tidak ditemukan.');
-  if (Number.isNaN(toDateOnly(tanggal_selesai).getTime())) fail(400, 'Tanggal penyelesaian tidak valid.');
-  if (tanggal_selesai > todayJakarta()) fail(400, 'Tanggal penyelesaian tidak boleh melewati hari ini.');
-  const submittedOn = new Date(complaint.created_at.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
-  if (tanggal_selesai < submittedOn) fail(400, 'Tanggal penyelesaian tidak boleh sebelum tanggal pengaduan.');
-
-  const updated = await transition(id, ['DALAM_PROSES', 'MENUNGGU_TINDAK_LANJUT'], 'SELESAI', {
-    final_result: hasil,
-    final_explanation: keterangan,
-    resolved_on: toDateOnly(tanggal_selesai),
+/** Selesaikan aduan. Hanya `keterangan` (opsional) yang dapat dibaca pengadu, bukan isi tindak lanjut. */
+export async function completeComplaint(id, { keterangan } = {}, user, req, assignee = null) {
+  await findScoped(id, assignee);
+  const followUps = await prisma.complaintFollowUp.count({ where: { complaint_id: id } });
+  if (followUps === 0) fail(409, 'Isi tindak lanjut terlebih dahulu sebelum menyelesaikan aduan.');
+  const explanation = keterangan?.trim() || 'Pengaduan Anda telah ditindaklanjuti oleh LPMQ.';
+  const updated = await transition(id, OPEN_STATUSES, 'SELESAI', {
+    final_result: COMPLETED_RESULT,
+    final_explanation: explanation,
+    resolved_on: new Date(`${todayJakarta()}T00:00:00.000Z`),
     final_report_at: new Date(),
     final_report_by_id: user.id,
-  }, `Laporan akhir: ${hasil}`, user, req, 'COMPLAINT_FINAL_REPORT_SUBMITTED');
-  await emailReporter(updated, 'STATUS', `Hasil penanganan: ${hasil}.`);
-  return getAdminComplaintDetail(id);
+  }, explanation, user, req, 'COMPLAINT_COMPLETED');
+  await emailReporter(updated, 'STATUS', explanation);
+  return getComplaintDetail(id, assignee);
+}
+
+/** Badge menu Pengaduan: aduan yang ditugaskan kepada user dan belum selesai, sesuai peran aktifnya. */
+export function countAssignedComplaints(user) {
+  const isPentashih = user.activeRole ? user.activeRole === 'PENTASHIH' : user.roles.includes('PENTASHIH');
+  return prisma.complaint.count({
+    where: { type: isPentashih ? 'KESALAHAN_CETAK' : 'PELAYANAN', status: { in: OPEN_STATUSES }, ...assignedTo(user) },
+  });
 }
 
 /** Jumlah pengaduan yang menunggu verifikasi (badge menu Kelola Landing Page). */

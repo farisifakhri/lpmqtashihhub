@@ -39,7 +39,7 @@ describe('LandingPageManagementPage navigation', () => {
       data: [],
       pagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
     });
-    vi.spyOn(complaintApi, 'listAdmin').mockResolvedValue({
+    vi.spyOn(complaintApi, 'list').mockResolvedValue({
       success: true,
       data: [],
       counts: {},
@@ -126,11 +126,11 @@ describe('LandingPageManagementPage navigation', () => {
     ]);
     expect(screen.getByRole('heading', { name: "Pengaduan Kesalahan Cetak Mushaf Al-Qur'an" })).toBeInTheDocument();
     expect(screen.queryByText('Segera Hadir')).not.toBeInTheDocument();
-    await waitFor(() => expect(complaintApi.listAdmin).toHaveBeenCalledWith(expect.objectContaining({ type: 'KESALAHAN_CETAK' })));
+    await waitFor(() => expect(complaintApi.list).toHaveBeenCalledWith(expect.objectContaining({ type: 'KESALAHAN_CETAK' })));
     fireEvent.click(complaintNavigation.getByRole('button', { name: 'Pengaduan Pelayanan Surat Tanda Tashih/Izin Edar' }));
     expect(screen.getByRole('heading', { name: 'Pengaduan Pelayanan Surat Tanda Tashih/Izin Edar' })).toBeInTheDocument();
     expect(await screen.findByRole('columnheader', { name: 'Nomor Pendaftaran Mushaf' })).toBeInTheDocument();
-    await waitFor(() => expect(complaintApi.listAdmin).toHaveBeenCalledWith(expect.objectContaining({ type: 'PELAYANAN' })));
+    await waitFor(() => expect(complaintApi.list).toHaveBeenCalledWith(expect.objectContaining({ type: 'PELAYANAN' })));
 
     fireEvent.click(screen.getByRole('button', { name: 'Informasi' }));
     fireEvent.click(screen.getByRole('button', { name: informationSubmenus[0] }));

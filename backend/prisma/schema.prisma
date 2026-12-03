@@ -61,6 +61,8 @@ model User {
   complaint_decisions              Complaint[]                     @relation("ComplaintDecidedBy")
   complaint_final_reports          Complaint[]                     @relation("ComplaintFinalReportBy")
   complaint_status_changes         ComplaintStatusHistory[]        @relation("ComplaintStatusChangedBy")
+  complaint_follow_ups             ComplaintFollowUp[]             @relation("ComplaintFollowUpBy")
+  complaint_assignments            ComplaintAssignee[]             @relation("ComplaintAssigneeUser")
   publisher_registration           PublisherRegistration?          @relation("RegistrationUserAccount")
   regulations_created              RegulationDocument[]            @relation("RegulationCreatedBy")
   regulations_updated              RegulationDocument[]            @relation("RegulationUpdatedBy")
@@ -404,6 +406,7 @@ enum ComplaintAttachmentType {
   SURAT_TANDA_TASHIH
   COVER_MUSHAF
   HALAMAN_SALAH
+  TINDAK_LANJUT
 }
 
 model Complaint {
@@ -459,6 +462,8 @@ model Complaint {
   error_items ComplaintErrorItem[]
   attachments ComplaintAttachment[]
   histories   ComplaintStatusHistory[]
+  follow_ups  ComplaintFollowUp[]
+  assignees   ComplaintAssignee[]
 
   @@index([type, status, created_at], map: "complaints_type_status_created_idx")
   @@index([email], map: "complaints_email_idx")
@@ -485,6 +490,8 @@ model ComplaintAttachment {
   complaint         Complaint               @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
   error_item_id     String?
   error_item        ComplaintErrorItem?     @relation(fields: [error_item_id], references: [id], onDelete: Cascade)
+  follow_up_id      String?
+  follow_up         ComplaintFollowUp?      @relation(fields: [follow_up_id], references: [id], onDelete: Cascade)
   attachment_type   ComplaintAttachmentType
   storage_path      String                  @db.VarChar(500)
   original_filename String                  @db.VarChar(255)
@@ -495,6 +502,34 @@ model ComplaintAttachment {
 
   @@index([complaint_id, attachment_type], map: "complaint_attachments_type_idx")
   @@map("complaint_attachments")
+}
+
+// Penindaklanjut yang dipilih admin. PELAYANAN: verifikator/distributor/dokumentator; KESALAHAN_CETAK: pentashih.
+model ComplaintAssignee {
+  complaint_id String
+  complaint    Complaint @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
+  user_id      String
+  user         User      @relation("ComplaintAssigneeUser", fields: [user_id], references: [id], onDelete: Cascade)
+  created_at   DateTime  @default(now())
+
+  @@id([complaint_id, user_id])
+  @@index([user_id], map: "complaint_assignees_user_idx")
+  @@map("complaint_assignees")
+}
+
+// Tindak lanjut pengaduan (teks; kesalahan cetak boleh dilampiri PDF).
+model ComplaintFollowUp {
+  id           String                @id @default(uuid())
+  complaint_id String
+  complaint    Complaint             @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
+  note         String                @db.Text
+  user_id      String?
+  user         User?                 @relation("ComplaintFollowUpBy", fields: [user_id], references: [id], onDelete: SetNull)
+  created_at   DateTime              @default(now())
+  attachments  ComplaintAttachment[]
+
+  @@index([complaint_id, created_at], map: "complaint_follow_ups_created_idx")
+  @@map("complaint_follow_ups")
 }
 
 model ComplaintStatusHistory {
