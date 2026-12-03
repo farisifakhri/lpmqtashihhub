@@ -87,11 +87,12 @@ export function buildUnassignedVerificationWhere({ search } = {}) {
     },
   };
 
-  if (search) {
+  const cleanSearch = typeof search === 'string' ? search.trim() : '';
+  if (cleanSearch) {
     where.OR = [
-      { registration_no: { contains: search } },
-      { title: { contains: search } },
-      { publisher: { legal_name: { contains: search } } },
+      { registration_no: { contains: cleanSearch } },
+      { title: { contains: cleanSearch } },
+      { publisher: { legal_name: { contains: cleanSearch } } },
     ];
   }
 
@@ -120,13 +121,14 @@ export function buildVerificationAssignmentsWhere(query = {}, user, { scopeToVer
       ],
     };
   }
-  if (query.search) {
+  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  if (cleanSearch) {
     where.registration = {
       ...(where.registration || {}),
       AND: [{ OR: [
-        { registration_no: { contains: query.search } },
-        { title: { contains: query.search } },
-        { publisher: { legal_name: { contains: query.search } } },
+        { registration_no: { contains: cleanSearch } },
+        { title: { contains: cleanSearch } },
+        { publisher: { legal_name: { contains: cleanSearch } } },
       ] }],
     };
   }

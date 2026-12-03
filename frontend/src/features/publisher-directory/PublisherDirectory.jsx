@@ -158,7 +158,14 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
                 id="directory-search"
                 type="search"
                 value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setSearchInput(next);
+                  if (!next.trim() && search) {
+                    setSearch('');
+                    setPage(1);
+                  }
+                }}
                 placeholder="Nama penerbit, alamat, penanggung jawab, email, telepon, atau nomor induk"
                 className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-3 text-sm text-ink focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
               />

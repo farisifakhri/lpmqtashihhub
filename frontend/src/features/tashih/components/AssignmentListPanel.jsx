@@ -134,9 +134,10 @@ export const AssignmentListPanel = ({
               <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
+                aria-label="Cari penugasan sidang pentashihan"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari nomor, judul, atau penerbit pada halaman ini..."
+                placeholder="Cari nomor, judul, penerbit, atau tim sidang..."
                 className="w-full pl-9 pr-3.5 py-2 text-xs bg-canvas/70 border border-line-strong rounded-xl outline-none focus:bg-white focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 transition-all text-ink"
               />
             </div>

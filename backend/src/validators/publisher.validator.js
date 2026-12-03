@@ -40,3 +40,12 @@ export const publisherDirectorySchema = {
     limit: z.coerce.number().int().min(1).max(100).default(20),
   }),
 };
+
+export const listPublishersSchema = {
+  query: z.object({
+    status: z.string().trim().max(40).optional(),
+    search: z.string().trim().max(100).optional(),
+    page: z.coerce.number().int().min(1).max(10000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(10),
+  }),
+};

@@ -26,18 +26,18 @@ export const handoverApi = {
    * Mengambil daftar antrean serah-terima master fisik (Inbox Distributor/Verifikator)
    * @param {Object} params - { status, stage, search, my_tasks, page, limit }
    */
-  listHandovers: async (params = {}) => {
+  listHandovers: async (params = {}, options) => {
     const query = new URLSearchParams();
     if (params.status) query.append('status', params.status);
     if (params.stage) query.append('stage', params.stage);
-    if (params.search) query.append('search', params.search);
+    if (params.search && String(params.search).trim()) query.append('search', String(params.search).trim());
     if (params.my_tasks !== undefined) query.append('my_tasks', params.my_tasks);
     if (params.page) query.append('page', params.page);
     if (params.limit) query.append('limit', params.limit);
 
     const queryString = query.toString();
     const endpoint = queryString ? `/physical-master/handovers?${queryString}` : '/physical-master/handovers';
-    return apiClient(endpoint);
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
   /**

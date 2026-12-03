@@ -75,6 +75,7 @@ export const authenticate = async (req, res, next) => {
       name: user.name,
       email: user.email,
       nip: user.nip,
+      profileImageFileId: user.profile_image_file_id || null,
       status: user.status,
       roles: roleCodes,
       isPemaraf,

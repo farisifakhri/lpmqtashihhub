@@ -26,6 +26,11 @@ export const authApi = {
     return apiClient('/auth/refresh', { method: 'POST', silent: true });
   },
 
+  updateProfileImage: async (profileImageFileId) => apiClient('/auth/me/profile-image', {
+    method: 'PUT',
+    body: { profile_image_file_id: profileImageFileId },
+  }),
+
   forgotPassword: async (identifier, method = 'email') => {
     return apiClient('/auth/forgot-password', {
       method: 'POST',

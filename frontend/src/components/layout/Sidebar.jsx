@@ -46,11 +46,12 @@ import {
 import { clsx } from "clsx";
 import { useQueueCounts } from "@/features/queue/useQueueCounts";
 import { useSidebarBadges, getBadgeCount, formatBadgeCount } from "./useSidebarBadges";
+import { showToast } from "@/components/ui/toast";
 import kemenagLogo from "@/assets/kemenag.png";
 import lpmqLogo from "@/assets/lpmq.png";
 
 export const Sidebar = ({ isOpen = true, onClose }) => {
-    const { currentUser, logout, switchActiveRole } = useAuth();
+    const { currentUser, logout, switchActiveRole, updateProfileImage } = useAuth();
     const { counts } = useQueueCounts();
     const navigate = useNavigate();
     const location = useLocation();
@@ -76,6 +77,14 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
     const handleLogout = () => {
         logout();
         navigate("/login");
+    };
+    const handleAvatarSelect = async (nextAvatarId) => {
+        try {
+            if (currentUser?.profileImageFileId) await updateProfileImage(null);
+            setAvatarId(nextAvatarId);
+        } catch (error) {
+            showToast(error.message || "Foto profil belum dapat diganti.", "warning");
+        }
     };
     const role = currentUser?.role || "";
     const roles = currentUser?.roles || [];
@@ -983,6 +992,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                                 >
                                     <UserAvatar
                                         avatarId={avatarId}
+                                        profileImageFileId={currentUser?.profileImageFileId}
                                         name={currentUser?.name}
                                         role={role}
                                         size="md"
@@ -1032,7 +1042,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                         isOpen={avatarPickerOpen}
                         onClose={() => setAvatarPickerOpen(false)}
                         currentAvatarId={avatarId}
-                        onSelectAvatar={setAvatarId}
+                        onSelectAvatar={handleAvatarSelect}
                         userName={currentUser?.name}
                         userRole={role}
                     />

@@ -312,17 +312,21 @@ const summarySelect = {
 };
 
 export async function listAdminMasterRequests({ page = 1, limit = 10, status, search } = {}) {
-  const where = {};
-  if (status) where.status = status;
-  if (search) {
-    where.OR = [
-      { request_code: { contains: search } },
-      { applicant_name: { contains: search } },
-      { institution: { contains: search } },
-      { email: { contains: search } },
-      { letter_number: { contains: search } },
-    ];
-  }
+  const cleanSearch = typeof search === 'string' ? search.trim() : '';
+  const where = {
+    ...(status ? { status } : {}),
+    ...(cleanSearch
+      ? {
+          OR: [
+            { request_code: { contains: cleanSearch } },
+            { applicant_name: { contains: cleanSearch } },
+            { institution: { contains: cleanSearch } },
+            { email: { contains: cleanSearch } },
+            { letter_number: { contains: cleanSearch } },
+          ],
+        }
+      : {}),
+  };
   const [total, rows, grouped] = await Promise.all([
     prisma.masterMushafRequest.count({ where }),
     prisma.masterMushafRequest.findMany({

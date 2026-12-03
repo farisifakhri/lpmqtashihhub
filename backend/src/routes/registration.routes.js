@@ -13,6 +13,7 @@ import {
   transitionStatusSchema,
   createManuscriptFileSchema,
   registrationIdParamSchema,
+  listRegistrationsSchema,
 } from '../validators/registration.validator.js';
 
 const router = Router();
@@ -22,7 +23,7 @@ router.use(authenticate);
 router.use(authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'KEPALA_LPMQ', 'DOKUMENTATOR'));
 
 // Daftar & Pembuatan Pengajuan
-router.get('/', registrationController.listRegistrations);
+router.get('/', validate(listRegistrationsSchema), registrationController.listRegistrations);
 router.post('/', authorize('PENERBIT'), registrationRateLimiter, validate(createRegistrationSchema), registrationController.createDraft);
 router.put('/:id/draft', authorize('PENERBIT', 'SUPERADMIN'), validate({ params: registrationIdParamSchema.params, body: createRegistrationSchema.body }), registrationController.updateDraft);
 router.get('/:id', registrationController.getDetail);

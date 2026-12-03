@@ -115,7 +115,7 @@ export async function listPublicRegulations({ page = 1, limit = 10, category, se
       where,
       skip,
       take,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
       select: {
         id: true,
         title: true,
@@ -173,7 +173,7 @@ export async function listAdminRegulations({ page = 1, limit = 10, category, sea
       where,
       skip,
       take,
-      orderBy: { created_at: 'desc' },
+      orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
       include: {
         created_by: {
           select: { id: true, name: true, email: true },

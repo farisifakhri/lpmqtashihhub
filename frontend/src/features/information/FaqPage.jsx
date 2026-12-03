@@ -34,8 +34,10 @@ export function FaqPage() {
   const [expandedId, setExpandedId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestId = React.useRef(0);
 
   const fetchFaqs = useCallback(async () => {
+    const req = ++requestId.current;
     setLoading(true);
     setError('');
     try {
@@ -45,24 +47,31 @@ export function FaqPage() {
         search,
         ...(category ? { category } : {}),
       });
+      if (req !== requestId.current) return;
       setFaqs(response.data || []);
       setPagination(response.pagination || { ...EMPTY_PAGINATION, page, limit });
     } catch (requestError) {
+      if (req !== requestId.current) return;
       setFaqs([]);
       setError(requestError.message || 'Daftar FAQ tidak dapat dimuat.');
     } finally {
-      setLoading(false);
+      if (req === requestId.current) setLoading(false);
     }
   }, [page, limit, search, category]);
 
   useEffect(() => {
     fetchFaqs();
+    return () => { requestId.current += 1; };
   }, [fetchFaqs]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSearch(searchValue.trim());
-      setPage(1);
+      const next = searchValue.trim();
+      setSearch((prev) => {
+        if (prev === next) return prev;
+        setPage(1);
+        return next;
+      });
     }, 350);
     return () => clearTimeout(timer);
   }, [searchValue]);

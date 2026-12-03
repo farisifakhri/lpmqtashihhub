@@ -8,6 +8,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   changePasswordSchema,
+  profileImageSchema,
 } from '../validators/auth.validator.js';
 import { authRateLimiter, authIpRateLimiter, registrationRateLimiter, forgotPasswordRateLimiter } from '../middlewares/rateLimiter.middleware.js';
 
@@ -26,5 +27,6 @@ router.post('/change-password', authenticate, validate(changePasswordSchema), au
 router.get('/me', authenticate, authController.getMe);
 // Memperpanjang sesi selama pengguna masih aktif (logout otomatis saat diam).
 router.post('/refresh', authenticate, authController.refreshSession);
+router.put('/me/profile-image', authenticate, validate(profileImageSchema), authController.updateProfileImage);
 
 export default router;

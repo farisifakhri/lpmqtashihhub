@@ -72,7 +72,14 @@ export const UnifiedDashboard = () => {
   const canAssignVerification = isAdmin;
 
   useEffect(() => {
-    const timer = setTimeout(() => { setDebouncedSearch(searchQuery.trim()); setPage(1); }, 300);
+    const timer = setTimeout(() => {
+      const next = searchQuery.trim();
+      setDebouncedSearch((prev) => {
+        if (prev === next) return prev;
+        setPage(1);
+        return next;
+      });
+    }, 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 

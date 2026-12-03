@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Pencil, Trash2, Copy, Lock, X } from 'lucide-react';
 import { surveyApi } from '@/api/survey.api';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { FormField } from '@/components/ui/FormField';
@@ -26,19 +27,22 @@ export function QuestionBankTab() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [unsurFilter, setUnsurFilter] = useState('');
   const [unsurList, setUnsurList] = useState([]);
   const [surveyList, setSurveyList] = useState([]);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const requestId = useRef(0);
 
   const load = useCallback(() => {
+    const req = ++requestId.current;
     setLoading(true);
-    surveyApi.listQuestions({ search: search.trim() || undefined, unsur_id: unsurFilter || undefined })
-      .then((res) => setItems(res.data || []))
+    surveyApi.listQuestions({ search: debouncedSearch || undefined, unsur_id: unsurFilter || undefined })
+      .then((res) => { if (req === requestId.current) setItems(res.data || []); })
       .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [search, unsurFilter]);
+      .finally(() => { if (req === requestId.current) setLoading(false); });
+  }, [debouncedSearch, unsurFilter]);
 
   useEffect(load, [load]);
   useEffect(() => { surveyApi.listUnsur().then((r) => setUnsurList(r.data || [])).catch(() => {}); }, []);

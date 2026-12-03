@@ -18,7 +18,7 @@ export function AvatarPickerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-      <div className="bg-surface rounded-2xl border border-line shadow-2xl w-full max-w-lg overflow-hidden animate-scaleUp">
+      <div className="bg-surface rounded-2xl border border-line shadow-2xl w-full max-w-3xl max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden animate-scaleUp">
         {/* Header Modal */}
         <div className="px-5 py-4 border-b border-line flex items-center justify-between bg-surface-subtle">
           <div>
@@ -38,7 +38,7 @@ export function AvatarPickerModal({
         </div>
 
         {/* Content Body */}
-        <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+        <div className="min-h-0 p-4 sm:p-5 space-y-5 overflow-y-auto">
           {/* Pilihan 0: Inisial Bintang Rub el Hizb (Default) */}
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2.5">
@@ -46,6 +46,7 @@ export function AvatarPickerModal({
             </div>
             <button
               type="button"
+              aria-pressed={!currentAvatarId}
               onClick={() => {
                 onSelectAvatar(null);
                 onClose();
@@ -80,19 +81,21 @@ export function AvatarPickerModal({
             <div className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2.5">
               Karakter Laki-Laki
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3">
               {AVATAR_OPTIONS.filter((opt) => opt.gender === 'male').map((opt) => {
                 const isSelected = currentAvatarId === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
+                    aria-pressed={isSelected}
+                    aria-label={`${opt.label}. ${opt.description}${isSelected ? ', karakter aktif' : ''}`}
                     onClick={() => {
                       onSelectAvatar(opt.id);
                       onClose();
                     }}
                     className={clsx(
-                      'p-3 rounded-xl border flex flex-col items-center text-center gap-2 transition-all cursor-pointer group',
+                      'min-h-44 p-3 rounded-xl border flex flex-col items-center text-center gap-2 transition-all cursor-pointer group',
                       isSelected
                         ? 'border-brand-700 bg-brand-50/50 dark:bg-brand-950/40 shadow-xs'
                         : 'border-line hover:border-line-strong hover:bg-surface-subtle'
@@ -106,8 +109,8 @@ export function AvatarPickerModal({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-bold text-ink leading-tight">{opt.label}</div>
-                    <div className="text-[11px] text-ink-muted leading-tight">{opt.description}</div>
+                    <div className="text-xs font-bold text-ink leading-tight [overflow-wrap:anywhere]">{opt.label}</div>
+                    <div className="text-[11px] text-ink-muted leading-tight [overflow-wrap:anywhere]">{opt.description}</div>
                   </button>
                 );
               })}
@@ -119,19 +122,21 @@ export function AvatarPickerModal({
             <div className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2.5">
               Karakter Perempuan
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3">
               {AVATAR_OPTIONS.filter((opt) => opt.gender === 'female').map((opt) => {
                 const isSelected = currentAvatarId === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
+                    aria-pressed={isSelected}
+                    aria-label={`${opt.label}. ${opt.description}${isSelected ? ', karakter aktif' : ''}`}
                     onClick={() => {
                       onSelectAvatar(opt.id);
                       onClose();
                     }}
                     className={clsx(
-                      'p-3 rounded-xl border flex flex-col items-center text-center gap-2 transition-all cursor-pointer group',
+                      'min-h-44 p-3 rounded-xl border flex flex-col items-center text-center gap-2 transition-all cursor-pointer group',
                       isSelected
                         ? 'border-brand-700 bg-brand-50/50 dark:bg-brand-950/40 shadow-xs'
                         : 'border-line hover:border-line-strong hover:bg-surface-subtle'
@@ -145,8 +150,8 @@ export function AvatarPickerModal({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-bold text-ink leading-tight">{opt.label}</div>
-                    <div className="text-[11px] text-ink-muted leading-tight">{opt.description}</div>
+                    <div className="text-xs font-bold text-ink leading-tight [overflow-wrap:anywhere]">{opt.label}</div>
+                    <div className="text-[11px] text-ink-muted leading-tight [overflow-wrap:anywhere]">{opt.description}</div>
                   </button>
                 );
               })}

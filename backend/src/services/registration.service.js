@@ -2176,12 +2176,15 @@ export const listRegistrations = async ({
     where.status = { in: ACTIVE_REGISTRATION_STATUSES };
   }
 
-  if (search) {
+  const cleanSearch = typeof search === 'string' ? search.trim() : '';
+  if (cleanSearch) {
     where.AND = [{ OR: [
-      { registration_no: { contains: search } },
-      { title: { contains: search } },
-      { publisher: { legal_name: { contains: search } } },
-      { verification_assignments: { some: { verifier: { name: { contains: search } } } } },
+      { registration_no: { contains: cleanSearch } },
+      { title: { contains: cleanSearch } },
+      { publisher: { legal_name: { contains: cleanSearch } } },
+      { manuscripts: { some: { title: { contains: cleanSearch } } } },
+      { official_documents: { some: { document_no: { contains: cleanSearch } } } },
+      ...(!publisherScope ? [{ verification_assignments: { some: { verifier: { name: { contains: cleanSearch } } } } }] : []),
     ] }];
   }
 
@@ -2259,8 +2262,8 @@ export const listRegistrations = async ({
       },
       orderBy: fifo ? [{ stage_entered_at: 'asc' }, { id: 'asc' }] : [{ created_at: 'desc' }, { id: 'asc' }],
     }),
-    prisma.registration.groupBy({ by: ['status'], where: { ...summaryWhere, ...(search ? { AND: where.AND } : {}) }, _count: true }),
-    publisherScope ? prisma.registration.count({ where: { ...summaryWhere, ...(search ? { AND: where.AND } : {}), official_documents: { some: { document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' } } } }) : Promise.resolve(null),
+    prisma.registration.groupBy({ by: ['status'], where: { ...summaryWhere, ...(cleanSearch ? { AND: where.AND } : {}) }, _count: true }),
+    publisherScope ? prisma.registration.count({ where: { ...summaryWhere, ...(cleanSearch ? { AND: where.AND } : {}), official_documents: { some: { document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' } } } }) : Promise.resolve(null),
   ]);
 
   const teamUserIds = [...new Set(

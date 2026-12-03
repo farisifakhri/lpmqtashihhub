@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { tashihApi } from '@/api/tashih.api';
 
-export function useAssignments(activeTab, page) {
+export function useAssignments(activeTab, page, search = '') {
   const [assignments, setAssignments] = useState([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -16,6 +16,10 @@ export function useAssignments(activeTab, page) {
       const params = { page, limit: 100 };
       if (activeTab && activeTab !== 'ALL') {
         params.status = activeTab;
+      }
+      const cleanSearch = typeof search === 'string' ? search.trim() : '';
+      if (cleanSearch) {
+        params.search = cleanSearch;
       }
       const res = await tashihApi.getMyAssignments(params);
       const items = Array.isArray(res?.data) ? res.data : [];
@@ -35,7 +39,7 @@ export function useAssignments(activeTab, page) {
   useEffect(() => {
     fetchAssignments();
     return () => { requestId.current += 1; };
-  }, [activeTab, page]);
+  }, [activeTab, page, search]);
 
   return { assignments, hasMore, loading, error, fetchAssignments };
 }

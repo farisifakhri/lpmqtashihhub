@@ -498,19 +498,19 @@ export const LandingPage = ({ initialStatistics } = {}) => {
   return (
     <>
       <div
-        className={`min-h-screen bg-canvas font-sans text-ink transition-opacity duration-300 ease-out animate-page-in ${
+        className={`public-landing-page min-h-screen w-full min-w-0 overflow-x-clip bg-canvas font-sans text-ink transition-opacity duration-300 ease-out animate-page-in ${
           isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
       >
       <PublicHeader handleNavigate={handleNavigate} />
 
       {/* Main Content */}
-      <main className="mx-auto max-w-[1400px] px-5 py-3 sm:px-8 lg:px-12 lg:py-4 space-y-12">
+      <main className="mx-auto w-full min-w-0 max-w-[1400px] space-y-12 px-5 py-3 sm:px-8 lg:px-12 lg:py-4">
         {/* Section 1: Hero */}
         <section
           ref={heroSectionRef}
           id="beranda"
-          className="relative isolate aspect-[1024/451] min-h-[240px] overflow-hidden rounded-[20px] bg-brand-950 sm:min-h-[320px] lg:min-h-[610px]"
+          className="relative isolate aspect-[1024/451] min-h-[clamp(120px,26vw,400px)] overflow-hidden rounded-[20px] bg-brand-950"
           aria-label="Slideshow gambar beranda"
           role="region"
         >
@@ -631,7 +631,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
               );
 
               const cardClasses =
-                "w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)] xl:w-60 rounded-2xl bg-surface p-5 border border-line shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:bg-lpmq-soft hover:shadow-md hover:border-lpmq-green/50 group flex flex-col justify-between";
+                "group flex w-full min-w-0 flex-col justify-between rounded-2xl border border-line bg-surface p-5 shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-lpmq-green/50 hover:bg-lpmq-soft hover:shadow-md sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)] xl:w-60";
 
               if (isInternal) {
                 return (

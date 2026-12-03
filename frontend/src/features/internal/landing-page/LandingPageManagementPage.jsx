@@ -177,7 +177,9 @@ export const LandingPageManagementPage = () => {
   }, []);
 
   // Fetch Regulations List
+  const listRequestId = React.useRef(0);
   const fetchRegulations = useCallback(async () => {
+    const req = ++listRequestId.current;
     setLoading(true);
     setError(null);
     try {
@@ -188,6 +190,7 @@ export const LandingPageManagementPage = () => {
         search: activeSearch,
         is_published: selectedPublished,
       });
+      if (req !== listRequestId.current) return;
 
       if (res && res.success) {
         setRegulations(res.data || []);
@@ -198,11 +201,12 @@ export const LandingPageManagementPage = () => {
         setRegulations([]);
       }
     } catch (err) {
+      if (req !== listRequestId.current) return;
       console.error('Gagal mengambil daftar regulasi admin:', err);
       setError(err.message || 'Gagal memuat daftar regulasi. Pastikan koneksi server tersedia.');
       setRegulations([]);
     } finally {
-      setLoading(false);
+      if (req === listRequestId.current) setLoading(false);
     }
   }, [page, limit, selectedCategory, activeSearch, selectedPublished]);
 
@@ -211,13 +215,18 @@ export const LandingPageManagementPage = () => {
       fetchRegulations();
       fetchSummary();
     }
+    return () => { listRequestId.current += 1; };
   }, [activeMainMenu, activeInformationSubmenu, fetchRegulations, fetchSummary]);
 
   // Handle Search Debounce
   useEffect(() => {
     const timer = setTimeout(() => {
-      setActiveSearch(searchInput);
-      setPage(1);
+      const next = searchInput.trim();
+      setActiveSearch((prev) => {
+        if (prev === next) return prev;
+        setPage(1);
+        return next;
+      });
     }, 350);
     return () => clearTimeout(timer);
   }, [searchInput]);

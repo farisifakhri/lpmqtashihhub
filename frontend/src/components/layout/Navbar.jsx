@@ -16,6 +16,7 @@ import {
   Sparkles,
   Check,
   FileText,
+  UserRound,
 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAvatar } from '@/context/AvatarContext';
@@ -25,6 +26,7 @@ import { CommandSearchDialog } from './CommandSearchDialog';
 import { NotificationCenter } from './NotificationCenter';
 import { PublisherProfileModal } from '@/features/registrations/PublisherProfileModal';
 import { ChangePasswordModal } from '@/features/auth/ChangePasswordModal';
+import { UserProfileModal } from '@/features/auth/UserProfileModal';
 import Switcher from '@/features/darkmode/Switcher';
 import { publisherApi } from '@/api/publisher.api';
 import { showToast } from '@/components/ui/toast';
@@ -33,13 +35,14 @@ import kemenagLogo from '@/assets/kemenag.png';
 import lpmqLogo from '@/assets/lpmq.png';
 
 export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
-  const { currentUser, logout, switchActiveRole } = useAuth();
+  const { currentUser, logout, switchActiveRole, updateProfileImage } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const roleDropdownRef = useRef(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [userProfileModalOpen, setUserProfileModalOpen] = useState(false);
   const { avatarId, setAvatarId } = useAvatar();
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [commandSearchOpen, setCommandSearchOpen] = useState(false);
@@ -223,6 +226,15 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     navigate('/login');
   };
 
+  const handleAvatarSelect = async (nextAvatarId) => {
+    try {
+      if (currentUser?.profileImageFileId) await updateProfileImage(null);
+      setAvatarId(nextAvatarId);
+    } catch (error) {
+      showToast(error.message || 'Foto profil belum dapat diganti.', 'warning');
+    }
+  };
+
   return (
     <>
       <header className="relative bg-surface/95 backdrop-blur-md border-b border-line sticky top-0 z-40 h-16 shadow-2xs transition-colors duration-200">
@@ -397,6 +409,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                   >
                     <UserAvatar
                       avatarId={avatarId}
+                      profileImageFileId={currentUser.profileImageFileId}
                       name={currentUser.name}
                       role={role}
                       size="sm"
@@ -429,6 +442,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                         <div className="flex items-center gap-3">
                           <UserAvatar
                             avatarId={avatarId}
+                            profileImageFileId={currentUser.profileImageFileId}
                             name={currentUser.name}
                             role={role}
                             size="md"
@@ -498,6 +512,18 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                       )}
 
                       <div className="p-1.5 space-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileDropdownOpen(false);
+                            setUserProfileModalOpen(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-ink hover:bg-brand-50/80 hover:text-brand-900 rounded-lg transition-colors text-left cursor-pointer"
+                        >
+                          <UserRound className="w-4 h-4 text-brand-700" />
+                          <span>Profil Saya</span>
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => {
@@ -590,12 +616,23 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
         onClose={() => setCommandSearchOpen(false)}
       />
 
+      <UserProfileModal
+        isOpen={userProfileModalOpen}
+        onClose={() => setUserProfileModalOpen(false)}
+        onChangeAvatar={() => setAvatarPickerOpen(true)}
+        onUpdateProfileImage={updateProfileImage}
+        currentUser={currentUser}
+        avatarId={avatarId}
+        profileImageFileId={currentUser?.profileImageFileId}
+        activeRole={role}
+      />
+
       {/* Avatar Picker Modal */}
       <AvatarPickerModal
         isOpen={avatarPickerOpen}
         onClose={() => setAvatarPickerOpen(false)}
         currentAvatarId={avatarId}
-        onSelectAvatar={setAvatarId}
+        onSelectAvatar={handleAvatarSelect}
         userName={currentUser?.name}
         userRole={role}
       />

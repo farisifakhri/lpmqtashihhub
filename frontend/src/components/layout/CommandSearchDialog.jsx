@@ -26,65 +26,101 @@ export const CommandSearchDialog = ({ isOpen, onClose }) => {
   const listRef = useRef(null);
 
   const role = currentUser?.role || '';
-  const roles = accessRoles(currentUser?.roles || [], currentUser?.activeRole || currentUser?.role);
+  const rawRoles = Array.isArray(currentUser?.roles) ? currentUser.roles : (role ? [role] : []);
+  const activeRole = currentUser?.activeRole || role;
+  const roles = accessRoles(rawRoles, activeRole);
   const isPublisher = role === 'PENERBIT' || roles.includes('PENERBIT');
-  const isHead = role === 'KEPALA_LPMQ' || roles.includes('KEPALA_LPMQ');
+  const isPemaraf = activeRole === 'PEMARAF' || rawRoles.includes('PEMARAF') || Boolean(currentUser?.isPemaraf);
+  const isHead = (role === 'KEPALA_LPMQ' || roles.includes('KEPALA_LPMQ')) && !(isPemaraf && !rawRoles.includes('KEPALA_LPMQ'));
   const isSuperAdmin = role === 'SUPERADMIN' || roles.includes('SUPERADMIN');
   const isVerifikator = role === 'VERIFIKATOR' || roles.includes('VERIFIKATOR');
   const isAdmin = role === 'ADMIN_INTERNAL' || roles.includes('ADMIN_INTERNAL');
   const isDistributor = role === 'DISTRIBUTOR' || roles.includes('DISTRIBUTOR');
+  const isPentashih = role === 'PENTASHIH' || roles.includes('PENTASHIH');
+  const isDokumentator = role === 'DOKUMENTATOR' || roles.includes('DOKUMENTATOR');
 
-  // Build searchable items based on user role
-  const allCommands = isPublisher
+  // Build searchable items based on user role, deduplicated by path
+  const rawCommands = isPublisher
     ? [
-        { label: 'Beranda Penerbit', desc: 'Kembali ke ringkasan tugas & proses aktif', path: '/publisher', icon: FileText, category: 'Navigasi' },
-        { label: 'Permohonan Tanda Tashih Baru', desc: 'Daftarkan naskah mushaf baru ke LPMQ', path: '/publisher/new-registration', icon: PlusCircle, category: 'Aksi Cepat' },
-        { label: 'Portofolio Permohonan Saya', desc: 'Pantau status dan tindak lanjuti perbaikan naskah', path: '/publisher/registrations', icon: FileText, category: 'Navigasi' },
-        { label: 'Tagihan PNBP & Kode Billing', desc: 'Periksa billing SIMPONI dan unggah bukti bayar', path: '/publisher/billing', icon: CreditCard, category: 'Keuangan' },
-        { label: 'Dokumen Resmi & Surat Tanda Tashih', desc: 'Unduh dokumen STT yang telah disahkan', path: '/publisher/documents', icon: Award, category: 'Dokumen' },
+        { label: 'Beranda Penerbit', desc: 'Kembali ke ringkasan tugas & proses aktif', path: '/publisher', icon: FileText, category: 'Navigasi', keywords: ['dashboard', 'home'] },
+        { label: 'Permohonan Tanda Tashih Baru', desc: 'Daftarkan naskah mushaf baru ke LPMQ', path: '/publisher/new-registration', icon: PlusCircle, category: 'Aksi Cepat', keywords: ['daftar', 'ajukan', 'registrasi'] },
+        { label: 'Portofolio Permohonan Saya', desc: 'Pantau status dan tindak lanjuti perbaikan naskah', path: '/publisher/registrations', icon: FileText, category: 'Navigasi', keywords: ['status', 'revisi', 'perbaikan', 'sla'] },
+        { label: 'Tagihan PNBP & Kode Billing', desc: 'Periksa billing SIMPONI dan unggah bukti bayar', path: '/publisher/billing', icon: CreditCard, category: 'Keuangan', keywords: ['pembayaran', 'bayar', 'simponi', 'ntpn', 'tarif'] },
+        { label: 'Dokumen Resmi & Surat Tanda Tashih', desc: 'Unduh dokumen STT yang telah disahkan', path: '/publisher/documents', icon: Award, category: 'Dokumen', keywords: ['stt', 'arsip', 'unduh', 'sertifikat'] },
+        { label: 'Permohonan Master Mushaf', desc: 'Ajukan permintaan master mushaf Al-Qur’an LPMQ', path: '/publisher/master-requests', icon: FileText, category: 'Dokumen', keywords: ['master', 'mushaf'] },
       ]
     : [
-        { label: 'Pusat Kendali Operasional', desc: 'Dashboard ringkasan tugas hari ini', path: '/internal', icon: FileText, category: 'Navigasi' },
-        ...(isHead || isSuperAdmin
-          ? [
-              { label: 'Penugasan Verifikator', desc: 'Helper Admin mencatat Disposisi dan menugaskan verifikator', path: '/internal/verifications?tab=NEED_ASSIGNMENT', icon: CheckSquare, category: 'Helper Admin' },
-              { label: 'Persetujuan Draf Verifikasi', desc: 'Tinjau hasil verifikasi berkas naskah', path: '/internal/verifications?tab=WAITING_APPROVAL', icon: CheckSquare, category: 'Kepala LPMQ' },
-              { label: 'Pusat Tanda Tangan Resmi', desc: 'Tandatangani Surat Pemberitahuan & Berita Acara', path: '/internal/signatures', icon: Award, category: 'Kepala LPMQ' },
-            ]
-          : []),
-        ...(isVerifikator || isSuperAdmin
-          ? [
-              { label: 'Tugas Verifikasi Naskah', desc: 'Periksa kelengkapan berkas naskah', path: '/internal/verifications', icon: CheckSquare, category: 'Verifikator' },
-              { label: 'Verifikasi Pembayaran PNBP', desc: 'Sahkan setoran SIMPONI penerbit', path: '/internal/payments', icon: CreditCard, category: 'Verifikator' },
-              { label: 'Tanda Tangan Saya', desc: 'Daftar dokumen menunggu tanda tangan Anda', path: '/internal/signatures', icon: Award, category: 'Verifikator' },
-            ]
-          : []),
+        { label: 'Pusat Kendali Operasional', desc: 'Dashboard ringkasan tugas hari ini', path: '/internal', icon: FileText, category: 'Navigasi', keywords: ['dashboard', 'beranda', 'kendali'] },
         ...(isAdmin || isSuperAdmin
           ? [
-              { label: 'Intake Master Fisik', desc: 'Pencocokan print-out master A4 di Penerimaan Naskah LPMQ', path: '/internal/master-intake', icon: PackageCheck, category: 'Penerimaan Naskah' },
+              { label: 'Penugasan Verifikator', desc: 'Helper Admin mencatat Disposisi dan menugaskan verifikator', path: '/internal/verifications?tab=NEED_ASSIGNMENT', icon: CheckSquare, category: 'Helper Admin', keywords: ['disposisi', 'verifikator'] },
+              { label: 'Intake Master Fisik', desc: 'Pencocokan print-out master A4 di Penerimaan Naskah LPMQ', path: '/internal/master-intake', icon: PackageCheck, category: 'Penerimaan Naskah', keywords: ['fisik', 'a4', 'loket'] },
+              { label: 'Pendaftaran Akun Penerbit', desc: 'Verifikasi pendaftaran akun penerbit baru', path: '/internal/publishers', icon: Users, category: 'Helper Admin', keywords: ['penerbit', 'akun'] },
+              { label: 'Permohonan Master Mushaf', desc: 'Kelola permohonan master mushaf dan surat pengantar', path: '/internal/master-requests', icon: FileText, category: 'Helper Admin', keywords: ['master'] },
+              { label: 'Pengelolaan Informasi & Regulasi', desc: 'Kelola regulasi, FAQ, panduan, dan slide beranda', path: '/internal/landing-page', icon: Settings, category: 'Helper Admin', keywords: ['faq', 'panduan', 'regulasi', 'pengaduan'] },
             ]
           : []),
-        ...(isDistributor || isSuperAdmin
+        ...(isPemaraf || isHead || isSuperAdmin
           ? [
-              { label: 'Serah-Terima Master & Distribusi', desc: 'Konfirmasi fisik dan bagi tugas tim sidang', path: '/internal/distributions', icon: Users, category: 'Distributor' },
+              { label: 'Antrean Paraf & Pengesahan', desc: 'Tinjau dan paraf/sahkan dokumen hasil verifikasi, sidang, master, dan STT', path: '/internal/paraf', icon: CheckSquare, category: isPemaraf && !isHead ? 'Pemaraf' : 'Kepala LPMQ', keywords: ['paraf', 'tte', 'pengesahan', 'stt'] },
+            ]
+          : []),
+        ...(isHead || isSuperAdmin
+          ? [
+              { label: 'Persetujuan Draf Verifikasi', desc: 'Tinjau hasil verifikasi berkas naskah', path: '/internal/verifications?tab=WAITING_APPROVAL', icon: CheckSquare, category: 'Kepala LPMQ', keywords: ['verifikasi', 'persetujuan', 'draf'] },
+              { label: 'Riwayat Penugasan Sidang', desc: 'Pantau histori penugasan tim pentashih dan hasil sidang', path: '/internal/distributions/history', icon: Users, category: 'Kepala LPMQ', keywords: ['riwayat', 'sidang', 'pentashih'] },
+            ]
+          : []),
+        ...(isVerifikator || isAdmin || isHead || isSuperAdmin
+          ? [
+              { label: 'Tugas Verifikasi Naskah', desc: 'Periksa kelengkapan berkas naskah', path: '/internal/verifications', icon: CheckSquare, category: 'Verifikasi', keywords: ['verifikator', 'berkas', 'kalkulator', 'pnbp'] },
+              { label: 'Verifikasi Pembayaran PNBP', desc: 'Sahkan setoran SIMPONI penerbit', path: '/internal/payments', icon: CreditCard, category: 'Verifikasi', keywords: ['billing', 'simponi', 'ntpn', 'keuangan'] },
+              { label: 'Pusat Tanda Tangan Resmi', desc: 'Daftar dokumen menunggu paraf dan tanda tangan resmi', path: '/internal/signatures', icon: Award, category: 'Dokumen', keywords: ['tte', 'tanda tangan', 'berita acara', 'stt'] },
+            ]
+          : []),
+        ...(isDistributor || isAdmin || isHead || isSuperAdmin
+          ? [
+              { label: 'Serah-Terima Master & Distribusi', desc: 'Konfirmasi fisik dan bagi tugas tim sidang', path: '/internal/distributions', icon: Users, category: 'Distributor', keywords: ['bast', 'sidang', 'penugasan'] },
+              { label: 'Proses Perbaikan di Penerbit', desc: 'Pantau revisi naskah yang sedang diperbaiki penerbit', path: '/internal/revision-process', icon: FileText, category: 'Distributor', keywords: ['revisi', 'perbaikan', 'pengingat'] },
+            ]
+          : []),
+        ...(isPentashih || isSuperAdmin
+          ? [
+              { label: 'Ruang Kerja Sidang Pentashihan', desc: 'Telaah naskah yang ditugaskan dan unggah hasil sidang', path: '/internal/tashih', icon: CheckSquare, category: 'Pentashih', keywords: ['tashih', 'sidang', 'juz', 'review'] },
+            ]
+          : []),
+        ...(isDokumentator || isDistributor || isAdmin || isHead || isSuperAdmin
+          ? [
+              { label: 'Pengarsipan Naskah & Deposit', desc: 'Kelola draf STT, deposit 5 eksemplar, dan dokumentasi', path: '/internal/documents', icon: FileText, category: 'Dokumentasi', keywords: ['stt', 'deposit', 'cetak', 'dokumentator'] },
+            ]
+          : []),
+        { label: 'Arsip Dokumen', desc: 'Telusuri arsip dokumen dan riwayat berkas pendaftaran', path: '/internal/archive', icon: FileText, category: 'Dokumen', keywords: ['arsip', 'posdok', 'berkas'] },
+        ...(isAdmin || isHead || isSuperAdmin
+          ? [
+              { label: 'Laporan Layanan & Kinerja', desc: 'Lihat laporan pendaftaran, pentashih, aktivitas pengguna, dan ekspor', path: '/internal/reports', icon: FileText, category: 'Laporan', keywords: ['statistik', 'kinerja', 'sla', 'ekspor', 'aktivitas'] },
             ]
           : []),
         ...(isSuperAdmin
           ? [
-              { label: 'Konfigurasi Parameter & Layanan', desc: 'Tarif, SLA, kategori mushaf, dan layanan tambahan', path: '/internal/settings', icon: Settings, category: 'Tata Kelola' },
-              { label: 'Manajemen Pengguna & Peran', desc: 'Kelola akun internal dan wewenang pengguna', path: '/internal/users', icon: Users, category: 'Tata Kelola' },
-              { label: 'Direktori Penerbit Mushaf Al-Qur’an', desc: 'Penerbit terverifikasi per alfabet, provinsi, dan pencarian', path: '/internal/publisher-directory', icon: Users, category: 'Tata Kelola' },
+              { label: 'Konfigurasi Parameter & Layanan', desc: 'Tarif, SLA, kategori mushaf, dan layanan tambahan', path: '/internal/settings', icon: Settings, category: 'Tata Kelola', keywords: ['tarif', 'pnbp', 'sla', 'master'] },
+              { label: 'Manajemen Pengguna & Peran', desc: 'Kelola akun internal dan wewenang pengguna', path: '/internal/users', icon: Users, category: 'Tata Kelola', keywords: ['user', 'akun', 'role'] },
+              { label: 'Manajemen Tim Inti', desc: 'Atur komposisi tim verifikator, distributor, dan dokumentator', path: '/internal/core-teams', icon: Users, category: 'Tata Kelola', keywords: ['tim', 'rotasi'] },
+              { label: 'Direktori Penerbit Mushaf Al-Qur’an', desc: 'Penerbit terverifikasi per alfabet, provinsi, dan pencarian', path: '/internal/publisher-directory', icon: Users, category: 'Tata Kelola', keywords: ['direktori', 'provinsi', 'penerbit'] },
+              { label: 'Manajemen Survei Kepuasan', desc: 'Kelola unsur, bank pertanyaan, dan hasil survei', path: '/internal/surveys', icon: FileText, category: 'Tata Kelola', keywords: ['survei', 'ikm'] },
             ]
           : []),
       ];
 
+  const allCommands = Array.from(new Map(rawCommands.map((item) => [item.path, item])).values());
+
   const filteredCommands = allCommands.filter((cmd) => {
-    if (!query.trim()) return true;
-    const q = query.toLowerCase();
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
     return (
       cmd.label.toLowerCase().includes(q) ||
       cmd.desc.toLowerCase().includes(q) ||
-      cmd.category.toLowerCase().includes(q)
+      cmd.category.toLowerCase().includes(q) ||
+      (cmd.keywords || []).some((kw) => kw.toLowerCase().includes(q))
     );
   });
 

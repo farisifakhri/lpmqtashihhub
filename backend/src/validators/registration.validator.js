@@ -239,3 +239,15 @@ export const registrationIdParamSchema = {
     id: z.string().uuid('ID permohonan tidak valid.'),
   }),
 };
+
+export const listRegistrationsSchema = {
+  query: z.object({
+    my_tasks: z.enum(['true', 'false']).optional(),
+    status: z.string().trim().max(64).optional(),
+    search: z.string().trim().max(191).optional(),
+    page: z.coerce.number().int().min(1).max(10000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    segment: z.string().trim().max(64).optional(),
+    queue_only: z.enum(['true', 'false']).optional(),
+  }),
+};

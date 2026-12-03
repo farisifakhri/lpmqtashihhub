@@ -1454,6 +1454,9 @@ export const VerificationInspectionPage = () => {
             billingFileName={billingFileName}
             billingUploading={billingUploading}
             handleBillingFile={handleBillingFile}
+            canStartVerification={isAssigned && isAssignedVerifier}
+            onStartVerification={handleStartVerification}
+            startingVerification={actionLoading}
             resultDocumentId={latestResultDoc?.id}
             registration={registration}
             publisher={publisher}

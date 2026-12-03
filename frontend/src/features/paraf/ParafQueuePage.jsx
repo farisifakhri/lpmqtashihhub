@@ -74,21 +74,35 @@ export const ParafQueuePage = () => {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState([]);
   const [returnItem, setReturnItem] = useState(null); // D1-14: keputusan sidang yang akan dikembalikan ke distributor
+  const requestId = React.useRef(0);
 
   const load = useCallback(() => {
+    const req = ++requestId.current;
     setState((s) => ({ ...s, loading: true, error: '' }));
     return parafApi.queue()
-      .then((res) => setState({ loading: false, error: '', items: Array.isArray(res?.data) ? res.data : [] }))
-      .catch((err) => setState((s) => ({ ...s, loading: false, error: err?.message || 'Antrean paraf belum dapat dimuat.' })));
+      .then((res) => {
+        if (req === requestId.current) {
+          setState({ loading: false, error: '', items: Array.isArray(res?.data) ? res.data : [] });
+        }
+      })
+      .catch((err) => {
+        if (req === requestId.current) {
+          setState((s) => ({ ...s, loading: false, error: err?.message || 'Antrean paraf belum dapat dimuat.' }));
+        }
+      });
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    return () => { requestId.current += 1; };
+  }, [load]);
 
   const counts = useMemo(() => state.items.reduce((acc, item) => ({ ...acc, [item.type]: (acc[item.type] || 0) + 1 }), {}), [state.items]);
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return state.items.filter((item) => (segment === 'ALL' || item.type === segment)
-      && (!q || [item.reference, item.title, item.publisher, item.detail].some((v) => v?.toLowerCase().includes(q))));
+      && (!q || [item.reference, item.title, item.publisher, item.detail, item.actor_name, PARAF_TYPES[item.type]?.label]
+        .some((v) => String(v || '').toLowerCase().includes(q))));
   }, [state.items, segment, query]);
 
   const selectedItems = state.items.filter((item) => selected.includes(keyOf(item)));

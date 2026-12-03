@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { publicApi } from '@/api/public.api';
 
@@ -17,13 +17,24 @@ export default function PublicTashihSearch() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
+  const requestId = useRef(0);
 
   const search = async (nextPage = 1, nextLimit = limit) => {
-    if (!keyword.trim()) return;
+    const trimmed = keyword.trim();
+    if (!trimmed) return;
+    const req = ++requestId.current;
     setLoading(true); setError(''); setPage(nextPage); setLimit(nextLimit);
-    try { setResult(await publicApi.tashihSearch({ category, keyword: keyword.trim(), page: nextPage, limit: nextLimit })); }
-    catch (e) { setError(e.message || 'Pencarian belum dapat dilakukan. Silakan coba lagi.'); setResult(null); }
-    finally { setLoading(false); }
+    try {
+      const response = await publicApi.tashihSearch({ category, keyword: trimmed, page: nextPage, limit: nextLimit });
+      if (req !== requestId.current) return;
+      setResult(response);
+    } catch (e) {
+      if (req !== requestId.current) return;
+      setError(e.message || 'Pencarian belum dapat dilakukan. Silakan coba lagi.');
+      setResult(null);
+    } finally {
+      if (req === requestId.current) setLoading(false);
+    }
   };
 
   const totalPages = result?.pagination?.total_pages || 0;

@@ -163,7 +163,11 @@ export const RevisionInPublisherPanel = () => {
               aria-label="Cari naskah perbaikan di penerbit"
               placeholder="Cari nomor, judul, atau penerbit..."
               value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
+              onChange={(event) => {
+                const next = event.target.value;
+                setSearchQuery(next);
+                if (!next.trim() && submittedSearch) { setPage(1); setSubmittedSearch(''); }
+              }}
               className="w-full rounded-xl border border-line bg-white py-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
             />
           </form>

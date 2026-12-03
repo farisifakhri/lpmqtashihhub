@@ -12,6 +12,18 @@
     margin: 0;
   }
 
+  #root {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .public-landing-page {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   * {
     @apply border-line;
   }

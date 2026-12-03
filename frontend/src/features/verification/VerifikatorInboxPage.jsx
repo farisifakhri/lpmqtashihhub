@@ -222,9 +222,10 @@ export const VerifikatorInboxPage = () => {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    if (pagination.page === 1 && submittedSearch === searchQuery.trim()) fetchAssignments();
-    setSubmittedSearch(searchQuery.trim());
-    setPagination((prev) => ({ ...prev, page: 1 }));
+    const nextSearch = searchQuery.trim();
+    if (pagination.page === 1 && submittedSearch === nextSearch) fetchAssignments();
+    setSubmittedSearch(nextSearch);
+    setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
   };
 
   const handleStartVerification = async (assignmentId) => {
@@ -515,7 +516,14 @@ export const VerifikatorInboxPage = () => {
                   type="text"
                   aria-label="Cari penugasan verifikasi"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSearchQuery(next);
+                    if (!next.trim() && submittedSearch) {
+                      setPagination((prev) => ({ ...prev, page: 1 }));
+                      setSubmittedSearch('');
+                    }
+                  }}
                   placeholder="Cari reg no, judul, penerbit..."
                   className="w-full text-xs pl-8 pr-3 py-2 rounded-xl border border-line focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 bg-white dark:bg-canvas"
                 />

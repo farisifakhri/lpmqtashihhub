@@ -99,6 +99,7 @@ export const AuthProvider = ({ children }) => {
             name: u.name,
             email: u.email,
             nip: u.nip,
+            profileImageFileId: u.profileImageFileId || u.profile_image_file_id || null,
             roles: userRoles,
             isPemaraf,
             role: effectiveRole,
@@ -157,6 +158,7 @@ export const AuthProvider = ({ children }) => {
           name: u.name,
           email: u.email,
           nip: u.nip,
+          profileImageFileId: u.profileImageFileId || u.profile_image_file_id || null,
           roles: userRoles,
           isPemaraf,
           role: effectiveRole,
@@ -195,6 +197,13 @@ export const AuthProvider = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const updateProfileImage = async (profileImageFileId) => {
+    const response = await authApi.updateProfileImage(profileImageFileId);
+    const updatedFileId = response?.data?.profile_image_file_id || null;
+    setCurrentUser((user) => user ? { ...user, profileImageFileId: updatedFileId } : user);
+    return updatedFileId;
   };
 
   const logout = () => {
@@ -279,6 +288,7 @@ export const AuthProvider = ({ children }) => {
         authError,
         login,
         registerPublisher,
+        updateProfileImage,
         logout,
         setRole,
         switchActiveRole,

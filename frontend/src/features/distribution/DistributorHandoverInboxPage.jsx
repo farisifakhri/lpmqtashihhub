@@ -147,9 +147,10 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    if (pagination.page === 1 && submittedSearch === searchQuery.trim()) fetchHandovers();
-    setSubmittedSearch(searchQuery.trim());
-    setPagination((prev) => ({ ...prev, page: 1 }));
+    const nextSearch = searchQuery.trim();
+    if (pagination.page === 1 && submittedSearch === nextSearch) fetchHandovers();
+    setSubmittedSearch(nextSearch);
+    setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
   };
 
   const handleCopyText = (text, key) => {

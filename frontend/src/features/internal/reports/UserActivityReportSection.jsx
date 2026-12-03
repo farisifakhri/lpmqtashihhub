@@ -44,6 +44,7 @@ export function UserActivityReportSection({ dateQuery }) {
   const [role, setRole] = useState('');
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState('');
+  const [debouncedUserSearch, setDebouncedUserSearch] = useState('');
   const [selectedUserId, setSelectedUserId] = useState('');
   const [activityType, setActivityType] = useState('');
   const [status, setStatus] = useState('');
@@ -61,6 +62,7 @@ export function UserActivityReportSection({ dateQuery }) {
   const [reload, setReload] = useState(0);
   const [exportingFormat, setExportingFormat] = useState('');
   const [selectedActivity, setSelectedActivity] = useState(null);
+  const userSearchRequest = useRef(0);
   const summaryRequest = useRef(0);
   const tableRequest = useRef(0);
 
@@ -71,9 +73,21 @@ export function UserActivityReportSection({ dateQuery }) {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    const timer = setTimeout(() => {
+      const next = search.trim();
+      setDebouncedSearch((prev) => {
+        if (prev === next) return prev;
+        setPage(1);
+        return next;
+      });
+    }, 300);
     return () => clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedUserSearch(userSearch.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [userSearch]);
 
   useEffect(() => {
     setSelectedUserId('');
@@ -83,14 +97,21 @@ export function UserActivityReportSection({ dateQuery }) {
       return undefined;
     }
     setUserSearch('');
+    setDebouncedUserSearch('');
   }, [role]);
 
   useEffect(() => {
     if (!role) return undefined;
-    reportApi.getUserActivityUsers({ role, search: userSearch.trim(), limit: 100 })
-      .then((response) => setUsers(response?.data?.items || []))
-      .catch(() => setUsers([]));
-  }, [role, userSearch]);
+    const req = ++userSearchRequest.current;
+    reportApi.getUserActivityUsers({ role, search: debouncedUserSearch, limit: 100 })
+      .then((response) => {
+        if (req === userSearchRequest.current) setUsers(response?.data?.items || []);
+      })
+      .catch(() => {
+        if (req === userSearchRequest.current) setUsers([]);
+      });
+    return () => { userSearchRequest.current += 1; };
+  }, [role, debouncedUserSearch]);
 
   const params = useMemo(() => ({
     ...(role ? { role } : {}),
@@ -212,7 +233,7 @@ export function UserActivityReportSection({ dateQuery }) {
           </div>
           <div>
             <label htmlFor="activity-search" className="mb-1 block text-xs font-semibold text-ink">Cari riwayat</label>
-            <input id="activity-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} disabled={!role} placeholder="Nama aktivitas atau nomor" className="min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 text-sm disabled:bg-surface-subtle" />
+            <input id="activity-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} disabled={!role} placeholder="Nama aktivitas atau nomor" className="min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 text-sm disabled:bg-surface-subtle" />
           </div>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -32,7 +32,8 @@ const buildWhere = ({ range, dateFields, status, search, searchConditions }) => 
   if (range && dateFields?.length > 1) {
     and.push({ OR: dateFields.map((field) => ({ [field]: range })) });
   }
-  if (search && searchConditions) and.push({ OR: searchConditions(search) });
+  const cleanSearch = typeof search === 'string' ? search.trim() : '';
+  if (cleanSearch && searchConditions) and.push({ OR: searchConditions(cleanSearch) });
   if (and.length) where.AND = and;
   return where;
 };

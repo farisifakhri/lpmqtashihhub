@@ -182,26 +182,38 @@ export const DokumentasiArsipView = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [card, setCard] = useState('ALL');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [jenis, setJenis] = useState('ALL');
+  const listRequestId = React.useRef(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const fetchList = async () => {
+    const req = ++listRequestId.current;
     setLoading(true);
     try {
       // shortcut: filter & hitungan kartu dihitung di klien atas 100 pendaftaran terbaru; pindah ke query backend bila arsip melebihi itu
-      const res = await registrationApi.listRegistrations({ search: search || undefined, limit: 100 });
+      const res = await registrationApi.listRegistrations({ search: debouncedSearch || undefined, limit: 100 });
+      if (req !== listRequestId.current) return;
       setRegistrations(Array.isArray(res?.data) ? res.data : (res?.data?.items || []));
       setError('');
     } catch (err) {
-      setError(err.message || 'Gagal memuat daftar arsip.');
+      if (req === listRequestId.current) setError(err.message || 'Gagal memuat daftar arsip.');
     } finally {
-      setLoading(false);
+      if (req === listRequestId.current) setLoading(false);
     }
   };
 
-  useEffect(() => { fetchList(); }, [search]);
+  useEffect(() => {
+    fetchList();
+    return () => { listRequestId.current += 1; };
+  }, [debouncedSearch]);
 
   const baseFiltered = useMemo(() => registrations.filter((reg) => {
     if (jenis !== 'ALL' && getJenis(reg) !== jenis) return false;

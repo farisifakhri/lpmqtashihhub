@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { clsx } from 'clsx';
 import {
@@ -145,7 +145,9 @@ export const DokumentatorArchivePage = () => {
   const [sttSubmitTarget, setSttSubmitTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [tabFilter, setTabFilter] = useState('ALL'); // ALL, READY_FOR_STT, WAITING_TU, STT_ISSUED, COMPLETED, PENDING, ARCHIVED
+  const listRequestId = useRef(0);
 
   // Quick Filters (Paket B-11)
   const [yearFilter, setYearFilter] = useState('ALL');
@@ -158,28 +160,40 @@ export const DokumentatorArchivePage = () => {
   const [createDraftModalReg, setCreateDraftModalReg] = useState(null);
   const [historyModalReg, setHistoryModalReg] = useState(null);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   const fetchRegistrations = async () => {
+    const req = ++listRequestId.current;
     setLoadingList(true);
     try {
       const res = await registrationApi.listRegistrations({
-        search: searchQuery,
+        search: debouncedSearch || undefined,
         limit: 50,
       });
+      if (req !== listRequestId.current) return;
       const items = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
       setRegistrations(items);
       if (!selectedId && items.length > 0) {
         setSelectedId(items[0].id);
       }
     } catch (err) {
-      showToast('Gagal memuat daftar naskah untuk dokumentasi.', 'error');
+      if (req === listRequestId.current) {
+        showToast('Gagal memuat daftar naskah untuk dokumentasi.', 'error');
+      }
     } finally {
-      setLoadingList(false);
+      if (req === listRequestId.current) setLoadingList(false);
     }
   };
 
   useEffect(() => {
     fetchRegistrations();
-  }, [searchQuery]);
+    return () => { listRequestId.current += 1; };
+  }, [debouncedSearch]);
 
   const loadDetail = async (id) => {
     if (!id) return;
@@ -229,11 +243,12 @@ export const DokumentatorArchivePage = () => {
     return registrations.filter((reg) => {
       // Search
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchNo = reg.registration_no?.toLowerCase().includes(q);
-        const matchTitle = reg.title?.toLowerCase().includes(q);
-        const matchPub = reg.publisher?.legal_name?.toLowerCase().includes(q);
-        if (!matchNo && !matchTitle && !matchPub) return false;
+        const q = searchQuery.trim().toLowerCase();
+        const matchNo = String(reg.registration_no || '').toLowerCase().includes(q);
+        const matchTitle = String(reg.title || '').toLowerCase().includes(q);
+        const matchPub = String(reg.publisher?.legal_name || '').toLowerCase().includes(q);
+        const matchDoc = (reg.official_documents || []).some((doc) => String(doc?.document_no || '').toLowerCase().includes(q));
+        if (!matchNo && !matchTitle && !matchPub && !matchDoc) return false;
       }
 
       // Year Filter
