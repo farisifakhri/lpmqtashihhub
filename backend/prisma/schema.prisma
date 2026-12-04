@@ -20,8 +20,10 @@ model User {
   email                String     @unique
   whatsapp_number      String?
   whatsapp_verified_at DateTime?
-  password_hash        String
+  password_hash        String?
   password_changed_at  DateTime?
+  google_id            String?    @unique
+  auth_provider        String     @default("LOCAL")
   nip                  String?    @unique
   profile_image_file_id String?   @db.VarChar(191)
   status               UserStatus @default(ACTIVE) // ACTIVE, INACTIVE, SUSPENDED
@@ -233,6 +235,8 @@ model PublisherRegistration {
   pic_name             String                      @db.VarChar(255)
   pic_phone            String                      @db.VarChar(50)
   email                String                      @db.VarChar(255)
+  google_id            String?                     @db.VarChar(191)
+  auth_provider        String                      @default("LOCAL")
   npwp                 String                      @db.VarChar(50)
   nib                  String?                     @db.VarChar(50)
   active_npwp          String?                     @unique(map: "pub_reg_active_npwp_key") @db.VarChar(50)

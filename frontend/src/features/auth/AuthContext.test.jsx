@@ -5,7 +5,7 @@ import { AuthProvider, useAuth } from './AuthContext';
 import { authApi } from '@/api/auth.api';
 
 vi.mock('@/api/auth.api', () => ({
-  authApi: { getMe: vi.fn(), login: vi.fn(), registerPublisher: vi.fn() },
+  authApi: { getMe: vi.fn(), login: vi.fn(), loginWithGoogle: vi.fn(), registerPublisher: vi.fn() },
 }));
 
 const SessionView = () => {
@@ -15,6 +15,7 @@ const SessionView = () => {
 
 afterEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   vi.clearAllMocks();
 });
 
@@ -82,5 +83,76 @@ describe('bootstrap autentikasi', () => {
     await act(async () => { screen.getByRole('button').click(); });
     expect(screen.getByRole('button')).toHaveTextContent('PEMARAF');
     expect(localStorage.getItem('lpmq_active_role')).toBe('PEMARAF');
+  });
+
+  it('loginWithGoogle menyimpan token dan memperbarui sesi pengguna', async () => {
+    authApi.loginWithGoogle.mockResolvedValue({
+      success: true,
+      data: {
+        token: 'google-session-jwt',
+        idle_minutes: 60,
+        user: {
+          id: 'pub-u1',
+          name: 'Penerbit Google',
+          email: 'google@penerbit.id',
+          roles: ['PENERBIT'],
+          publisher: { id: 'pub-1', legal_name: 'Penerbit Google', verification_status: 'VERIFIED' },
+        },
+      },
+    });
+
+    const GoogleView = () => {
+      const { currentUser, loginWithGoogle } = useAuth();
+      return (
+        <button onClick={() => loginWithGoogle('google-credential-token')}>
+          {currentUser?.email || 'masuk-google'}
+        </button>
+      );
+    };
+
+    render(<AuthProvider><GoogleView /></AuthProvider>);
+    await act(async () => {
+      screen.getByRole('button').click();
+    });
+
+    expect(authApi.loginWithGoogle).toHaveBeenCalledWith('google-credential-token');
+    expect(localStorage.getItem('lpmq_token')).toBe('google-session-jwt');
+    expect(screen.getByRole('button')).toHaveTextContent('google@penerbit.id');
+  });
+
+  it('loginWithGoogle mengembalikan NEEDS_REGISTRATION tanpa menyimpan token login saat email baru', async () => {
+    authApi.loginWithGoogle.mockResolvedValue({
+      success: true,
+      data: {
+        status: 'NEEDS_REGISTRATION',
+        onboardingToken: 'google-onboarding-jwt',
+        profile: { email: 'baru@penerbit.id', name: 'Penerbit Baru', picture: null },
+      },
+    });
+
+    let capturedResult = null;
+    const GoogleOnboardingView = () => {
+      const { currentUser, loginWithGoogle } = useAuth();
+      return (
+        <button onClick={async () => { capturedResult = await loginWithGoogle('cred-baru'); }}>
+          {currentUser ? 'logged-in' : 'guest'}
+        </button>
+      );
+    };
+
+    render(<AuthProvider><GoogleOnboardingView /></AuthProvider>);
+    await act(async () => {
+      screen.getByRole('button').click();
+    });
+
+    expect(capturedResult).toEqual({
+      success: false,
+      status: 'NEEDS_REGISTRATION',
+      onboardingToken: 'google-onboarding-jwt',
+      profile: { email: 'baru@penerbit.id', name: 'Penerbit Baru', picture: null },
+    });
+    expect(localStorage.getItem('lpmq_token')).toBeNull();
+    expect(screen.getByRole('button')).toHaveTextContent('guest');
+    expect(JSON.parse(sessionStorage.getItem('lpmq_google_onboarding')).onboardingToken).toBe('google-onboarding-jwt');
   });
 });

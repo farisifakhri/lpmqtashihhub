@@ -58,6 +58,11 @@ export const bothOrNeitherCoordinates = [
 // Dipakai formulir perbaikan: alamat boleh diubah, titik ikut diperbarui bila dikirim.
 export const coordinatesSchema = z.object(coordinateFields).refine(...bothOrNeitherCoordinates);
 
+const strongPasswordSchema = z.string()
+  .min(8, 'Kata sandi minimal 8 karakter')
+  .regex(/[A-Z]/, 'Kata sandi harus mengandung minimal satu huruf kapital')
+  .regex(/[0-9]/, 'Kata sandi harus mengandung minimal satu angka');
+
 export const createPublisherRegistrationSchema = {
   body: z.object({
     ...coordinateFields,
@@ -67,13 +72,34 @@ export const createPublisherRegistrationSchema = {
     nama_penanggung_jawab: z.string().trim().min(3, 'Nama penanggung jawab minimal 3 karakter').max(100, 'Nama penanggung jawab maksimal 100 karakter'),
     telepon_penanggung_jawab: z.string().trim().min(9, 'Nomor telepon minimal 9 digit').max(20, 'Nomor telepon maksimal 20 karakter'),
     email: z.string().trim().toLowerCase().email('Format email tidak valid'),
-    password: z.string()
-      .min(8, 'Kata sandi minimal 8 karakter')
-      .regex(/[A-Z]/, 'Kata sandi harus mengandung minimal satu huruf kapital')
-      .regex(/[0-9]/, 'Kata sandi harus mengandung minimal satu angka'),
+    password: z.string().optional().nullable(),
+    googleOnboardingToken: z.string().trim().optional().nullable(),
     npwp: z.string().trim().min(15, 'NPWP minimal 15 digit').max(20, 'NPWP maksimal 20 karakter'),
     nib: z.string().trim().min(13, 'NIB minimal 13 karakter').max(20, 'NIB maksimal 20 karakter').optional().nullable(),
-  }).refine(...bothOrNeitherCoordinates),
+  }).superRefine((data, ctx) => {
+    if ((data.latitude === undefined) !== (data.longitude === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['latitude'],
+        message: 'Titik lokasi kantor tidak lengkap. Pilih ulang lokasi pada peta.',
+      });
+    }
+
+    const rawPassword = typeof data.password === 'string' ? data.password : '';
+    const hasGoogleToken = Boolean(data.googleOnboardingToken);
+    if (!hasGoogleToken || rawPassword.length > 0) {
+      const check = strongPasswordSchema.safeParse(rawPassword);
+      if (!check.success) {
+        for (const issue of check.error.issues) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['password'],
+            message: issue.message,
+          });
+        }
+      }
+    }
+  }),
 };
 
 export const checkPublisherRegistrationStatusSchema = {

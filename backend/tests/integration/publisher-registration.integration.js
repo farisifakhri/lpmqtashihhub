@@ -4,6 +4,8 @@ import { once } from 'node:events';
 import crypto from 'node:crypto';
 import app from '../../src/app.js';
 import { prisma } from '../../src/config/database.js';
+import { ENV } from '../../src/config/env.js';
+import { googleOAuthClient } from '../../src/services/auth.service.js';
 import { assertIsolatedTestDatabase } from '../../src/utils/test-database.js';
 
 assertIsolatedTestDatabase(process.env.DATABASE_URL);
@@ -414,6 +416,84 @@ try {
   const reapplyRes = await callMultipart('/publisher-registrations', null, 'POST', formReapply, 201);
   assert.equal(reapplyRes.success, true);
   console.log('   ✓ Pendaftaran ulang dengan NPWP/NIB dari pendaftaran yang DITOLAK berhasil (201 Created)');
+
+  // -------------------------------------------------------------------------
+  // Skenario 8: Alur Google OAuth Onboarding -> Verifikasi Admin -> Login Portal Penerbit
+  // -------------------------------------------------------------------------
+  console.log('8. Menguji alur Google Onboarding penerbit hingga disetujui Admin...');
+  const googleEmail = `google.pub.${Date.now()}@pustakacahaya.co.id`;
+  const googleSub = `google-sub-${Date.now()}`;
+  const prevGoogleClientId = ENV.GOOGLE_CLIENT_ID;
+  const origVerifyIdToken = googleOAuthClient.verifyIdToken;
+  ENV.GOOGLE_CLIENT_ID = 'test-google-ci-client-id';
+  googleOAuthClient.verifyIdToken = async () => ({
+    getPayload: () => ({
+      sub: googleSub,
+      email: googleEmail,
+      email_verified: true,
+      name: 'Pimpinan Google Tashih',
+      picture: 'https://lh3.googleusercontent.com/test.png',
+    }),
+  });
+
+  try {
+    // 8a. Email Google baru -> NEEDS_REGISTRATION, tidak membuat user di DB
+    const needRegRes = await callJson('/auth/google', null, 'POST', { credential: 'google-id-token-1' }, 200);
+    assert.equal(needRegRes.data.status, 'NEEDS_REGISTRATION');
+    assert.ok(needRegRes.data.onboardingToken);
+    assert.equal(needRegRes.data.profile.email, googleEmail);
+    const userBeforeSubmit = await prisma.user.findUnique({ where: { email: googleEmail } });
+    assert.equal(userBeforeSubmit, null);
+
+    // 8b. Submit pendaftaran penerbit dengan googleOnboardingToken tanpa password lokal
+    const googleRegForm = new FormData();
+    googleRegForm.append('nama_penerbit', 'PT Mushaf Google Sejahtera');
+    googleRegForm.append('jenis_penerbit', 'YAYASAN');
+    googleRegForm.append('alamat_lengkap', 'Jl. Madrasah Al-Qur\'an No. 10 Jakarta Timur');
+    googleRegForm.append('nama_penanggung_jawab', 'Pimpinan Google Tashih');
+    googleRegForm.append('telepon_penanggung_jawab', '081299988877');
+    googleRegForm.append('email', googleEmail);
+    googleRegForm.append('googleOnboardingToken', needRegRes.data.onboardingToken);
+    googleRegForm.append('npwp', `09.876.${String(Date.now()).slice(-3)}.1-000.000`);
+    googleRegForm.append('dokumen_surat_pendaftaran', new Blob([createValidDummyPdf()], { type: 'application/pdf' }), 'surat.pdf');
+    googleRegForm.append('dokumen_akta_notaris', new Blob([createValidDummyPdf()], { type: 'application/pdf' }), 'akta.pdf');
+    googleRegForm.append('dokumen_profil', new Blob([createValidDummyPdf()], { type: 'application/pdf' }), 'profil.pdf');
+    googleRegForm.append('dokumen_npwp', new Blob([createValidDummyPdf()], { type: 'application/pdf' }), 'npwp.pdf');
+    googleRegForm.append('dokumen_ktp', new Blob([createValidDummyPdf()], { type: 'application/pdf' }), 'ktp.pdf');
+
+    const googleRegRes = await callMultipart('/publisher-registrations', null, 'POST', googleRegForm, 201);
+    assert.equal(googleRegRes.data.status, 'DIAJUKAN');
+    const googleRegCode = googleRegRes.data.kode_pendaftaran;
+
+    // 8c. Sebelum disetujui Admin -> login Google mengembalikan REGISTRATION_STATUS
+    const pendingGoogleRes = await callJson('/auth/google', null, 'POST', { credential: 'google-id-token-2' }, 200);
+    assert.equal(pendingGoogleRes.data.status, 'REGISTRATION_STATUS');
+    assert.equal(pendingGoogleRes.data.registrationStatus, 'DIAJUKAN');
+    assert.equal(pendingGoogleRes.data.registrationCode, googleRegCode);
+    assert.equal(pendingGoogleRes.data.token, undefined);
+
+    // 8d. Muncul di daftar Admin & disetujui Admin
+    const adminGoogleList = await callJson(`/admin/publisher-registrations?status=DIAJUKAN&search=${encodeURIComponent(googleRegCode)}`, adminToken, 'GET', undefined, 200);
+    assert.equal(adminGoogleList.data.length, 1);
+    const googleRegId = adminGoogleList.data[0].id;
+
+    const approveGoogleRes = await callJson(`/admin/publisher-registrations/${googleRegId}/decision`, adminToken, 'POST', {
+      keputusan: 'SETUJUI',
+      versi: 1,
+    }, 200);
+    assert.equal(approveGoogleRes.data.status, 'DISETUJUI');
+
+    // 8e. Setelah DISETUJUI -> login Google menghasilkan JWT & bisa mengakses portal penerbit
+    const approvedGoogleLogin = await callJson('/auth/google', null, 'POST', { credential: 'google-id-token-3' }, 200);
+    assert.ok(approvedGoogleLogin.data.token);
+    assert.deepEqual(approvedGoogleLogin.data.user.roles, ['PENERBIT']);
+    assert.equal(approvedGoogleLogin.data.user.publisher.verification_status, 'VERIFIED');
+    await callJson('/registrations?page=1&limit=5', approvedGoogleLogin.data.token, 'GET', undefined, 200);
+    console.log('   ✓ Alur Google Onboarding -> Menunggu Verifikasi -> Disetujui Admin -> Portal Penerbit sukses');
+  } finally {
+    ENV.GOOGLE_CLIENT_ID = prevGoogleClientId;
+    googleOAuthClient.verifyIdToken = origVerifyIdToken;
+  }
 
   console.log(`\n======================================================`);
   console.log(`SEMUA ${assertions} PENGUJIAN INTEGRASI T-F06 BERHASIL MEMENUHI KONTRAK API v1.0!`);
