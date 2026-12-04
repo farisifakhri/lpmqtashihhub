@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
     ShieldCheck,
     Building2,
@@ -33,6 +33,15 @@ import Switcher from "../darkmode/Switcher";
 import { publisherRegistrationApi } from "@/api/publisher-registration.api";
 import { SuratPendaftaranTemplateModal } from "./components/SuratPendaftaranTemplateModal";
 import { AddressAutocomplete } from "./components/AddressAutocomplete";
+import { GoogleSignInSection } from "./components/GoogleSignInSection";
+import { useOptionalAuth } from "./AuthContext";
+import { authApi } from "@/api/auth.api";
+import { setAuthToken } from "@/api/client";
+import {
+    clearGoogleOnboardingState,
+    readGoogleOnboardingState,
+    saveGoogleOnboardingState,
+} from "./googleOnboarding";
 const TEMPLATE_SURAT_URL = "#";
 
 const MAX_SIZE_DEFAULT = 500 * 1024; // 500 KB
@@ -152,6 +161,15 @@ const ENTITY_OPTIONS = [
 ];
 
 export const RegisterPublisherPage = () => {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const auth = useOptionalAuth();
+    const [googleOnboarding, setGoogleOnboarding] = useState(
+        () => location.state?.googleOnboarding || readGoogleOnboardingState()
+    );
+    const isGoogleOnboarding = Boolean(
+        googleOnboarding?.onboardingToken && googleOnboarding?.profile?.email
+    );
     // Form State
     const [jenisPenerbit, setJenisPenerbit] = useState("PERUSAHAAN");
     const [guideTab, setGuideTab] = useState("PERUSAHAAN");
@@ -181,10 +199,36 @@ export const RegisterPublisherPage = () => {
     const [fileErrors, setFileErrors] = useState({});
     const [showPassword, setShowPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isGoogleLoading, setIsGoogleLoading] = useState(false);
     const [error, setError] = useState("");
     const [successData, setSuccessData] = useState(null);
     const [copied, setCopied] = useState(false);
     const [showTemplateModal, setShowTemplateModal] = useState(false);
+
+    useEffect(() => {
+        const incoming = location.state?.googleOnboarding || readGoogleOnboardingState();
+        if (incoming?.onboardingToken && incoming?.profile?.email) {
+            saveGoogleOnboardingState(incoming);
+            setGoogleOnboarding(incoming);
+        }
+    }, [location.state]);
+
+    useEffect(() => {
+        if (!isGoogleOnboarding) return;
+        const verifiedEmail = String(googleOnboarding.profile.email).trim().toLowerCase();
+        const profileName = String(googleOnboarding.profile.name || "").trim();
+        setFormData((prev) => ({
+            ...prev,
+            email: verifiedEmail,
+            nama_penanggung_jawab: prev.nama_penanggung_jawab || profileName,
+        }));
+    }, [isGoogleOnboarding, googleOnboarding]);
+
+    const handleClearGoogleOnboarding = () => {
+        clearGoogleOnboardingState();
+        setGoogleOnboarding(null);
+        setFormData((prev) => ({ ...prev, email: "" }));
+    };
 
     // Sync active checklist tab when user clicks entity option
     const handleJenisChange = (id) => {
@@ -267,6 +311,58 @@ export const RegisterPublisherPage = () => {
         }
     };
 
+    const applyGoogleAuthData = (data) => {
+        if (data?.status === "NEEDS_REGISTRATION") {
+            const payload = {
+                onboardingToken: data.onboardingToken,
+                profile: data.profile,
+            };
+            saveGoogleOnboardingState(payload);
+            setGoogleOnboarding(payload);
+            return true;
+        }
+        if (data?.status === "REGISTRATION_STATUS") {
+            const kodeOrEmail = data.registrationCode || data.email || "";
+            navigate(`/cek-status?kode=${encodeURIComponent(kodeOrEmail)}`, {
+                replace: true,
+                state: { googleRegistrationStatus: data },
+            });
+            return true;
+        }
+        return false;
+    };
+
+    const handleGoogleCredential = async (credential) => {
+        setError("");
+        setIsGoogleLoading(true);
+        try {
+            if (auth?.loginWithGoogle) {
+                const res = await auth.loginWithGoogle(credential);
+                if (applyGoogleAuthData(res)) return;
+                if (res?.success) {
+                    const isPublisher = res.user.roles?.includes("PENERBIT") || res.user.role === "PENERBIT";
+                    navigate(isPublisher ? "/publisher" : "/internal", { replace: true });
+                } else {
+                    setError(res?.error || "Autentikasi Google gagal. Silakan coba lagi.");
+                }
+                return;
+            }
+            const response = await authApi.loginWithGoogle(credential);
+            if (response?.success && applyGoogleAuthData(response.data)) return;
+            if (response?.success && response?.data?.token) {
+                setAuthToken(response.data.token);
+                const roles = response.data.user?.roles || [];
+                navigate(roles.includes("PENERBIT") ? "/publisher" : "/internal", { replace: true });
+            } else {
+                setError(response?.message || "Autentikasi Google gagal. Silakan coba lagi.");
+            }
+        } catch (err) {
+            setError(err?.message || "Autentikasi Google gagal. Silakan coba lagi.");
+        } finally {
+            setIsGoogleLoading(false);
+        }
+    };
+
     // Handle Submit Pendaftaran
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -297,8 +393,12 @@ export const RegisterPublisherPage = () => {
             setError("Alamat email resmi wajib diisi.");
             return;
         }
-        if (!formData.password || formData.password.length < 8) {
+        if (!isGoogleOnboarding && (!formData.password || formData.password.length < 8)) {
             setError("Kata sandi akun minimal 8 karakter dengan kombinasi angka dan huruf.");
+            return;
+        }
+        if (isGoogleOnboarding && formData.password && formData.password.length < 8) {
+            setError("Jika diisi, kata sandi akun minimal 8 karakter dengan kombinasi angka dan huruf.");
             return;
         }
 
@@ -344,7 +444,14 @@ export const RegisterPublisherPage = () => {
         payload.append("nama_penanggung_jawab", formData.nama_penanggung_jawab.trim());
         payload.append("telepon_penanggung_jawab", formData.telepon_penanggung_jawab.trim());
         payload.append("email", formData.email.trim().toLowerCase());
-        payload.append("password", formData.password);
+        if (isGoogleOnboarding) {
+            payload.append("googleOnboardingToken", googleOnboarding.onboardingToken);
+            if (formData.password) {
+                payload.append("password", formData.password);
+            }
+        } else {
+            payload.append("password", formData.password);
+        }
         payload.append("npwp", formData.npwp.trim());
         if (officeLocation) {
             payload.append("latitude", String(officeLocation.lat));
@@ -379,6 +486,8 @@ export const RegisterPublisherPage = () => {
         try {
             const res = await publisherRegistrationApi.register(payload);
             if (res?.success && res?.data) {
+                clearGoogleOnboardingState();
+                setGoogleOnboarding(null);
                 setSuccessData(res.data);
             } else {
                 throw new Error(res?.message || "Pendaftaran tidak dapat diproses.");
@@ -724,6 +833,32 @@ export const RegisterPublisherPage = () => {
                                 onSubmit={handleSubmit}
                                 className="p-5 sm:p-7 rounded-2xl bg-surface border border-line shadow-xs space-y-6"
                             >
+                                {isGoogleOnboarding && (
+                                    <div
+                                        data-testid="google-onboarding-banner"
+                                        className="p-4 rounded-xl bg-brand-50 border border-brand-200 text-ink text-xs space-y-2"
+                                    >
+                                        <div className="flex items-start gap-2.5">
+                                            <ShieldCheck className="w-5 h-5 text-brand-fg shrink-0 mt-0.5" />
+                                            <div className="space-y-1 flex-1 min-w-0">
+                                                <p className="font-bold text-ink">
+                                                    Akun Google Terverifikasi ({googleOnboarding.profile.email})
+                                                </p>
+                                                <p className="text-ink-muted leading-relaxed">
+                                                    Untuk mengakses portal penerbit LPMQ, Anda wajib melengkapi identitas badan hukum dan mengunggah dokumen legalitas agar dapat diverifikasi oleh Admin LPMQ.
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleClearGoogleOnboarding}
+                                                    className="inline-flex items-center text-[11px] font-bold text-brand-fg hover:underline cursor-pointer pt-0.5"
+                                                >
+                                                    Daftar manual tanpa akun Google ini
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
                                 {/* 1. PEMILIHAN JENIS BADAN HUKUM (PT/CV, Yayasan, Lembaga Pemerintah) */}
                                 <div className="space-y-2.5">
                                     <label className="block text-xs font-bold text-ink uppercase tracking-wider">
@@ -913,15 +1048,29 @@ export const RegisterPublisherPage = () => {
                                                 name="email"
                                                 value={formData.email}
                                                 onChange={handleTextChange}
+                                                readOnly={isGoogleOnboarding}
                                                 placeholder="sekretariat@pustaka.co.id"
-                                                className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink placeholder:text-ink-muted"
+                                                className={`w-full px-3.5 py-2.5 text-xs sm:text-sm border rounded-xl outline-none transition-all text-ink placeholder:text-ink-muted ${
+                                                    isGoogleOnboarding
+                                                        ? "bg-surface-subtle border-line cursor-not-allowed"
+                                                        : "bg-canvas focus:bg-surface border-line-strong focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg"
+                                                }`}
                                                 required
                                             />
+                                            {isGoogleOnboarding && (
+                                                <p className="text-[11px] text-brand-fg font-medium mt-1">
+                                                    Terverifikasi otomatis dari akun Google Anda.
+                                                </p>
+                                            )}
                                         </div>
 
                                         <div className="relative">
                                             <label htmlFor="password-input" className="block text-xs font-semibold text-ink mb-1">
-                                                Kata Sandi Akun (Min. 8 Karakter) <span className="text-civic-danger">*</span>
+                                                {isGoogleOnboarding ? (
+                                                    <>Kata Sandi Akun <span className="text-ink-muted font-normal">(Opsional — login via Google)</span></>
+                                                ) : (
+                                                    <>Kata Sandi Akun (Min. 8 Karakter) <span className="text-civic-danger">*</span></>
+                                                )}
                                             </label>
                                             <input
                                                 id="password-input"
@@ -929,14 +1078,14 @@ export const RegisterPublisherPage = () => {
                                                 name="password"
                                                 value={formData.password}
                                                 onChange={handleTextChange}
-                                                placeholder="Huruf kapital & angka"
+                                                placeholder={isGoogleOnboarding ? "Opsional (bisa dikosongkan)" : "Huruf kapital & angka"}
                                                 className="w-full pl-3.5 pr-10 py-2.5 text-xs sm:text-sm bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink placeholder:text-ink-muted"
-                                                required
+                                                required={!isGoogleOnboarding}
                                             />
                                             <button
                                                 type="button"
                                                 onClick={() => setShowPassword(!showPassword)}
-                                                className="absolute inset-y-0 right-0 top-6 pr-3 flex items-center text-ink-muted hover:text-ink transition-colors cursor-pointer"
+                                                className="absolute right-0 top-7 pr-3 flex items-center text-ink-muted hover:text-ink transition-colors cursor-pointer"
                                                 aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                                             >
                                                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1258,7 +1407,7 @@ export const RegisterPublisherPage = () => {
                                     )}
                                     <button
                                         type="submit"
-                                        disabled={isSubmitting}
+                                        disabled={isSubmitting || isGoogleLoading}
                                         className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-brand-fill hover:bg-brand-fill-hover disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer flex items-center justify-center gap-2"
                                     >
                                         {isSubmitting ? (
@@ -1273,6 +1422,14 @@ export const RegisterPublisherPage = () => {
                                             </>
                                         )}
                                     </button>
+
+                                    {!isGoogleOnboarding && (
+                                        <GoogleSignInSection
+                                            onCredential={handleGoogleCredential}
+                                            onError={(message) => setError(message)}
+                                            isLoading={isGoogleLoading}
+                                        />
+                                    )}
 
                                     <div className="flex items-center justify-center gap-1.5 text-[11px] text-ink-muted text-center">
                                         <Shield className="w-3.5 h-3.5 text-brand-700" />

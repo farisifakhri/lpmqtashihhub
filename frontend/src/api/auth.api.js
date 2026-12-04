@@ -8,6 +8,13 @@ export const authApi = {
     });
   },
 
+  loginWithGoogle: async (credential) => {
+    return apiClient('/auth/google', {
+      method: 'POST',
+      body: { credential },
+    });
+  },
+
   registerPublisher: async (payload) => {
     return apiClient('/auth/register-publisher', {
       method: 'POST',

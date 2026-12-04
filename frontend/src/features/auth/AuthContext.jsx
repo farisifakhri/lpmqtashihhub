@@ -3,6 +3,7 @@ import { authApi } from '@/api/auth.api';
 import { setAuthToken, getAuthToken } from '@/api/client';
 import { useIdleTimeout } from './useIdleTimeout';
 import { SessionTimeoutDialog } from './SessionTimeoutDialog';
+import { clearGoogleOnboardingState, saveGoogleOnboardingState } from './googleOnboarding';
 
 export const SEED_ACCOUNTS = [
   {
@@ -130,12 +131,37 @@ export const AuthProvider = ({ children }) => {
     return () => { cancelled = true; };
   }, []);
 
-  const login = async (email, password) => {
+  const authenticateWith = async (requestFn, fallbackError) => {
     setIsLoading(true);
     setAuthError(null);
     try {
-      const response = await authApi.login({ email, password });
+      const response = await requestFn();
       if (response.success && response.data) {
+        if (!response.data.token && response.data.status === 'NEEDS_REGISTRATION') {
+          saveGoogleOnboardingState({
+            onboardingToken: response.data.onboardingToken,
+            profile: response.data.profile,
+          });
+          return {
+            success: false,
+            status: 'NEEDS_REGISTRATION',
+            onboardingToken: response.data.onboardingToken,
+            profile: response.data.profile,
+          };
+        }
+
+        if (!response.data.token && response.data.status === 'REGISTRATION_STATUS') {
+          clearGoogleOnboardingState();
+          return {
+            success: false,
+            status: 'REGISTRATION_STATUS',
+            registrationStatus: response.data.registrationStatus,
+            registrationCode: response.data.registrationCode,
+            email: response.data.email,
+            reason: response.data.reason || null,
+          };
+        }
+
         const { token: receivedToken, user: u } = response.data;
         setIdleMinutes(response.data.idle_minutes ?? null);
         setAuthToken(receivedToken);
@@ -178,12 +204,18 @@ export const AuthProvider = ({ children }) => {
       }
       throw new Error(response.message || 'Login gagal');
     } catch (err) {
-      setAuthError(err.message || 'Gagal login ke server');
+      setAuthError(err.message || fallbackError);
       return { success: false, error: err.message, code: err.data?.code || err.code, data: err.data };
     } finally {
       setIsLoading(false);
     }
   };
+
+  const login = (email, password) =>
+    authenticateWith(() => authApi.login({ email, password }), 'Gagal login ke server');
+
+  const loginWithGoogle = (credential) =>
+    authenticateWith(() => authApi.loginWithGoogle(credential), 'Gagal masuk menggunakan Google');
 
   const registerPublisher = async (payload) => {
     setIsLoading(true);
@@ -287,6 +319,7 @@ export const AuthProvider = ({ children }) => {
         isLoading,
         authError,
         login,
+        loginWithGoogle,
         registerPublisher,
         updateProfileImage,
         logout,

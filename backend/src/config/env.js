@@ -75,6 +75,8 @@ export const ENV = {
   QONTAK_TEMPLATE_NAME: process.env.QONTAK_TEMPLATE_NAME || null,
   QONTAK_TEMPLATE_UUID: process.env.QONTAK_TEMPLATE_UUID || null,
   QONTAK_TIMEOUT_MS: parseInt(process.env.QONTAK_TIMEOUT_MS || '15000', 10),
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || null,
+  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || null,
 };
 
 if (!['internal', 'smtp'].includes(ENV.MAIL_DRIVER)) {

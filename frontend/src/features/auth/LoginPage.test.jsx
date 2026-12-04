@@ -7,6 +7,7 @@ import * as AuthContextModule from './AuthContext';
 
 describe('LoginPage Protected Area Verification', () => {
   const mockLogin = vi.fn();
+  const mockLoginWithGoogle = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -16,6 +17,7 @@ describe('LoginPage Protected Area Verification', () => {
 
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       login: mockLogin,
+      loginWithGoogle: mockLoginWithGoogle,
       isLoading: false,
       authError: '',
     });
@@ -151,5 +153,16 @@ describe('LoginPage Protected Area Verification', () => {
       expect(screen.getByText(/Pendaftaran Sedang Menunggu Verifikasi/i)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /Cek Status Pendaftaran/i })).toHaveAttribute('href', '/cek-status');
     });
+  });
+
+  it('renders visual separator and Masuk dengan Google button without crashing outside GoogleOAuthProvider', () => {
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('separator', { name: 'atau' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Masuk dengan Google/i })).toBeInTheDocument();
   });
 });

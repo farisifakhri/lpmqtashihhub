@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { OAuth2Client } from 'google-auth-library';
 import { SESSION_IDLE_MINUTES } from '../config/session.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -9,30 +10,18 @@ import { emailProvider, sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppOtp } from './whatsapp-provider.service.js';
 import { withPemaraf } from '../utils/pemaraf.js';
 
-export const login = async ({ email, password, req }) => {
-  const normalizedEmail = email ? email.trim().toLowerCase() : '';
-  const user = await prisma.user.findFirst({
-    where: { email: normalizedEmail },
-    include: {
-      roles: { include: { role: true } },
-      publisher: true,
-      // Login only needs the review status. Selecting the full relation couples
-      // authentication to every registration column and can block all roles
-      // while an additive registration migration is still being applied.
-      publisher_registration: { select: { status: true } },
-    },
-  });
+export const googleOAuthClient = new OAuth2Client();
 
-  // Constant-time comparison untuk mencegah timing attack / enumerasi akun
-  const DUMMY_HASH = '$2a$10$7EqJtq98hPqEX7fNZaFWoO.8/lI2/w16/K8L9.lZ63xV1L6o2y72e';
-  const isMatch = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
+const USER_AUTH_INCLUDE = {
+  roles: { include: { role: true } },
+  publisher: true,
+  // Login only needs the review status. Selecting the full relation couples
+  // authentication to every registration column and can block all roles
+  // while an additive registration migration is still being applied.
+  publisher_registration: { select: { registration_code: true, status: true, reason: true } },
+};
 
-  if (!user || !isMatch) {
-    const error = new Error('Email atau password tidak sesuai.');
-    error.statusCode = 401;
-    throw error;
-  }
-
+async function issueAuthSession(user, req, auditAfterJson = undefined) {
   const { roles, isPemaraf, identityRoles } = withPemaraf(user.roles.map((r) => r.role.code));
 
   // Penghalang Login: Jika kredensial benar tetapi pendaftaran penerbit belum DISETUJUI
@@ -80,6 +69,7 @@ export const login = async ({ email, password, req }) => {
     action: 'LOGIN',
     subjectType: 'User',
     subjectId: user.id,
+    ...(auditAfterJson ? { afterJson: auditAfterJson } : {}),
     req,
   });
 
@@ -97,6 +87,136 @@ export const login = async ({ email, password, req }) => {
       isPemaraf,
       publisherId: user.publisher ? user.publisher.id : null,
       publisher: user.publisher,
+    },
+  };
+}
+
+export const login = async ({ email, password, req }) => {
+  const normalizedEmail = email ? email.trim().toLowerCase() : '';
+  const user = await prisma.user.findFirst({
+    where: { email: normalizedEmail },
+    include: USER_AUTH_INCLUDE,
+  });
+
+  // Constant-time comparison untuk mencegah timing attack / enumerasi akun
+  const DUMMY_HASH = '$2a$10$7EqJtq98hPqEX7fNZaFWoO.8/lI2/w16/K8L9.lZ63xV1L6o2y72e';
+  const passwordMatches = await bcrypt.compare(password, user?.password_hash || DUMMY_HASH);
+  const isMatch = Boolean(user?.password_hash) && passwordMatches;
+
+  if (!user || !isMatch) {
+    const error = new Error('Email atau password tidak sesuai.');
+    error.statusCode = 401;
+    throw error;
+  }
+
+  return issueAuthSession(user, req);
+};
+
+export const loginWithGoogle = async ({ credential, req }) => {
+  const clientId = ENV.GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) {
+    const error = new Error('Autentikasi Google belum dikonfigurasi pada server.');
+    error.statusCode = 503;
+    throw error;
+  }
+
+  let ticket;
+  try {
+    ticket = await googleOAuthClient.verifyIdToken({
+      idToken: credential,
+      audience: clientId,
+    });
+  } catch {
+    const error = new Error('Token Google tidak valid atau telah kedaluwarsa.');
+    error.statusCode = 401;
+    throw error;
+  }
+
+  const payload = ticket?.getPayload?.();
+  if (!payload || payload.email_verified !== true || !payload.email || !payload.sub) {
+    const error = new Error('Email akun Google belum terverifikasi atau token tidak valid.');
+    error.statusCode = 401;
+    throw error;
+  }
+
+  const normalizedEmail = payload.email.trim().toLowerCase();
+  const googleId = String(payload.sub);
+  const displayName = (payload.name || normalizedEmail.split('@')[0] || 'Penerbit Mushaf').trim();
+  const picture = payload.picture || null;
+
+  let user = await prisma.user.findFirst({
+    where: {
+      OR: [{ google_id: googleId }, { email: normalizedEmail }],
+    },
+    include: USER_AUTH_INCLUDE,
+  });
+
+  if (user?.google_id && user.google_id !== googleId) {
+    const error = new Error('Akun Google tidak cocok dengan akun yang terdaftar.');
+    error.statusCode = 401;
+    throw error;
+  }
+
+  const registration = user?.publisher_registration || (prisma.publisherRegistration?.findFirst
+    ? await prisma.publisherRegistration.findFirst({
+        where: { email: normalizedEmail },
+        orderBy: { created_at: 'desc' },
+        select: { registration_code: true, status: true, reason: true },
+      })
+    : null);
+
+  // Kondisi 2: Email sudah pernah mengajukan pendaftaran penerbit, namun belum DISETUJUI.
+  if (registration && registration.status !== 'DISETUJUI' && user?.status !== 'ACTIVE') {
+    return {
+      status: 'REGISTRATION_STATUS',
+      registrationStatus: registration.status,
+      registrationCode: registration.registration_code,
+      email: normalizedEmail,
+      reason: ['PERLU_PERBAIKAN', 'DITOLAK'].includes(registration.status)
+        ? (registration.reason || null)
+        : null,
+    };
+  }
+
+  // Kondisi 1: Email sudah memiliki akun User (baik PENERBIT disetujui maupun peran internal).
+  if (user) {
+    if (user.status !== 'ACTIVE') {
+      const error = new Error('Akun Anda sedang dinonaktifkan. Hubungi admin LPMQ.');
+      error.statusCode = 403;
+      throw error;
+    }
+
+    if (!user.google_id) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { google_id: googleId },
+        include: USER_AUTH_INCLUDE,
+      });
+    }
+
+    return issueAuthSession(user, req, { auth_provider: 'GOOGLE' });
+  }
+
+  // Kondisi 3: Email belum pernah terdaftar sama sekali -> wajib melengkapi registrasi penerbit.
+  const onboardingToken = jwt.sign(
+    {
+      email: normalizedEmail,
+      googleId,
+      name: displayName,
+      picture,
+      purpose: 'google-publisher-onboarding',
+    },
+    ENV.JWT_SECRET,
+    { expiresIn: '30m' }
+  );
+
+  return {
+    status: 'NEEDS_REGISTRATION',
+    onboardingToken,
+    profile: {
+      email: normalizedEmail,
+      name: displayName,
+      picture,
     },
   };
 };
@@ -388,11 +508,13 @@ export const resetPassword = async ({ token, new_password, req }) => {
     throw error;
   }
 
-  const isSameAsOld = await bcrypt.compare(new_password, user.password_hash);
-  if (isSameAsOld) {
-    const error = new Error('Kata sandi baru tidak boleh sama dengan kata sandi lama.');
-    error.statusCode = 400;
-    throw error;
+  if (user.password_hash) {
+    const isSameAsOld = await bcrypt.compare(new_password, user.password_hash);
+    if (isSameAsOld) {
+      const error = new Error('Kata sandi baru tidak boleh sama dengan kata sandi lama.');
+      error.statusCode = 400;
+      throw error;
+    }
   }
 
   const passwordHash = await bcrypt.hash(new_password, 10);
@@ -434,6 +556,12 @@ export const changePassword = async ({ user, current_password, new_password, req
     throw error;
   }
 
+  if (!dbUser.password_hash) {
+    const error = new Error('Akun ini masuk menggunakan Google dan belum memiliki kata sandi lokal.');
+    error.statusCode = 400;
+    throw error;
+  }
+
   const isMatch = await bcrypt.compare(current_password, dbUser.password_hash);
   if (!isMatch) {
     const error = new Error('Kata sandi saat ini tidak sesuai.');
@@ -469,4 +597,4 @@ export const changePassword = async ({ user, current_password, new_password, req
   return { message: 'Kata sandi berhasil diubah.' };
 };
 
-export default { login, registerPublisher, updateMyProfileImage, forgotPassword, resetPassword, changePassword };
+export default { login, loginWithGoogle, registerPublisher, updateMyProfileImage, forgotPassword, resetPassword, changePassword };

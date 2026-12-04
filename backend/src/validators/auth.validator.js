@@ -7,6 +7,12 @@ export const loginSchema = {
   }),
 };
 
+export const googleLoginSchema = {
+  body: z.object({
+    credential: z.string().trim().min(1, 'Kredensial Google wajib disertakan'),
+  }),
+};
+
 export const registerPublisherSchema = {
   body: z.object({
     name: z.string().min(3, 'Nama penanggung jawab minimal 3 karakter'),
