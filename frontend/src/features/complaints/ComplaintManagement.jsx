@@ -6,17 +6,17 @@ import {
   ChevronRight,
   ClipboardCheck,
   Eye,
-  FileImage,
-  FileText,
+  FilePenLine,
   Inbox,
   Loader2,
   PlayCircle,
   RefreshCw,
   Search,
   Timer,
+  UserPlus,
   XCircle,
 } from 'lucide-react';
-import { complaintApi } from '@/api/complaint.api';
+import { assignedComplaintApi, complaintApi } from '@/api/complaint.api';
 import { Modal } from '@/components/ui/Modal';
 import {
   COMPLAINT_STATUS_META,
@@ -25,71 +25,29 @@ import {
   ComplaintStatusPill,
   formatDate,
   formatDateTime,
-  formatFileSize,
   serviceCategoryLabel,
 } from './complaint.constants';
+import { Block, Detail, FollowUpsBlock, PrintErrorBlocks, textareaClass } from './ComplaintDetailParts';
+import { AssignForm, CompleteForm, FollowUpForm } from './ComplaintFollowUpForms';
 
 const LIMIT_OPTIONS = [10, 25, 50];
 const FILTERS = ['SEMUA', ...COMPLAINT_STATUS_ORDER];
 
+const ROW_ACTIONS = [
+  { action: 'PILIH_PENINDAKLANJUT', mode: 'assign', label: 'Pilih Penindaklanjut' },
+  { action: 'TINDAK_LANJUT', mode: 'followup', label: 'Input Tindak Lanjut' },
+  { action: 'SELESAIKAN', mode: 'complete', label: 'Selesaikan' },
+];
+
 const GENDER_LABELS = { LAKI_LAKI: 'Laki-laki', PEREMPUAN: 'Perempuan' };
-const ATTACHMENT_LABELS = {
-  SURAT_TANDA_TASHIH: 'Gambar Surat Tanda Tashih',
-  COVER_MUSHAF: 'Gambar Cover Mushaf',
-  HALAMAN_SALAH: 'Gambar Halaman Salah',
-};
-
-const textareaClass = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-lpmq-green focus:ring-4 focus:ring-lpmq-green/10';
-const todayJakarta = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
-
-const Detail = ({ label, children, wide = false }) => (
-  <div className={wide ? 'sm:col-span-2' : ''}>
-    <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{label}</dt>
-    <dd className="mt-0.5 whitespace-pre-line break-words text-sm text-ink">{children || '-'}</dd>
-  </div>
-);
-
-const Block = ({ title, children }) => (
-  <section className="rounded-xl border border-line p-4">
-    <h3 className="mb-3 text-sm font-bold text-ink">{title}</h3>
-    {children}
-  </section>
-);
-
-function AttachmentButton({ complaintId, attachment, onError }) {
-  const [opening, setOpening] = useState(false);
-  const Icon = attachment.mime_type === 'application/pdf' ? FileText : FileImage;
-  const open = async () => {
-    setOpening(true);
-    try {
-      await complaintApi.openAttachment(complaintId, attachment.id);
-    } catch (err) {
-      onError(err?.message || 'Lampiran belum dapat dibuka.');
-    } finally {
-      setOpening(false);
-    }
-  };
-  return (
-    <button type="button" onClick={open} disabled={opening}
-      aria-label={`Buka ${ATTACHMENT_LABELS[attachment.attachment_type] || 'lampiran'} ${attachment.original_filename}`}
-      className="flex w-full items-center gap-2 rounded-lg border border-line px-3 py-2 text-left text-xs hover:border-lpmq-green hover:bg-lpmq-soft/40 disabled:opacity-60">
-      {opening ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" /> : <Icon className="h-4 w-4 shrink-0 text-lpmq-green" aria-hidden="true" />}
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-ink">{ATTACHMENT_LABELS[attachment.attachment_type]}</span>
-        <span className="block truncate text-ink-muted">{attachment.original_filename} · {formatFileSize(attachment.file_size)}</span>
-      </span>
-    </button>
-  );
-}
 
 /**
- * Panel aksi admin di dalam detail. Setiap keputusan membutuhkan langkah konfirmasi eksplisit.
- * mode: null | 'accept' | 'reject' | 'status' | 'final'
+ * Panel aksi di dalam detail (admin atau penindaklanjut). Setiap keputusan membutuhkan langkah konfirmasi eksplisit.
+ * mode: null | 'accept' | 'reject' | 'status' | 'assign' | 'followup' | 'complete'
  */
-function ActionPanel({ complaint, mode, setMode, onDone }) {
+function ActionPanel({ complaint, api, mode, setMode, onDone }) {
   const [note, setNote] = useState('');
   const [nextStatus, setNextStatus] = useState('');
-  const [final, setFinal] = useState({ hasil: '', keterangan: '', tanggal_selesai: todayJakarta() });
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -101,14 +59,13 @@ function ActionPanel({ complaint, mode, setMode, onDone }) {
     setConfirmed(false);
     setError(null);
     setNextStatus(statusOptions[0] || '');
-    setFinal({ hasil: '', keterangan: '', tanggal_selesai: todayJakarta() });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, complaint.status]);
 
   if (actions.length === 0) {
     return (
       <p className="rounded-lg bg-surface-subtle px-4 py-3 text-xs text-ink-muted">
-        {complaint.status === 'SELESAI' ? 'Pengaduan telah selesai ditangani.' : 'Pengaduan telah ditolak. Tidak ada tindakan lanjutan.'}
+        {complaint.status === 'SELESAI' ? 'Pengaduan telah selesai ditangani.' : 'Tidak ada tindakan yang tersedia untuk pengaduan ini.'}
       </p>
     );
   }
@@ -142,7 +99,9 @@ function ActionPanel({ complaint, mode, setMode, onDone }) {
       <form className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/60 p-4" aria-label="Konfirmasi terima pengaduan"
         onSubmit={(e) => { e.preventDefault(); run(() => complaintApi.accept(complaint.id, note.trim())); }}>
         <p className="text-sm font-bold text-ink">Terima pengaduan {complaint.complaint_code}?</p>
-        <p className="text-xs text-ink-muted">Status akan berubah menjadi <strong>Diterima</strong> dan dapat dilihat pengadu melalui Lacak Pengaduan.</p>
+        <p className="text-xs text-ink-muted">
+          Pengaduan akan masuk ke tab <strong>Tindak Lanjut</strong>. Perkembangannya dapat dilihat pengadu melalui Lacak Pengaduan.
+        </p>
         <label htmlFor="catatan-terima" className="block text-xs font-semibold text-ink">Catatan untuk pengadu (opsional)</label>
         <textarea id="catatan-terima" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={textareaClass}
           placeholder="Contoh: Pengaduan diterima dan akan ditindaklanjuti bersama penerbit." />
@@ -218,42 +177,10 @@ function ActionPanel({ complaint, mode, setMode, onDone }) {
     );
   }
 
-  if (mode === 'final') {
-    const invalid = final.hasil.trim().length < 5 || final.keterangan.trim().length < 10 || !final.tanggal_selesai;
-    return (
-      <form className="space-y-3 rounded-xl border border-civic-successLine bg-civic-successSoft/50 p-4" aria-label="Form laporan akhir"
-        onSubmit={(e) => { e.preventDefault(); if (!invalid && confirmed) run(() => complaintApi.submitFinalReport(complaint.id, { hasil: final.hasil.trim(), keterangan: final.keterangan.trim(), tanggal_selesai: final.tanggal_selesai })); }}>
-        <p className="text-sm font-bold text-ink">Buat Laporan Akhir</p>
-        <div>
-          <label htmlFor="hasil-penanganan" className="mb-1 block text-xs font-semibold text-ink">Hasil Penanganan <span className="text-civic-danger" aria-hidden="true">*</span></label>
-          <input id="hasil-penanganan" type="text" maxLength={255} value={final.hasil} onChange={(e) => setFinal((p) => ({ ...p, hasil: e.target.value }))}
-            className={textareaClass} placeholder="Contoh: Mushaf ditarik dan dicetak ulang oleh penerbit" />
-        </div>
-        <div>
-          <label htmlFor="keterangan-akhir" className="mb-1 block text-xs font-semibold text-ink">Keterangan atau Penjelasan <span className="text-civic-danger" aria-hidden="true">*</span></label>
-          <textarea id="keterangan-akhir" rows={4} maxLength={5000} value={final.keterangan} onChange={(e) => setFinal((p) => ({ ...p, keterangan: e.target.value }))}
-            className={textareaClass} placeholder="Uraikan langkah penanganan dan hasilnya (minimal 10 karakter)." />
-        </div>
-        <div>
-          <label htmlFor="tanggal-selesai" className="mb-1 block text-xs font-semibold text-ink">Tanggal Penyelesaian <span className="text-civic-danger" aria-hidden="true">*</span></label>
-          <input id="tanggal-selesai" type="date" max={todayJakarta()} value={final.tanggal_selesai}
-            onChange={(e) => setFinal((p) => ({ ...p, tanggal_selesai: e.target.value }))} className={`${textareaClass} sm:w-56`} />
-        </div>
-        <label className="flex items-start gap-2 text-xs text-ink">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-lpmq-green" />
-          Laporan akhir sudah benar. Status akan menjadi Selesai dan laporan dapat dibaca pengadu.
-        </label>
-        {errorBox}
-        <div className="flex justify-end gap-2">
-          {cancelButton}
-          <button type="submit" disabled={busy || invalid || !confirmed}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-lpmq-green px-4 py-2 text-xs font-bold text-white hover:bg-lpmq-dark disabled:opacity-50">
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />} Kirim Laporan Akhir
-          </button>
-        </div>
-      </form>
-    );
-  }
+  const formProps = { complaint, api, run, busy, error, onCancel: () => setMode(null) };
+  if (mode === 'assign') return <AssignForm {...formProps} />;
+  if (mode === 'followup') return <FollowUpForm {...formProps} />;
+  if (mode === 'complete') return <CompleteForm {...formProps} />;
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -269,6 +196,18 @@ function ActionPanel({ complaint, mode, setMode, onDone }) {
           <XCircle className="h-4 w-4" aria-hidden="true" /> Tolak
         </button>
       )}
+      {actions.includes('PILIH_PENINDAKLANJUT') && (
+        <button type="button" onClick={() => setMode('assign')}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-lpmq-green px-4 py-2 text-xs font-bold text-white hover:bg-lpmq-dark">
+          <UserPlus className="h-4 w-4" aria-hidden="true" /> Pilih Penindaklanjut
+        </button>
+      )}
+      {actions.includes('TINDAK_LANJUT') && (
+        <button type="button" onClick={() => setMode('followup')}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-xs font-bold text-ink hover:bg-surface-subtle">
+          <FilePenLine className="h-4 w-4" aria-hidden="true" /> Input Tindak Lanjut
+        </button>
+      )}
       {statusOptions.length > 0 && (
         <button type="button" onClick={() => setMode('status')}
           className="inline-flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-xs font-bold text-ink hover:bg-surface-subtle">
@@ -276,17 +215,17 @@ function ActionPanel({ complaint, mode, setMode, onDone }) {
           Ubah Status
         </button>
       )}
-      {actions.includes('LAPORAN_AKHIR') && (
-        <button type="button" onClick={() => setMode('final')}
+      {actions.includes('SELESAIKAN') && (
+        <button type="button" onClick={() => setMode('complete')}
           className="inline-flex items-center gap-1.5 rounded-lg border border-civic-successLine px-4 py-2 text-xs font-bold text-civic-success hover:bg-civic-successSoft">
-          <ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Buat Laporan Akhir
+          <ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Selesaikan Tindak Lanjut Aduan
         </button>
       )}
     </div>
   );
 }
 
-function ComplaintDetailModal({ complaintId, initialMode, onClose, onChanged }) {
+function ComplaintDetailModal({ api, assigned, complaintId, initialMode, onClose, onChanged }) {
   const [complaint, setComplaint] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -297,12 +236,12 @@ function ComplaintDetailModal({ complaintId, initialMode, onClose, onChanged }) 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    complaintApi.getAdminDetail(complaintId)
+    api.getDetail(complaintId)
       .then((res) => active && setComplaint(res?.data || null))
       .catch((err) => active && setError(err?.message || 'Detail pengaduan belum dapat dimuat.'))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, [complaintId]);
+  }, [api, complaintId]);
 
   const handleDone = (data, message) => {
     if (data) setComplaint(data);
@@ -311,6 +250,7 @@ function ComplaintDetailModal({ complaintId, initialMode, onClose, onChanged }) 
   };
 
   const c = complaint;
+  const openAttachment = (attachmentId) => api.openAttachment(complaintId, attachmentId);
   return (
     <Modal isOpen onClose={onClose} size="xl" title="Detail Pengaduan"
       description={c ? `${c.complaint_code} · ${COMPLAINT_TYPE_LABELS[c.type]}` : undefined}>
@@ -339,8 +279,8 @@ function ComplaintDetailModal({ complaintId, initialMode, onClose, onChanged }) 
             </p>
           )}
 
-          <Block title="Tindakan Admin">
-            <ActionPanel complaint={c} mode={mode} setMode={setMode} onDone={handleDone} />
+          <Block title={assigned ? 'Tindakan' : 'Tindakan Admin'}>
+            <ActionPanel complaint={c} api={api} mode={mode} setMode={setMode} onDone={handleDone} />
           </Block>
 
           <Block title="Identitas Pengadu">
@@ -358,39 +298,7 @@ function ComplaintDetailModal({ complaintId, initialMode, onClose, onChanged }) 
           </Block>
 
           {c.type === 'KESALAHAN_CETAK' ? (
-            <>
-              <Block title="Data Penerbit dan Mushaf">
-                <dl className="grid gap-3 sm:grid-cols-2">
-                  <Detail label="Nama Penerbit">{c.publisher_name}</Detail>
-                  <Detail label="Nama Mushaf">{c.mushaf_name}</Detail>
-                  <Detail label="Nomor Surat Tanda Tashih" wide>{c.tashih_number}</Detail>
-                </dl>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {c.attachments.filter((a) => !a.error_item_id).map((attachment) => (
-                    <AttachmentButton key={attachment.id} complaintId={c.id} attachment={attachment} onError={setAttachmentError} />
-                  ))}
-                </div>
-              </Block>
-              <Block title={`Informasi Kesalahan Cetak (${c.error_items.length})`}>
-                <ol className="space-y-3">
-                  {c.error_items.map((item) => (
-                    <li key={item.id} className="rounded-lg border border-line p-3">
-                      <p className="mb-2 text-xs font-bold text-ink">Kesalahan {item.position}</p>
-                      <dl className="grid gap-3 sm:grid-cols-2">
-                        <Detail label="Surah dan Ayat">{item.surah_ayat}</Detail>
-                        <Detail label="Jenis Kesalahan">{item.error_type}</Detail>
-                        <Detail label="Deskripsi Kesalahan" wide>{item.description}</Detail>
-                      </dl>
-                      <div className="mt-2 sm:w-1/2">
-                        {item.attachments.map((attachment) => (
-                          <AttachmentButton key={attachment.id} complaintId={c.id} attachment={attachment} onError={setAttachmentError} />
-                        ))}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </Block>
-            </>
+            <PrintErrorBlocks complaint={c} onOpen={openAttachment} onError={setAttachmentError} />
           ) : (
             <Block title="Data Pelayanan yang Diadukan">
               <dl className="grid gap-3 sm:grid-cols-2">
@@ -400,6 +308,15 @@ function ComplaintDetailModal({ complaintId, initialMode, onClose, onChanged }) 
                 <Detail label="Deskripsi Pengaduan" wide>{c.description}</Detail>
               </dl>
             </Block>
+          )}
+
+          {c.decided_at && c.status !== 'DITOLAK' && (
+            <>
+              <Block title="Penindaklanjut">
+                <p className="text-sm text-ink">{c.assignees?.length > 0 ? c.assignees.map((user) => user.name).join(', ') : 'Belum dipilih.'}</p>
+              </Block>
+              <FollowUpsBlock followUps={c.follow_ups} onOpen={openAttachment} onError={setAttachmentError} />
+            </>
           )}
 
           {c.status === 'DITOLAK' && (
@@ -413,12 +330,12 @@ function ComplaintDetailModal({ complaintId, initialMode, onClose, onChanged }) 
           )}
 
           {c.status === 'SELESAI' && (
-            <Block title="Laporan Akhir">
+            <Block title="Penyelesaian Aduan">
               <dl className="grid gap-3 sm:grid-cols-2">
                 <Detail label="Hasil Penanganan" wide>{c.final_result}</Detail>
                 <Detail label="Keterangan atau Penjelasan" wide>{c.final_explanation}</Detail>
                 <Detail label="Tanggal Penyelesaian">{formatDate(c.resolved_on)}</Detail>
-                <Detail label="Dibuat oleh">{c.final_report_by?.name} · {formatDateTime(c.final_report_at)}</Detail>
+                <Detail label="Diselesaikan oleh">{c.final_report_by?.name} · {formatDateTime(c.final_report_at)}</Detail>
               </dl>
             </Block>
           )}
@@ -446,10 +363,12 @@ function ComplaintDetailModal({ complaintId, initialMode, onClose, onChanged }) 
 }
 
 /**
- * Pengelolaan pengaduan per jenis (Kelola Landing Page > Pengaduan).
- * @param {{ type: 'KESALAHAN_CETAK' | 'PELAYANAN' }} props
+ * Pengelolaan pengaduan per jenis: admin (Kelola Landing Page > Pengaduan) atau, dengan `assigned`,
+ * menu Pengaduan penindaklanjut yang hanya memuat pengaduan yang ditugaskan kepadanya.
+ * @param {{ type: 'KESALAHAN_CETAK' | 'PELAYANAN', assigned?: boolean }} props
  */
-export function ComplaintManagement({ type }) {
+export function ComplaintManagement({ type, assigned = false }) {
+  const api = assigned ? assignedComplaintApi : complaintApi;
   const isPrint = type === 'KESALAHAN_CETAK';
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState({});
@@ -469,7 +388,7 @@ export function ComplaintManagement({ type }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await complaintApi.listAdmin({ type, page, limit, status, search });
+      const res = await api.list({ type, page, limit, status, search });
       if (req !== requestId.current) return;
       setRows(res?.data || []);
       setCounts(res?.counts || {});
@@ -479,7 +398,7 @@ export function ComplaintManagement({ type }) {
     } finally {
       if (req === requestId.current) setLoading(false);
     }
-  }, [type, page, limit, status, search]);
+  }, [api, type, page, limit, status, search]);
 
   useEffect(() => {
     load();
@@ -510,7 +429,11 @@ export function ComplaintManagement({ type }) {
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-base font-bold text-ink">{COMPLAINT_TYPE_LABELS[type]}</h2>
-          <p className="text-xs text-ink-muted">Laporan yang masuk melalui formulir publik. Verifikasi, tangani, lalu buat laporan akhir.</p>
+          <p className="text-xs text-ink-muted">
+            {assigned
+              ? 'Pengaduan yang ditugaskan kepada Anda. Isi tindak lanjut, lalu selesaikan aduan.'
+              : 'Laporan yang masuk melalui formulir publik. Verifikasi, pilih penindaklanjut, lalu selesaikan aduan.'}
+          </p>
         </div>
         <button type="button" onClick={load}
           className="inline-flex items-center gap-1.5 self-start rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle">
@@ -589,9 +512,10 @@ export function ComplaintManagement({ type }) {
             ) : rows.length === 0 ? (
               <tr><td colSpan={columns} className="px-4 py-12 text-center text-ink-muted">
                 <Inbox className="mx-auto mb-2 h-6 w-6" aria-hidden="true" />
-                {search || status !== 'SEMUA' ? 'Tidak ada pengaduan yang sesuai dengan filter.' : 'Belum ada pengaduan yang masuk.'}
+                {search || status !== 'SEMUA' ? 'Tidak ada pengaduan yang sesuai dengan filter.' : assigned ? 'Belum ada pengaduan yang ditugaskan kepada Anda.' : 'Belum ada pengaduan yang masuk.'}
               </td></tr>
             ) : rows.map((row, index) => {
+              const rowActions = ROW_ACTIONS.filter((item) => row.allowed_actions?.includes(item.action));
               const canDecide = row.allowed_actions?.includes('TERIMA');
               return (
                 <tr key={row.id} className="align-top hover:bg-surface-subtle/60">
@@ -611,26 +535,44 @@ export function ComplaintManagement({ type }) {
                     </>
                   )}
                   <td className="whitespace-nowrap px-4 py-3 text-ink-muted">{formatDateTime(row.created_at)}</td>
-                  <td className="px-4 py-3"><ComplaintStatusPill status={row.status} /></td>
                   <td className="px-4 py-3">
-                    <div className="flex justify-end gap-1.5">
+                    <ComplaintStatusPill status={row.status} />
+                    {row.assignees?.length > 0 && (
+                      <p className="mt-1 max-w-[180px] text-[11px] text-ink-muted" title={row.assignees.map((user) => user.name).join(', ')}>
+                        {row.assignees.slice(0, 2).map((user) => user.name).join(', ')}{row.assignees.length > 2 ? ` +${row.assignees.length - 2} lainnya` : ''}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap justify-end gap-1.5">
                       <button type="button" onClick={() => setSelected({ id: row.id, mode: null })}
                         aria-label={`Lihat pengaduan ${row.complaint_code}`}
                         className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-line px-2.5 py-1.5 font-semibold text-ink hover:bg-surface-subtle">
                         <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Lihat Pengaduan
                       </button>
-                      <button type="button" disabled={!canDecide} onClick={() => setSelected({ id: row.id, mode: 'accept' })}
-                        aria-label={`Terima pengaduan ${row.complaint_code}`}
-                        title={canDecide ? undefined : 'Hanya untuk pengaduan yang menunggu verifikasi'}
-                        className="rounded-md bg-lpmq-green px-2.5 py-1.5 font-semibold text-white hover:bg-lpmq-dark disabled:cursor-not-allowed disabled:opacity-35">
-                        Terima
-                      </button>
-                      <button type="button" disabled={!canDecide} onClick={() => setSelected({ id: row.id, mode: 'reject' })}
-                        aria-label={`Tolak pengaduan ${row.complaint_code}`}
-                        title={canDecide ? undefined : 'Hanya untuk pengaduan yang menunggu verifikasi'}
-                        className="rounded-md border border-civic-dangerLine px-2.5 py-1.5 font-semibold text-civic-danger hover:bg-civic-dangerSoft disabled:cursor-not-allowed disabled:opacity-35">
-                        Tolak
-                      </button>
+                      {rowActions.map((item) => (
+                        <button key={item.action} type="button" onClick={() => setSelected({ id: row.id, mode: item.mode })}
+                          aria-label={`${item.label} ${row.complaint_code}`}
+                          className="whitespace-nowrap rounded-md border border-lpmq-green px-2.5 py-1.5 font-semibold text-lpmq-green hover:bg-lpmq-soft/40">
+                          {item.label}
+                        </button>
+                      ))}
+                      {!assigned && rowActions.length === 0 && (
+                        <>
+                          <button type="button" disabled={!canDecide} onClick={() => setSelected({ id: row.id, mode: 'accept' })}
+                            aria-label={`Terima pengaduan ${row.complaint_code}`}
+                            title={canDecide ? undefined : 'Hanya untuk pengaduan yang menunggu verifikasi'}
+                            className="rounded-md bg-lpmq-green px-2.5 py-1.5 font-semibold text-white hover:bg-lpmq-dark disabled:cursor-not-allowed disabled:opacity-35">
+                            Terima
+                          </button>
+                          <button type="button" disabled={!canDecide} onClick={() => setSelected({ id: row.id, mode: 'reject' })}
+                            aria-label={`Tolak pengaduan ${row.complaint_code}`}
+                            title={canDecide ? undefined : 'Hanya untuk pengaduan yang menunggu verifikasi'}
+                            className="rounded-md border border-civic-dangerLine px-2.5 py-1.5 font-semibold text-civic-danger hover:bg-civic-dangerSoft disabled:cursor-not-allowed disabled:opacity-35">
+                            Tolak
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -660,6 +602,8 @@ export function ComplaintManagement({ type }) {
 
       {selected && (
         <ComplaintDetailModal
+          api={api}
+          assigned={assigned}
           key={`${selected.id}-${selected.mode}`}
           complaintId={selected.id}
           initialMode={selected.mode}

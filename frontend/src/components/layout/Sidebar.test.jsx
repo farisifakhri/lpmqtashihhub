@@ -204,6 +204,16 @@ describe('Badge notifikasi sidebar', () => {
     countsSpy.mockRestore();
   });
 
+  it.each([
+    ['VERIFIKATOR', /^Pengaduan/], ['DISTRIBUTOR', /^Pengaduan/], ['DOKUMENTATOR', /^Pengaduan/], ['PENTASHIH', /Pengaduan Kesalahan Cetak/],
+  ])('menampilkan menu dan badge pengaduan untuk %s', async (role, name) => {
+    mockBadges({ assigned_complaints: 3 });
+    show(role);
+    const link = screen.getByRole('link', { name });
+    expect(link).toHaveAttribute('href', '/internal/complaints');
+    expect(await within(link).findByTestId('sidebar-pending-badge')).toHaveTextContent('3');
+  });
+
   it('menampilkan badge dinamis Kepala untuk persetujuan dan tanda tangan saja', async () => {
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       currentUser: { id: 'head-1', name: 'Kepala', role: 'KEPALA_LPMQ', roles: ['KEPALA_LPMQ'] },
