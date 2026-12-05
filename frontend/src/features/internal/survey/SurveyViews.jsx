@@ -371,6 +371,96 @@ export function ReportView({ surveyId, from = '', to = '' }) {
 }
 
 
+// Warna skor mengikuti arti nilainya: 4–5 baik, 3 cukup, 1–2 perlu perhatian.
+const scoreVariant = (value, max = 4) => {
+  if (value == null) return 'default';
+  const ratio = value / max;
+  return ratio >= 0.75 ? 'success' : ratio >= 0.5 ? 'warning' : 'danger';
+};
+
+const DetailSection = ({ title, count, children }) => (
+  <section className="rounded-xl border border-line bg-white overflow-hidden">
+    <h5 className="flex items-center justify-between gap-2 border-b border-line bg-surface-subtle/60 px-4 py-2.5">
+      <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">{title}</span>
+      {count != null && <span className="text-[11px] font-semibold text-ink-muted tabular-nums">{count}</span>}
+    </h5>
+    {children}
+  </section>
+);
+
+// Rincian satu responden: data persepsi per pertanyaan, penilaian umum, dan catatan.
+function ResponseDetail({ response: r }) {
+  const answers = r.answers || [];
+  const antiKorupsi = Object.entries(ANTI_CORRUPTION_STATEMENTS).filter(([key]) => r[key] != null);
+  const adaPenilaianUmum = r.overall_satisfaction != null || r.nps_score != null;
+
+  return (
+    <div className="space-y-3">
+      <DetailSection title="Data persepsi" count={answers.length ? `${answers.length} pertanyaan` : null}>
+        {!answers.length ? (
+          <p className="px-4 py-6 text-center text-xs text-ink-muted">Tidak ada jawaban pada survei ini.</p>
+        ) : (
+          <ol className="divide-y divide-line/70">
+            {answers.map((a, i) => (
+              <li key={a.id} className="flex items-start gap-3 px-4 py-3">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[10px] font-bold text-ink-muted tabular-nums">{i + 1}</span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-xs leading-relaxed text-ink-muted">{a.question.text}</p>
+                  {a.option?.label ? (
+                    <Badge variant={scoreVariant(a.value)}>
+                      {a.option.label}{a.value != null && <span className="tabular-nums opacity-70">({a.value})</span>}
+                    </Badge>
+                  ) : (
+                    <p className="text-sm text-ink">{a.essay_text || <span className="text-ink-muted">Tidak dijawab</span>}</p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </DetailSection>
+
+      {adaPenilaianUmum && (
+        <DetailSection title="Penilaian umum">
+          <dl className="grid gap-px bg-line/70 sm:grid-cols-2">
+            {r.overall_satisfaction != null && (
+              <div className="bg-white px-4 py-3">
+                <dt className="text-[11px] text-ink-muted">Kepuasan keseluruhan</dt>
+                <dd className="mt-1"><Badge variant={scoreVariant(r.overall_satisfaction, 5)}>{r.overall_satisfaction} — {SATISFACTION_LABELS[r.overall_satisfaction]}</Badge></dd>
+              </div>
+            )}
+            {r.nps_score != null && (
+              <div className="bg-white px-4 py-3">
+                <dt className="text-[11px] text-ink-muted">Loyalitas (1–10)</dt>
+                <dd className="mt-1"><Badge variant={scoreVariant(r.nps_score, 10)}>{r.nps_score}</Badge></dd>
+              </div>
+            )}
+          </dl>
+        </DetailSection>
+      )}
+
+      {antiKorupsi.length > 0 && (
+        <DetailSection title="Persepsi anti korupsi">
+          <ul className="divide-y divide-line/70">
+            {antiKorupsi.map(([key, s]) => (
+              <li key={key} className="flex items-start justify-between gap-3 px-4 py-2.5">
+                <span className="text-xs leading-relaxed text-ink-muted">{s.text}</span>
+                <Badge variant={scoreVariant(r[key])} className="shrink-0">{r[key]}</Badge>
+              </li>
+            ))}
+          </ul>
+        </DetailSection>
+      )}
+
+      {r.feedback && (
+        <DetailSection title="Kritik dan saran">
+          <blockquote className="border-l-2 border-brand-300 px-4 py-3 text-sm leading-relaxed text-ink">{r.feedback}</blockquote>
+        </DetailSection>
+      )}
+    </div>
+  );
+}
+
 export function ResponsesView({ surveyId }) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
@@ -424,24 +514,8 @@ export function ResponsesView({ surveyId }) {
                   </td>
                 </tr>
                 {open === r.id && (
-                  <tr><td colSpan={10} className="bg-surface-subtle/50 p-3">
-                    <div className="grid gap-4 md:grid-cols-2 text-xs">
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                        <dt className="text-ink-muted">Kepuasan keseluruhan</dt><dd>{r.overall_satisfaction ? `${r.overall_satisfaction} — ${SATISFACTION_LABELS[r.overall_satisfaction]}` : '-'}</dd>
-                        <dt className="text-ink-muted">Loyalitas (1–10)</dt><dd>{r.nps_score ?? '-'}</dd>
-                        {Object.entries(ANTI_CORRUPTION_STATEMENTS).map(([key, s]) => (
-                          <React.Fragment key={key}><dt className="text-ink-muted">{s.text}</dt><dd>{r[key] ?? '-'}</dd></React.Fragment>
-                        ))}
-                        <dt className="text-ink-muted">Kritik dan saran</dt><dd>{r.feedback || '-'}</dd>
-                      </dl>
-                      <ul className="space-y-1.5">
-                        <li className="font-semibold text-ink">Data persepsi</li>
-                        {!r.answers.length && <li className="text-ink-muted">Tidak ada jawaban.</li>}
-                        {r.answers.map((a) => (
-                          <li key={a.id}><span className="text-ink-muted">{a.question.text}</span> → <strong className="text-ink">{a.option?.label || a.essay_text || '-'}</strong>{a.value != null && ` (${a.value})`}</li>
-                        ))}
-                      </ul>
-                    </div>
+                  <tr><td colSpan={10} className="bg-surface-subtle/40 p-4">
+                    <ResponseDetail response={r} />
                   </td></tr>
                 )}
               </React.Fragment>
