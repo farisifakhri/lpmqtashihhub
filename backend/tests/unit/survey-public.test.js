@@ -2,7 +2,7 @@ import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
-import { getPublicSurveyReport, getSurveyReport, listPublicSurveys } from '../../src/services/survey.service.js';
+import { getPublicSurveyReport, getSurveyReport, listPublicSurveys, listResponses } from '../../src/services/survey.service.js';
 import { publicSurveyReportSchema, surveyReportSchema } from '../../src/validators/survey.validator.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -225,4 +225,43 @@ test('rentang laporan admin divalidasi sama dengan laporan publik', () => {
   assert.equal(publicSurveyReportSchema.query.safeParse({ from: '2026-03-05', to: '2026-03-02' }).success, false);
   assert.equal(publicSurveyReportSchema.query.safeParse({ from: '05-03-2026' }).success, false);
   assert.equal(publicSurveyReportSchema.query.safeParse({}).success, true);
+});
+
+test('rincian responden hanya memuat jawaban pertanyaan survei terpilih, urut susunan survei', async () => {
+  const originals = {
+    s: prisma.survey.findUnique,
+    i: prisma.surveyItem.findMany,
+    c: prisma.surveyResponse.count,
+    r: prisma.surveyResponse.findMany,
+  };
+  let answerWhere;
+  prisma.survey.findUnique = async () => ({ id: ID, name: 'Indeks Kepuasan Masyarakat' });
+  // Survei ini memakai q1 dan q2 saja; qX milik survei lain (bank soal dipakai bersama).
+  prisma.surveyItem.findMany = async () => [{ question_id: 'q2' }, { question_id: 'q1' }];
+  prisma.surveyResponse.count = async () => 1;
+  prisma.surveyResponse.findMany = async (args) => {
+    answerWhere = args.include.answers.where;
+    const ids = args.include.answers.where.question_id.in;
+    const semua = [
+      { id: 'a1', question_id: 'q1', question: { text: 'Q1' } },
+      { id: 'aX', question_id: 'qX', question: { text: 'Pertanyaan survei lain' } },
+      { id: 'a2', question_id: 'q2', question: { text: 'Q2' } },
+    ];
+    return [{ id: 'r1', answers: semua.filter((a) => ids.includes(a.question_id)) }];
+  };
+  try {
+    const res = await listResponses(ID, { page: 1, limit: 20 });
+    // Kueri dibatasi ke pertanyaan milik survei ini.
+    assert.deepEqual(answerWhere.question_id.in, ['q2', 'q1']);
+    const answers = res.items[0].answers;
+    assert.equal(answers.length, 2, 'jawaban survei lain tidak boleh ikut');
+    assert.equal(answers.some((a) => a.question_id === 'qX'), false);
+    // Urutan mengikuti sort_order survei (q2 lebih dulu), bukan urutan pengisian.
+    assert.deepEqual(answers.map((a) => a.question_id), ['q2', 'q1']);
+  } finally {
+    prisma.survey.findUnique = originals.s;
+    prisma.surveyItem.findMany = originals.i;
+    prisma.surveyResponse.count = originals.c;
+    prisma.surveyResponse.findMany = originals.r;
+  }
 });

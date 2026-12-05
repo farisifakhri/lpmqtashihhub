@@ -403,6 +403,18 @@ export async function duplicateSurvey(id, user, req) {
 export async function listResponses(id, { page = 1, limit = 20 } = {}) {
   await requireSurvey(prisma, id);
   const where = { survey_id: id };
+  // Pertanyaan berasal dari bank soal bersama (SurveyQuestion dipakai banyak survei lewat
+  // SurveyItem), jadi `answers` harus dibatasi ke pertanyaan survei ini. Tanpa batas ini,
+  // jawaban atas pertanyaan yang sudah dicabut dari survei — atau milik survei lain —
+  // ikut tampil di rincian responden.
+  const items = await prisma.surveyItem.findMany({
+    where: { survey_id: id },
+    orderBy: { sort_order: 'asc' },
+    select: { question_id: true },
+  });
+  const questionIds = items.map((item) => item.question_id);
+  const order = new Map(questionIds.map((questionId, index) => [questionId, index]));
+
   const [total, rows] = await Promise.all([
     prisma.surveyResponse.count({ where }),
     prisma.surveyResponse.findMany({
@@ -413,12 +425,18 @@ export async function listResponses(id, { page = 1, limit = 20 } = {}) {
       include: {
         registration: { select: { registration_no: true, publisher: { select: { legal_name: true } } } },
         answers: {
+          where: { question_id: { in: questionIds } },
           include: { question: { select: { text: true, type: true } }, option: { select: { label: true } } },
         },
       },
     }),
   ]);
-  return { items: rows, pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
+  // Urutkan jawaban mengikuti susunan pertanyaan survei, bukan urutan pengisian.
+  const sorted = rows.map((row) => ({
+    ...row,
+    answers: [...row.answers].sort((a, b) => (order.get(a.question_id) ?? 0) - (order.get(b.question_id) ?? 0)),
+  }));
+  return { items: sorted, pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
 }
 
 const countBy = (rows, keyFn) => {
