@@ -386,9 +386,7 @@ export function InspectionDocumentStudio({
                   </span>
                   {assignment?.sla ? (
                     <SlaIndicator
-                      dueDate={assignment.sla.due_at}
-                      isOverdue={assignment.sla.is_overdue}
-                      remainingMs={assignment.sla.remaining_ms}
+                      dueAt={assignment.sla.due_at}
                       targetDuration={assignment.sla.duration_target || '2 hari'}
                     />
                   ) : (
