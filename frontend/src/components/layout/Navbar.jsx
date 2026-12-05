@@ -316,11 +316,6 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                 <span className="hidden md:inline font-normal text-ink-muted/90 group-hover:text-ink transition-colors">
                   Cari perintah atau menu...
                 </span>
-                <div className="hidden md:flex items-center pl-1">
-                  <kbd className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono font-medium text-ink-muted/80 bg-surface border border-line rounded shadow-2xs group-hover:border-line-strong transition-colors">
-                    Ctrl+K
-                  </kbd>
-                </div>
               </button>
 
               {/* Notification Center */}

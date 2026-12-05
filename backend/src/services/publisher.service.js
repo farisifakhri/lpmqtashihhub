@@ -341,13 +341,17 @@ export const getPublisherDirectory = async ({ letter, province, search, page = 1
   };
 };
 
-// Versi publik (halaman Informasi): hanya nama, alamat, provinsi, jenis badan, nomor induk, tanggal.
-// TIDAK menyertakan PII sensitif: email, telepon, nama PIC, NPWP, NIB (P0 Security Fix).
+// Versi publik (halaman Informasi): identitas penerbit + kontak penanggung jawab.
+// Kontak (nama PIC, telepon, email) ditampilkan atas keputusan pemilik layanan agar penerbit
+// dapat dihubungi langsung dari direktori.
+// TETAP dirahasiakan: NPWP dan NIB (identitas pajak & izin usaha, bukan kontak).
+// Pencarian publik tetap TIDAK mencocokkan email/telepon — lihat getPublisherDirectory,
+// agar direktori tidak bisa dipakai membalik data (cari penerbit dari nomor/email). Anti-enumerasi.
 export const getPublicPublisherDirectory = async (params) => {
   const result = await getPublisherDirectory(params, { isPublic: true });
   return {
     ...result,
-    items: result.items.map(({ npwp: _npwp, nib: _nib, email: _email, phone: _phone, pic_name: _pic, ...row }) => row),
+    items: result.items.map(({ npwp: _npwp, nib: _nib, ...row }) => row),
   };
 };
 
