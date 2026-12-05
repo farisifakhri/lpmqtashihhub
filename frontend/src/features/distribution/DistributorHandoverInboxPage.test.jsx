@@ -232,10 +232,11 @@ describe('DistributorHandoverInboxPage Component', () => {
     expect(await screen.findByText(/Reviu Hasil Pentashihan/i)).toBeInTheDocument();
   });
 
-  it('menampilkan tab riwayat penugasan hanya untuk Kepala LPMQ', async () => {
+  it('menampilkan tab riwayat penugasan untuk distributor maupun Kepala LPMQ', async () => {
     vi.spyOn(RegistrationApiModule.registrationApi, 'listRegistrations').mockResolvedValue({ data: { items: [], pagination: { total: 0 } } });
     const { unmount } = render(<MemoryRouter><DistributorHandoverInboxPage /></MemoryRouter>);
-    expect(screen.queryByRole('button', { name: /4\. Riwayat Penugasan/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /4\. Riwayat Penugasan/i }));
+    expect(await screen.findByText('Riwayat Penugasan Sidang')).toBeInTheDocument();
     unmount();
 
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ currentUser: { id: 'kepala-1', role: 'KEPALA_LPMQ', roles: ['KEPALA_LPMQ'] } });
@@ -255,14 +256,19 @@ describe('DistributorHandoverInboxPage Component', () => {
     expect(await screen.findByText('Riwayat Penugasan Sidang')).toBeInTheDocument();
   });
 
-  it('tidak membuka tab riwayat dari URL bila bukan Kepala LPMQ', async () => {
-    vi.spyOn(RegistrationApiModule.registrationApi, 'listRegistrations').mockResolvedValue({ data: { items: [], pagination: { total: 0 } } });
+  it('membuka tab riwayat dari URL untuk distributor dan meminta segmen TASHIH_HISTORY', async () => {
+    // Cakupan naskah disaring backend per peran, bukan disembunyikan di UI.
+    const listSpy = vi
+      .spyOn(RegistrationApiModule.registrationApi, 'listRegistrations')
+      .mockResolvedValue({ data: { items: [], pagination: { total: 0 } } });
     render(
       <MemoryRouter initialEntries={['/?stage=ASSIGNMENT_HISTORY']}>
         <DistributorHandoverInboxPage />
       </MemoryRouter>
     );
-    await waitFor(() => expect(screen.queryByText('Riwayat Penugasan Sidang')).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: /Penugasan, Monitoring Sidang/i })).toHaveClass('bg-white');
+    expect(await screen.findByText('Riwayat Penugasan Sidang')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenCalledWith(expect.objectContaining({ segment: 'TASHIH_HISTORY' }))
+    );
   });
 });
