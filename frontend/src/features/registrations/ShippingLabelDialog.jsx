@@ -15,6 +15,8 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
       ? 'perbaikan'
       : 'perdana');
   const [selectedVariant, setSelectedVariant] = useState(defaultVariant);
+  // Alamat tujuan diisi di sini bila profil penerbit belum memuatnya; tidak mengubah profil.
+  const [manualAddress, setManualAddress] = useState('');
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -33,7 +35,8 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
   const regNo = registration.registration_no || 'REG-PENDING';
   const namaMushaf = registration.title || meta.nama_mushaf || meta.judul_mushaf || "Mushaf Al-Qur'an Standar Indonesia";
   const publisherName = publisher.legal_name || publisher.brand_name || publisher.name || meta.nama_penerbit || meta.nama_pemohon || 'Penerbit Terdaftar';
-  const publisherAddress = publisher.address || publisher.legal_address || meta.alamat_penerbit || meta.alamat || '[ALAMAT PENERBIT BELUM TERDATA — ISI MANUAL]';
+  const storedAddress = publisher.address || publisher.legal_address || meta.alamat_penerbit || meta.alamat || '';
+  const publisherAddress = storedAddress || manualAddress.trim() || '[ALAMAT PENERBIT BELUM TERDATA — ISI MANUAL]';
   const pjNama = meta.penanggung_jawab_produk || meta.nama_pj || meta.contact_person || publisher.legal_name || 'Penanggung Jawab Produk';
   const pjWa = meta.penanggung_jawab_wa || meta.no_telp || meta.no_wa || meta.telepon || publisher.phone || publisher.contact_phone || '-';
   const pjEmail = meta.penanggung_jawab_email || meta.email || publisher.email || publisher.contact_email || '-';
@@ -86,10 +89,11 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
         ? 'Label-Pengiriman-Dumi'
         : (selectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
       const filename = `${prefix}-${safeRegNo}${roundSuffix}.pdf`;
+      const addressArg = storedAddress ? undefined : manualAddress.trim() || undefined;
       if (selectedVariant && selectedVariant !== 'perdana') {
-        await registrationApi.downloadShippingLabelPdf(registration.id, filename, selectedVariant);
+        await registrationApi.downloadShippingLabelPdf(registration.id, filename, selectedVariant, addressArg);
       } else {
-        await registrationApi.downloadShippingLabelPdf(registration.id, filename);
+        await registrationApi.downloadShippingLabelPdf(registration.id, filename, undefined, addressArg);
       }
     } catch (err) {
       setError(err.message || 'Gagal mengunduh label pengiriman PDF.');
@@ -204,6 +208,25 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
 
         {/* Printable Label Area */}
         <div className="p-6 overflow-y-auto space-y-4 print:p-0 print:overflow-visible">
+          {!storedAddress && (
+            <div className="rounded-lg border border-civic-warningLine bg-civic-warningSoft/50 p-3 space-y-1.5 print:hidden">
+              <label htmlFor="label-alamat-manual" className="block text-xs font-bold text-ink">
+                Alamat Penerbit
+                <span className="font-normal text-ink-muted"> (belum terdata pada profil — isi manual)</span>
+              </label>
+              <textarea
+                id="label-alamat-manual"
+                rows={2}
+                value={manualAddress}
+                onChange={(event) => setManualAddress(event.target.value)}
+                placeholder="Contoh: Jl. Menara No. 25, Kauman, Kudus, Jawa Tengah 59315"
+                className="w-full rounded-lg border border-line p-2 text-xs bg-white"
+              />
+              <p className="text-[11px] text-ink-muted">
+                Alamat ini hanya dipakai untuk label ini dan tidak mengubah profil penerbit.
+              </p>
+            </div>
+          )}
           {/* Label Container styled like a shipping package label */}
           <div
             ref={printRef}

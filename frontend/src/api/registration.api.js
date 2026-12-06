@@ -77,19 +77,24 @@ export const registrationApi = {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
-  getShippingLabelPdf: async (id, variant) => {
+  getShippingLabelPdf: async (id, variant, publisherAddress) => {
     const base = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
-    const qs = variant ? `?variant=${encodeURIComponent(variant)}` : '';
+    const params = new URLSearchParams();
+    if (variant) params.set('variant', variant);
+    if (publisherAddress) params.set('publisher_address', publisherAddress);
+    const qs = params.toString() ? `?${params}` : '';
     const response = await fetch(`${base}/registrations/${encodeURIComponent(id)}/shipping-label-pdf${qs}`, {
       headers: { Authorization: `Bearer ${getAuthToken()}` },
     });
     if (!response.ok) {
-      throw new Error('Gagal mengunduh label pengiriman PDF.');
+      // Server menolak bila alamat tujuan belum ada; pesannya harus sampai ke petugas.
+      const detail = await response.json().catch(() => null);
+      throw new Error(detail?.message || detail?.error?.message || 'Gagal mengunduh label pengiriman PDF.');
     }
     return response.blob();
   },
-  downloadShippingLabelPdf: async (id, filename = 'Label-Pengiriman.pdf', variant) => {
-    const blob = await registrationApi.getShippingLabelPdf(id, variant);
+  downloadShippingLabelPdf: async (id, filename = 'Label-Pengiriman.pdf', variant, publisherAddress) => {
+    const blob = await registrationApi.getShippingLabelPdf(id, variant, publisherAddress);
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
