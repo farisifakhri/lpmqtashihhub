@@ -35,6 +35,21 @@ describe('Publisher detail and revision', () => {
     fireEvent.click(submit);
     await waitFor(() => expect(registrationApi.submitRegistration).toHaveBeenCalledWith('r1'));
   }, 15000);
+  it('mengganti tombol ajukan ulang dengan konfirmasi berhasil di tempat yang sama', async () => {
+    show();
+    await screen.findByRole('heading', { name: 'Naskah perbaikan' });
+    fireEvent.click(screen.getByRole('button', { name: 'Ajukan ulang perbaikan' }));
+
+    await waitFor(() => expect(registrationApi.submitRegistration).toHaveBeenCalledWith('r1'));
+    // Dua konfirmasi: spanduk atas halaman dan panel di tempat tombol tadi berada.
+    const konfirmasi = await screen.findAllByText(
+      (_, element) => element?.tagName === 'SPAN' &&
+        /Perbaikan berhasil diajukan ulang\./.test(element.textContent || ''),
+    );
+    expect(konfirmasi.length).toBeGreaterThanOrEqual(2);
+    // Status dapat tetap REVISION_REQUIRED, jadi tombol harus hilang agar tidak terkirim dua kali.
+    expect(screen.queryByRole('button', { name: 'Ajukan ulang perbaikan' })).not.toBeInTheDocument();
+  }, 15000);
   it('shows resubmission errors directly above the resubmit button', async () => {
     registrationApi.submitRegistration.mockRejectedValueOnce(new Error('Berkas wajib belum lengkap'));
     show();

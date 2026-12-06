@@ -36,6 +36,23 @@ describe('ShippingLabelDialog', () => {
     vi.spyOn(registrationApi, 'downloadShippingLabelPdf').mockResolvedValue();
   });
 
+  const barisPihak = (judul) =>
+    screen.getByText(judul, { selector: 'td' }).nextElementSibling;
+
+  it('membalik pengirim dan penerima untuk label naskah perbaikan yang dipulangkan ke penerbit', () => {
+    render(<ShippingLabelDialog isOpen={true} onClose={vi.fn()} registration={{ ...mockRegistration, status: 'REVISION_REQUIRED' }} />);
+
+    expect(barisPihak('Penerima')).toHaveTextContent('PT Percetakan Menara Kudus');
+    expect(barisPihak('Pengirim')).toHaveTextContent('Lajnah Pentashihan Mushaf');
+  });
+
+  it('mempertahankan arah penerbit ke LPMQ untuk label pendaftaran perdana', () => {
+    render(<ShippingLabelDialog isOpen={true} onClose={vi.fn()} registration={mockRegistration} />);
+
+    expect(barisPihak('Penerima')).toHaveTextContent('Lajnah Pentashihan Mushaf');
+    expect(barisPihak('Pengirim')).toHaveTextContent('PT Percetakan Menara Kudus');
+  });
+
   it('renders accurate publisher data and details without fallback defaults', () => {
     render(<ShippingLabelDialog isOpen={true} onClose={vi.fn()} registration={mockRegistration} />);
 

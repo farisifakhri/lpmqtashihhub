@@ -117,12 +117,15 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
   const [outgoingNotes, setOutgoingNotes] = useState('');
   const [labelLoading, setLabelLoading] = useState(false);
 
-  // Label pengiriman naskah perbaikan/dumi kembali ke penerbit; varian dan nomor ronde
-  // ditentukan server dari surat pengembalian terakhir, jadi tidak dikirim dari sini.
+  // Label pengiriman naskah perbaikan/dumi kembali ke penerbit. Varian dikirim eksplisit:
+  // keputusan REVISION_REQUIRED belum tersimpan saat tombol ditekan, sehingga tebakan server
+  // masih bisa jatuh ke 'perdana' dan membalik arah pengirim/penerima pada label.
   const handleDownloadLabel = async () => {
     setLabelLoading(true);
     try {
-      await registrationApi.downloadShippingLabelPdf(registrationId, 'Label-Pengiriman.pdf');
+      const variant = currentAssignments[0]?.stage === 'DUMMY' ? 'dumi' : 'perbaikan';
+      const prefix = variant === 'dumi' ? 'Label-Pengiriman-Dumi' : 'Label-Pengiriman-Perbaikan';
+      await registrationApi.downloadShippingLabelPdf(registrationId, `${prefix}.pdf`, variant);
     } catch (err) {
       showToast(err.message || 'Gagal mengunduh label pengiriman.', 'error');
     } finally {

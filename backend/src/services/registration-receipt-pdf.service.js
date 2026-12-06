@@ -462,12 +462,42 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   const regNo = reg.registration_no || 'REG-PENDING';
   const namaMushaf = reg.title || meta.nama_mushaf || meta.judul_mushaf || "Mushaf Al-Qur'an Standar Indonesia";
   const publisherName = publisher.legal_name || publisher.brand_name || publisher.name || meta.nama_penerbit || meta.nama_pemohon || 'Penerbit Terdaftar';
-  const publisherAddress = publisher.address || publisher.legal_address || meta.alamat_penerbit || meta.alamat || 'Alamat Kantor Penerbit';
+  const rawPublisherAddress = publisher.address || publisher.legal_address || meta.alamat_penerbit || meta.alamat || '';
+  const publisherAddress = rawPublisherAddress || '[ALAMAT PENERBIT BELUM TERDATA - ISI MANUAL]';
   const pjNama = meta.penanggung_jawab_produk || meta.nama_pj || meta.contact_person || publisher.legal_name || 'Penanggung Jawab Produk';
   const pjWa = meta.penanggung_jawab_wa || meta.no_telp || meta.no_wa || meta.telepon || publisher.phone || publisher.contact_phone || '-';
   const volumeCount = reg.physical_master_intake?.volume_count || reg.physical_volume_count || (reg.physical_master?.volume_count) || 30;
   const jenisMushaf = reg.fee_sla_snapshot?.layanan_display || reg.service_type?.name || meta.jenis_mushaf || "Mushaf Al-Qur'an Standar Usmani";
   const kategori = reg.service_type?.category?.name || meta.kategori_pendaftaran || reg.registration_category || 'Tanda Tashih Baru';
+
+  // Arah kiriman mengikuti varian: naskah perbaikan/dumi dipulangkan LPMQ -> penerbit,
+  // pendaftaran perdana dikirim penerbit -> LPMQ. Label yang terbalik membuat paket salah alamat.
+  const lpmqParty = {
+    lines: [
+      { text: "Lajnah Pentashihan Mushaf Al-Qur'an Kementerian Agama Republik Indonesia", bold: true },
+      { text: 'Layanan Permohonan Tanda Tashih' },
+      { text: "Gedung Bayt Al-Qur'an & Museum Istiqlal Jalan Raya TMII Pintu I Jakarta Timur 13560" },
+      { text: 'Telp: (021) 8416468 - 8416466' },
+    ],
+  };
+  const publisherParty = {
+    lines: [
+      { text: safeText(publisherName, bold).toUpperCase().slice(0, 55), bold: true },
+      { text: safeText(publisherAddress, font).slice(0, 75) },
+      { text: `U.p. ${safeText(pjNama, font)}  |  Telp/WA: ${safeText(pjWa, font)}`.slice(0, 70) },
+    ],
+  };
+  const isOutgoingToPublisher = isDummy || isRevision;
+  const recipientParty = isOutgoingToPublisher ? publisherParty : lpmqParty;
+  const senderParty = isOutgoingToPublisher ? lpmqParty : publisherParty;
+
+  const drawPartyLines = (party, xText, startY) => {
+    let y = startY;
+    for (const line of party.lines) {
+      page.drawText(line.text, { x: xText, y, font: line.bold ? bold : font, size: line.bold ? 8.5 : 8, color: black });
+      y -= 14;
+    }
+  };
 
   const col1W = 100;
   const col2W = labelWidth - col1W;
@@ -495,14 +525,7 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   });
   page.drawText('Penerima', { x: margin + 12, y: curY - 20, font: bold, size: 9, color: black });
 
-  let textY = curY - 18;
-  page.drawText("Lajnah Pentashihan Mushaf Al-Qur'an Kementerian Agama Republik Indonesia", { x: margin + col1W + 12, y: textY, font: bold, size: 8, color: black });
-  textY -= 14;
-  page.drawText('Layanan Permohonan Tanda Tashih', { x: margin + col1W + 12, y: textY, font, size: 8, color: black });
-  textY -= 14;
-  page.drawText("Gedung Bayt Al-Qur'an & Museum Istiqlal Jalan Raya TMII Pintu I Jakarta Timur 13560", { x: margin + col1W + 12, y: textY, font, size: 8, color: black });
-  textY -= 14;
-  page.drawText('Telp: (021) 8416468 - 8416466', { x: margin + col1W + 12, y: textY, font, size: 8, color: black });
+  drawPartyLines(recipientParty, margin + col1W + 12, curY - 18);
 
   curY = row1Y;
 
@@ -529,13 +552,7 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   });
   page.drawText('Pengirim', { x: margin + 12, y: curY - 20, font: bold, size: 9, color: black });
 
-  textY = curY - 18;
-  page.drawText(safeText(publisherName.toUpperCase(), bold).slice(0, 55), { x: margin + col1W + 12, y: textY, font: bold, size: 8.5, color: black });
-  textY -= 14;
-  page.drawText(safeText(publisherAddress, font).slice(0, 75), { x: margin + col1W + 12, y: textY, font, size: 8, color: black });
-  textY -= 14;
-  const contactLine = `U.p. ${safeText(pjNama, font)}  |  Telp/WA: ${safeText(pjWa, bold)}`;
-  page.drawText(contactLine.slice(0, 70), { x: margin + col1W + 12, y: textY, font, size: 8, color: black });
+  drawPartyLines(senderParty, margin + col1W + 12, curY - 18);
 
   curY = row2Y;
 
@@ -571,15 +588,15 @@ export async function renderShippingLabelPdf(reg, options = {}) {
     itemTitle = "Naskah Dumi Cetak Akhir (Model / Mock-up Mushaf)";
     itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Tahap: Dumi Final (Ronde #${revisionRound})`;
     volumeDesc = `Jumlah: ${volumeCount || 1} Eksemplar Dumi Lengkap (Sesuai Ketentuan Sidang Tashih)`;
-    footerNotice = '* Tempelkan label ini pada paket naskah dumi. Pastikan model mockup lengkap sesuai spesifikasi cetak akhir.';
+    footerNotice = '* Tempelkan label ini pada paket naskah dumi yang dikembalikan LPMQ kepada penerbit.';
   } else if (isRevision) {
     itemTitle = "Naskah Fisik Perbaikan (Koreksi Lafazh, Rasm & Tanda Baca)";
     itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Perbaikan Ke-${revisionRound}`;
     volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Naskah Perbaikan Dilengkapi Lembar Koreksi)`;
-    footerNotice = '* Tempelkan label ini pada paket naskah perbaikan. Pastikan koreksi telah ditandai dengan jelas.';
+    footerNotice = '* Tempelkan label ini pada paket naskah perbaikan yang dikembalikan LPMQ kepada penerbit.';
   }
 
-  textY = curY - 18;
+  let textY = curY - 18;
   page.drawText(itemTitle, { x: margin + col1W + 12, y: textY, font: bold, size: 8.5, color: black });
   textY -= 16;
   page.drawText(itemSubTitle, { x: margin + col1W + 12, y: textY, font: bold, size: 8.5, color: black });

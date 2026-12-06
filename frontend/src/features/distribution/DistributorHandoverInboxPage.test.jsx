@@ -200,7 +200,8 @@ describe('DistributorHandoverInboxPage Component', () => {
     invalidateSpy.mockRestore();
   });
 
-  it('membuka dialog penugasan dari antrean distributor untuk admin', async () => {
+  // Dialog bertingkat dengan 4 mock API berantai; di bawah beban suite penuh batas 10 dtk kurang.
+  it('membuka dialog penugasan dari antrean distributor untuk admin', { timeout: 30000 }, async () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ currentUser: { id: 'admin-1', role: 'ADMIN_INTERNAL', roles: ['ADMIN_INTERNAL'] } });
     vi.spyOn(RegistrationApiModule.registrationApi, 'listRegistrations').mockResolvedValue({ data: { items: [{ id: 'reg-1', registration_no: 'REG-2026-001', title: 'Mushaf Uji', status: 'WAITING_DISTRIBUTION' }], pagination: { total: 1 } } });
     vi.spyOn(RegistrationApiModule.registrationApi, 'getDetail').mockResolvedValue({ data: { id: 'reg-1', status: 'WAITING_DISTRIBUTION', payment_records: [{ status: 'VERIFIED' }] } });

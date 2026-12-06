@@ -52,7 +52,8 @@ describe('DistributorReviewDialog — label pengiriman', () => {
     openSendPath();
 
     fireEvent.click(await screen.findByRole('button', { name: /Unduh Label Pengiriman/i }));
-    await waitFor(() => expect(labelSpy).toHaveBeenCalledWith('reg-label', 'Label-Pengiriman.pdf'));
+    // Varian dikirim eksplisit supaya label tidak jatuh ke arah penerbit -> LPMQ.
+    await waitFor(() => expect(labelSpy).toHaveBeenCalledWith('reg-label', 'Label-Pengiriman-Perbaikan.pdf', 'perbaikan'));
   });
 
   it('tidak menampilkan unduh label bila sidang dinyatakan lolos', async () => {
