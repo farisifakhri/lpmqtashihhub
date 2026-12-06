@@ -230,7 +230,8 @@ describe('DistributorHandoverInboxPage Component', () => {
     render(<MemoryRouter><DistributorHandoverInboxPage /></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: /Penugasan, Monitoring Sidang/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Lihat Hasil Anggota/i }));
-    expect(await screen.findByText(/Reviu Hasil Pentashihan/i)).toBeInTheDocument();
+    // Judul dialog, bukan heading panel yang kini memakai kata yang sama.
+    expect(await screen.findByText(/Reviu Hasil Sidang Pentashihan/i)).toBeInTheDocument();
   });
 
   it('menampilkan tab riwayat penugasan untuk distributor maupun Kepala LPMQ', async () => {
