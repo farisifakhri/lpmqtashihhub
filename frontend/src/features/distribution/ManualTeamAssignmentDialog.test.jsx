@@ -245,6 +245,25 @@ describe('Manual team assignment (B-05)', () => {
     expect(assigned).toHaveBeenCalledOnce();
   });
 
+  it('pilihan anggota kelompok tidak terbawa saat beralih ke skema Pentashih Pribadi', async () => {
+    render(<ManualTeamAssignmentDialog id="r1" onClose={vi.fn()} onAssigned={vi.fn()} />);
+    await screen.findByText('Naskah siap distribusi');
+    fireEvent.click(screen.getByRole('button', { name: /^Januari/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pekan 1' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Kelompok Kerja Pentashihan' }), { target: { value: 't1' } });
+    expect(screen.getByRole('checkbox', { name: 'Pentashih satu' })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: /Pentashih Pribadi/i }));
+
+    expect(screen.getByRole('checkbox', { name: 'Pentashih satu' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Pentashih dua' })).not.toBeChecked();
+
+    // Balik ke skema kelompok juga bersih, tidak menyisakan centang mode mandiri
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pentashih dua' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tim Pentashih/i }));
+    expect(screen.getByRole('combobox', { name: 'Kelompok Kerja Pentashihan' })).toHaveValue('');
+  });
+
   it('filters pentashih with search box', async () => {
     render(<ManualTeamAssignmentDialog id="r1" onClose={vi.fn()} onAssigned={vi.fn()} />);
     await screen.findByText('Naskah siap distribusi');
