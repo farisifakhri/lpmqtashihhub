@@ -39,6 +39,37 @@ describe('ShippingLabelDialog', () => {
   const barisPihak = (judul) =>
     screen.getByText(judul, { selector: 'td' }).nextElementSibling;
 
+  it('menawarkan isian alamat manual dan memakainya saat mengunduh bila profil penerbit kosong', async () => {
+    const tanpaAlamat = {
+      ...mockRegistration,
+      status: 'REVISION_REQUIRED',
+      publisher: { legal_name: 'PT Percetakan Menara Kudus' },
+      foreign_metadata: {},
+    };
+    render(<ShippingLabelDialog isOpen={true} onClose={vi.fn()} registration={tanpaAlamat} />);
+
+    const isian = screen.getByLabelText(/Alamat Penerbit/i);
+    fireEvent.change(isian, { target: { value: 'Jl. Menara No. 25, Kauman, Kudus' } });
+
+    // Pratinjau langsung memakai alamat yang diketik, bukan penanda belum terdata.
+    expect(screen.getByText('Penerima', { selector: 'td' }).nextElementSibling)
+      .toHaveTextContent('Jl. Menara No. 25, Kauman, Kudus');
+    expect(screen.queryByText(/ALAMAT PENERBIT BELUM TERDATA/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Unduh Label PDF/i })[0]);
+    await waitFor(() => expect(registrationApi.downloadShippingLabelPdf).toHaveBeenCalledWith(
+      'reg-123',
+      expect.stringContaining('Label-Pengiriman-Perbaikan'),
+      'perbaikan',
+      'Jl. Menara No. 25, Kauman, Kudus',
+    ));
+  });
+
+  it('tidak menampilkan isian alamat bila profil penerbit sudah lengkap', () => {
+    render(<ShippingLabelDialog isOpen={true} onClose={vi.fn()} registration={mockRegistration} />);
+    expect(screen.queryByLabelText(/Alamat Penerbit/i)).not.toBeInTheDocument();
+  });
+
   it('membalik pengirim dan penerima untuk label naskah perbaikan yang dipulangkan ke penerbit', () => {
     render(<ShippingLabelDialog isOpen={true} onClose={vi.fn()} registration={{ ...mockRegistration, status: 'REVISION_REQUIRED' }} />);
 
@@ -75,7 +106,9 @@ describe('ShippingLabelDialog', () => {
     await waitFor(() => {
       expect(registrationApi.downloadShippingLabelPdf).toHaveBeenCalledWith(
         'reg-123',
-        'Label-Pengiriman-REG-2026-0099.pdf'
+        'Label-Pengiriman-REG-2026-0099.pdf',
+        undefined,
+        undefined,
       );
     });
   });
@@ -114,7 +147,8 @@ describe('ShippingLabelDialog', () => {
       expect(registrationApi.downloadShippingLabelPdf).toHaveBeenCalledWith(
         'reg-123',
         'Label-Pengiriman-Perbaikan-REG-2026-0099-R2.pdf',
-        'perbaikan'
+        'perbaikan',
+        undefined,
       );
     });
   });
@@ -130,7 +164,8 @@ describe('ShippingLabelDialog', () => {
       expect(registrationApi.downloadShippingLabelPdf).toHaveBeenCalledWith(
         'reg-123',
         'Label-Pengiriman-Dumi-REG-2026-0099-R1.pdf',
-        'dumi'
+        'dumi',
+        undefined,
       );
     });
   });

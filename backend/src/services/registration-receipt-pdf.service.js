@@ -462,7 +462,10 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   const regNo = reg.registration_no || 'REG-PENDING';
   const namaMushaf = reg.title || meta.nama_mushaf || meta.judul_mushaf || "Mushaf Al-Qur'an Standar Indonesia";
   const publisherName = publisher.legal_name || publisher.brand_name || publisher.name || meta.nama_penerbit || meta.nama_pemohon || 'Penerbit Terdaftar';
-  const rawPublisherAddress = publisher.address || publisher.legal_address || meta.alamat_penerbit || meta.alamat || '';
+  // Alamat tujuan boleh diisi manual oleh petugas saat profil penerbit belum lengkap;
+  // nilai itu hanya dipakai untuk label ini dan tidak mengubah data penerbit.
+  const addressOverride = typeof options.publisherAddress === 'string' ? options.publisherAddress.trim() : '';
+  const rawPublisherAddress = addressOverride || publisher.address || publisher.legal_address || meta.alamat_penerbit || meta.alamat || '';
   const publisherAddress = rawPublisherAddress || '[ALAMAT PENERBIT BELUM TERDATA - ISI MANUAL]';
   const pjNama = meta.penanggung_jawab_produk || meta.nama_pj || meta.contact_person || publisher.legal_name || 'Penanggung Jawab Produk';
   const pjWa = meta.penanggung_jawab_wa || meta.no_telp || meta.no_wa || meta.telepon || publisher.phone || publisher.contact_phone || '-';

@@ -108,6 +108,19 @@ test('label pendaftaran perdana tetap penerbit mengirim ke LPMQ', async () => {
   assert.ok(indexOfLine(lines, 'PT PERCETAKAN MENARA KUDUS') > pengirim, 'penerbit di blok Pengirim');
 });
 
+test('alamat yang diisi petugas dipakai pada label tanpa mengubah data penerbit', async () => {
+  const reg = { ...baseReg, publisher: { legal_name: 'PT Percetakan Menara Kudus' } };
+  const bytes = await renderShippingLabelPdf(reg, {
+    variant: 'perbaikan',
+    publisherAddress: 'Jl. Menara No. 25, Kauman, Kudus',
+  });
+  const lines = await labelTextLines(bytes);
+
+  assert.ok(indexOfLine(lines, 'Jl. Menara No. 25') >= 0, 'alamat manual harus tercetak');
+  assert.equal(indexOfLine(lines, 'ALAMAT PENERBIT BELUM TERDATA'), -1);
+  assert.equal(reg.publisher.address, undefined, 'data penerbit tidak boleh ikut diubah');
+});
+
 test('alamat penerbit kosong ditandai agar petugas mengisinya manual', async () => {
   const bytes = await renderShippingLabelPdf(
     { ...baseReg, publisher: { legal_name: 'PT Percetakan Menara Kudus' } },
