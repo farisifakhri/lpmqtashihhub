@@ -73,8 +73,8 @@ const INFORMATION_SUBMENUS = [
   },
   {
     id: 'survei',
-    label: 'Survei IKM dan IPAK Pelayanan Surat Tanda Tashih',
-    description: 'Informasi survei IKM dan IPAK pelayanan akan dikelola di bagian ini.',
+    label: 'Hasil Survei Pelayanan Surat Tanda Tashih',
+    description: 'Informasi hasil survei pelayanan akan dikelola di bagian ini.',
   },
   {
     id: 'siaran-pers',

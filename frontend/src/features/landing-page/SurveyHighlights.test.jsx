@@ -7,10 +7,9 @@ import { publicApi } from '@/api/public.api';
 
 vi.mock('@/api/public.api', () => ({ publicApi: { surveys: vi.fn(), surveyReport: vi.fn() } }));
 
-// kind_name datang dari SurveyKind di backend; judul kartu memakainya, bukan memetakan kode.
-const KIND_NAMES = { IKM: 'Indeks Kepuasan Masyarakat', IPAK: 'Indeks Persepsi Anti Korupsi' };
-const report = (id, name, kind, respondents = 10) => ({
-  survey: { id, name, kind, kind_name: KIND_NAMES[kind] || kind },
+// Judul kartu memakai nama survei; tidak ada lagi jenis survei.
+const report = (id, name, respondents = 10) => ({
+  survey: { id, name },
   respondents,
   unsur: [{ id: `${id}-a`, code: 'A', name: 'Persyaratan', sum: 37, respondents, average: 3.7, converted: 92.5, mutu: { grade: 'A', label: 'Sangat Baik' } }],
   average: 3.7,
@@ -21,17 +20,18 @@ const report = (id, name, kind, respondents = 10) => ({
 
 describe('SurveyHighlights', () => {
   beforeEach(() => {
+    // Hanya survei bertanda show_landing yang tampil; 'lain' sengaja tidak ditandai.
     publicApi.surveys.mockReset().mockResolvedValue({ data: [
-      { id: 'uji', name: 'Survei uji', kind: 'IKM', show_landing: true, kind_order: 1 },
-      { id: 'ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK', show_landing: true, kind_order: 2 },
-      { id: 'ikm2', name: 'IKM lain', kind: 'IKM', show_landing: true, kind_order: 1 },
+      { id: 'uji', name: 'Survei uji', show_landing: true },
+      { id: 'ipak', name: 'Indeks Persepsi Anti Korupsi', show_landing: true },
+      { id: 'lain', name: 'Survei tanpa tanda', show_landing: false },
     ] });
     publicApi.surveyReport.mockReset().mockImplementation(async (id) => ({
-      data: id === 'uji' ? report('uji', 'Indeks Persepsi Kualitas Pelayanan', 'IKM') : report('ipak', 'Indeks Persepsi Anti Korupsi', 'IPAK'),
+      data: id === 'uji' ? report('uji', 'Indeks Persepsi Kualitas Pelayanan') : report('ipak', 'Indeks Persepsi Anti Korupsi'),
     }));
   });
 
-  it('menampilkan survei IKM dan IPAK bulan berjalan beserta diagram dan tautan rincian', async () => {
+  it('menampilkan survei bertanda landing page beserta diagram dan tautan rincian', async () => {
     const { from, to, label } = getCurrentMonthRange();
     render(<MemoryRouter><SurveyHighlights /></MemoryRouter>);
     const ikm = await screen.findByRole('article', { name: 'Indeks Persepsi Kualitas Pelayanan' });
@@ -39,9 +39,10 @@ describe('SurveyHighlights', () => {
     expect(publicApi.surveyReport).toHaveBeenCalledTimes(2);
     expect(publicApi.surveyReport).toHaveBeenCalledWith('uji', { from, to });
     expect(publicApi.surveyReport).toHaveBeenCalledWith('ipak', { from, to });
-    expect(screen.getByRole('heading', { level: 2, name: `Survei IKM dan IPAK — ${label}` })).toBeInTheDocument();
-    expect(screen.getByText(/Hasil survei kepuasan masyarakat dan persepsi anti korupsi pengguna layanan Surat Tanda Tashih/)).toBeInTheDocument();
-    expect(within(ikm).getByText('Indeks Kepuasan Masyarakat')).toBeInTheDocument();
+    expect(publicApi.surveyReport).not.toHaveBeenCalledWith('lain', { from, to });
+    expect(screen.getByRole('heading', { level: 2, name: `Hasil Survei Layanan — ${label}` })).toBeInTheDocument();
+    expect(screen.getByText(/Penilaian pengguna layanan Surat Tanda Tashih/)).toBeInTheDocument();
+    expect(within(ikm).getByText('Indeks Persepsi Kualitas Pelayanan', { selector: 'p' })).toBeInTheDocument();
     expect(within(ipak).getByText('Indeks Persepsi Anti Korupsi', { selector: 'p' })).toBeInTheDocument();
     expect(within(ikm).getByText('Nilai Konversi per Unsur')).toBeInTheDocument();
     expect(within(ikm).getByText('Persyaratan')).toBeInTheDocument();
@@ -71,7 +72,7 @@ describe('SurveyHighlights', () => {
   });
 
   it('tidak menampilkan bagian apa pun bila belum ada responden', async () => {
-    publicApi.surveyReport.mockImplementation(async (id) => ({ data: report(id, 'x', 'IKM', 0) }));
+    publicApi.surveyReport.mockImplementation(async (id) => ({ data: report(id, 'x', 0) }));
     const { container } = render(<MemoryRouter><SurveyHighlights /></MemoryRouter>);
     await vi.waitFor(() => expect(publicApi.surveyReport).toHaveBeenCalledTimes(2));
     expect(container).toBeEmptyDOMElement();

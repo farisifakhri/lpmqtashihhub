@@ -11,13 +11,11 @@ const MUTU = [
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
-// labels: label kustom per huruf (Survey.mutu_labels, lalu SurveyKind.mutu_labels); kosong = label bawaan.
-// kindLabels dilewatkan pemanggil yang sudah memuat jenisnya, agar fungsi ini tetap sinkron.
-export function mutuFor(indexValue, kind = 'IKM', labels = null, kindLabels = null) {
+// labels: label kustom per huruf (Survey.mutu_labels); kosong = label bawaan PermenPANRB.
+export function mutuFor(indexValue, labels = null) {
   if (indexValue == null) return null;
   const mutu = MUTU.find((m) => indexValue >= m.min) || MUTU[MUTU.length - 1];
-  const label = labels?.[mutu.grade] || kindLabels?.[mutu.grade] || mutu.label;
-  return { ...mutu, label };
+  return { ...mutu, label: labels?.[mutu.grade] || mutu.label };
 }
 
 // Survei AKTIF yang lewat tanggal selesai ditampilkan "BERAKHIR" tanpa perlu diubah manual.
@@ -34,9 +32,9 @@ const withAudit = (user, req, actionName, subjectType, fn) =>
   });
 
 // ---------------------------------------------------------------- Unsur
-export async function listUnsur({ kind, include_archived } = {}) {
+export async function listUnsur({ include_archived } = {}) {
   return prisma.surveyUnsur.findMany({
-    where: { ...(kind ? { kind } : {}), ...(include_archived === 'true' ? {} : { is_archived: false }) },
+    where: include_archived === 'true' ? {} : { is_archived: false },
     orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
     include: { survey: { select: { id: true, name: true } }, _count: { select: { items: true } } },
   });
@@ -58,7 +56,7 @@ const STANDARD_IKM_UNSUR = [
   ['G', 'Perilaku Pelaksana', 'Sikap petugas dalam memberikan pelayanan.'],
   ['H', 'Penanganan Pengaduan, Saran dan Masukan', 'Tata cara pelaksanaan penanganan pengaduan dan tindak lanjut.'],
   ['I', 'Sarana dan Prasarana', 'Segala sesuatu yang dapat dipakai sebagai alat dalam mencapai maksud dan tujuan. Prasarana adalah segala sesuatu yang merupakan penunjang utama terselenggaranya suatu proses. Sarana digunakan untuk benda yang bergerak dan prasarana untuk benda yang tidak bergerak.'],
-].map(([code, name, definition], i) => ({ code, name, definition, kind: 'IKM', sort_order: i + 1 }));
+].map(([code, name, definition], i) => ({ code, name, definition, sort_order: i + 1 }));
 
 // 10 unsur "Indeks Persepsi Anti Korupsi" di tashih.lpmqkemenag.id lama (kode 1–10 sesuai rekapnya).
 const STANDARD_IPAK_UNSUR = [
@@ -75,7 +73,7 @@ const STANDARD_IPAK_UNSUR = [
   // Pengukuran Perilaku Anti-Korupsi (skala Likert 1–5).
   ['11', 'Transparansi Pelayanan', 'Keterbukaan informasi mengenai standar dan prosedur pemberian layanan kepada pengguna layanan.'],
   ['12', 'Integritas Petugas Pelayanan', 'Sikap petugas yang bebas dari pungutan liar, percaloan, dan penerimaan imbalan di luar ketentuan yang berlaku.'],
-].map(([code, name, definition], i) => ({ code, name, definition, kind: 'IPAK', sort_order: 11 + i }));
+].map(([code, name, definition], i) => ({ code, name, definition, sort_order: 11 + i }));
 
 export const STANDARD_UNSUR = [...STANDARD_IKM_UNSUR, ...STANDARD_IPAK_UNSUR];
 
@@ -125,7 +123,7 @@ export async function restoreStandardUnsur(user, req) {
     for (const std of STANDARD_UNSUR) {
       const existing = await tx.surveyUnsur.findFirst({ where: { code: std.code } })
         || await tx.surveyUnsur.findFirst({ where: { name: std.name }, orderBy: { created_at: 'asc' } });
-      const data = { code: std.code, name: std.name, kind: std.kind, is_standard: true, sort_order: std.sort_order, is_archived: false };
+      const data = { code: std.code, name: std.name, is_standard: true, sort_order: std.sort_order, is_archived: false };
       if (existing) await tx.surveyUnsur.update({ where: { id: existing.id }, data: { ...data, definition: existing.definition || std.definition } });
       else await tx.surveyUnsur.create({ data: { ...data, definition: std.definition } });
     }
@@ -172,73 +170,6 @@ export async function reorderUnsur(ids, user, req) {
     return { ids };
   });
   return listUnsur();
-}
-
-// ---------------------------------------------------------------- Jenis survei
-// Jenis survei (IKM, IPAK, IPKP, ...) adalah data, bukan daftar tetap di kode. `code` dipakai
-// sebagai nilai Survey.kind/SurveyUnsur.kind, jadi mengubahnya ikut memindahkan survei & unsurnya.
-export async function listSurveyKinds({ include_archived } = {}) {
-  return prisma.surveyKind.findMany({
-    where: include_archived === 'true' ? {} : { is_archived: false },
-    orderBy: [{ sort_order: 'asc' }, { code: 'asc' }],
-  });
-}
-
-async function requireKindCodeFree(tx, code, exceptId = null) {
-  const existing = await tx.surveyKind.findUnique({ where: { code } });
-  if (existing && existing.id !== exceptId) fail(409, `Kode jenis "${code}" sudah dipakai jenis survei lain.`);
-}
-
-export async function createSurveyKind(data, user, req) {
-  return withAudit(user, req, 'SURVEY_KIND_CREATE', 'SurveyKind', async (tx) => {
-    await requireKindCodeFree(tx, data.code);
-    const last = await tx.surveyKind.findFirst({ orderBy: { sort_order: 'desc' }, select: { sort_order: true } });
-    return tx.surveyKind.create({ data: { ...data, sort_order: (last?.sort_order ?? 0) + 1 } });
-  });
-}
-
-export async function updateSurveyKind(id, data, user, req) {
-  return withAudit(user, req, 'SURVEY_KIND_UPDATE', 'SurveyKind', async (tx) => {
-    const kind = await tx.surveyKind.findUnique({ where: { id } });
-    if (!kind) fail(404, 'Jenis survei tidak ditemukan.');
-    const code = data.code;
-    if (code && code !== kind.code) {
-      // Kode baku dipakai logika lain (mis. IKM tidak memuat unsur baku otomatis), jadi dikunci.
-      if (kind.is_standard) fail(422, 'Kode jenis baku tidak dapat diubah. Ubah namanya saja, atau buat jenis baru.');
-      await requireKindCodeFree(tx, code, id);
-      // Survei & unsur menyimpan kode, bukan id: keduanya ikut dipindahkan agar tidak terlepas dari jenisnya.
-      await tx.survey.updateMany({ where: { kind: kind.code }, data: { kind: code } });
-      await tx.surveyUnsur.updateMany({ where: { kind: kind.code }, data: { kind: code } });
-    }
-    return tx.surveyKind.update({ where: { id }, data });
-  });
-}
-
-export async function deleteSurveyKind(id, user, req) {
-  return withAudit(user, req, 'SURVEY_KIND_DELETE', 'SurveyKind', async (tx) => {
-    const kind = await tx.surveyKind.findUnique({ where: { id } });
-    if (!kind) fail(404, 'Jenis survei tidak ditemukan.');
-    if (kind.is_standard) fail(422, 'Jenis baku tidak dapat dihapus. Arsipkan bila tidak dipakai lagi.');
-    // Survei/unsur yatim akan kehilangan jenisnya, jadi penghapusan ditolak selama masih dipakai.
-    const [surveys, unsur] = await Promise.all([
-      tx.survey.count({ where: { kind: kind.code } }),
-      tx.surveyUnsur.count({ where: { kind: kind.code } }),
-    ]);
-    if (surveys || unsur) {
-      fail(409, `Jenis ini masih dipakai ${surveys} survei dan ${unsur} unsur. Pindahkan atau hapus dulu, atau arsipkan jenis ini.`);
-    }
-    return tx.surveyKind.delete({ where: { id } });
-  });
-}
-
-export async function reorderSurveyKinds(ids, user, req) {
-  await withAudit(user, req, 'SURVEY_KIND_REORDER', 'SurveyKind', async (tx) => {
-    const found = await tx.surveyKind.count({ where: { id: { in: ids } } });
-    if (found !== ids.length) fail(400, 'Sebagian jenis survei tidak ditemukan. Muat ulang halaman lalu susun kembali.');
-    for (const [index, id] of ids.entries()) await tx.surveyKind.update({ where: { id }, data: { sort_order: index + 1 } });
-    return { ids };
-  });
-  return listSurveyKinds();
 }
 
 // ---------------------------------------------------------------- Bank pertanyaan
@@ -381,21 +312,9 @@ export async function getSurvey(id) {
 }
 
 export async function createSurvey(data, user, req) {
-  return present(await withAudit(user, req, 'SURVEY_CREATE', 'Survey', async (tx) => {
-    const survey = await tx.survey.create({ data, include: surveyListInclude });
-    // Survei baru langsung memuat unsur baku jenisnya beserta pertanyaan pilihannya.
-    // IKM dikecualikan: unsurnya disusun manual lewat Pemilihan Survei seperti sebelumnya.
-    if (survey.kind === 'IKM') return survey;
-    const unsur = await tx.surveyUnsur.findMany({
-      where: { kind: survey.kind, is_standard: true, is_archived: false },
-      orderBy: { sort_order: 'asc' },
-      include: { questions: { where: { type: 'PILIHAN' }, orderBy: { created_at: 'asc' }, select: { id: true } } },
-    });
-    const items = unsur.flatMap((u) => u.questions.map((q) => ({ survey_id: survey.id, unsur_id: u.id, question_id: q.id }))).map((it, i) => ({ ...it, sort_order: i }));
-    if (!items.length) return survey;
-    await tx.surveyItem.createMany({ data: items });
-    return tx.survey.findUnique({ where: { id: survey.id }, include: surveyListInclude });
-  }));
+  // Unsur & pertanyaannya disusun sendiri lewat Pemilihan Survei.
+  return present(await withAudit(user, req, 'SURVEY_CREATE', 'Survey', (tx) =>
+    tx.survey.create({ data, include: surveyListInclude })));
 }
 
 export async function updateSurvey(id, data, user, req) {
@@ -471,7 +390,6 @@ export async function duplicateSurvey(id, user, req) {
     tx.survey.create({
       data: {
         name: `${source.name} (salinan)`,
-        kind: source.kind,
         description: source.description,
         starts_at: source.starts_at,
         ends_at: source.ends_at,
@@ -544,10 +462,6 @@ const submittedRange = ({ from, to } = {}) => {
 
 export async function getSurveyReport(id, range = {}) {
   const survey = await requireSurvey(prisma, id, surveyDetailInclude);
-  // Label mutu bawaan jenis survei (mis. IPAK "Bersih dari korupsi"); Survey.mutu_labels tetap menimpanya.
-  const kindRow = await prisma.surveyKind.findUnique({ where: { code: survey.kind }, select: { name: true, mutu_labels: true } });
-  const kindLabels = kindRow?.mutu_labels || null;
-  const kindName = kindRow?.name || survey.kind;
   const responseWhere = { survey_id: id, ...submittedRange(range) };
   const [answers, responses] = await Promise.all([
     prisma.surveyAnswer.findMany({
@@ -582,7 +496,7 @@ export async function getSurveyReport(id, range = {}) {
       const average = count ? round2(sum / count) : null; // NRR pada skala aslinya
       const nrr4 = count ? norm / count : null;
       const converted = nrr4 == null ? null : round2(nrr4 * 25);
-      return { id: u.id, code: u.code, name: u.name, definition: u.definition, sum, answers: count, respondents: respondents.size, scale, average, converted, mutu: mutuFor(converted, survey.kind, survey.mutu_labels, kindLabels) };
+      return { id: u.id, code: u.code, name: u.name, definition: u.definition, sum, answers: count, respondents: respondents.size, scale, average, converted, mutu: mutuFor(converted, survey.mutu_labels) };
     });
   const scored = unsur.filter((u) => u.converted != null);
   const averageAll = scored.length ? scored.reduce((s, u) => s + u.converted / 25, 0) / scored.length : null;
@@ -595,9 +509,7 @@ export async function getSurveyReport(id, range = {}) {
     unsur,
     average: averageAll == null ? null : round2(averageAll),
     index: indexValue,
-    kind_name: kindName,
-    kind_mutu_labels: kindLabels,
-    mutu: mutuFor(indexValue, survey.kind, survey.mutu_labels, kindLabels),
+    mutu: mutuFor(indexValue, survey.mutu_labels),
     demographics: {
       gender: countBy(responses, (r) => (r.gender === 'L' ? 'Laki-laki' : r.gender === 'P' ? 'Perempuan' : null)),
       age: countBy(responses, (r) => ageBucket(r.age)),
@@ -631,22 +543,12 @@ const AK_FIELDS = ['ak_transparency', 'ak_no_extortion', 'ak_no_broker', 'ak_no_
 const PUBLIC_STATUSES = ['AKTIF', 'NONAKTIF'];
 
 export async function listPublicSurveys() {
-  const [surveys, kinds] = await Promise.all([
-    prisma.survey.findMany({
-      where: { status: { in: PUBLIC_STATUSES } },
-      orderBy: [{ sort_order: 'asc' }, { created_at: 'desc' }],
-      select: { id: true, name: true, kind: true, starts_at: true, ends_at: true },
-    }),
-    prisma.surveyKind.findMany({ where: { is_archived: false }, select: { code: true, name: true, show_landing: true, sort_order: true } }),
-  ]);
-  // Landing page memilih survei lewat show_landing jenisnya, bukan daftar IKM/IPAK tetap di frontend.
-  const byCode = new Map(kinds.map((k) => [k.code, k]));
-  return surveys.map((s) => ({
-    ...s,
-    kind_name: byCode.get(s.kind)?.name || s.kind,
-    show_landing: byCode.get(s.kind)?.show_landing ?? false,
-    kind_order: byCode.get(s.kind)?.sort_order ?? 999,
-  }));
+  // show_landing per survei: Super Admin menandainya sendiri lewat Nama Survei.
+  return prisma.survey.findMany({
+    where: { status: { in: PUBLIC_STATUSES } },
+    orderBy: [{ sort_order: 'asc' }, { created_at: 'desc' }],
+    select: { id: true, name: true, show_landing: true, starts_at: true, ends_at: true },
+  });
 }
 
 // Agregat (+ definisi unsur) saja. Kritik & saran responden tidak dibuka ke publik:
@@ -655,9 +557,9 @@ export async function getPublicSurveyReport(id, range = {}) {
   const survey = await prisma.survey.findUnique({ where: { id }, select: { status: true } });
   if (!survey || !PUBLIC_STATUSES.includes(survey.status)) fail(404, 'Survei tidak ditemukan.');
   const report = await getSurveyReport(id, range);
-  const { id: surveyId, name, kind, description, starts_at, ends_at, mutu_labels } = report.survey;
+  const { id: surveyId, name, description, starts_at, ends_at, mutu_labels } = report.survey;
   return {
-    survey: { id: surveyId, name, kind, kind_name: report.kind_name, kind_mutu_labels: report.kind_mutu_labels, description, starts_at, ends_at, mutu_labels },
+    survey: { id: surveyId, name, description, starts_at, ends_at, mutu_labels },
     respondents: report.respondents,
     unsur: report.unsur,
     average: report.average,

@@ -14,11 +14,6 @@ export const surveyApi = {
   deleteUnsur: (id, force) => apiClient(`/admin/survey-unsur/${id}${qs({ force })}`, { method: 'DELETE' }),
   reorderUnsur: (ids) => apiClient('/admin/survey-unsur/reorder', { method: 'PUT', body: { ids } }),
 
-  listKinds: (params) => apiClient(`/admin/survey-kinds${qs(params)}`),
-  createKind: (body) => apiClient('/admin/survey-kinds', { method: 'POST', body }),
-  updateKind: (id, body) => apiClient(`/admin/survey-kinds/${id}`, { method: 'PUT', body }),
-  deleteKind: (id) => apiClient(`/admin/survey-kinds/${id}`, { method: 'DELETE' }),
-  reorderKinds: (ids) => apiClient('/admin/survey-kinds/reorder', { method: 'PUT', body: { ids } }),
   listQuestions: (params) => apiClient(`/admin/survey-questions${qs(params)}`),
   createQuestion: (body) => apiClient('/admin/survey-questions', { method: 'POST', body }),
   updateQuestion: (id, body) => apiClient(`/admin/survey-questions/${id}`, { method: 'PUT', body }),

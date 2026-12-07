@@ -36,7 +36,7 @@ describe('InformationPlaceholderPage', () => {
       'Panduan Permohonan Surat Tanda Tashih/Izin Edar',
       'SOP Pelayanan Surat Tanda Tashih',
       "Direktori Penerbit Mushaf Al-Qur'an",
-      'Survei IKM dan IPAK Pelayanan Surat Tanda Tashih',
+      'Hasil Survei Pelayanan Surat Tanda Tashih',
       'Siaran Pers',
       'Unduh Dokumen Seputar Pelayanan Surat Tanda Tashih/Izin Edar',
     ]);

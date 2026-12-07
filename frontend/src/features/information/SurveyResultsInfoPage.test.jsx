@@ -10,11 +10,11 @@ vi.mock('@/components/public/PublicFooter', () => ({ PublicFooter: () => <footer
 vi.mock('@/components/public/PublicAppPromotion', () => ({ PublicAppPromotion: () => <section aria-label="Promosi" /> }));
 
 const surveys = [
-  { id: 'ikm', name: 'Indeks Persepsi Kualitas Pelayanan', kind: 'IKM' },
-  { id: 'ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK' },
+  { id: 'ikm', name: 'Indeks Persepsi Kualitas Pelayanan' },
+  { id: 'ipak', name: 'Indeks Persepsi Anti Korupsi' },
 ];
 const report = {
-  survey: { id: 'ikm', name: 'Indeks Persepsi Kualitas Pelayanan', kind: 'IKM' },
+  survey: { id: 'ikm', name: 'Indeks Persepsi Kualitas Pelayanan' },
   respondents: 421,
   unsur: [
     { id: 'a', code: 'A', name: 'Persyaratan Pelayanan', sum: 1560, respondents: 421, average: 3.7, converted: 92.5, mutu: { grade: 'A', label: 'Sangat Baik' } },
@@ -41,7 +41,7 @@ describe('SurveyResultsInfoPage', () => {
     expect(screen.getByText('Indeks Persepsi Kualitas Pelayanan', { selector: 'p' })).toBeInTheDocument();
 
     const table = screen.getAllByRole('table')[0]; // tabel Nilai Unsur (tabel kedua = definisi kategori)
-    expect(screen.getByRole('heading', { name: 'Definisi Kategori IKM' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Definisi Kategori Penilaian' })).toBeInTheDocument();
     const row = within(table).getByText('Waktu Penyelesaian').closest('tr');
     // NRR tertimbang = 3,36 × 1/2 unsur
     expect(within(row).getByText('1,68')).toBeInTheDocument();
@@ -88,29 +88,29 @@ describe('SurveyResultsInfoPage', () => {
   });
 });
 
-describe('SurveyResultsInfoPage IPAK', () => {
-  it('memakai label IPAK dan nama unsur dari survei yang dipilih', async () => {
+describe('SurveyResultsInfoPage label mutu kustom', () => {
+  it('memakai label mutu survei dan nama unsur dari survei yang dipilih', async () => {
     publicApi.surveys.mockReset().mockResolvedValue({ success: true, data: surveys });
     publicApi.surveyReport.mockReset().mockResolvedValue({ success: true, data: {
       ...report,
-      // Label mutu IPAK kini datang dari SurveyKind (kind_mutu_labels), bukan konstanta di frontend.
+      // Label mutu kustom disimpan pada survei itu sendiri (Survey.mutu_labels).
       survey: {
-        id: 'ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK', kind_name: 'Indeks Persepsi Anti Korupsi',
-        kind_mutu_labels: { A: 'Bersih dari korupsi', B: 'Cukup bersih dari korupsi', C: 'Kurang bersih dari korupsi', D: 'Tidak bersih dari korupsi' },
+        id: 'ipak', name: 'Indeks Persepsi Anti Korupsi',
+        mutu_labels: { A: 'Bersih dari korupsi', B: 'Cukup bersih dari korupsi', C: 'Kurang bersih dari korupsi', D: 'Tidak bersih dari korupsi' },
       },
       unsur: [{ id: '1', code: '1', name: 'Manipulasi Peraturan', definition: 'Tidak ada pelaksanaan pelayanan yang menyimpang dari peraturan.', sum: 1625, respondents: 421, average: 3.85, converted: 96.49, mutu: { grade: 'A', label: 'Bersih dari korupsi' } }],
       average: 3.93, index: 98.48, mutu: { grade: 'A', label: 'Bersih dari korupsi' },
     } });
     render(<MemoryRouter initialEntries={['/?survey=ipak']}><SurveyResultsInfoPage /></MemoryRouter>);
 
-    expect(await screen.findByText('Nilai IPAK')).toBeInTheDocument();
-    expect(screen.getByText('IPAK Terkonversi')).toBeInTheDocument();
+    expect(await screen.findByText('Nilai Rata-Rata')).toBeInTheDocument();
+    expect(screen.getByText('Nilai Terkonversi')).toBeInTheDocument();
     expect(screen.getByText('Indeks Persepsi Anti Korupsi', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getAllByText('Manipulasi Peraturan').length).toBeGreaterThan(0);
     expect(screen.queryByText('Manipulasi Peraturan (1)')).not.toBeInTheDocument(); // tanpa kode unsur
     expect(screen.getByText('NRR (Nilai Rata-Rata)')).toBeInTheDocument();
     expect(screen.getByText('Tidak ada pelaksanaan pelayanan yang menyimpang dari peraturan.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Definisi Kategori IPAK' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Definisi Kategori Penilaian' })).toBeInTheDocument();
     const current = document.querySelector('tr[aria-current="true"]');
     expect(current).toHaveTextContent('88,31 – 100,00');
     expect(current).toHaveTextContent('Bersih dari korupsi');

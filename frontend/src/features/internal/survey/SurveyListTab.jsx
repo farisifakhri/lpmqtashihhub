@@ -22,7 +22,7 @@ const QuestionnaireSection = ({ title, children }) => (
   </section>
 );
 
-const EMPTY = { name: '', status: 'DRAFT', kind: 'IKM', mutu_labels: {}, itemCount: 0 };
+const EMPTY = { name: '', status: 'DRAFT', show_landing: false, mutu_labels: {}, itemCount: 0 };
 const NO_QUESTIONS_NOTE = 'Catatan: survei belum memiliki pertanyaan, jadi belum bisa diisi penerbit. Susun pertanyaannya di Pemilihan Survei.';
 
 const StatusBadge = ({ survey }) => {
@@ -103,9 +103,6 @@ export function SurveyListTab({ onOpen }) {
   const [form, setForm] = useState(null);
   const [viewId, setViewId] = useState(null);
   const [saving, setSaving] = useState(false);
-  // Jenis survei datang dari data (IKM, IPAK, IPKP, ...), bukan daftar tetap di kode.
-  const [kinds, setKinds] = useState([]);
-  useEffect(() => { surveyApi.listKinds().then((r) => setKinds(r.data || [])).catch(() => {}); }, []);
   const requestId = useRef(0);
 
   const load = useCallback(() => {
@@ -124,7 +121,7 @@ export function SurveyListTab({ onOpen }) {
     event.preventDefault();
     setSaving(true);
     try {
-      const body = { name: form.name, status: form.status, mutu_labels: form.mutu_labels };
+      const body = { name: form.name, status: form.status, show_landing: !!form.show_landing, mutu_labels: form.mutu_labels };
       if (form.id) await surveyApi.updateSurvey(form.id, body);
       else await surveyApi.createSurvey(body);
       const saved = form.id ? 'Survei diperbarui.' : 'Survei ditambahkan.';
@@ -195,7 +192,7 @@ export function SurveyListTab({ onOpen }) {
                         <Button size="sm" variant="ghost" aria-label={`Turunkan ${s.name}`} disabled={index === items.length - 1} onClick={() => moveRow(index, index + 1)}><ArrowDown className="w-4 h-4" /></Button>
                         <Button size="sm" variant="ghost" aria-label={`Lihat ${s.name}`} onClick={() => setViewId(s.id)}><Eye className="w-4 h-4" /></Button>
                         <Button size="sm" variant="ghost" aria-label={`Edit ${s.name}`}
-                          onClick={() => setForm({ id: s.id, name: s.name, status: s.status, kind: s.kind, mutu_labels: s.mutu_labels || {}, itemCount: s._count?.items || 0 })}>
+                          onClick={() => setForm({ id: s.id, name: s.name, status: s.status, show_landing: s.show_landing, mutu_labels: s.mutu_labels || {}, itemCount: s._count?.items || 0 })}>
                           <Pencil className="w-4 h-4" />
                         </Button>
                         <Button size="sm" variant="ghost" aria-label={`Hapus ${s.name}`}
@@ -218,13 +215,6 @@ export function SurveyListTab({ onOpen }) {
             <FormField label="Nama survei" required hint="Topik survei, misalnya Indeks Persepsi Kualitas Pelayanan atau Survei Indeks Kepuasan Masyarakat 2027.">
               <input className={inputClass} value={form.name} minLength={3} maxLength={255} required onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </FormField>
-            <FormField label="Jenis survei" required hint="Menentukan label mutu bawaan dan unsur baku yang ikut dimuat.">
-              <select className={inputClass} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-                {kinds.map((k) => <option key={k.id} value={k.code}>{k.code} · {k.name}</option>)}
-                {/* Jenis survei lama yang jenisnya sudah diarsipkan tetap terbaca di form. */}
-                {form.kind && !kinds.some((k) => k.code === form.kind) && <option value={form.kind}>{form.kind}</option>}
-              </select>
-            </FormField>
             <FormField label="Status" required hint="Survei Aktif dapat diisi penerbit setelah pertanyaannya disusun di Pemilihan Survei.">
               <select className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
                 {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -236,12 +226,19 @@ export function SurveyListTab({ onOpen }) {
                   <label key={c.mutu} className="flex items-center gap-2 text-xs font-semibold text-ink">
                     <span className="w-14 shrink-0">Mutu {c.mutu}</span>
                     <input className={inputClass} aria-label={`Label mutu ${c.mutu}`} maxLength={60}
-                      placeholder={kinds.find((k) => k.code === form.kind)?.mutu_labels?.[c.mutu] || c.kinerja}
+                      placeholder={c.kinerja}
                       value={form.mutu_labels?.[c.mutu] || ''}
                       onChange={(e) => setForm({ ...form, mutu_labels: { ...form.mutu_labels, [c.mutu]: e.target.value } })} />
                   </label>
                 ))}
               </div>
+            </FormField>
+            <FormField label="Landing page" hint="Ringkasan hasil survei ini ikut tampil di halaman depan, setelah ada responden.">
+              <label className="flex items-start gap-2 text-xs text-ink">
+                <input type="checkbox" className="mt-0.5" checked={!!form.show_landing}
+                  onChange={(e) => setForm({ ...form, show_landing: e.target.checked })} />
+                <span>Tampilkan di landing page</span>
+              </label>
             </FormField>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setForm(null)}>Batal</Button>

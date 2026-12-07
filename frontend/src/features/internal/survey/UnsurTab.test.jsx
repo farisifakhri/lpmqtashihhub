@@ -4,10 +4,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { UnsurTab } from './UnsurTab';
 import { surveyApi } from '@/api/survey.api';
 
-const unsur = (id, name, kind) => ({ id, code: id, name, kind, definition: null, is_standard: true, is_archived: false, survey_id: null, _count: { items: 1 } });
-const list = [unsur('A', 'Persyaratan Pelayanan Pentashihan', 'IKM'), unsur('B', 'Sistem, Mekanisme, dan Prosedur Pelayanan', 'IKM'), unsur('1', 'Manipulasi Peraturan', 'IPAK')];
+const unsur = (id, name) => ({ id, code: id, name, definition: null, is_standard: true, is_archived: false, survey_id: null, _count: { items: 1 } });
+const list = [unsur('A', 'Persyaratan Pelayanan Pentashihan'), unsur('B', 'Sistem, Mekanisme, dan Prosedur Pelayanan'), unsur('1', 'Manipulasi Peraturan')];
 const ipak = {
-  id: 's-ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK', status: 'AKTIF', display_status: 'AKTIF', _count: { items: 2, responses: 421 },
+  id: 's-ipak', name: 'Indeks Persepsi Anti Korupsi', status: 'AKTIF', display_status: 'AKTIF', _count: { items: 2, responses: 421 },
   items: [{ unsur_id: '1', question_id: 'q1' }, { unsur_id: '1', question_id: 'q2' }],
 };
 
@@ -15,14 +15,14 @@ describe('UnsurTab — card Pilih Survei', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(surveyApi, 'listUnsur').mockResolvedValue({ data: list });
-    vi.spyOn(surveyApi, 'listSurveys').mockResolvedValue({ data: [{ id: 's-ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK' }] });
+    vi.spyOn(surveyApi, 'listSurveys').mockResolvedValue({ data: [{ id: 's-ipak', name: 'Indeks Persepsi Anti Korupsi' }] });
     vi.spyOn(surveyApi, 'getSurvey').mockResolvedValue({ data: ipak });
   });
 
   it('memilih survei menampilkan ringkasannya dan hanya unsur yang dipakai survei itu', async () => {
     render(<UnsurTab />);
     expect(await screen.findByText('Persyaratan Pelayanan Pentashihan')).toBeInTheDocument();
-    await screen.findByRole('option', { name: 'Indeks Persepsi Anti Korupsi (IPAK)' });
+    await screen.findByRole('option', { name: 'Indeks Persepsi Anti Korupsi' });
 
     fireEvent.change(screen.getByLabelText('Pilih Survei'), { target: { value: 's-ipak' } });
 

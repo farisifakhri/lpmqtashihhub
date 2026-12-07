@@ -1,31 +1,6 @@
 import { z } from 'zod';
 
-// Jenis survei adalah data (tabel survey_kinds), bukan daftar tetap: kodenya divalidasi bentuknya saja.
-// Huruf besar dipaksakan agar "ipkp" dan "IPKP" tidak jadi dua jenis berbeda.
-const KIND = z.preprocess(
-  (v) => (typeof v === 'string' ? v.trim().toUpperCase() : v),
-  z.string().min(2, 'Kode jenis minimal 2 karakter.').max(20, 'Kode jenis maksimal 20 karakter.')
-    .regex(/^[A-Z0-9_]+$/, 'Kode jenis hanya boleh huruf, angka, dan garis bawah.'),
-);
-
-// Label mutu per huruf A–D, mis. {"A":"Bersih dari korupsi"}.
-const MUTU_LABELS = z.record(z.enum(['A', 'B', 'C', 'D']), z.string().trim().max(100)).nullable().optional();
-
-const kindBody = z.object({
-  code: KIND,
-  name: z.string().trim().min(3, 'Nama jenis minimal 3 karakter.').max(255, 'Nama jenis maksimal 255 karakter.'),
-  description: z.preprocess((v) => (v === '' ? null : v), z.string().trim().max(2000).nullable().optional()),
-  mutu_labels: MUTU_LABELS,
-  show_landing: z.boolean().optional(),
-  is_archived: z.boolean().optional(),
-});
-
 const idParams = { params: z.object({ id: z.string().uuid('ID tidak valid.') }) };
-
-export const listKindsSchema = { query: z.object({ include_archived: z.enum(['true', 'false']).optional() }) };
-export const createKindSchema = { body: kindBody };
-export const updateKindSchema = { ...idParams, body: kindBody.partial() };
-export const kindIdSchema = { ...idParams };
 
 // Hapus paksa: ?force=true menghapus sekalian data yang menguncinya (lihat service).
 const forceQuery = { query: z.object({ force: z.enum(['true', 'false']).optional() }) };
@@ -44,14 +19,13 @@ export const publicSurveyReportSchema = {
 export const surveyReportSchema = publicSurveyReportSchema;
 
 export const listUnsurSchema = {
-  query: z.object({ kind: KIND.optional(), include_archived: z.enum(['true', 'false']).optional() }),
+  query: z.object({ include_archived: z.enum(['true', 'false']).optional() }),
 };
 
 const unsurBody = z.object({
-  // Kode dan jenis tidak lagi diisi di form; kode hanya dipakai unsur baku (A–I), jenis default IKM di database.
+  // Kode tidak lagi diisi di form; hanya dipakai unsur baku (A–I).
   code: z.preprocess((v) => (v === '' ? null : v), z.string().trim().max(30, 'Kode unsur maksimal 30 karakter.').nullable().optional()),
   name: z.string().trim().min(3, 'Nama unsur minimal 3 karakter.').max(255, 'Nama unsur maksimal 255 karakter.'),
-  kind: KIND.optional(),
   definition: z.string().trim().max(2000, 'Definisi maksimal 2000 karakter.').optional().nullable(),
   is_archived: z.boolean().optional(),
   // Opsional: unsur khusus survei ini; kosong = unsur umum.
@@ -85,14 +59,15 @@ export const updateQuestionSchema = { ...idParams, body: questionBody };
 const STATUS = z.enum(['DRAFT', 'AKTIF', 'NONAKTIF'], { message: 'Status harus Pending, Aktif, atau Expired.' });
 const optionalDate = (label) => z.preprocess((v) => (v === '' ? null : v), z.coerce.date({ message: `${label} tidak valid.` }).nullable().optional());
 
-// Seperti sistem lama, survei cukup punya nama (topik) dan status; jenis, periode, dan pengantar opsional.
+// Seperti sistem lama, survei cukup punya nama (topik) dan status; periode dan pengantar opsional.
 const surveyBody = z.object({
   name: z.string().trim().min(3, 'Nama survei minimal 3 karakter.').max(255, 'Nama survei maksimal 255 karakter.'),
   status: STATUS.default('DRAFT'),
-  kind: KIND.default('IKM'),
   description: z.string().trim().max(5000, 'Pengantar maksimal 5000 karakter.').optional().nullable(),
   starts_at: optionalDate('Tanggal mulai'),
   ends_at: optionalDate('Tanggal selesai'),
+  // Tampilkan ringkasan survei ini di landing page.
+  show_landing: z.boolean().optional(),
   // Label mutu kustom; huruf yang kosong memakai label bawaan.
   mutu_labels: z.object(Object.fromEntries(['A', 'B', 'C', 'D'].map((g) => [g, z.string().trim().max(60, 'Label mutu maksimal 60 karakter.').optional()])))
     .strict().nullable().optional()
@@ -108,8 +83,8 @@ export const listSurveysSchema = {
 export const createSurveySchema = { body: surveyBody.refine(periodOrder, periodMessage) };
 export const updateSurveySchema = {
   ...idParams,
-  // Tanpa default agar pembaruan sebagian tidak menimpa status/jenis yang sudah ada.
-  body: surveyBody.extend({ status: STATUS.optional(), kind: KIND.optional() }).partial().refine(periodOrder, periodMessage),
+  // Tanpa default agar pembaruan sebagian tidak menimpa status yang sudah ada.
+  body: surveyBody.extend({ status: STATUS.optional() }).partial().refine(periodOrder, periodMessage),
 };
 
 export const setSurveyItemsSchema = {

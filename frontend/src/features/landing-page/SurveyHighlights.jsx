@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { publicApi } from '@/api/public.api';
 import { DistributionCard } from '@/features/internal/survey/SurveyViews';
-import { SURVEY_RESULTS_PATH, UnsurChart, indexTitle, indexCode } from '@/features/information/SurveyResultsInfoPage';
+import { SURVEY_RESULTS_PATH, UnsurChart, indexTitle } from '@/features/information/SurveyResultsInfoPage';
 
 const fmt = (value) => (value == null ? '-' : Number(value).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
@@ -48,7 +48,7 @@ function SurveyCard({ report, from, to }) {
       </div>
       <div className="grid grid-cols-3 gap-2 rounded-xl bg-lpmq-green p-4 text-center text-white">
         <div><p className="text-[11px] text-white/80">Mutu</p><p className="text-lg font-extrabold">{report.mutu?.label || '-'}</p></div>
-        <div><p className="text-[11px] text-white/80">{indexCode(report.survey)} Terkonversi</p><p className="text-lg font-extrabold">{fmt(report.index)}</p></div>
+        <div><p className="text-[11px] text-white/80">Nilai Terkonversi</p><p className="text-lg font-extrabold">{fmt(report.index)}</p></div>
         <div><p className="text-[11px] text-white/80">Responden</p><p className="text-lg font-extrabold">{report.respondents}</p></div>
       </div>
       <UnsurChart report={report} />
@@ -60,7 +60,7 @@ function SurveyCard({ report, from, to }) {
   );
 }
 
-// Ringkasan survei IKM & IPAK bulan berjalan di landing page; tidak tampil bila belum ada responden.
+// Ringkasan survei bulan berjalan di landing page; tidak tampil bila belum ada responden.
 export default function SurveyHighlights() {
   const [reports, setReports] = useState([]);
   const { from, to, label: monthLabel } = useMemo(() => getCurrentMonthRange(), []);
@@ -70,10 +70,8 @@ export default function SurveyHighlights() {
     publicApi.surveys()
       .then((res) => {
         const list = res?.data || [];
-        // Jenis yang ditandai "tampil di landing page" oleh Super Admin; satu survei terbaru per jenis.
-        const perKind = new Map();
-        for (const s of list.filter((x) => x.show_landing)) if (!perKind.has(s.kind)) perKind.set(s.kind, s);
-        const picks = [...perKind.values()].sort((a, b) => (a.kind_order ?? 999) - (b.kind_order ?? 999));
+        // Survei yang ditandai "tampil di landing page" oleh Super Admin, urut sesuai daftar Nama Survei.
+        const picks = list.filter((x) => x.show_landing);
         return Promise.all(picks.map((s) => publicApi.surveyReport(s.id, { from, to }).then((r) => r?.data).catch(() => null)));
       })
       .then((items) => active && setReports(items.filter((r) => r?.respondents > 0)))
@@ -83,13 +81,13 @@ export default function SurveyHighlights() {
 
   if (!reports.length) return null;
   return (
-    <section id="survei-ikm-ipak" aria-labelledby="survei-ikm-ipak-title" className="space-y-6 rounded-2xl border border-line bg-surface p-6 sm:p-8">
+    <section id="survei-layanan" aria-labelledby="survei-layanan-title" className="space-y-6 rounded-2xl border border-line bg-surface p-6 sm:p-8">
       <div className="border-b border-line pb-4">
-        <h2 id="survei-ikm-ipak-title" className="mt-1 text-2xl font-black text-ink">
-          Survei IKM dan IPAK — {monthLabel}
+        <h2 id="survei-layanan-title" className="mt-1 text-2xl font-black text-ink">
+          Hasil Survei Layanan — {monthLabel}
         </h2>
         <p className="mt-1 text-xs text-ink-muted sm:text-sm">
-          Hasil survei kepuasan masyarakat dan persepsi anti korupsi pengguna layanan Surat Tanda Tashih periode {monthLabel}.
+          Penilaian pengguna layanan Surat Tanda Tashih periode {monthLabel}.
         </p>
       </div>
       <div className={`grid gap-6 ${reports.length > 1 ? 'xl:grid-cols-2' : ''}`}>

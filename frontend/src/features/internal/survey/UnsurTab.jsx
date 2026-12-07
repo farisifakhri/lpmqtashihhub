@@ -106,7 +106,7 @@ export function UnsurTab() {
           Pilih Survei
           <select className={inputClass} aria-label="Pilih Survei" value={viewSurveyId} onChange={(e) => setViewSurveyId(e.target.value)}>
             <option value="">Semua survei</option>
-            {surveyList.map((sv) => <option key={sv.id} value={sv.id}>{sv.name} ({sv.kind})</option>)}
+            {surveyList.map((sv) => <option key={sv.id} value={sv.id}>{sv.name}</option>)}
           </select>
         </label>
         {!filtering ? (
@@ -117,7 +117,6 @@ export function UnsurTab() {
           <div className="space-y-1.5" aria-label="Ringkasan survei terpilih">
             <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-ink">
               {viewSurvey.name}
-              <Badge variant="info">{viewSurvey.kind}</Badge>
               <Badge variant={STATUS_BADGE[viewSurvey.display_status || viewSurvey.status]?.variant}>{STATUS_BADGE[viewSurvey.display_status || viewSurvey.status]?.label || viewSurvey.status}</Badge>
             </div>
             <p className="text-xs text-ink-muted">
