@@ -300,7 +300,7 @@ export const ReviewProgressPanel = ({
         <div>
           <h3 className="text-base font-bold text-ink flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-brand-700" />
-            Penugasan, Monitoring Sidang & Review Hasil Pentashihan
+            Penugasan, Monitoring Sidang & Reviu Hasil Pentashihan
           </h3>
           <p className="text-xs text-ink-muted mt-0.5">
             Mulai penugasan naskah yang siap, pantau progres telaah anggota sidang, lalu reviu hasil pentashihan untuk penetapan STT atau revisi naskah.

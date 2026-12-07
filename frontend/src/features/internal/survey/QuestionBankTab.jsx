@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { showToast } from '@/components/ui/toast';
 import { inputClass, OPTION_PRESETS, unsurLabel, unsurForSurvey } from './survey-constants';
 
-const EMPTY = { text: '', type: 'PILIHAN', survey_id: '', unsur_id: '', options: OPTION_PRESETS[0].options };
+const EMPTY = { text: '', type: 'PILIHAN', survey_id: '', unsur_id: '', options: OPTION_PRESETS[0].options, original: { text: '', type: 'PILIHAN', options: OPTION_PRESETS[0].options } };
 
 // Bank soal dikelompokkan per unsur (urutan dari server); pertanyaan lama tanpa unsur di grup terakhir.
 const groupByUnsur = (questions) => {
@@ -28,6 +28,7 @@ export function QuestionBankTab() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
+  const [surveyFilter, setSurveyFilter] = useState('');
   const [unsurFilter, setUnsurFilter] = useState('');
   const [unsurList, setUnsurList] = useState([]);
   const [surveyList, setSurveyList] = useState([]);
@@ -38,25 +39,47 @@ export function QuestionBankTab() {
   const load = useCallback(() => {
     const req = ++requestId.current;
     setLoading(true);
-    surveyApi.listQuestions({ search: debouncedSearch || undefined, unsur_id: unsurFilter || undefined })
+    surveyApi.listQuestions({ search: debouncedSearch || undefined, unsur_id: unsurFilter || undefined, survey_id: surveyFilter || undefined })
       .then((res) => { if (req === requestId.current) setItems(res.data || []); })
       .catch(() => {})
       .finally(() => { if (req === requestId.current) setLoading(false); });
-  }, [debouncedSearch, unsurFilter]);
+  }, [debouncedSearch, unsurFilter, surveyFilter]);
 
   useEffect(load, [load]);
   useEffect(() => { surveyApi.listUnsur().then((r) => setUnsurList(r.data || [])).catch(() => {}); }, []);
   useEffect(() => { surveyApi.listSurveys().then((r) => setSurveyList(r.data || [])).catch(() => {}); }, []);
   const formUnsur = unsurList.find((u) => u.id === form?.unsur_id);
+  // Filter unsur hanya menawarkan unsur milik survei terpilih (mis. survei IKM → unsur IKM saja).
+  const unsurPilihan = unsurForSurvey(unsurList, surveyFilter, surveyList.find((sv) => sv.id === surveyFilter)?.kind);
+  const gantiSurveiFilter = (survey_id) => {
+    setSurveyFilter(survey_id);
+    const tetapBerlaku = unsurForSurvey(unsurList, survey_id, surveyList.find((sv) => sv.id === survey_id)?.kind).some((u) => u.id === unsurFilter);
+    if (!tetapBerlaku) setUnsurFilter('');
+  };
+
+  // Pertanyaan terkunci: isi lama tetap utuh demi jawaban responden, tetapi admin tidak perlu
+  // menduplikat manual lalu mencari salinannya — menyimpan isi yang berubah langsung membuat versi baru.
+  const isiBerubah = (f) => f.text !== f.original.text
+    || f.type !== f.original.type
+    || f.options.length !== f.original.options.length
+    || f.options.some((o, i) => o.label !== f.original.options[i]?.label || o.value !== f.original.options[i]?.value);
+  const buatVersiBaru = form?.locked && isiBerubah(form);
 
   const save = async (event) => {
     event.preventDefault();
     setSaving(true);
     try {
       const body = { text: form.text, type: form.type, unsur_id: form.unsur_id, survey_id: form.survey_id || null, options: form.type === 'PILIHAN' ? form.options : [] };
-      if (form.id) await surveyApi.updateQuestion(form.id, body);
-      else await surveyApi.createQuestion(body);
-      showToast(form.id ? 'Pertanyaan diperbarui.' : 'Pertanyaan ditambahkan.', 'success');
+      if (buatVersiBaru) {
+        await surveyApi.createQuestion(body);
+        showToast('Versi baru dibuat. Pertanyaan lama tetap tersimpan beserta jawabannya.', 'success', 4000);
+      } else if (form.id) {
+        await surveyApi.updateQuestion(form.id, body);
+        showToast('Pertanyaan diperbarui.', 'success');
+      } else {
+        await surveyApi.createQuestion(body);
+        showToast('Pertanyaan ditambahkan.', 'success');
+      }
       setForm(null);
       load();
     } catch { /* pesan galat sudah ditampilkan apiClient */ } finally {
@@ -82,19 +105,24 @@ export function QuestionBankTab() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-ink-muted">Pertanyaan yang sudah dijawab: isi terkunci (gunakan Duplikat untuk versi baru), tetapi unsur dan penempatan surveinya masih dapat diperbaiki.</p>
+        <p className="text-xs text-ink-muted">Pertanyaan yang sudah dijawab tetap bisa diubah: teks, tipe, atau opsi yang berubah tersimpan sebagai versi baru agar jawaban lama tidak berubah arti. Unsur dan penempatan survei langsung diperbarui.</p>
         <div className="flex items-center gap-2">
+          <select className={`${inputClass} w-56`} aria-label="Filter survei" value={surveyFilter} onChange={(e) => gantiSurveiFilter(e.target.value)}>
+            <option value="">Semua survei</option>
+            {surveyList.map((sv) => <option key={sv.id} value={sv.id}>{sv.name}</option>)}
+          </select>
           <select className={`${inputClass} w-56`} aria-label="Filter unsur" value={unsurFilter} onChange={(e) => setUnsurFilter(e.target.value)}>
             <option value="">Semua unsur</option>
-            {unsurList.map((u) => <option key={u.id} value={u.id}>{unsurLabel(u)}</option>)}
+            {unsurPilihan.map((u) => <option key={u.id} value={u.id}>{unsurLabel(u)}</option>)}
           </select>
           <input className={`${inputClass} w-56`} placeholder="Cari pertanyaan…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cari pertanyaan" />
-          <Button size="sm" onClick={() => setForm({ ...EMPTY, unsur_id: unsurFilter })}><Plus className="w-4 h-4" /> Tambah Pertanyaan</Button>
+          <Button size="sm" onClick={() => setForm({ ...EMPTY, survey_id: surveyFilter, unsur_id: unsurFilter })}><Plus className="w-4 h-4" /> Tambah Pertanyaan</Button>
         </div>
       </div>
 
       {!loading && !items.length ? (
-        <EmptyState title="Belum ada pertanyaan" description="Tambahkan pertanyaan beserta opsi jawabannya, lalu masukkan ke survei." />
+        <EmptyState title={surveyFilter || unsurFilter || debouncedSearch ? 'Tidak ada pertanyaan yang cocok' : 'Belum ada pertanyaan'}
+          description={surveyFilter || unsurFilter || debouncedSearch ? 'Ubah atau kosongkan filter untuk melihat pertanyaan lain.' : 'Tambahkan pertanyaan beserta opsi jawabannya, lalu masukkan ke survei.'} />
       ) : (
         <div className="space-y-5">
           {groupByUnsur(items).map((group) => (
@@ -111,7 +139,7 @@ export function QuestionBankTab() {
                   <p className="flex-1 min-w-0 text-sm text-ink">{q.text}</p>
                   <div className="flex items-center gap-1.5">
                     <Badge variant={q.type === 'PILIHAN' ? 'info' : 'default'}>{q.type === 'PILIHAN' ? 'Pilihan' : 'Esai'}</Badge>
-                    {locked && <Badge variant="warning" icon={<Lock className="w-3 h-3" />}>Terkunci</Badge>}
+                    {locked && <Badge variant="warning" icon={<Lock className="w-3 h-3" />} title="Sudah dijawab responden: perubahan isi disimpan sebagai versi baru.">Sudah dijawab</Badge>}
                   </div>
                 </div>
                 {q.options?.length > 0 && (
@@ -128,9 +156,12 @@ export function QuestionBankTab() {
                     {q.items?.length ? `Dipakai di: ${q.items.map((i) => i.survey.name).join(", ")}` : 'Belum dipakai di survei'} · {q._count?.answers || 0} jawaban
                   </span>
                   <div className="flex gap-1.5">
-                    <Button size="sm" variant="ghost" aria-label={locked ? 'Ubah penempatan pertanyaan' : 'Ubah pertanyaan'}
-                      title={locked ? 'Sudah dijawab: isi pertanyaan terkunci, unsur dan survei masih bisa diperbaiki.' : undefined}
-                      onClick={() => setForm({ id: q.id, locked, text: q.text, type: q.type, survey_id: '', unsur_id: q.unsur_id || '', options: q.options.map(({ label, value }) => ({ label, value })) })}><Pencil className="w-4 h-4" /></Button>
+                    <Button size="sm" variant="ghost" aria-label="Ubah pertanyaan"
+                      title={locked ? 'Sudah dijawab: mengubah isinya akan tersimpan sebagai versi baru.' : undefined}
+                      onClick={() => {
+                        const options = q.options.map(({ label, value }) => ({ label, value }));
+                        setForm({ id: q.id, locked, text: q.text, type: q.type, survey_id: '', unsur_id: q.unsur_id || '', options, original: { text: q.text, type: q.type, options } });
+                      }}><Pencil className="w-4 h-4" /></Button>
                     <Button size="sm" variant="ghost" aria-label="Duplikat pertanyaan" onClick={() => run(() => surveyApi.duplicateQuestion(q.id), 'Pertanyaan diduplikat.')}><Copy className="w-4 h-4" /></Button>
                     {/* Pertanyaan yang sudah dijawab tetap bisa dihapus, tetapi jawabannya ikut hilang → dikonfirmasi dulu. */}
                     <Button size="sm" variant="ghost" aria-label="Hapus pertanyaan"
@@ -168,11 +199,11 @@ export function QuestionBankTab() {
                 {unsurForSurvey(unsurList, form.survey_id, surveyList.find((sv) => sv.id === form.survey_id)?.kind).map((u) => <option key={u.id} value={u.id}>{unsurLabel(u)}</option>)}
               </select>
             </FormField>
-            <FormField label="Teks pertanyaan" required hint={form.locked ? 'Terkunci karena sudah dijawab responden. Gunakan Duplikat bila teksnya perlu diubah.' : undefined}>
-              <textarea className={inputClass} rows={3} minLength={5} maxLength={2000} required readOnly={form.locked} aria-readonly={form.locked || undefined}
+            <FormField label="Teks pertanyaan" required hint={form.locked ? 'Sudah dijawab responden: mengubah teks, tipe, atau opsi akan tersimpan sebagai versi baru, bukan menimpa yang lama.' : undefined}>
+              <textarea className={inputClass} rows={3} minLength={5} maxLength={2000} required
                 value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
             </FormField>
-            <fieldset className="space-y-1.5" disabled={form.locked}>
+            <fieldset className="space-y-1.5">
               <legend className="text-[13px] font-semibold text-ink">Tipe</legend>
               <div className="flex gap-4 text-sm">
                 {[['PILIHAN', 'Pilihan (skala nilai)'], ['ESAI', 'Esai (isian bebas, tidak dihitung ke indeks)']].map(([value, label]) => (
@@ -185,7 +216,7 @@ export function QuestionBankTab() {
             </fieldset>
 
             {form.type === 'PILIHAN' && (
-              <fieldset disabled={form.locked} className="space-y-2.5 rounded-xl border border-line bg-surface-subtle/50 p-3">
+              <fieldset className="space-y-2.5 rounded-xl border border-line bg-surface-subtle/50 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-ink">Isi cepat:</span>
                   {OPTION_PRESETS.map((p) => (
@@ -215,7 +246,7 @@ export function QuestionBankTab() {
 
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setForm(null)}>Batal</Button>
-              <Button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</Button>
+              <Button type="submit" disabled={saving}>{saving ? 'Menyimpan…' : buatVersiBaru ? 'Simpan sebagai Versi Baru' : 'Simpan'}</Button>
             </div>
           </form>
         )}
