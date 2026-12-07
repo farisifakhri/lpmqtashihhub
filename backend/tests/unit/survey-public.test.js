@@ -2,7 +2,7 @@ import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
-import { getPublicSurveyReport, getSurveyReport, listPublicSurveys } from '../../src/services/survey.service.js';
+import { getPublicSurveyReport, getSurveyReport, listPublicSurveys, listResponses, updateQuestion } from '../../src/services/survey.service.js';
 import { publicSurveyReportSchema, surveyReportSchema } from '../../src/validators/survey.validator.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -225,4 +225,90 @@ test('rentang laporan admin divalidasi sama dengan laporan publik', () => {
   assert.equal(publicSurveyReportSchema.query.safeParse({ from: '2026-03-05', to: '2026-03-02' }).success, false);
   assert.equal(publicSurveyReportSchema.query.safeParse({ from: '05-03-2026' }).success, false);
   assert.equal(publicSurveyReportSchema.query.safeParse({}).success, true);
+});
+
+test('rincian responden hanya memuat jawaban pertanyaan survei terpilih, urut susunan survei', async () => {
+  const originals = {
+    s: prisma.survey.findUnique,
+    i: prisma.surveyItem.findMany,
+    c: prisma.surveyResponse.count,
+    r: prisma.surveyResponse.findMany,
+  };
+  let answerWhere;
+  prisma.survey.findUnique = async () => ({ id: ID, name: 'Indeks Kepuasan Masyarakat' });
+  // Survei ini memakai q1 dan q2 saja; qX milik survei lain (bank soal dipakai bersama).
+  prisma.surveyItem.findMany = async () => [{ question_id: 'q2' }, { question_id: 'q1' }];
+  prisma.surveyResponse.count = async () => 1;
+  prisma.surveyResponse.findMany = async (args) => {
+    answerWhere = args.include.answers.where;
+    const ids = args.include.answers.where.question_id.in;
+    const semua = [
+      { id: 'a1', question_id: 'q1', question: { text: 'Q1' } },
+      { id: 'aX', question_id: 'qX', question: { text: 'Pertanyaan survei lain' } },
+      { id: 'a2', question_id: 'q2', question: { text: 'Q2' } },
+    ];
+    return [{ id: 'r1', answers: semua.filter((a) => ids.includes(a.question_id)) }];
+  };
+  try {
+    const res = await listResponses(ID, { page: 1, limit: 20 });
+    // Kueri dibatasi ke pertanyaan milik survei ini.
+    assert.deepEqual(answerWhere.question_id.in, ['q2', 'q1']);
+    const answers = res.items[0].answers;
+    assert.equal(answers.length, 2, 'jawaban survei lain tidak boleh ikut');
+    assert.equal(answers.some((a) => a.question_id === 'qX'), false);
+    // Urutan mengikuti sort_order survei (q2 lebih dulu), bukan urutan pengisian.
+    assert.deepEqual(answers.map((a) => a.question_id), ['q2', 'q1']);
+  } finally {
+    prisma.survey.findUnique = originals.s;
+    prisma.surveyItem.findMany = originals.i;
+    prisma.surveyResponse.count = originals.c;
+    prisma.surveyResponse.findMany = originals.r;
+  }
+});
+
+test('pertanyaan yang sudah dijawab: isi terkunci, penempatan survei tetap bisa diperbaiki', async () => {
+  const asli = { tx: prisma.$transaction, a: prisma.auditLog?.create };
+  const soal = {
+    id: 'q1', text: 'Pertanyaan asli', type: 'PILIHAN', unsur_id: null,
+    options: [{ label: 'Ya', value: 4 }, { label: 'Tidak', value: 1 }],
+    _count: { answers: 3 },
+  };
+  const opsiSama = soal.options.map(({ label, value }) => ({ label, value }));
+  let itemDibuat = null;
+  let unsurDisimpan;
+  const tx = {
+    surveyUnsur: { findUnique: async () => ({ id: 'ua' }) },
+    surveyQuestion: {
+      findUnique: async () => soal,
+      update: async ({ data }) => { unsurDisimpan = data.unsur_id; return soal; },
+    },
+    surveyOption: { deleteMany: async () => { throw new Error('opsi tidak boleh disentuh saat terkunci'); } },
+    survey: { findUnique: async () => ({ id: 'sv1' }) },
+    surveyItem: { findFirst: async () => null, create: async ({ data }) => { itemDibuat = data; }, updateMany: async () => {} },
+    auditLog: { create: async () => {} },
+  };
+  prisma.$transaction = async (fn) => fn(tx);
+  if (prisma.auditLog) prisma.auditLog.create = async () => {};
+  const user = { id: 'admin-1', roles: ['SUPERADMIN'] };
+  try {
+    // Mengubah teks ditolak: jawaban lama harus tetap bermakna sama.
+    await assert.rejects(
+      () => updateQuestion('q1', { text: 'Teks diubah', type: 'PILIHAN', unsur_id: 'ua', survey_id: null, options: opsiSama }, user, {}),
+      (e) => e.statusCode === 409,
+    );
+    // Mengubah opsi juga ditolak.
+    await assert.rejects(
+      () => updateQuestion('q1', { text: soal.text, type: 'PILIHAN', unsur_id: 'ua', survey_id: null, options: [{ label: 'Baru', value: 4 }, { label: 'Lain', value: 1 }] }, user, {}),
+      (e) => e.statusCode === 409,
+    );
+    // Memasukkan ke survei dengan isi yang sama: boleh, agar admin yang lupa memilih
+    // survei dapat memperbaikinya tanpa menduplikasi pertanyaan.
+    await updateQuestion('q1', { text: soal.text, type: 'PILIHAN', unsur_id: 'ua', survey_id: 'sv1', options: opsiSama }, user, {});
+    assert.equal(itemDibuat?.survey_id, 'sv1');
+    assert.equal(itemDibuat?.question_id, 'q1');
+    assert.equal(unsurDisimpan, 'ua');
+  } finally {
+    prisma.$transaction = asli.tx;
+    if (prisma.auditLog && asli.a) prisma.auditLog.create = asli.a;
+  }
 });

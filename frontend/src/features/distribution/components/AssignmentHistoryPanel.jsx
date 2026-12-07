@@ -8,7 +8,8 @@ import { AssignmentHistoryAccordion } from './AssignmentHistoryAccordion';
 
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
 
-// Riwayat penugasan sidang (Kepala LPMQ): naskah yang sudah pernah ditugaskan, terbaru di atas.
+// Riwayat penugasan sidang: naskah yang sudah pernah ditugaskan, terbaru di atas.
+// Cakupan disaring backend per peran — distributor hanya melihat naskah yang ia tangani.
 export const AssignmentHistoryPanel = () => {
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(EMPTY_PAGINATION);

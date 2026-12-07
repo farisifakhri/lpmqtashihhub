@@ -307,12 +307,6 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                             description: "Distribusi naskah ke 9 tim inti",
                         },
                         {
-                            label: "Monitoring & Revisi Sidang",
-                            path: "/internal/distributions/monitoring",
-                            icon: <ShieldCheck className="w-4 h-4 shrink-0" />,
-                            description: "Pemantauan sidang & naskah koreksi",
-                        },
-                        {
                             label: "Pengesahan & Dokumen Tashih",
                             path: "/internal/documents",
                             badgeKey: "stt_ready",

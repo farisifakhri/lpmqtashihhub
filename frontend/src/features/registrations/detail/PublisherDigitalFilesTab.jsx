@@ -33,6 +33,7 @@ export function PublisherDigitalFilesTab({
     revision,
     requiredFiles,
     submitError,
+    submitDone,
     uploadError,
     type,
     setType,
@@ -418,14 +419,31 @@ export function PublisherDigitalFilesTab({
                                 <span>{submitError}</span>
                             </div>
                         )}
-                        <Button
-                            disabled={busy || !requiredFiles}
-                            onClick={onSubmitRegistration}
-                            className="text-xs w-full sm:w-auto font-bold"
-                        >
-                            <Send className="h-3.5 w-3.5 mr-1.5" />
-                            Ajukan ulang perbaikan
-                        </Button>
+                        {submitDone ? (
+                            <div
+                                role="status"
+                                className="flex items-start gap-2 rounded-lg border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-900"
+                            >
+                                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
+                                <span>
+                                    {submitDone} Tim verifikator LPMQ akan
+                                    meninjau berkas perbaikan Anda.
+                                </span>
+                            </div>
+                        ) : (
+                            <Button
+                                disabled={busy || !requiredFiles}
+                                onClick={onSubmitRegistration}
+                                className="text-xs w-full sm:w-auto font-bold"
+                            >
+                                {busy ? (
+                                    <span className="mr-1.5 h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                                ) : (
+                                    <Send className="h-3.5 w-3.5 mr-1.5" />
+                                )}
+                                {busy ? "Mengirim perbaikan…" : "Ajukan ulang perbaikan"}
+                            </Button>
+                        )}
                     </section>
                 ) : (
                     <section className="rounded-2xl border border-brand-200 bg-brand-50/50 p-5 space-y-3.5 shadow-2xs">

@@ -161,8 +161,8 @@ export const downloadReceiptPdf = async (req, res, next) => {
 export const downloadShippingLabelPdf = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { variant } = req.query;
-    const { buffer, filename } = await registrationService.generateShippingLabelPdf(id, req.user, { variant });
+    const { variant, publisher_address: publisherAddress } = req.query;
+    const { buffer, filename } = await registrationService.generateShippingLabelPdf(id, req.user, { variant, publisherAddress });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Length', buffer.length);

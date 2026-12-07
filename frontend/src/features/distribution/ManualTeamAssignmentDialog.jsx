@@ -243,6 +243,17 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
     }
   };
 
+  // Ganti skema penugasan: pilihan skema lama tidak boleh terbawa (tim tercentang ikut terbawa ke mode mandiri).
+  const switchAssignmentMode = (nextMode) => {
+    if (nextMode === assignmentMode) return;
+    setAssignmentMode(nextMode);
+    setTeamId('');
+    setSelected([]);
+    setJuzByAssignee({});
+    setRangeInputs({});
+    setError('');
+  };
+
   const setJuzRange = (userId, from, to) => {
     const f = Math.min(Math.max(Number(from) || 1, 1), 30);
     const t = Math.max(Math.min(Number(to) || 30, 30), f);
@@ -593,9 +604,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 bg-surface-subtle rounded-xl border border-line text-xs font-semibold">
                 <button
                   type="button"
-                  onClick={() => {
-                    setAssignmentMode('TEAM');
-                  }}
+                  onClick={() => switchAssignmentMode('TEAM')}
                   className={clsx(
                     "py-2.5 px-3 rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer",
                     assignmentMode === 'TEAM'
@@ -608,10 +617,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setAssignmentMode('INDIVIDUAL');
-                    setTeamId('');
-                  }}
+                  onClick={() => switchAssignmentMode('INDIVIDUAL')}
                   className={clsx(
                     "py-2.5 px-3 rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer",
                     assignmentMode === 'INDIVIDUAL'

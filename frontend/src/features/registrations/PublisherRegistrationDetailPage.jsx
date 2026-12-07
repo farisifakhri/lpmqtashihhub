@@ -54,6 +54,9 @@ export function PublisherRegistrationDetailPage() {
     const [deleteDraftError, setDeleteDraftError] = useState("");
     const [cancelRegistrationError, setCancelRegistrationError] = useState("");
     const [success, setSuccess] = useState("");
+    // Konfirmasi di tempat tombol: status bisa tetap REVISION_REQUIRED setelah ajukan ulang,
+    // sehingga panel tidak berubah dan penerbit tidak tahu kirimannya berhasil.
+    const [submitDone, setSubmitDone] = useState("");
     const [refresh, setRefresh] = useState(0);
 
     // Form & Action State
@@ -639,18 +642,22 @@ export function PublisherRegistrationDetailPage() {
                                     }}
                                     busy={busy}
                                     upload={upload}
-                                    onSubmitRegistration={() =>
-                                        run(
+                                    submitDone={submitDone}
+                                    onSubmitRegistration={async () => {
+                                        const message = revision
+                                            ? "Perbaikan berhasil diajukan ulang."
+                                            : "Permohonan berhasil dikirim.";
+                                        setSubmitDone("");
+                                        await run(
                                             async () => {
                                                 await registrationApi.submitRegistration(id);
                                                 invalidateQueueCounts();
+                                                setSubmitDone(message);
                                             },
-                                            revision
-                                                ? "Perbaikan berhasil diajukan ulang."
-                                                : "Permohonan berhasil dikirim.",
+                                            message,
                                             setSubmitError,
-                                        )
-                                    }
+                                        );
+                                    }}
                                     setPreviewFile={setPreviewFile}
                                     handleTabChange={handleTabChange}
                                 />

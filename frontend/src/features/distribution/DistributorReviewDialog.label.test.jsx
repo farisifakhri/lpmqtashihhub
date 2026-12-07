@@ -14,12 +14,13 @@ const openSendPath = () => {
   fireEvent.click(screen.getAllByRole('button', { name: SEND }).find((b) => b.hasAttribute('aria-pressed')));
 };
 
-const detailWith = (id, result) => ({
+const detailWith = (id, result, publisher = { legal_name: 'PT Menara Kudus', address: 'Jl. Menara No. 25, Kudus' }) => ({
   success: true,
   data: {
     id,
     title: 'Mushaf Al-Qur`an Standar',
     status: 'TASHIH_IN_PROGRESS',
+    publisher,
     assignments: [
       {
         id: 'asg-1',
@@ -52,7 +53,50 @@ describe('DistributorReviewDialog — label pengiriman', () => {
     openSendPath();
 
     fireEvent.click(await screen.findByRole('button', { name: /Unduh Label Pengiriman/i }));
-    await waitFor(() => expect(labelSpy).toHaveBeenCalledWith('reg-label', 'Label-Pengiriman.pdf'));
+    // Varian dikirim eksplisit supaya label tidak jatuh ke arah penerbit -> LPMQ.
+    await waitFor(() => expect(labelSpy).toHaveBeenCalledWith('reg-label', 'Label-Pengiriman-Perbaikan.pdf', 'perbaikan', undefined));
+  });
+
+  it('meminta alamat tujuan diisi dulu bila profil penerbit belum memuatnya', async () => {
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue(
+      detailWith('reg-tanpa-alamat', 'REVISION_REQUIRED', { legal_name: 'PT Menara Kudus' }),
+    );
+    const labelSpy = vi.spyOn(registrationApi, 'downloadShippingLabelPdf').mockResolvedValue(undefined);
+
+    render(<DistributorReviewDialog registrationId="reg-tanpa-alamat" onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+    await screen.findByText(/Reviu Hasil Sidang Pentashihan/i);
+    openSendPath();
+
+    const tombol = await screen.findByRole('button', { name: /Buat & Unduh Label Pengiriman/i });
+    expect(tombol).toBeDisabled();
+    expect(labelSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Alamat Tujuan Penerbit/i), {
+      target: { value: 'Jl. Menara No. 25, Kauman, Kudus' },
+    });
+    expect(tombol).toBeEnabled();
+    fireEvent.click(tombol);
+
+    await waitFor(() => expect(labelSpy).toHaveBeenCalledWith(
+      'reg-tanpa-alamat',
+      'Label-Pengiriman-Perbaikan.pdf',
+      'perbaikan',
+      'Jl. Menara No. 25, Kauman, Kudus',
+    ));
+  });
+
+  it('tidak meminta alamat lagi bila profil penerbit sudah lengkap', async () => {
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue(detailWith('reg-alamat-ada', 'REVISION_REQUIRED'));
+    vi.spyOn(registrationApi, 'downloadShippingLabelPdf').mockResolvedValue(undefined);
+
+    render(<DistributorReviewDialog registrationId="reg-alamat-ada" onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+    await screen.findByText(/Reviu Hasil Sidang Pentashihan/i);
+    openSendPath();
+
+    expect(await screen.findByRole('button', { name: /^Unduh Label Pengiriman$/i })).toBeEnabled();
+    expect(screen.queryByLabelText(/Alamat Tujuan Penerbit/i)).not.toBeInTheDocument();
   });
 
   it('tidak menampilkan unduh label bila sidang dinyatakan lolos', async () => {

@@ -82,7 +82,7 @@ export function QuestionBankTab() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-ink-muted">Pertanyaan yang sudah dijawab responden terkunci; gunakan Duplikat untuk membuat versi baru.</p>
+        <p className="text-xs text-ink-muted">Pertanyaan yang sudah dijawab: isi terkunci (gunakan Duplikat untuk versi baru), tetapi unsur dan penempatan surveinya masih dapat diperbaiki.</p>
         <div className="flex items-center gap-2">
           <select className={`${inputClass} w-56`} aria-label="Filter unsur" value={unsurFilter} onChange={(e) => setUnsurFilter(e.target.value)}>
             <option value="">Semua unsur</option>
@@ -128,7 +128,9 @@ export function QuestionBankTab() {
                     {q.items?.length ? `Dipakai di: ${q.items.map((i) => i.survey.name).join(", ")}` : 'Belum dipakai di survei'} · {q._count?.answers || 0} jawaban
                   </span>
                   <div className="flex gap-1.5">
-                    {!locked && <Button size="sm" variant="ghost" aria-label="Ubah pertanyaan" onClick={() => setForm({ id: q.id, text: q.text, type: q.type, survey_id: '', unsur_id: q.unsur_id || '', options: q.options.map(({ label, value }) => ({ label, value })) })}><Pencil className="w-4 h-4" /></Button>}
+                    <Button size="sm" variant="ghost" aria-label={locked ? 'Ubah penempatan pertanyaan' : 'Ubah pertanyaan'}
+                      title={locked ? 'Sudah dijawab: isi pertanyaan terkunci, unsur dan survei masih bisa diperbaiki.' : undefined}
+                      onClick={() => setForm({ id: q.id, locked, text: q.text, type: q.type, survey_id: '', unsur_id: q.unsur_id || '', options: q.options.map(({ label, value }) => ({ label, value })) })}><Pencil className="w-4 h-4" /></Button>
                     <Button size="sm" variant="ghost" aria-label="Duplikat pertanyaan" onClick={() => run(() => surveyApi.duplicateQuestion(q.id), 'Pertanyaan diduplikat.')}><Copy className="w-4 h-4" /></Button>
                     {/* Pertanyaan yang sudah dijawab tetap bisa dihapus, tetapi jawabannya ikut hilang → dikonfirmasi dulu. */}
                     <Button size="sm" variant="ghost" aria-label="Hapus pertanyaan"
@@ -166,10 +168,11 @@ export function QuestionBankTab() {
                 {unsurForSurvey(unsurList, form.survey_id, surveyList.find((sv) => sv.id === form.survey_id)?.kind).map((u) => <option key={u.id} value={u.id}>{unsurLabel(u)}</option>)}
               </select>
             </FormField>
-            <FormField label="Teks pertanyaan" required>
-              <textarea className={inputClass} rows={3} minLength={5} maxLength={2000} required value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
+            <FormField label="Teks pertanyaan" required hint={form.locked ? 'Terkunci karena sudah dijawab responden. Gunakan Duplikat bila teksnya perlu diubah.' : undefined}>
+              <textarea className={inputClass} rows={3} minLength={5} maxLength={2000} required readOnly={form.locked} aria-readonly={form.locked || undefined}
+                value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
             </FormField>
-            <fieldset className="space-y-1.5">
+            <fieldset className="space-y-1.5" disabled={form.locked}>
               <legend className="text-[13px] font-semibold text-ink">Tipe</legend>
               <div className="flex gap-4 text-sm">
                 {[['PILIHAN', 'Pilihan (skala nilai)'], ['ESAI', 'Esai (isian bebas, tidak dihitung ke indeks)']].map(([value, label]) => (
@@ -182,7 +185,7 @@ export function QuestionBankTab() {
             </fieldset>
 
             {form.type === 'PILIHAN' && (
-              <div className="space-y-2.5 rounded-xl border border-line bg-surface-subtle/50 p-3">
+              <fieldset disabled={form.locked} className="space-y-2.5 rounded-xl border border-line bg-surface-subtle/50 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-ink">Isi cepat:</span>
                   {OPTION_PRESETS.map((p) => (
@@ -207,7 +210,7 @@ export function QuestionBankTab() {
                     <Plus className="w-4 h-4" /> Tambah opsi
                   </Button>
                 )}
-              </div>
+              </fieldset>
             )}
 
             <div className="flex justify-end gap-2">

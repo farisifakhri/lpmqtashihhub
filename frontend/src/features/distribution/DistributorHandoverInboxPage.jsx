@@ -32,13 +32,12 @@ import {
 import { clsx } from 'clsx';
 
 // Tab aktif dari ?tab= / ?stage= (tautan notifikasi memakai alias lama).
-// Riwayat hanya untuk Kepala LPMQ; tautan manual tidak boleh membukanya untuk peran lain.
-const resolveHubStage = (urlTab, isKepalaLpmq) => {
+// Riwayat terbuka untuk semua peran halaman ini; backend sudah menyaring naskah per peran
+// (distributor hanya melihat naskah yang ia tangani) lewat buildRegistrationScopeWhere.
+const resolveHubStage = (urlTab) => {
   if (urlTab === 'STT' || urlTab === 'STT_LIFECYCLE') return 'STT_LIFECYCLE';
   if (['MONITORING_SIDANG', 'MONITORING', 'PENUGASAN_TIM', 'ASSIGNMENT'].includes(urlTab)) return 'MONITORING';
-  if (['ASSIGNMENT_HISTORY', 'RIWAYAT_PENUGASAN'].includes(urlTab)) {
-    return isKepalaLpmq ? 'ASSIGNMENT_HISTORY' : 'MONITORING';
-  }
+  if (['ASSIGNMENT_HISTORY', 'RIWAYAT_PENUGASAN'].includes(urlTab)) return 'ASSIGNMENT_HISTORY';
   return 'HANDOVER';
 };
 
@@ -51,12 +50,11 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
     : currentUser?.role
     ? [currentUser.role]
     : [];
-  const isKepalaLpmq = userRoles.includes('KEPALA_LPMQ') || currentUser?.role === 'KEPALA_LPMQ';
 
-  const [hubStage, setHubStage] = useState(() => resolveHubStage(urlTab, isKepalaLpmq));
+  const [hubStage, setHubStage] = useState(() => resolveHubStage(urlTab));
   useEffect(() => {
-    setHubStage(resolveHubStage(urlTab, isKepalaLpmq));
-  }, [urlTab, isKepalaLpmq]);
+    setHubStage(resolveHubStage(urlTab));
+  }, [urlTab]);
 
   const {
     waitingDistRegistrations,
@@ -426,24 +424,22 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
           </span>
         </button>
 
-        {isKepalaLpmq && (
-          <button
-            type="button"
-            onClick={() => {
-              setHubStage('ASSIGNMENT_HISTORY');
-              setSearchParams({ stage: 'ASSIGNMENT_HISTORY' });
-            }}
-            className={clsx(
-              'flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer',
-              hubStage === 'ASSIGNMENT_HISTORY'
-                ? 'bg-white text-brand-800 shadow-xs'
-                : 'text-ink-muted hover:text-ink'
-            )}
-          >
-            <History className="w-4 h-4" />
-            <span>4. Riwayat Penugasan</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            setHubStage('ASSIGNMENT_HISTORY');
+            setSearchParams({ stage: 'ASSIGNMENT_HISTORY' });
+          }}
+          className={clsx(
+            'flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer',
+            hubStage === 'ASSIGNMENT_HISTORY'
+              ? 'bg-white text-brand-800 shadow-xs'
+              : 'text-ink-muted hover:text-ink'
+          )}
+        >
+          <History className="w-4 h-4" />
+          <span>4. Riwayat Penugasan</span>
+        </button>
       </div>
 
       {hubStage === 'HANDOVER' && (
@@ -504,7 +500,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
         />
       )}
 
-      {hubStage === 'ASSIGNMENT_HISTORY' && isKepalaLpmq && <AssignmentHistoryPanel />}
+      {hubStage === 'ASSIGNMENT_HISTORY' && <AssignmentHistoryPanel />}
 
 
       {stageChoiceReg && (

@@ -15,6 +15,8 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
       ? 'perbaikan'
       : 'perdana');
   const [selectedVariant, setSelectedVariant] = useState(defaultVariant);
+  // Alamat tujuan diisi di sini bila profil penerbit belum memuatnya; tidak mengubah profil.
+  const [manualAddress, setManualAddress] = useState('');
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -33,13 +35,45 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
   const regNo = registration.registration_no || 'REG-PENDING';
   const namaMushaf = registration.title || meta.nama_mushaf || meta.judul_mushaf || "Mushaf Al-Qur'an Standar Indonesia";
   const publisherName = publisher.legal_name || publisher.brand_name || publisher.name || meta.nama_penerbit || meta.nama_pemohon || 'Penerbit Terdaftar';
-  const publisherAddress = publisher.address || publisher.legal_address || meta.alamat_penerbit || meta.alamat || 'Alamat Kantor Penerbit';
+  const storedAddress = publisher.address || publisher.legal_address || meta.alamat_penerbit || meta.alamat || '';
+  const publisherAddress = storedAddress || manualAddress.trim() || '[ALAMAT PENERBIT BELUM TERDATA — ISI MANUAL]';
   const pjNama = meta.penanggung_jawab_produk || meta.nama_pj || meta.contact_person || publisher.legal_name || 'Penanggung Jawab Produk';
   const pjWa = meta.penanggung_jawab_wa || meta.no_telp || meta.no_wa || meta.telepon || publisher.phone || publisher.contact_phone || '-';
   const pjEmail = meta.penanggung_jawab_email || meta.email || publisher.email || publisher.contact_email || '-';
   const volumeCount = registration.physical_master_intake?.volume_count || registration.physical_volume_count || (registration.physical_master?.volume_count) || 30;
   const jenisMushaf = registration.service_type?.name || meta.jenis_mushaf || "Mushaf Al-Qur'an Standar Usmani";
   const kategori = registration.service_type?.category?.name || meta.kategori_pendaftaran || registration.registration_category || 'Tanda Tashih Baru';
+
+  // Arah kiriman mengikuti varian, sama seperti renderShippingLabelPdf di backend:
+  // naskah perbaikan/dumi dipulangkan LPMQ -> penerbit, pendaftaran perdana penerbit -> LPMQ.
+  const isOutgoingToPublisher = selectedVariant === 'perbaikan' || selectedVariant === 'dumi';
+
+  const lpmqParty = (
+    <>
+      <p className="font-semibold">
+        Lajnah Pentashihan Mushaf Al-Qur’an Kementerian Agama Republik Indonesia
+      </p>
+      <p>Layanan Permohonan Tanda Tashih</p>
+      <p>Gedung Bayt Al-Qur'an & Museum Istiqlal Jalan Raya TMII Pintu I Jakarta Timur 13560</p>
+      <p className="text-ink-muted print:text-black">Telp: (021) 8416468 – 8416466</p>
+    </>
+  );
+
+  const publisherParty = (
+    <>
+      <p className="font-bold uppercase text-ink">{publisherName}</p>
+      <p className="text-ink">{publisherAddress}</p>
+      <div className="pt-1 text-xs space-y-0.5">
+        {pjNama && pjNama !== publisherName && (
+          <p className="text-ink-muted print:text-black">U.p.: <strong className="text-ink">{pjNama}</strong></p>
+        )}
+        <p className="font-mono text-ink">Telp/WA: <strong>{pjWa}</strong></p>
+        {pjEmail && pjEmail !== '-' && (
+          <p className="text-ink-muted print:text-black text-xs">Email: {pjEmail}</p>
+        )}
+      </div>
+    </>
+  );
 
   const handlePrint = () => {
     window.print();
@@ -55,10 +89,11 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
         ? 'Label-Pengiriman-Dumi'
         : (selectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
       const filename = `${prefix}-${safeRegNo}${roundSuffix}.pdf`;
+      const addressArg = storedAddress ? undefined : manualAddress.trim() || undefined;
       if (selectedVariant && selectedVariant !== 'perdana') {
-        await registrationApi.downloadShippingLabelPdf(registration.id, filename, selectedVariant);
+        await registrationApi.downloadShippingLabelPdf(registration.id, filename, selectedVariant, addressArg);
       } else {
-        await registrationApi.downloadShippingLabelPdf(registration.id, filename);
+        await registrationApi.downloadShippingLabelPdf(registration.id, filename, undefined, addressArg);
       }
     } catch (err) {
       setError(err.message || 'Gagal mengunduh label pengiriman PDF.');
@@ -84,7 +119,9 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
             <Package className="w-5 h-5 text-brand-700" />
             <div>
               <h2 id="shipping-label-title" className="text-sm font-bold text-ink">
-                Label Pengiriman Master Fisik ke LPMQ
+                {isOutgoingToPublisher
+                  ? 'Label Pengiriman Naskah dari LPMQ ke Penerbit'
+                  : 'Label Pengiriman Master Fisik ke LPMQ'}
               </h2>
               <p className="text-xs text-ink-muted">Format A4 resmi Kementerian Agama RI</p>
             </div>
@@ -171,6 +208,25 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
 
         {/* Printable Label Area */}
         <div className="p-6 overflow-y-auto space-y-4 print:p-0 print:overflow-visible">
+          {!storedAddress && (
+            <div className="rounded-lg border border-civic-warningLine bg-civic-warningSoft/50 p-3 space-y-1.5 print:hidden">
+              <label htmlFor="label-alamat-manual" className="block text-xs font-bold text-ink">
+                Alamat Penerbit
+                <span className="font-normal text-ink-muted"> (belum terdata pada profil — isi manual)</span>
+              </label>
+              <textarea
+                id="label-alamat-manual"
+                rows={2}
+                value={manualAddress}
+                onChange={(event) => setManualAddress(event.target.value)}
+                placeholder="Contoh: Jl. Menara No. 25, Kauman, Kudus, Jawa Tengah 59315"
+                className="w-full rounded-lg border border-line p-2 text-xs bg-white"
+              />
+              <p className="text-[11px] text-ink-muted">
+                Alamat ini hanya dipakai untuk label ini dan tidak mengubah profil penerbit.
+              </p>
+            </div>
+          )}
           {/* Label Container styled like a shipping package label */}
           <div
             ref={printRef}
@@ -219,12 +275,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
                     Penerima
                   </td>
                   <td className="p-3 sm:p-4 leading-relaxed">
-                    <p className="font-semibold">
-                      Lajnah Pentashihan Mushaf Al-Qur’an Kementerian Agama Republik Indonesia
-                    </p>
-                    <p>Layanan Permohonan Tanda Tashih</p>
-                    <p>Gedung Bayt Al-Qur'an & Museum Istiqlal Jalan Raya TMII Pintu I Jakarta Timur 13560</p>
-                    <p className="text-ink-muted print:text-black">Telp: (021) 8416468 – 8416466</p>
+                    {isOutgoingToPublisher ? publisherParty : lpmqParty}
                   </td>
                 </tr>
 
@@ -234,17 +285,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
                     Pengirim
                   </td>
                   <td className="p-3 sm:p-4 leading-relaxed">
-                    <p className="font-bold uppercase text-ink">{publisherName}</p>
-                    <p className="text-ink">{publisherAddress}</p>
-                    <div className="pt-1 text-xs space-y-0.5">
-                      {pjNama && pjNama !== publisherName && (
-                        <p className="text-ink-muted print:text-black">U.p.: <strong className="text-ink">{pjNama}</strong></p>
-                      )}
-                      <p className="font-mono text-ink">Telp/WA: <strong>{pjWa}</strong></p>
-                      {pjEmail && pjEmail !== '-' && (
-                        <p className="text-ink-muted print:text-black text-xs">Email: {pjEmail}</p>
-                      )}
-                    </div>
+                    {isOutgoingToPublisher ? lpmqParty : publisherParty}
                   </td>
                 </tr>
 
@@ -289,7 +330,9 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
 
           <div className="text-center print:hidden">
             <p className="text-xs text-ink-muted">
-              Gunting atau tempelkan label ini di paket pengiriman master naskah ke LPMQ TMII.
+              {isOutgoingToPublisher
+                ? 'Gunting atau tempelkan label ini di paket naskah yang dikembalikan LPMQ kepada penerbit.'
+                : 'Gunting atau tempelkan label ini di paket pengiriman master naskah ke LPMQ TMII.'}
             </p>
           </div>
         </div>

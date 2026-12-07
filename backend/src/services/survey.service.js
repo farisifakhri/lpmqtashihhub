@@ -234,10 +234,21 @@ export async function updateQuestion(id, { text, type, unsur_id, survey_id, opti
     await requireUnsur(tx, unsur_id);
     const question = await tx.surveyQuestion.findUnique({ where: { id }, include: questionInclude });
     if (!question) fail(404, 'Pertanyaan survei tidak ditemukan.');
-    // Jawaban lama harus tetap bermakna sama; ubah lewat duplikat.
-    if (question._count.answers) fail(409, 'Pertanyaan ini sudah memiliki jawaban dan tidak dapat diubah. Gunakan Duplikat untuk membuat versi baru.');
-    await tx.surveyOption.deleteMany({ where: { question_id: id } });
-    await tx.surveyQuestion.update({ where: { id }, data: { text, type, unsur_id, options: { create: optionRows(type, options) } } });
+    // Pertanyaan yang sudah dijawab: isi (teks, tipe, opsi) dikunci agar jawaban lama tetap
+    // bermakna sama — ubah lewat Duplikat. Penempatan (unsur & survei) tetap boleh diperbaiki,
+    // misal saat admin lupa memilih survei; itu tidak mengubah makna jawaban yang sudah masuk.
+    const terkunci = question._count.answers > 0;
+    if (terkunci) {
+      const isiBerubah = text !== question.text
+        || type !== question.type
+        || options?.length !== question.options.length
+        || (options || []).some((o, i) => o.label !== question.options[i]?.label || o.value !== question.options[i]?.value);
+      if (isiBerubah) fail(409, 'Pertanyaan ini sudah memiliki jawaban sehingga teks, tipe, dan opsinya tidak dapat diubah. Gunakan Duplikat untuk membuat versi baru. Unsur dan penempatan survei tetap dapat diperbaiki.');
+    } else {
+      await tx.surveyOption.deleteMany({ where: { question_id: id } });
+      await tx.surveyQuestion.update({ where: { id }, data: { text, type, options: { create: optionRows(type, options) } } });
+    }
+    await tx.surveyQuestion.update({ where: { id }, data: { unsur_id } });
     // Unsur pertanyaan berubah: susunan survei yang memakainya ikut pindah unsur agar laporan tetap benar.
     if (unsur_id && unsur_id !== question.unsur_id) await tx.surveyItem.updateMany({ where: { question_id: id }, data: { unsur_id } });
     await attachToSurvey(tx, id, unsur_id, survey_id);
@@ -403,6 +414,18 @@ export async function duplicateSurvey(id, user, req) {
 export async function listResponses(id, { page = 1, limit = 20 } = {}) {
   await requireSurvey(prisma, id);
   const where = { survey_id: id };
+  // Pertanyaan berasal dari bank soal bersama (SurveyQuestion dipakai banyak survei lewat
+  // SurveyItem), jadi `answers` harus dibatasi ke pertanyaan survei ini. Tanpa batas ini,
+  // jawaban atas pertanyaan yang sudah dicabut dari survei — atau milik survei lain —
+  // ikut tampil di rincian responden.
+  const items = await prisma.surveyItem.findMany({
+    where: { survey_id: id },
+    orderBy: { sort_order: 'asc' },
+    select: { question_id: true },
+  });
+  const questionIds = items.map((item) => item.question_id);
+  const order = new Map(questionIds.map((questionId, index) => [questionId, index]));
+
   const [total, rows] = await Promise.all([
     prisma.surveyResponse.count({ where }),
     prisma.surveyResponse.findMany({
@@ -413,12 +436,18 @@ export async function listResponses(id, { page = 1, limit = 20 } = {}) {
       include: {
         registration: { select: { registration_no: true, publisher: { select: { legal_name: true } } } },
         answers: {
+          where: { question_id: { in: questionIds } },
           include: { question: { select: { text: true, type: true } }, option: { select: { label: true } } },
         },
       },
     }),
   ]);
-  return { items: rows, pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
+  // Urutkan jawaban mengikuti susunan pertanyaan survei, bukan urutan pengisian.
+  const sorted = rows.map((row) => ({
+    ...row,
+    answers: [...row.answers].sort((a, b) => (order.get(a.question_id) ?? 0) - (order.get(b.question_id) ?? 0)),
+  }));
+  return { items: sorted, pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
 }
 
 const countBy = (rows, keyFn) => {

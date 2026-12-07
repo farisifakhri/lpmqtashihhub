@@ -2223,7 +2223,7 @@ export const listRegistrations = async ({
               },
               orderBy: { version: 'desc' },
             },
-        publisher: { select: { id: true, legal_name: true, entity_type: true } },
+        publisher: { select: { id: true, legal_name: true, entity_type: true, address: true } },
         service_type: { select: { id: true, name: true, service_kind: true, duration_initial: true, duration_revision: true, duration_dummy: true } },
         verification_assignments: {
           take: 1,
@@ -2843,7 +2843,19 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
   const revisionRound = lastRevLetter?.content_snapshot?.revision_round || reg.revision_round || (lastRevLetter ? 1 : 0);
   const detectedVariant = (options.variant || (revisionKind === 'NASKAH_DUMI' ? 'dumi' : (reg.status === 'REVISION_REQUIRED' || lastRevLetter ? 'perbaikan' : 'perdana'))).toString().toLowerCase();
 
-  const buffer = await renderShippingLabelPdf(reg, { ...options, variant: detectedVariant, revisionRound, revisionKind });
+  // Label arah LPMQ -> penerbit tidak berguna tanpa alamat tujuan; petugas mengisinya
+  // dari dialog bila profil penerbit belum lengkap.
+  const addressOverride = typeof options.publisherAddress === 'string' ? options.publisherAddress.trim() : '';
+  const isOutgoingToPublisher = detectedVariant === 'dumi' || detectedVariant === 'perbaikan';
+  const storedAddress = (reg.publisher?.address || '').trim();
+  if (isOutgoingToPublisher && !storedAddress && !addressOverride) {
+    const error = new Error('Alamat penerbit belum terdata. Isi alamat tujuan terlebih dahulu sebelum mengunduh label pengiriman.');
+    error.statusCode = 422;
+    error.code = 'PUBLISHER_ADDRESS_REQUIRED';
+    throw error;
+  }
+
+  const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride, variant: detectedVariant, revisionRound, revisionKind });
   const safeRegNo = (reg.registration_no || id).replace(/[^a-zA-Z0-9_-]/g, '-');
   const variantPrefix = detectedVariant === 'dumi' ? 'Label-Pengiriman-Dumi' : (detectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
   const roundSuffix = (detectedVariant === 'dumi' || detectedVariant === 'perbaikan') && revisionRound ? `-R${revisionRound}` : '';

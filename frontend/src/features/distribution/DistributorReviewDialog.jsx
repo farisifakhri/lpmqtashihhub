@@ -116,13 +116,26 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
   const [outgoingTrackingNo, setOutgoingTrackingNo] = useState('');
   const [outgoingNotes, setOutgoingNotes] = useState('');
   const [labelLoading, setLabelLoading] = useState(false);
+  // Alamat tujuan diisi petugas hanya bila profil penerbit belum punya alamat.
+  const [manualAddress, setManualAddress] = useState('');
 
-  // Label pengiriman naskah perbaikan/dumi kembali ke penerbit; varian dan nomor ronde
-  // ditentukan server dari surat pengembalian terakhir, jadi tidak dikirim dari sini.
+  const publisherAddress = (registration?.publisher?.address || '').trim();
+
+  // Label pengiriman naskah perbaikan/dumi kembali ke penerbit. Varian dikirim eksplisit:
+  // keputusan REVISION_REQUIRED belum tersimpan saat tombol ditekan, sehingga tebakan server
+  // masih bisa jatuh ke 'perdana' dan membalik arah pengirim/penerima pada label.
   const handleDownloadLabel = async () => {
+    const address = manualAddress.trim();
+    if (!publisherAddress && !address) {
+      showToast('Isi alamat tujuan penerbit terlebih dahulu.', 'error');
+      return;
+    }
+
     setLabelLoading(true);
     try {
-      await registrationApi.downloadShippingLabelPdf(registrationId, 'Label-Pengiriman.pdf');
+      const variant = currentAssignments[0]?.stage === 'DUMMY' ? 'dumi' : 'perbaikan';
+      const prefix = variant === 'dumi' ? 'Label-Pengiriman-Dumi' : 'Label-Pengiriman-Perbaikan';
+      await registrationApi.downloadShippingLabelPdf(registrationId, `${prefix}.pdf`, variant, address || undefined);
     } catch (err) {
       showToast(err.message || 'Gagal mengunduh label pengiriman.', 'error');
     } finally {
@@ -463,17 +476,43 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                           <p className="text-[11px] text-ink-muted">
                             Catat kurir dan nomor resi pengiriman naskah fisik kembali ke penerbit.
                           </p>
+                          {!publisherAddress && (
+                            <div className="rounded-lg border border-civic-warningLine bg-civic-warningSoft/50 p-2.5 space-y-1.5">
+                              <label
+                                htmlFor="label-alamat-penerbit"
+                                className="block text-[11px] font-bold text-ink"
+                              >
+                                Alamat Tujuan Penerbit
+                                <span className="font-normal text-ink-muted"> (wajib, profil penerbit belum terdata)</span>
+                              </label>
+                              <textarea
+                                id="label-alamat-penerbit"
+                                rows={2}
+                                value={manualAddress}
+                                onChange={(e) => setManualAddress(e.target.value)}
+                                placeholder="Contoh: Jl. Menara No. 25, Kauman, Kudus, Jawa Tengah 59315"
+                                className="w-full rounded-lg border border-line p-2 text-xs bg-white"
+                              />
+                              <p className="text-[11px] text-ink-muted">
+                                Alamat ini hanya dipakai untuk label yang diunduh sekarang dan tidak mengubah profil penerbit.
+                              </p>
+                            </div>
+                          )}
                           <div className="flex flex-wrap items-center gap-2">
                             <Button
                               type="button"
                               variant="outline"
                               size="sm"
-                              disabled={labelLoading}
+                              disabled={labelLoading || (!publisherAddress && !manualAddress.trim())}
                               onClick={handleDownloadLabel}
                               className="text-xs py-1.5"
                               icon={<Download className="w-3.5 h-3.5" />}
                             >
-                              {labelLoading ? 'Menyiapkan...' : 'Unduh Label Pengiriman'}
+                              {labelLoading
+                                ? 'Menyiapkan...'
+                                : publisherAddress
+                                  ? 'Unduh Label Pengiriman'
+                                  : 'Buat & Unduh Label Pengiriman'}
                             </Button>
                             <span className="text-[11px] text-ink-muted">
                               Berisi nama mushaf, nomor registrasi, dan jenis permintaan. Tempel pada paket naskah.
