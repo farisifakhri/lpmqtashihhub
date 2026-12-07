@@ -19,6 +19,7 @@ describe('RegisterPublisherPage (T-S01 Form Pendaftaran Penerbit)', () => {
 
     // Judul & Narasi harus Pendaftaran Akun Penerbit
     expect(screen.getByRole('heading', { level: 1, name: /Pendaftaran Akun Penerbit/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kebijakan Privasi' })).toHaveAttribute('href', '/kebijakan-privasi');
 
     // Harus ada tombol jenis penerbit legalitas
     expect(screen.getByText('Perusahaan (PT / CV)')).toBeInTheDocument();

@@ -1,0 +1,43 @@
+import React from 'react';
+import { describe, it, expect } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { PrivacyPolicyPage } from './PrivacyPolicyPage';
+
+describe('PrivacyPolicyPage', () => {
+  it('merender seluruh bagian kebijakan privasi LPMQ, OAuth Google, pencabutan akses, dan footer publik', () => {
+    render(
+      <MemoryRouter initialEntries={['/kebijakan-privasi']}>
+        <PrivacyPolicyPage />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: /Kebijakan Privasi Layanan Pentashihan Mushaf Al-Qur'an/i,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Terakhir diperbarui: Desember 2026/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Kembali ke Beranda/i })).toHaveAttribute('href', '/');
+
+    expect(screen.getByRole('heading', { level: 2, name: /1\. Pendahuluan & Pengelola Layanan/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /2\. Jenis Data yang Dikumpulkan/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /3\. Tujuan Penggunaan Data/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /4\. Perlindungan, Penyimpanan & Kerahasiaan Data/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /5\. Hak Pengguna & Pencabutan Izin Akses Google/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /6\. Kontak Resmi Layanan/i })).toBeInTheDocument();
+
+    expect(screen.getByText(/https:\/\/tashihv2\.lpmqkemenag\.id/i)).toBeInTheDocument();
+    expect(screen.getByText(/tidak menjual, menyewakan, memperdagangkan, atau membagikan/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /https:\/\/myaccount\.google\.com\/permissions/i })
+    ).toHaveAttribute('href', 'https://myaccount.google.com/permissions');
+
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByRole('link', { name: 'Kebijakan Privasi' })).toHaveAttribute(
+      'href',
+      '/kebijakan-privasi'
+    );
+  });
+});

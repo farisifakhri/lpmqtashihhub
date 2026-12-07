@@ -1469,6 +1469,10 @@ export const RegisterPublisherPage = () => {
                         <Link to="/informasi/regulasi-penerbit-mushaf" className="hover:text-ink transition-colors">
                             Regulasi & Materi
                         </Link>
+                        <span>&bull;</span>
+                        <Link to="/kebijakan-privasi" className="hover:text-ink transition-colors">
+                            Kebijakan Privasi
+                        </Link>
                     </div>
                 </div>
             </footer>
