@@ -50,10 +50,10 @@ export function QuestionBankTab() {
   useEffect(() => { surveyApi.listSurveys().then((r) => setSurveyList(r.data || [])).catch(() => {}); }, []);
   const formUnsur = unsurList.find((u) => u.id === form?.unsur_id);
   // Filter unsur hanya menawarkan unsur milik survei terpilih (mis. survei IKM → unsur IKM saja).
-  const unsurPilihan = unsurForSurvey(unsurList, surveyFilter, surveyList.find((sv) => sv.id === surveyFilter)?.kind);
+  const unsurPilihan = unsurForSurvey(unsurList, surveyFilter);
   const gantiSurveiFilter = (survey_id) => {
     setSurveyFilter(survey_id);
-    const tetapBerlaku = unsurForSurvey(unsurList, survey_id, surveyList.find((sv) => sv.id === survey_id)?.kind).some((u) => u.id === unsurFilter);
+    const tetapBerlaku = unsurForSurvey(unsurList, survey_id).some((u) => u.id === unsurFilter);
     if (!tetapBerlaku) setUnsurFilter('');
   };
 
@@ -186,7 +186,7 @@ export function QuestionBankTab() {
               <select className={inputClass} value={form.survey_id} onChange={(e) => {
                 const survey_id = e.target.value;
                 // Unsur khusus survei lain tidak berlaku lagi setelah survei diganti.
-                const keep = unsurForSurvey(unsurList, survey_id, surveyList.find((sv) => sv.id === survey_id)?.kind).some((u) => u.id === form.unsur_id);
+                const keep = unsurForSurvey(unsurList, survey_id).some((u) => u.id === form.unsur_id);
                 setForm({ ...form, survey_id, unsur_id: keep ? form.unsur_id : '' });
               }}>
                 <option value="">Tidak dimasukkan ke survei</option>
@@ -196,7 +196,7 @@ export function QuestionBankTab() {
             <FormField label="Unsur" required hint={formUnsur?.definition || 'Pertanyaan akan muncul di Pemilihan Survei saat unsur ini dipilih.'}>
               <select className={inputClass} required value={form.unsur_id} onChange={(e) => setForm({ ...form, unsur_id: e.target.value })}>
                 <option value="">Pilih unsur…</option>
-                {unsurForSurvey(unsurList, form.survey_id, surveyList.find((sv) => sv.id === form.survey_id)?.kind).map((u) => <option key={u.id} value={u.id}>{unsurLabel(u)}</option>)}
+                {unsurForSurvey(unsurList, form.survey_id).map((u) => <option key={u.id} value={u.id}>{unsurLabel(u)}</option>)}
               </select>
             </FormField>
             <FormField label="Teks pertanyaan" required hint={form.locked ? 'Sudah dijawab responden: mengubah teks, tipe, atau opsi akan tersimpan sebagai versi baru, bukan menimpa yang lama.' : undefined}>

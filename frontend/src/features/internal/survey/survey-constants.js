@@ -108,8 +108,6 @@ export const formatDateTime = (value) =>
   value ? new Date(value).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 
 // Unsur yang boleh dipakai pada survei: unsur umum + unsur khusus survei itu. Tanpa survei = semua unsur.
-// Survei IKM/IPAK hanya menawarkan unsur sejenis (unsur IPAK tidak muncul di survei IKM); LAINNYA bebas.
-// LAINNYA bebas memakai unsur jenis apa pun; jenis lain hanya unsur umum + unsurnya sendiri.
-export const unsurForSurvey = (list, surveyId, kind) => (surveyId
-  ? list.filter((u) => (!u.survey_id || u.survey_id === surveyId) && (!kind || kind === 'LAINNYA' || !u.kind || u.kind === kind))
+export const unsurForSurvey = (list, surveyId) => (surveyId
+  ? list.filter((u) => !u.survey_id || u.survey_id === surveyId)
   : list);

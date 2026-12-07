@@ -13,13 +13,6 @@ const action = (fn, status = 200) => async (req, res, next) => {
   catch (error) { next(error); }
 };
 
-// Jenis survei (IKM, IPAK, IPKP, ...)
-router.get('/admin/survey-kinds', ...superadmin, validate(v.listKindsSchema), action(req => survey.listSurveyKinds(req.query)));
-router.post('/admin/survey-kinds', ...superadmin, validate(v.createKindSchema), action(req => survey.createSurveyKind(req.body, req.user, req), 201));
-router.put('/admin/survey-kinds/reorder', ...superadmin, validate(v.reorderSchema), action(req => survey.reorderSurveyKinds(req.body.ids, req.user, req)));
-router.put('/admin/survey-kinds/:id', ...superadmin, validate(v.updateKindSchema), action(req => survey.updateSurveyKind(req.params.id, req.body, req.user, req)));
-router.delete('/admin/survey-kinds/:id', ...superadmin, validate(v.kindIdSchema), action(req => survey.deleteSurveyKind(req.params.id, req.user, req)));
-
 // Unsur survei
 router.get('/admin/survey-unsur', ...superadmin, validate(v.listUnsurSchema), action(req => survey.listUnsur(req.query)));
 router.post('/admin/survey-unsur/restore-standard', ...superadmin, action(req => survey.restoreStandardUnsur(req.user, req)));

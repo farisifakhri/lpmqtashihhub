@@ -558,7 +558,7 @@ describe('LandingPage sections and navigation', () => {
       ['Panduan Permohonan Surat Tanda Tashih/Izin Edar', '/informasi/panduan-permohonan-surat-tanda-tashih'],
       ['SOP Pelayanan Surat Tanda Tashih', '/informasi/sop-pelayanan-surat-tanda-tashih'],
       ["Direktori Penerbit Mushaf Al-Qur'an", '/informasi/direktori-penerbit-mushaf'],
-      ['Survei IKM dan IPAK Pelayanan Surat Tanda Tashih', '/informasi/survei-ikm-ipak-pelayanan-surat-tanda-tashih'],
+      ['Hasil Survei Pelayanan Surat Tanda Tashih', '/informasi/survei-ikm-ipak-pelayanan-surat-tanda-tashih'],
       ['Siaran Pers', '/informasi/siaran-pers'],
       ['Unduh Dokumen Seputar Pelayanan Surat Tanda Tashih/Izin Edar', '/informasi/unduh-dokumen-pelayanan-surat-tanda-tashih'],
     ];

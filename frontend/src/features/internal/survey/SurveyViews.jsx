@@ -55,7 +55,7 @@ function ItemsEditor({ survey, onSaved }) {
   const used = new Set(groups.flatMap((g) => g.questions.map((q) => q.id)));
   // Pertanyaan bank soal milik unsur ini yang belum dipakai di survei.
   const availableFor = (unsurId) => questions.filter((q) => q.unsur_id === unsurId && !used.has(q.id));
-  const unusedUnsur = unsurForSurvey(unsurList, survey.id, survey.kind).filter((u) => !groups.some((g) => g.unsur.id === u.id));
+  const unusedUnsur = unsurForSurvey(unsurList, survey.id).filter((u) => !groups.some((g) => g.unsur.id === u.id));
   const dirty = JSON.stringify(flatten(groups))
     !== JSON.stringify(survey.items.map((i) => ({ unsur_id: i.unsur_id, question_id: i.question_id })));
 

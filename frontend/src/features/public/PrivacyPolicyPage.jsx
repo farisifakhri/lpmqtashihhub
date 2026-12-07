@@ -41,7 +41,7 @@ const PRIVACY_SECTIONS = [
             <strong className="text-ink">Data Identitas &amp; Legalitas Penerbit:</strong> Untuk pengajuan pendaftaran akun penerbit resmi (Perusahaan PT/CV, Yayasan, atau Lembaga Pemerintah), sistem mengumpulkan nama lembaga, alamat kantor, titik koordinat lokasi kantor (bila diisi), NPWP, NIB, nama pimpinan/penanggung jawab, nomor WhatsApp/telepon aktif, serta dokumen persyaratan legalitas berformat PDF yang diunggah.
           </li>
           <li>
-            <strong className="text-ink">Data Pengaduan &amp; Survei Layanan:</strong> Informasi yang disampaikan secara sukarela oleh masyarakat saat mengirimkan laporan pengaduan mushaf Al-Qur&apos;an atau mengisi survei kepuasan masyarakat (IKM/IPAK).
+            <strong className="text-ink">Data Pengaduan &amp; Survei Layanan:</strong> Informasi yang disampaikan secara sukarela oleh masyarakat saat mengirimkan laporan pengaduan mushaf Al-Qur&apos;an atau mengisi survei kepuasan pengguna layanan.
           </li>
         </ul>
       </div>
