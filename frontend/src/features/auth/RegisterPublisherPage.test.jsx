@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { RegisterPublisherPage } from './RegisterPublisherPage';
 import { publisherRegistrationApi } from '@/api/publisher-registration.api';
@@ -30,6 +30,42 @@ describe('RegisterPublisherPage (T-S01 Form Pendaftaran Penerbit)', () => {
     expect(screen.queryByText(/Perorangan \/ Mandiri/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Pemohon Perorangan/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Mode Perorangan/i)).not.toBeInTheDocument();
+
+    // Tombol Masuk dengan Google dihapus dari halaman pendaftaran.
+    expect(screen.queryByRole('button', { name: /Masuk dengan Google/i })).not.toBeInTheDocument();
+  });
+
+  it('jawaban server terputus setelah berkas terkirim: arahkan ke Cek Status, bukan kirim ulang', async () => {
+    const lost = new Error('terputus');
+    lost.status = 0;
+    lost.data = { code: 'UPLOAD_RESPONSE_LOST' };
+    vi.spyOn(publisherRegistrationApi, 'register').mockRejectedValue(lost);
+
+    render(
+      <MemoryRouter>
+        <RegisterPublisherPage />
+      </MemoryRouter>
+    );
+    const fill = (placeholder, value) => fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });
+    fill(/Contoh: PT Pustaka Cahaya Mandiri/i, 'PT Pustaka Cahaya Mandiri');
+    fill(/Jl\. Percetakan Mushaf/i, 'Jl. Percetakan Mushaf No. 12, Jakarta Timur');
+    fill(/01\.234\.567/i, '01.234.567.8-901.000');
+    fill(/9120001234567/i, '9120001234567');
+    fill(/Ahmad Subagio/i, 'Ahmad Subagio, S.Pd');
+    fill(/081234567890/i, '081234567890');
+    fill(/sekretariat@pustaka\.co\.id/i, 'Info@PustakaCahaya.co.id');
+    fill(/Huruf kapital & angka/i, 'Rahasia123');
+    const dummyPdf = new File(['%PDF-1.4 test'], 'test.pdf', { type: 'application/pdf' });
+    document.querySelectorAll('input[type="file"]').forEach((input) => {
+      fireEvent.change(input, { target: { files: [dummyPdf] } });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Ajukan Pendaftaran Akun Penerbit/i }));
+
+    expect(await screen.findByText(/kemungkinan sudah tercatat/i)).toBeInTheDocument();
+    expect(within(screen.getByRole('alert')).getByRole('link', { name: /Cek Status Pendaftaran/i }))
+      .toHaveAttribute('href', '/cek-status?kode=info%40pustakacahaya.co.id');
+    expect(publisherRegistrationApi.register.mock.calls[0][1]).toBeTypeOf('function');
   });
 
   it('dynamically adapts required documents and NIB field based on entity type', () => {
@@ -227,76 +263,4 @@ describe('RegisterPublisherPage (T-S01 Form Pendaftaran Penerbit)', () => {
     expect(error.nextElementSibling).toBe(submit);
   });
 
-  it('supports Google Onboarding mode: locks verified Google email, keeps password optional, and sends googleOnboardingToken', async () => {
-    const registerSpy = vi.spyOn(publisherRegistrationApi, 'register').mockResolvedValue({
-      success: true,
-      data: {
-        kode_pendaftaran: 'REG-PUB-GOOG1234',
-        nama_penerbit: 'PT Google Mushaf',
-        email: 'google.verified@pustaka.co.id',
-        status: 'DIAJUKAN',
-      },
-    });
-
-    render(
-      <MemoryRouter
-        initialEntries={[
-          {
-            pathname: '/register',
-            state: {
-              googleOnboarding: {
-                onboardingToken: 'signed-onboarding-jwt',
-                profile: {
-                  email: 'google.verified@pustaka.co.id',
-                  name: 'Ustadz Ahmad',
-                },
-              },
-            },
-          },
-        ]}
-      >
-        <RegisterPublisherPage />
-      </MemoryRouter>
-    );
-
-    expect(screen.getByTestId('google-onboarding-banner')).toHaveTextContent('google.verified@pustaka.co.id');
-    const emailInput = screen.getByLabelText(/Alamat Email Resmi/i);
-    expect(emailInput).toHaveValue('google.verified@pustaka.co.id');
-    expect(emailInput).toHaveAttribute('readonly');
-    expect(screen.getByLabelText(/Nama Pimpinan \/ Penanggung Jawab/i)).toHaveValue('Ustadz Ahmad');
-    const passwordInput = screen.getByLabelText(/Kata Sandi Akun/i);
-    expect(passwordInput).not.toBeRequired();
-
-    fireEvent.change(screen.getByPlaceholderText(/Contoh: PT Pustaka Cahaya Mandiri/i), {
-      target: { value: 'PT Google Mushaf' },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/Jl\. Percetakan Mushaf/i), {
-      target: { value: 'Jl. Percetakan Mushaf No. 88, Jakarta Timur' },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/01\.234\.567/i), {
-      target: { value: '01.234.567.8-901.000' },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/9120001234567/i), {
-      target: { value: '9120001234567' },
-    });
-    fireEvent.change(screen.getByPlaceholderText(/081234567890/i), {
-      target: { value: '081234567890' },
-    });
-
-    const dummyPdf = new File(['%PDF-1.4 test'], 'test.pdf', { type: 'application/pdf' });
-    document.querySelectorAll('input[type="file"]').forEach((input) => {
-      fireEvent.change(input, { target: { files: [dummyPdf] } });
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /Ajukan Pendaftaran Akun Penerbit/i }));
-
-    await waitFor(() => {
-      expect(registerSpy).toHaveBeenCalledTimes(1);
-      const submittedFormData = registerSpy.mock.calls[0][0];
-      expect(submittedFormData.get('googleOnboardingToken')).toBe('signed-onboarding-jwt');
-      expect(submittedFormData.get('email')).toBe('google.verified@pustaka.co.id');
-      expect(submittedFormData.get('password')).toBeNull();
-      expect(screen.getByTestId('success-registration-code')).toHaveTextContent('REG-PUB-GOOG1234');
-    });
-  });
 });

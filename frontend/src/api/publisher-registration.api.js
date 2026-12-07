@@ -1,4 +1,4 @@
-import apiClient, { getAuthToken } from './client';
+import apiClient, { apiUpload, getAuthToken } from './client';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -7,11 +7,8 @@ export const publisherRegistrationApi = {
    * Mengajukan pendaftaran akun penerbit baru (multipart/form-data)
    * POST /api/v1/publisher-registrations
    */
-  register: async (formData) => {
-    return apiClient('/publisher-registrations', {
-      method: 'POST',
-      body: formData,
-    });
+  register: async (formData, onProgress) => {
+    return apiUpload('/publisher-registrations', formData, { onProgress });
   },
 
   /**
@@ -42,11 +39,8 @@ export const publisherRegistrationApi = {
    * Mengirimkan data dan berkas revisi pendaftaran (multipart/form-data)
    * PUT /api/v1/publisher-registrations/revision/:token
    */
-  submitRevision: async (token, formData) => {
-    return apiClient(`/publisher-registrations/revision/${encodeURIComponent(token)}`, {
-      method: 'PUT',
-      body: formData,
-    });
+  submitRevision: async (token, formData, onProgress) => {
+    return apiUpload(`/publisher-registrations/revision/${encodeURIComponent(token)}`, formData, { method: 'PUT', onProgress });
   },
 
   /**

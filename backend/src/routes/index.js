@@ -48,7 +48,6 @@ router.get('/', (req, res) => {
       },
       auth: {
         login: 'POST /api/v1/auth/login',
-        google: 'POST /api/v1/auth/google',
         registerPublisher: 'POST /api/v1/auth/register-publisher',
         me: 'GET /api/v1/auth/me',
       },

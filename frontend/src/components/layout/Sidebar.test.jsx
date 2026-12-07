@@ -109,7 +109,7 @@ describe('Helper Admin navigation', () => {
     expect(document.querySelector('a[href="/publisher"]')).toBeNull();
     expect(screen.queryByText('Dashboard Penerbit')).toBeNull();
   });
-  it('menampilkan menu Survei bertingkat dengan 7 sub-menu untuk SUPERADMIN', () => {
+  it('menampilkan menu Survei bertingkat dengan 8 sub-menu untuk SUPERADMIN', () => {
     show('SUPERADMIN');
     const toggle = screen.getByRole('button', { name: 'Survei' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');

@@ -115,9 +115,11 @@ test('unsur baku: 9 unsur IKM (A–I) dan 12 unsur IPAK (1–10 sistem lama + 2 
 
 test('mutu IPAK memakai label anti korupsi dengan rentang yang sama', async () => {
   const { mutuFor } = await import('../../src/services/survey.service.js');
-  assert.equal(mutuFor(98.48, 'IPAK').label, 'Bersih dari korupsi');
-  assert.equal(mutuFor(98.48, 'IPAK').grade, 'A');
-  assert.equal(mutuFor(80, 'IPAK').label, 'Cukup bersih dari korupsi');
+  // Label IPAK kini disimpan di SurveyKind.mutu_labels (seed migrasi 20261207100000_add_survey_kinds).
+  const ipak = { A: 'Bersih dari korupsi', B: 'Cukup bersih dari korupsi', C: 'Kurang bersih dari korupsi', D: 'Tidak bersih dari korupsi' };
+  assert.equal(mutuFor(98.48, 'IPAK', null, ipak).label, 'Bersih dari korupsi');
+  assert.equal(mutuFor(98.48, 'IPAK', null, ipak).grade, 'A');
+  assert.equal(mutuFor(80, 'IPAK', null, ipak).label, 'Cukup bersih dari korupsi');
   assert.equal(mutuFor(91.27).label, 'Sangat Baik');
 });
 

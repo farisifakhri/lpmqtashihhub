@@ -36,7 +36,7 @@ function SurveyCard({ report, from, to }) {
     <article className="space-y-4 rounded-2xl border border-line bg-white p-5" aria-label={report.survey.name}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-lpmq-green">{indexTitle(report.survey.kind)}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-lpmq-green">{indexTitle(report.survey)}</p>
           <h3 className="mt-1 text-lg font-black text-ink">{report.survey.name}</h3>
         </div>
         <Link
@@ -48,7 +48,7 @@ function SurveyCard({ report, from, to }) {
       </div>
       <div className="grid grid-cols-3 gap-2 rounded-xl bg-lpmq-green p-4 text-center text-white">
         <div><p className="text-[11px] text-white/80">Mutu</p><p className="text-lg font-extrabold">{report.mutu?.label || '-'}</p></div>
-        <div><p className="text-[11px] text-white/80">{indexCode(report.survey.kind)} Terkonversi</p><p className="text-lg font-extrabold">{fmt(report.index)}</p></div>
+        <div><p className="text-[11px] text-white/80">{indexCode(report.survey)} Terkonversi</p><p className="text-lg font-extrabold">{fmt(report.index)}</p></div>
         <div><p className="text-[11px] text-white/80">Responden</p><p className="text-lg font-extrabold">{report.respondents}</p></div>
       </div>
       <UnsurChart report={report} />
@@ -70,7 +70,10 @@ export default function SurveyHighlights() {
     publicApi.surveys()
       .then((res) => {
         const list = res?.data || [];
-        const picks = ['IKM', 'IPAK'].map((kind) => list.find((s) => s.kind === kind)).filter(Boolean);
+        // Jenis yang ditandai "tampil di landing page" oleh Super Admin; satu survei terbaru per jenis.
+        const perKind = new Map();
+        for (const s of list.filter((x) => x.show_landing)) if (!perKind.has(s.kind)) perKind.set(s.kind, s);
+        const picks = [...perKind.values()].sort((a, b) => (a.kind_order ?? 999) - (b.kind_order ?? 999));
         return Promise.all(picks.map((s) => publicApi.surveyReport(s.id, { from, to }).then((r) => r?.data).catch(() => null)));
       })
       .then((items) => active && setReports(items.filter((r) => r?.respondents > 0)))
