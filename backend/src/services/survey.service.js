@@ -203,10 +203,16 @@ function assertOptions(type, options) {
 const optionRows = (type, options) =>
   type === 'PILIHAN' ? options.map((o, i) => ({ label: o.label, value: o.value, sort_order: i })) : [];
 
-export async function listQuestions({ search, type, unsur_id } = {}) {
+export async function listQuestions({ search, type, unsur_id, survey_id } = {}) {
   const cleanSearch = typeof search === 'string' ? search.trim() : '';
   return prisma.surveyQuestion.findMany({
-    where: { ...(type ? { type } : {}), ...(unsur_id ? { unsur_id } : {}), ...(cleanSearch ? { text: { contains: cleanSearch } } : {}) },
+    // survey_id: hanya pertanyaan yang sudah masuk susunan survei itu.
+    where: {
+      ...(type ? { type } : {}),
+      ...(unsur_id ? { unsur_id } : {}),
+      ...(survey_id ? { items: { some: { survey_id } } } : {}),
+      ...(cleanSearch ? { text: { contains: cleanSearch } } : {}),
+    },
     // Dikelompokkan per unsur sesuai urutan Pedoman; pertanyaan tanpa unsur (data lama) tampil terakhir.
     orderBy: [{ unsur: { sort_order: 'asc' } }, { created_at: 'asc' }],
     include: questionInclude,

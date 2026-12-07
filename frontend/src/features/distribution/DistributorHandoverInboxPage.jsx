@@ -398,7 +398,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
           )}
         >
           <ShieldCheck className="w-4 h-4" />
-          <span>2. Penugasan, Monitoring Sidang & Review Hasil Pentashihan</span>
+          <span>2. Penugasan, Monitoring Sidang & Reviu Hasil Pentashihan</span>
           <span className="px-2 py-0.5 rounded-full bg-surface-strong text-ink text-xs">
             {waitingDistRegistrations.length + inProgressRegistrations.length}
           </span>

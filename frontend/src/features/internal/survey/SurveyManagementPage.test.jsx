@@ -200,7 +200,7 @@ describe('SurveyManagementPage (Super Admin)', () => {
     expect(screen.queryByLabelText(/Jenis/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Nama unsur/), { target: { value: 'Pungutan liar' } });
     fireEvent.change(screen.getByLabelText('Definisi'), { target: { value: 'Pungutan di luar ketentuan.' } });
-    await screen.findByRole('option', { name: 'Survei IKM 2027' });
+    await waitFor(() => expect(within(screen.getByLabelText(/Nama survei/)).getByRole('option', { name: 'Survei IKM 2027' })).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/Nama survei/), { target: { value: 's1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
     await waitFor(() => expect(create).toHaveBeenCalledWith({ name: 'Pungutan liar', definition: 'Pungutan di luar ketentuan.', survey_id: 's1' }));
@@ -214,7 +214,7 @@ describe('SurveyManagementPage (Super Admin)', () => {
     const unsurSelect = screen.getByLabelText(/^Unsur/);
     await waitFor(() => expect(within(unsurSelect).getByRole('option', { name: 'Unsur khusus lain' })).toBeInTheDocument()); // tanpa survei: semua unsur
     fireEvent.change(screen.getByLabelText(/^Unsur/), { target: { value: 'u9' } });
-    await screen.findByRole('option', { name: 'Survei IKM 2027' });
+    await waitFor(() => expect(within(screen.getByLabelText(/Nama survei/)).getByRole('option', { name: 'Survei IKM 2027' })).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/Nama survei/), { target: { value: 's1' } });
     expect(within(unsurSelect).queryByRole('option', { name: 'Unsur khusus lain' })).not.toBeInTheDocument();
     expect(unsurSelect).toHaveValue(''); // pilihan unsur lama dikosongkan
@@ -363,7 +363,7 @@ describe('SurveyManagementPage (Super Admin)', () => {
     expect(await screen.findByText('Dipakai di: Survei IKM 2027', { exact: false })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Tambah Pertanyaan/ }));
-    await screen.findByRole('option', { name: 'Survei IKM 2027' });
+    await waitFor(() => expect(within(screen.getByLabelText(/Nama survei/)).getByRole('option', { name: 'Survei IKM 2027' })).toBeInTheDocument());
     fireEvent.change(screen.getByLabelText(/Nama survei/), { target: { value: 's1' } });
     fireEvent.change(screen.getByLabelText(/^Unsur/), { target: { value: 'u1' } });
     fireEvent.change(screen.getByLabelText(/Teks pertanyaan/), { target: { value: 'Bagaimana kejelasan tarif?' } });
