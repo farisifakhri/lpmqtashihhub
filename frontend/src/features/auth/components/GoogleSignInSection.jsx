@@ -1,5 +1,8 @@
 import React from 'react';
-import { GoogleLogin, useGoogleOAuth } from '@react-oauth/google';
+import { GoogleLogin, GoogleOAuthProvider, useGoogleOAuth } from '@react-oauth/google';
+
+// Provider dipasang di sini, bukan di root App, agar skrip accounts.google.com hanya dimuat
+// di halaman yang menampilkan tombol Google. Tanpa clientId, skrip tidak dimuat sama sekali.
 
 const GoogleIcon = ({ className = 'w-4 h-4 shrink-0' }) => (
   <svg aria-hidden="true" viewBox="0 0 24 24" className={className}>
@@ -92,6 +95,7 @@ const GoogleButtonContent = ({ onCredential, onError, isLoading }) => {
 
 export const GoogleSignInSection = ({ onCredential, onError, isLoading = false }) => {
   const fallback = <FallbackGoogleButton isLoading={isLoading} disabled title="Masuk dengan Google belum tersedia" />;
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
   return (
     <div className="space-y-3">
@@ -101,7 +105,13 @@ export const GoogleSignInSection = ({ onCredential, onError, isLoading = false }
         <div className="flex-grow border-t border-line" />
       </div>
       <GoogleOAuthBoundary fallback={fallback}>
-        <GoogleButtonContent onCredential={onCredential} onError={onError} isLoading={isLoading} />
+        {clientId ? (
+          <GoogleOAuthProvider clientId={clientId}>
+            <GoogleButtonContent onCredential={onCredential} onError={onError} isLoading={isLoading} />
+          </GoogleOAuthProvider>
+        ) : (
+          <FallbackGoogleButton isLoading={false} disabled title="Masuk dengan Google belum dikonfigurasi" />
+        )}
       </GoogleOAuthBoundary>
     </div>
   );

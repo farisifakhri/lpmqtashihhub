@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { GoogleSignInSection } from './GoogleSignInSection';
@@ -27,10 +27,12 @@ vi.mock('@react-oauth/google', () => ({
 }));
 
 describe('GoogleSignInSection & alur Login Google', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
   const mockLoginWithGoogle = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'test-client-id.apps.googleusercontent.com');
     mockGoogleContext.clientId = 'test-client-id.apps.googleusercontent.com';
     mockGoogleContext.scriptLoadedSuccessfully = true;
 
@@ -43,6 +45,7 @@ describe('GoogleSignInSection & alur Login Google', () => {
   });
 
   it('tetap merender tombol Masuk dengan Google tanpa crash saat clientId kosong (CI)', () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '');
     mockGoogleContext.clientId = '';
     mockGoogleContext.scriptLoadedSuccessfully = false;
 

@@ -328,8 +328,10 @@ export async function registerPublisher(body, files = {}) {
     return registration;
   });
 
-  // 8. Kirim email notifikasi
-  await sendPublisherRegistrationEmail('PUBLISHER_REGISTRATION_SUBMITTED', {
+  // 8. Kirim email notifikasi tanpa ditunggu: SMTP lambat (timeout 3×15 dtk) membuat proxy memutus
+  // koneksi sehingga pendaftar melihat galat jaringan padahal datanya sudah tersimpan.
+  // Fungsi ini sudah menangkap galatnya sendiri.
+  void sendPublisherRegistrationEmail('PUBLISHER_REGISTRATION_SUBMITTED', {
     email: validated.email,
     name: validated.nama_penerbit,
     code: registrationCode,

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
     ShieldCheck,
     Building2,
@@ -33,10 +33,7 @@ import Switcher from "../darkmode/Switcher";
 import { publisherRegistrationApi } from "@/api/publisher-registration.api";
 import { SuratPendaftaranTemplateModal } from "./components/SuratPendaftaranTemplateModal";
 import { AddressAutocomplete } from "./components/AddressAutocomplete";
-import { GoogleSignInSection } from "./components/GoogleSignInSection";
-import { useOptionalAuth } from "./AuthContext";
-import { authApi } from "@/api/auth.api";
-import { setAuthToken } from "@/api/client";
+import { UPLOAD_RESPONSE_LOST } from "@/api/client";
 import {
     clearGoogleOnboardingState,
     readGoogleOnboardingState,
@@ -162,8 +159,6 @@ const ENTITY_OPTIONS = [
 
 export const RegisterPublisherPage = () => {
     const location = useLocation();
-    const navigate = useNavigate();
-    const auth = useOptionalAuth();
     const [googleOnboarding, setGoogleOnboarding] = useState(
         () => location.state?.googleOnboarding || readGoogleOnboardingState()
     );
@@ -199,7 +194,10 @@ export const RegisterPublisherPage = () => {
     const [fileErrors, setFileErrors] = useState({});
     const [showPassword, setShowPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+    // Persen unggahan berkas (null = tidak sedang mengunggah).
+    const [uploadProgress, setUploadProgress] = useState(null);
+    // Berkas sampai ke server tapi jawabannya terputus: arahkan ke Cek Status, bukan kirim ulang.
+    const [responseLost, setResponseLost] = useState(false);
     const [error, setError] = useState("");
     const [successData, setSuccessData] = useState(null);
     const [copied, setCopied] = useState(false);
@@ -308,58 +306,6 @@ export const RegisterPublisherPage = () => {
             setTimeout(() => setCopied(false), 2500);
         } catch {
             // fallback
-        }
-    };
-
-    const applyGoogleAuthData = (data) => {
-        if (data?.status === "NEEDS_REGISTRATION") {
-            const payload = {
-                onboardingToken: data.onboardingToken,
-                profile: data.profile,
-            };
-            saveGoogleOnboardingState(payload);
-            setGoogleOnboarding(payload);
-            return true;
-        }
-        if (data?.status === "REGISTRATION_STATUS") {
-            const kodeOrEmail = data.registrationCode || data.email || "";
-            navigate(`/cek-status?kode=${encodeURIComponent(kodeOrEmail)}`, {
-                replace: true,
-                state: { googleRegistrationStatus: data },
-            });
-            return true;
-        }
-        return false;
-    };
-
-    const handleGoogleCredential = async (credential) => {
-        setError("");
-        setIsGoogleLoading(true);
-        try {
-            if (auth?.loginWithGoogle) {
-                const res = await auth.loginWithGoogle(credential);
-                if (applyGoogleAuthData(res)) return;
-                if (res?.success) {
-                    const isPublisher = res.user.roles?.includes("PENERBIT") || res.user.role === "PENERBIT";
-                    navigate(isPublisher ? "/publisher" : "/internal", { replace: true });
-                } else {
-                    setError(res?.error || "Autentikasi Google gagal. Silakan coba lagi.");
-                }
-                return;
-            }
-            const response = await authApi.loginWithGoogle(credential);
-            if (response?.success && applyGoogleAuthData(response.data)) return;
-            if (response?.success && response?.data?.token) {
-                setAuthToken(response.data.token);
-                const roles = response.data.user?.roles || [];
-                navigate(roles.includes("PENERBIT") ? "/publisher" : "/internal", { replace: true });
-            } else {
-                setError(response?.message || "Autentikasi Google gagal. Silakan coba lagi.");
-            }
-        } catch (err) {
-            setError(err?.message || "Autentikasi Google gagal. Silakan coba lagi.");
-        } finally {
-            setIsGoogleLoading(false);
         }
     };
 
@@ -483,8 +429,10 @@ export const RegisterPublisherPage = () => {
         }
 
         setIsSubmitting(true);
+        setResponseLost(false);
+        setUploadProgress(0);
         try {
-            const res = await publisherRegistrationApi.register(payload);
+            const res = await publisherRegistrationApi.register(payload, setUploadProgress);
             if (res?.success && res?.data) {
                 clearGoogleOnboardingState();
                 setGoogleOnboarding(null);
@@ -495,7 +443,12 @@ export const RegisterPublisherPage = () => {
         } catch (err) {
             // Petakan kode kesalahan kontrak ke pesan pengguna yang bersahabat
             const code = err.data?.code || err.code;
-            if (code === "DUPLICATE_ACTIVE_REGISTRATION") {
+            if (code === UPLOAD_RESPONSE_LOST) {
+                setResponseLost(true);
+                setError(
+                    "Berkas sudah terkirim, tetapi jawaban server terputus. Pendaftaran Anda kemungkinan sudah tercatat. Jangan kirim ulang dulu: periksa lewat Cek Status menggunakan email Anda."
+                );
+            } else if (code === "DUPLICATE_ACTIVE_REGISTRATION") {
                 setError(
                     "NPWP, NIB, atau alamat email ini sudah terdaftar pada permohonan yang aktif. Silakan gunakan menu Cek Status atau hubungi Sekretariat LPMQ."
                 );
@@ -517,6 +470,7 @@ export const RegisterPublisherPage = () => {
             }
         } finally {
             setIsSubmitting(false);
+            setUploadProgress(null);
         }
     };
 
@@ -1402,18 +1356,32 @@ export const RegisterPublisherPage = () => {
                                             className="p-4 rounded-xl bg-civic-dangerSoft border border-civic-dangerLine text-civic-danger text-xs sm:text-sm flex items-start gap-2.5 animate-fadeIn"
                                         >
                                             <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                                            <span className="leading-relaxed">{error}</span>
+                                            <span className="leading-relaxed">
+                                                {error}
+                                                {responseLost && (
+                                                    <Link
+                                                        to={`/cek-status?kode=${encodeURIComponent(formData.email.trim().toLowerCase())}`}
+                                                        className="mt-2 flex w-fit items-center gap-1 font-bold underline underline-offset-2"
+                                                    >
+                                                        Cek Status Pendaftaran <ArrowRight className="w-3.5 h-3.5" />
+                                                    </Link>
+                                                )}
+                                            </span>
                                         </div>
                                     )}
                                     <button
                                         type="submit"
-                                        disabled={isSubmitting || isGoogleLoading}
+                                        disabled={isSubmitting}
                                         className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-brand-fill hover:bg-brand-fill-hover disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer flex items-center justify-center gap-2"
                                     >
                                         {isSubmitting ? (
                                             <>
                                                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                                <span>Mengirimkan Permohonan Pendaftaran...</span>
+                                                <span>
+                                                    {uploadProgress === null || uploadProgress < 100
+                                                        ? `Mengunggah berkas… ${uploadProgress ?? 0}%`
+                                                        : "Memeriksa berkas di server…"}
+                                                </span>
                                             </>
                                         ) : (
                                             <>
@@ -1423,12 +1391,20 @@ export const RegisterPublisherPage = () => {
                                         )}
                                     </button>
 
-                                    {!isGoogleOnboarding && (
-                                        <GoogleSignInSection
-                                            onCredential={handleGoogleCredential}
-                                            onError={(message) => setError(message)}
-                                            isLoading={isGoogleLoading}
-                                        />
+                                    {isSubmitting && (
+                                        <div
+                                            role="progressbar"
+                                            aria-label="Kemajuan unggah berkas"
+                                            aria-valuemin={0}
+                                            aria-valuemax={100}
+                                            aria-valuenow={uploadProgress ?? 0}
+                                            className="h-1.5 w-full overflow-hidden rounded-full bg-line"
+                                        >
+                                            <div
+                                                className="h-full rounded-full bg-brand-fill transition-[width] duration-300 motion-reduce:transition-none"
+                                                style={{ width: `${uploadProgress ?? 0}%` }}
+                                            />
+                                        </div>
                                     )}
 
                                     <div className="flex items-center justify-center gap-1.5 text-[11px] text-ink-muted text-center">
