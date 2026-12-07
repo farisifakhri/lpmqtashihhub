@@ -104,8 +104,8 @@ export function UnsurTab() {
       <div className="grid gap-4 rounded-xl border border-line bg-white p-4 md:grid-cols-[minmax(0,22rem)_1fr] md:items-center">
         <label className="space-y-1 text-xs font-semibold text-ink-muted">
           Pilih Survei
-          <select className={inputClass} value={viewSurveyId} onChange={(e) => setViewSurveyId(e.target.value)}>
-            <option value="">Semua unsur</option>
+          <select className={inputClass} aria-label="Pilih Survei" value={viewSurveyId} onChange={(e) => setViewSurveyId(e.target.value)}>
+            <option value="">Semua survei</option>
             {surveyList.map((sv) => <option key={sv.id} value={sv.id}>{sv.name} ({sv.kind})</option>)}
           </select>
         </label>
