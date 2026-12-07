@@ -132,6 +132,10 @@ describe('LandingPage sections and navigation', () => {
       '#beranda'
     );
     expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/faq');
+    expect(within(footer).getByRole('link', { name: 'Kebijakan Privasi' })).toHaveAttribute(
+      'href',
+      '/kebijakan-privasi'
+    );
     expect(within(footer).getByRole('link', { name: 'Portal Penerbit' })).toHaveAttribute(
       'href',
       '/login'
@@ -489,6 +493,10 @@ describe('LandingPage sections and navigation', () => {
       '#beranda'
     );
     expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/faq');
+    expect(within(footer).getByRole('link', { name: 'Kebijakan Privasi' })).toHaveAttribute(
+      'href',
+      '/kebijakan-privasi'
+    );
     expect(within(footer).getByRole('link', { name: 'Portal Penerbit' })).toHaveAttribute(
       'href',
       '/login'

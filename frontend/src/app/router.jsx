@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { HomeRedirect } from '@/features/home/HomeRedirect';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -62,6 +62,7 @@ const DownloadDocumentsPage = withSuspense(lazy(() => import('@/features/informa
 const SurveyResultsInfoPage = withSuspense(lazy(() => import('@/features/information/SurveyResultsInfoPage').then(m => ({ default: m.SurveyResultsInfoPage }))));
 const PublisherDirectoryInfoPage = withSuspense(lazy(() => import('@/features/information/PublisherDirectoryInfoPage').then(m => ({ default: m.PublisherDirectoryInfoPage }))));
 const FaqPage = withSuspense(lazy(() => import('@/features/information/FaqPage').then(m => ({ default: m.FaqPage }))));
+const PrivacyPolicyPage = withSuspense(lazy(() => import('@/features/public/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage }))));
 const PublisherDirectoryPage = withSuspense(lazy(() => import('@/features/internal/publishers/PublisherDirectoryPage').then(m => ({ default: m.PublisherDirectoryPage }))));
 const LandingPageManagementPage = withSuspense(lazy(() => import('@/features/internal/landing-page/LandingPageManagementPage').then(m => ({ default: m.LandingPageManagementPage }))));
 const PublisherMasterRequestsPage = withSuspense(lazy(() => import('@/features/master-requests/PublisherMasterRequestsPage').then(m => ({ default: m.PublisherMasterRequestsPage }))));
@@ -137,10 +138,18 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
     path: '/pengaduan/lacak',
     element: <TrackComplaintPage />,
   },
-  // FAQ
+  // FAQ & Kebijakan Privasi
   {
     path: '/faq',
     element: <FaqPage />,
+  },
+  {
+    path: '/kebijakan-privasi',
+    element: <PrivacyPolicyPage />,
+  },
+  {
+    path: '/privacy-policy',
+    element: <Navigate to="/kebijakan-privasi" replace />,
   },
   // Rute Autentikasi Mandiri
   {
