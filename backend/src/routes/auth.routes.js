@@ -4,7 +4,6 @@ import { validate } from '../middlewares/validate.middleware.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import {
   loginSchema,
-  googleLoginSchema,
   registerPublisherSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
@@ -16,7 +15,6 @@ import { authRateLimiter, authIpRateLimiter, registrationRateLimiter, forgotPass
 const router = Router();
 
 router.post('/login', authIpRateLimiter, authRateLimiter, validate(loginSchema), authController.login);
-router.post('/google', authIpRateLimiter, validate(googleLoginSchema), authController.loginWithGoogle);
 router.post(
   '/register-publisher',
   registrationRateLimiter,

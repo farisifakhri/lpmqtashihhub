@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
     ShieldCheck,
     Building2,
@@ -34,11 +34,6 @@ import { publisherRegistrationApi } from "@/api/publisher-registration.api";
 import { SuratPendaftaranTemplateModal } from "./components/SuratPendaftaranTemplateModal";
 import { AddressAutocomplete } from "./components/AddressAutocomplete";
 import { UPLOAD_RESPONSE_LOST } from "@/api/client";
-import {
-    clearGoogleOnboardingState,
-    readGoogleOnboardingState,
-    saveGoogleOnboardingState,
-} from "./googleOnboarding";
 const TEMPLATE_SURAT_URL = "#";
 
 const MAX_SIZE_DEFAULT = 500 * 1024; // 500 KB
@@ -158,13 +153,6 @@ const ENTITY_OPTIONS = [
 ];
 
 export const RegisterPublisherPage = () => {
-    const location = useLocation();
-    const [googleOnboarding, setGoogleOnboarding] = useState(
-        () => location.state?.googleOnboarding || readGoogleOnboardingState()
-    );
-    const isGoogleOnboarding = Boolean(
-        googleOnboarding?.onboardingToken && googleOnboarding?.profile?.email
-    );
     // Form State
     const [jenisPenerbit, setJenisPenerbit] = useState("PERUSAHAAN");
     const [guideTab, setGuideTab] = useState("PERUSAHAAN");
@@ -202,31 +190,6 @@ export const RegisterPublisherPage = () => {
     const [successData, setSuccessData] = useState(null);
     const [copied, setCopied] = useState(false);
     const [showTemplateModal, setShowTemplateModal] = useState(false);
-
-    useEffect(() => {
-        const incoming = location.state?.googleOnboarding || readGoogleOnboardingState();
-        if (incoming?.onboardingToken && incoming?.profile?.email) {
-            saveGoogleOnboardingState(incoming);
-            setGoogleOnboarding(incoming);
-        }
-    }, [location.state]);
-
-    useEffect(() => {
-        if (!isGoogleOnboarding) return;
-        const verifiedEmail = String(googleOnboarding.profile.email).trim().toLowerCase();
-        const profileName = String(googleOnboarding.profile.name || "").trim();
-        setFormData((prev) => ({
-            ...prev,
-            email: verifiedEmail,
-            nama_penanggung_jawab: prev.nama_penanggung_jawab || profileName,
-        }));
-    }, [isGoogleOnboarding, googleOnboarding]);
-
-    const handleClearGoogleOnboarding = () => {
-        clearGoogleOnboardingState();
-        setGoogleOnboarding(null);
-        setFormData((prev) => ({ ...prev, email: "" }));
-    };
 
     // Sync active checklist tab when user clicks entity option
     const handleJenisChange = (id) => {
@@ -339,12 +302,8 @@ export const RegisterPublisherPage = () => {
             setError("Alamat email resmi wajib diisi.");
             return;
         }
-        if (!isGoogleOnboarding && (!formData.password || formData.password.length < 8)) {
+        if (!formData.password || formData.password.length < 8) {
             setError("Kata sandi akun minimal 8 karakter dengan kombinasi angka dan huruf.");
-            return;
-        }
-        if (isGoogleOnboarding && formData.password && formData.password.length < 8) {
-            setError("Jika diisi, kata sandi akun minimal 8 karakter dengan kombinasi angka dan huruf.");
             return;
         }
 
@@ -390,14 +349,7 @@ export const RegisterPublisherPage = () => {
         payload.append("nama_penanggung_jawab", formData.nama_penanggung_jawab.trim());
         payload.append("telepon_penanggung_jawab", formData.telepon_penanggung_jawab.trim());
         payload.append("email", formData.email.trim().toLowerCase());
-        if (isGoogleOnboarding) {
-            payload.append("googleOnboardingToken", googleOnboarding.onboardingToken);
-            if (formData.password) {
-                payload.append("password", formData.password);
-            }
-        } else {
-            payload.append("password", formData.password);
-        }
+        payload.append("password", formData.password);
         payload.append("npwp", formData.npwp.trim());
         if (officeLocation) {
             payload.append("latitude", String(officeLocation.lat));
@@ -434,8 +386,6 @@ export const RegisterPublisherPage = () => {
         try {
             const res = await publisherRegistrationApi.register(payload, setUploadProgress);
             if (res?.success && res?.data) {
-                clearGoogleOnboardingState();
-                setGoogleOnboarding(null);
                 setSuccessData(res.data);
             } else {
                 throw new Error(res?.message || "Pendaftaran tidak dapat diproses.");
@@ -787,32 +737,6 @@ export const RegisterPublisherPage = () => {
                                 onSubmit={handleSubmit}
                                 className="p-5 sm:p-7 rounded-2xl bg-surface border border-line shadow-xs space-y-6"
                             >
-                                {isGoogleOnboarding && (
-                                    <div
-                                        data-testid="google-onboarding-banner"
-                                        className="p-4 rounded-xl bg-brand-50 border border-brand-200 text-ink text-xs space-y-2"
-                                    >
-                                        <div className="flex items-start gap-2.5">
-                                            <ShieldCheck className="w-5 h-5 text-brand-fg shrink-0 mt-0.5" />
-                                            <div className="space-y-1 flex-1 min-w-0">
-                                                <p className="font-bold text-ink">
-                                                    Akun Google Terverifikasi ({googleOnboarding.profile.email})
-                                                </p>
-                                                <p className="text-ink-muted leading-relaxed">
-                                                    Untuk mengakses portal penerbit LPMQ, Anda wajib melengkapi identitas badan hukum dan mengunggah dokumen legalitas agar dapat diverifikasi oleh Admin LPMQ.
-                                                </p>
-                                                <button
-                                                    type="button"
-                                                    onClick={handleClearGoogleOnboarding}
-                                                    className="inline-flex items-center text-[11px] font-bold text-brand-fg hover:underline cursor-pointer pt-0.5"
-                                                >
-                                                    Daftar manual tanpa akun Google ini
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
                                 {/* 1. PEMILIHAN JENIS BADAN HUKUM (PT/CV, Yayasan, Lembaga Pemerintah) */}
                                 <div className="space-y-2.5">
                                     <label className="block text-xs font-bold text-ink uppercase tracking-wider">
@@ -1002,29 +926,15 @@ export const RegisterPublisherPage = () => {
                                                 name="email"
                                                 value={formData.email}
                                                 onChange={handleTextChange}
-                                                readOnly={isGoogleOnboarding}
                                                 placeholder="sekretariat@pustaka.co.id"
-                                                className={`w-full px-3.5 py-2.5 text-xs sm:text-sm border rounded-xl outline-none transition-all text-ink placeholder:text-ink-muted ${
-                                                    isGoogleOnboarding
-                                                        ? "bg-surface-subtle border-line cursor-not-allowed"
-                                                        : "bg-canvas focus:bg-surface border-line-strong focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg"
-                                                }`}
+                                                className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink placeholder:text-ink-muted"
                                                 required
                                             />
-                                            {isGoogleOnboarding && (
-                                                <p className="text-[11px] text-brand-fg font-medium mt-1">
-                                                    Terverifikasi otomatis dari akun Google Anda.
-                                                </p>
-                                            )}
                                         </div>
 
                                         <div className="relative">
                                             <label htmlFor="password-input" className="block text-xs font-semibold text-ink mb-1">
-                                                {isGoogleOnboarding ? (
-                                                    <>Kata Sandi Akun <span className="text-ink-muted font-normal">(Opsional — login via Google)</span></>
-                                                ) : (
-                                                    <>Kata Sandi Akun (Min. 8 Karakter) <span className="text-civic-danger">*</span></>
-                                                )}
+                                                Kata Sandi Akun (Min. 8 Karakter) <span className="text-civic-danger">*</span>
                                             </label>
                                             <input
                                                 id="password-input"
@@ -1032,9 +942,9 @@ export const RegisterPublisherPage = () => {
                                                 name="password"
                                                 value={formData.password}
                                                 onChange={handleTextChange}
-                                                placeholder={isGoogleOnboarding ? "Opsional (bisa dikosongkan)" : "Huruf kapital & angka"}
+                                                placeholder="Huruf kapital & angka"
                                                 className="w-full pl-3.5 pr-10 py-2.5 text-xs sm:text-sm bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink placeholder:text-ink-muted"
-                                                required={!isGoogleOnboarding}
+                                                required
                                             />
                                             <button
                                                 type="button"
