@@ -111,6 +111,40 @@ describe('ReviewProgressPanel Component', () => {
     expect(screen.queryByText('H. Mustopa, M.Si')).not.toBeInTheDocument();
   });
 
+  it('menambah anggota di tengah sidang: tombol muncul di dalam accordion bagi yang berwenang', () => {
+    const onAddMember = vi.fn();
+    render(
+      <ReviewProgressPanel
+        inProgressRegistrations={[dummyInProgressReg]}
+        fetchDistributionData={vi.fn()}
+        setReviewDialogRegId={vi.fn()}
+        canAddMember={() => true}
+        onAddMember={onAddMember}
+      />
+    );
+
+    // Tombol berada di dalam accordion, jadi belum terlihat sebelum dibuka.
+    expect(screen.queryByRole('button', { name: /Tambah Anggota/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Anggota Sidang/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Anggota/i }));
+    expect(onAddMember).toHaveBeenCalledWith(dummyInProgressReg);
+  });
+
+  it('menyembunyikan Tambah Anggota bagi pengguna yang tidak berwenang', () => {
+    render(
+      <ReviewProgressPanel
+        inProgressRegistrations={[dummyInProgressReg]}
+        fetchDistributionData={vi.fn()}
+        setReviewDialogRegId={vi.fn()}
+        canAddMember={() => false}
+        onAddMember={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Anggota Sidang/i }));
+    expect(screen.queryByRole('button', { name: /Tambah Anggota/i })).toBeNull();
+  });
+
   it('merender fallback Belum ditentukan jika distributor belum ada', () => {
     const regWithoutDist = {
       ...dummyInProgressReg,

@@ -62,6 +62,34 @@ describe('Manual team assignment (B-05)', () => {
     vi.spyOn(registrationApi, 'createAssignments').mockResolvedValue({ data: [] });
   });
 
+  it('menambah anggota saat sidang berjalan: yang sudah bertugas disembunyikan, yang dicabut bisa dipilih lagi', async () => {
+    registrationApi.getDetail.mockResolvedValue({
+      data: {
+        id: 'r1',
+        registration_no: 'REG-01',
+        title: 'Naskah sidang berjalan',
+        status: 'TASHIH_IN_PROGRESS',
+        registration_type: 'NEW',
+        assignments: [
+          { id: 'a1', assignee_id: 'u1', iteration: 2, status: 'IN_PROGRESS' },
+          // Dicabut: orangnya harus bisa ditugaskan ulang.
+          { id: 'a2', assignee_id: 'u2', iteration: 2, status: 'REVOKED' },
+        ],
+        payment_records: [{ status: 'VERIFIED' }],
+      },
+    });
+    render(<ManualTeamAssignmentDialog id="r1" onClose={vi.fn()} onAssigned={vi.fn()} />);
+    await screen.findByText('Naskah sidang berjalan');
+
+    expect(screen.getByText('Tambah Anggota Sidang Pentashihan')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Januari/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pekan 1' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Kelompok Kerja Pentashihan' }), { target: { value: 't1' } });
+
+    expect(screen.queryByRole('checkbox', { name: 'Pentashih satu' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Pentashih dua' })).toBeInTheDocument();
+  });
+
   it('automatically checks all active team members upon team selection and allows unchecking absent members', async () => {
     const assigned = vi.fn();
     const invalidateSpy = vi.spyOn(QueueApiModule, 'invalidateQueueCounts');
