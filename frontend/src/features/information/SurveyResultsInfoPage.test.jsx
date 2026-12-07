@@ -93,7 +93,11 @@ describe('SurveyResultsInfoPage IPAK', () => {
     publicApi.surveys.mockReset().mockResolvedValue({ success: true, data: surveys });
     publicApi.surveyReport.mockReset().mockResolvedValue({ success: true, data: {
       ...report,
-      survey: { id: 'ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK' },
+      // Label mutu IPAK kini datang dari SurveyKind (kind_mutu_labels), bukan konstanta di frontend.
+      survey: {
+        id: 'ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK', kind_name: 'Indeks Persepsi Anti Korupsi',
+        kind_mutu_labels: { A: 'Bersih dari korupsi', B: 'Cukup bersih dari korupsi', C: 'Kurang bersih dari korupsi', D: 'Tidak bersih dari korupsi' },
+      },
       unsur: [{ id: '1', code: '1', name: 'Manipulasi Peraturan', definition: 'Tidak ada pelaksanaan pelayanan yang menyimpang dari peraturan.', sum: 1625, respondents: 421, average: 3.85, converted: 96.49, mutu: { grade: 'A', label: 'Bersih dari korupsi' } }],
       average: 3.93, index: 98.48, mutu: { grade: 'A', label: 'Bersih dari korupsi' },
     } });

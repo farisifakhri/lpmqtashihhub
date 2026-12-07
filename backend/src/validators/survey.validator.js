@@ -1,7 +1,31 @@
 import { z } from 'zod';
 
-const KIND = z.enum(['IKM', 'IPAK', 'LAINNYA'], { message: 'Jenis harus IKM, IPAK, atau Lainnya.' });
+// Jenis survei adalah data (tabel survey_kinds), bukan daftar tetap: kodenya divalidasi bentuknya saja.
+// Huruf besar dipaksakan agar "ipkp" dan "IPKP" tidak jadi dua jenis berbeda.
+const KIND = z.preprocess(
+  (v) => (typeof v === 'string' ? v.trim().toUpperCase() : v),
+  z.string().min(2, 'Kode jenis minimal 2 karakter.').max(20, 'Kode jenis maksimal 20 karakter.')
+    .regex(/^[A-Z0-9_]+$/, 'Kode jenis hanya boleh huruf, angka, dan garis bawah.'),
+);
+
+// Label mutu per huruf A–D, mis. {"A":"Bersih dari korupsi"}.
+const MUTU_LABELS = z.record(z.enum(['A', 'B', 'C', 'D']), z.string().trim().max(100)).nullable().optional();
+
+const kindBody = z.object({
+  code: KIND,
+  name: z.string().trim().min(3, 'Nama jenis minimal 3 karakter.').max(255, 'Nama jenis maksimal 255 karakter.'),
+  description: z.preprocess((v) => (v === '' ? null : v), z.string().trim().max(2000).nullable().optional()),
+  mutu_labels: MUTU_LABELS,
+  show_landing: z.boolean().optional(),
+  is_archived: z.boolean().optional(),
+});
+
 const idParams = { params: z.object({ id: z.string().uuid('ID tidak valid.') }) };
+
+export const listKindsSchema = { query: z.object({ include_archived: z.enum(['true', 'false']).optional() }) };
+export const createKindSchema = { body: kindBody };
+export const updateKindSchema = { ...idParams, body: kindBody.partial() };
+export const kindIdSchema = { ...idParams };
 
 // Hapus paksa: ?force=true menghapus sekalian data yang menguncinya (lihat service).
 const forceQuery = { query: z.object({ force: z.enum(['true', 'false']).optional() }) };

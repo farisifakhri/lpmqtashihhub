@@ -7,8 +7,10 @@ import { publicApi } from '@/api/public.api';
 
 vi.mock('@/api/public.api', () => ({ publicApi: { surveys: vi.fn(), surveyReport: vi.fn() } }));
 
+// kind_name datang dari SurveyKind di backend; judul kartu memakainya, bukan memetakan kode.
+const KIND_NAMES = { IKM: 'Indeks Kepuasan Masyarakat', IPAK: 'Indeks Persepsi Anti Korupsi' };
 const report = (id, name, kind, respondents = 10) => ({
-  survey: { id, name, kind },
+  survey: { id, name, kind, kind_name: KIND_NAMES[kind] || kind },
   respondents,
   unsur: [{ id: `${id}-a`, code: 'A', name: 'Persyaratan', sum: 37, respondents, average: 3.7, converted: 92.5, mutu: { grade: 'A', label: 'Sangat Baik' } }],
   average: 3.7,
@@ -20,9 +22,9 @@ const report = (id, name, kind, respondents = 10) => ({
 describe('SurveyHighlights', () => {
   beforeEach(() => {
     publicApi.surveys.mockReset().mockResolvedValue({ data: [
-      { id: 'uji', name: 'Survei uji', kind: 'IKM' },
-      { id: 'ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK' },
-      { id: 'ikm2', name: 'IKM lain', kind: 'IKM' },
+      { id: 'uji', name: 'Survei uji', kind: 'IKM', show_landing: true, kind_order: 1 },
+      { id: 'ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK', show_landing: true, kind_order: 2 },
+      { id: 'ikm2', name: 'IKM lain', kind: 'IKM', show_landing: true, kind_order: 1 },
     ] });
     publicApi.surveyReport.mockReset().mockImplementation(async (id) => ({
       data: id === 'uji' ? report('uji', 'Indeks Persepsi Kualitas Pelayanan', 'IKM') : report('ipak', 'Indeks Persepsi Anti Korupsi', 'IPAK'),

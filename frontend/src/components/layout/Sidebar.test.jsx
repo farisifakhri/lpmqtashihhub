@@ -109,7 +109,7 @@ describe('Helper Admin navigation', () => {
     expect(document.querySelector('a[href="/publisher"]')).toBeNull();
     expect(screen.queryByText('Dashboard Penerbit')).toBeNull();
   });
-  it('menampilkan menu Survei bertingkat dengan 7 sub-menu untuk SUPERADMIN', () => {
+  it('menampilkan menu Survei bertingkat dengan 8 sub-menu untuk SUPERADMIN', () => {
     show('SUPERADMIN');
     const toggle = screen.getByRole('button', { name: 'Survei' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -118,7 +118,7 @@ describe('Helper Admin navigation', () => {
     act(() => toggle.click());
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const links = [...document.querySelectorAll(`#${toggle.getAttribute('aria-controls')} a`)].map(a => a.textContent);
-    expect(links).toEqual(['Nama Survei', 'Nama Unsur', 'Pertanyaan Survei', 'Pemilihan Survei', 'Jawaban Survei', 'Responden Survei', 'Laporan Survei']);
+    expect(links).toEqual(['Nama Survei', 'Jenis Survei', 'Nama Unsur', 'Pertanyaan Survei', 'Pemilihan Survei', 'Jawaban Survei', 'Responden Survei', 'Laporan Survei']);
   });
   it('membuka grup Survei otomatis dan menandai sub-menu yang sedang dibuka', () => {
     show('SUPERADMIN', '/internal/surveys?tab=laporan');
