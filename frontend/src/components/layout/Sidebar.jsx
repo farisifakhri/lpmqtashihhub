@@ -717,7 +717,6 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                         description: "Survei Kepuasan Masyarakat",
                         children: [
                             { label: "Nama Survei", path: "/internal/surveys?tab=survei" },
-                            { label: "Jenis Survei", path: "/internal/surveys?tab=jenis" },
                             { label: "Nama Unsur", path: "/internal/surveys?tab=unsur" },
                             { label: "Pertanyaan Survei", path: "/internal/surveys?tab=pertanyaan" },
                             { label: "Pemilihan Survei", path: "/internal/surveys?tab=pemilihan" },

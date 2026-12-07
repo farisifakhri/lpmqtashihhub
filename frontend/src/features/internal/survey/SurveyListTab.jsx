@@ -218,7 +218,7 @@ export function SurveyListTab({ onOpen }) {
             <FormField label="Nama survei" required hint="Topik survei, misalnya Indeks Persepsi Kualitas Pelayanan atau Survei Indeks Kepuasan Masyarakat 2027.">
               <input className={inputClass} value={form.name} minLength={3} maxLength={255} required onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </FormField>
-            <FormField label="Jenis survei" required hint="Menentukan label mutu bawaan dan unsur baku yang ikut dimuat. Kelola daftarnya di menu Jenis Survei.">
+            <FormField label="Jenis survei" required hint="Menentukan label mutu bawaan dan unsur baku yang ikut dimuat.">
               <select className={inputClass} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
                 {kinds.map((k) => <option key={k.id} value={k.code}>{k.code} · {k.name}</option>)}
                 {/* Jenis survei lama yang jenisnya sudah diarsipkan tetap terbaca di form. */}

@@ -118,7 +118,7 @@ describe('Helper Admin navigation', () => {
     act(() => toggle.click());
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const links = [...document.querySelectorAll(`#${toggle.getAttribute('aria-controls')} a`)].map(a => a.textContent);
-    expect(links).toEqual(['Nama Survei', 'Jenis Survei', 'Nama Unsur', 'Pertanyaan Survei', 'Pemilihan Survei', 'Jawaban Survei', 'Responden Survei', 'Laporan Survei']);
+    expect(links).toEqual(['Nama Survei', 'Nama Unsur', 'Pertanyaan Survei', 'Pemilihan Survei', 'Jawaban Survei', 'Responden Survei', 'Laporan Survei']);
   });
   it('membuka grup Survei otomatis dan menandai sub-menu yang sedang dibuka', () => {
     show('SUPERADMIN', '/internal/surveys?tab=laporan');

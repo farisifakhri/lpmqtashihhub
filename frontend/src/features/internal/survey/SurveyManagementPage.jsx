@@ -7,7 +7,6 @@ import { surveyApi } from '@/api/survey.api';
 import { DateRangeField } from '@/features/information/DateRangeField';
 import { SurveyListTab } from './SurveyListTab';
 import { UnsurTab } from './UnsurTab';
-import { KindTab } from './KindTab';
 import { QuestionBankTab } from './QuestionBankTab';
 import { SurveySetupView, ResponsesView, RespondentsView, ReportView } from './SurveyViews';
 import { inputClass } from './survey-constants';
@@ -15,7 +14,6 @@ import { inputClass } from './survey-constants';
 // Sub-menu sidebar Survei → ?tab=… (mengikuti susunan menu Survey di sistem lama).
 export const SURVEY_VIEWS = {
   survei: { title: 'Nama Survei', subtitle: 'Tambahkan topik survei dan statusnya. Survei berstatus Aktif dapat diisi penerbit.' },
-  jenis: { title: 'Jenis Survei', subtitle: 'Jenis survei (IKM, IPAK, IPKP, …) beserta label mutu dan tampilannya di landing page.' },
   unsur: { title: 'Nama Unsur', subtitle: 'Unsur penilaian yang dipakai ulang di semua survei.' },
   pertanyaan: { title: 'Pertanyaan Survei', subtitle: 'Bank pertanyaan beserta opsi jawaban bernilai 1–4.' },
   pemilihan: { title: 'Pemilihan Survei', subtitle: 'Susun pertanyaan per unsur untuk survei yang dipilih.', perSurvey: SurveySetupView },
@@ -116,7 +114,6 @@ export function SurveyManagementPage() {
       />
 
       {tab === 'survei' && <SurveyListTab onOpen={(id) => go('pemilihan', id)} />}
-      {tab === 'jenis' && <KindTab />}
       {tab === 'unsur' && <UnsurTab />}
       {tab === 'pertanyaan' && <QuestionBankTab />}
       {PerSurvey && (
