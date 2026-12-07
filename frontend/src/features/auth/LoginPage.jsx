@@ -316,8 +316,15 @@ export const LoginPage = () => {
             </div>
 
             {/* Footer Bawah */}
-            <div className="pt-3 text-center text-[11px] text-ink-muted">
-              Lajnah Pentashihan Mushaf Al-Qur'an &copy; 2026 Kementerian Agama RI
+            <div className="pt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px] text-ink-muted">
+              <span>Lajnah Pentashihan Mushaf Al-Qur'an &copy; 2026 Kementerian Agama RI</span>
+              <span aria-hidden="true">&bull;</span>
+              <Link
+                to="/kebijakan-privasi"
+                className="font-semibold text-brand-fg hover:text-brand-fill-hover hover:underline transition-colors"
+              >
+                Kebijakan Privasi
+              </Link>
             </div>
           </div>
         </div>

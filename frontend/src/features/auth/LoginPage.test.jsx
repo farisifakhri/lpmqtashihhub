@@ -164,5 +164,6 @@ describe('LoginPage Protected Area Verification', () => {
 
     expect(screen.getByRole('separator', { name: 'atau' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Masuk dengan Google/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Kebijakan Privasi' })).toHaveAttribute('href', '/kebijakan-privasi');
   });
 });
