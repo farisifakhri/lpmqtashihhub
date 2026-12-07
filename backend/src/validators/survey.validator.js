@@ -53,7 +53,7 @@ const questionBody = z.object({
 });
 
 export const listQuestionsSchema = {
-  query: z.object({ search: z.string().trim().max(191).optional(), type: z.enum(['PILIHAN', 'ESAI']).optional(), unsur_id: z.string().uuid().optional() }),
+  query: z.object({ search: z.string().trim().max(191).optional(), type: z.enum(['PILIHAN', 'ESAI']).optional(), unsur_id: z.string().uuid().optional(), survey_id: z.string().uuid().optional() }),
 };
 export const createQuestionSchema = { body: questionBody };
 export const updateQuestionSchema = { ...idParams, body: questionBody };

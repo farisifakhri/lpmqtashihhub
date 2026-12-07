@@ -16,6 +16,46 @@ const terkunci = {
   _count: { answers: 3 },
 };
 
+describe('QuestionBankTab — filter survei', () => {
+  const unsurIkm = { id: 'u-ikm', code: '3', name: 'Persyaratan', kind: 'IKM', definition: null };
+  const unsurIpak = { id: 'u-ipak', code: '12', name: 'Integritas Petugas Pelayanan', kind: 'IPAK', definition: null };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(surveyApi, 'listQuestions').mockResolvedValue({ data: [] });
+    vi.spyOn(surveyApi, 'listUnsur').mockResolvedValue({ data: [unsurIkm, unsurIpak] });
+    vi.spyOn(surveyApi, 'listSurveys').mockResolvedValue({
+      data: [{ id: 's-ikm', name: 'Indeks Kepuasan Masyarakat', kind: 'IKM' }, { id: 's-ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK' }],
+    });
+  });
+
+  it('memilih survei menyaring pertanyaan dan hanya menawarkan unsur survei itu', async () => {
+    render(<QuestionBankTab />);
+    await screen.findByRole('option', { name: 'Indeks Kepuasan Masyarakat' });
+    expect(screen.getByRole('option', { name: '12 · Integritas Petugas Pelayanan' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Filter survei'), { target: { value: 's-ikm' } });
+
+    await waitFor(() => expect(surveyApi.listQuestions).toHaveBeenLastCalledWith(expect.objectContaining({ survey_id: 's-ikm' })));
+    expect(screen.getByRole('option', { name: '3 · Persyaratan' })).toBeInTheDocument();
+    // unsur IPAK tidak berlaku pada survei IKM
+    expect(screen.queryByRole('option', { name: '12 · Integritas Petugas Pelayanan' })).toBeNull();
+  });
+
+  it('unsur terpilih yang tidak berlaku di survei baru ikut dikosongkan', async () => {
+    render(<QuestionBankTab />);
+    await screen.findByRole('option', { name: '12 · Integritas Petugas Pelayanan' });
+
+    fireEvent.change(screen.getByLabelText('Filter unsur'), { target: { value: 'u-ipak' } });
+    await waitFor(() => expect(surveyApi.listQuestions).toHaveBeenLastCalledWith(expect.objectContaining({ unsur_id: 'u-ipak' })));
+
+    fireEvent.change(screen.getByLabelText('Filter survei'), { target: { value: 's-ikm' } });
+
+    await waitFor(() => expect(surveyApi.listQuestions).toHaveBeenLastCalledWith(expect.objectContaining({ survey_id: 's-ikm', unsur_id: undefined })));
+    expect(screen.getByLabelText('Filter unsur')).toHaveValue('');
+  });
+});
+
 describe('QuestionBankTab — pertanyaan yang sudah dijawab', () => {
   beforeEach(() => {
     vi.restoreAllMocks();

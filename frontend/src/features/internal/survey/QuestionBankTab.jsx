@@ -28,6 +28,7 @@ export function QuestionBankTab() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
+  const [surveyFilter, setSurveyFilter] = useState('');
   const [unsurFilter, setUnsurFilter] = useState('');
   const [unsurList, setUnsurList] = useState([]);
   const [surveyList, setSurveyList] = useState([]);
@@ -38,16 +39,23 @@ export function QuestionBankTab() {
   const load = useCallback(() => {
     const req = ++requestId.current;
     setLoading(true);
-    surveyApi.listQuestions({ search: debouncedSearch || undefined, unsur_id: unsurFilter || undefined })
+    surveyApi.listQuestions({ search: debouncedSearch || undefined, unsur_id: unsurFilter || undefined, survey_id: surveyFilter || undefined })
       .then((res) => { if (req === requestId.current) setItems(res.data || []); })
       .catch(() => {})
       .finally(() => { if (req === requestId.current) setLoading(false); });
-  }, [debouncedSearch, unsurFilter]);
+  }, [debouncedSearch, unsurFilter, surveyFilter]);
 
   useEffect(load, [load]);
   useEffect(() => { surveyApi.listUnsur().then((r) => setUnsurList(r.data || [])).catch(() => {}); }, []);
   useEffect(() => { surveyApi.listSurveys().then((r) => setSurveyList(r.data || [])).catch(() => {}); }, []);
   const formUnsur = unsurList.find((u) => u.id === form?.unsur_id);
+  // Filter unsur hanya menawarkan unsur milik survei terpilih (mis. survei IKM → unsur IKM saja).
+  const unsurPilihan = unsurForSurvey(unsurList, surveyFilter, surveyList.find((sv) => sv.id === surveyFilter)?.kind);
+  const gantiSurveiFilter = (survey_id) => {
+    setSurveyFilter(survey_id);
+    const tetapBerlaku = unsurForSurvey(unsurList, survey_id, surveyList.find((sv) => sv.id === survey_id)?.kind).some((u) => u.id === unsurFilter);
+    if (!tetapBerlaku) setUnsurFilter('');
+  };
 
   // Pertanyaan terkunci: isi lama tetap utuh demi jawaban responden, tetapi admin tidak perlu
   // menduplikat manual lalu mencari salinannya — menyimpan isi yang berubah langsung membuat versi baru.
@@ -99,17 +107,22 @@ export function QuestionBankTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-ink-muted">Pertanyaan yang sudah dijawab tetap bisa diubah: teks, tipe, atau opsi yang berubah tersimpan sebagai versi baru agar jawaban lama tidak berubah arti. Unsur dan penempatan survei langsung diperbarui.</p>
         <div className="flex items-center gap-2">
+          <select className={`${inputClass} w-56`} aria-label="Filter survei" value={surveyFilter} onChange={(e) => gantiSurveiFilter(e.target.value)}>
+            <option value="">Semua survei</option>
+            {surveyList.map((sv) => <option key={sv.id} value={sv.id}>{sv.name}</option>)}
+          </select>
           <select className={`${inputClass} w-56`} aria-label="Filter unsur" value={unsurFilter} onChange={(e) => setUnsurFilter(e.target.value)}>
             <option value="">Semua unsur</option>
-            {unsurList.map((u) => <option key={u.id} value={u.id}>{unsurLabel(u)}</option>)}
+            {unsurPilihan.map((u) => <option key={u.id} value={u.id}>{unsurLabel(u)}</option>)}
           </select>
           <input className={`${inputClass} w-56`} placeholder="Cari pertanyaan…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cari pertanyaan" />
-          <Button size="sm" onClick={() => setForm({ ...EMPTY, unsur_id: unsurFilter })}><Plus className="w-4 h-4" /> Tambah Pertanyaan</Button>
+          <Button size="sm" onClick={() => setForm({ ...EMPTY, survey_id: surveyFilter, unsur_id: unsurFilter })}><Plus className="w-4 h-4" /> Tambah Pertanyaan</Button>
         </div>
       </div>
 
       {!loading && !items.length ? (
-        <EmptyState title="Belum ada pertanyaan" description="Tambahkan pertanyaan beserta opsi jawabannya, lalu masukkan ke survei." />
+        <EmptyState title={surveyFilter || unsurFilter || debouncedSearch ? 'Tidak ada pertanyaan yang cocok' : 'Belum ada pertanyaan'}
+          description={surveyFilter || unsurFilter || debouncedSearch ? 'Ubah atau kosongkan filter untuk melihat pertanyaan lain.' : 'Tambahkan pertanyaan beserta opsi jawabannya, lalu masukkan ke survei.'} />
       ) : (
         <div className="space-y-5">
           {groupByUnsur(items).map((group) => (
