@@ -582,6 +582,21 @@ export const deleteJenisNaskahItem = async (id, user = null, req = null) => {
   });
 };
 
+// Hapus permanen hanya untuk item yang belum pernah dipakai naskah; yang sudah dipakai cukup dinonaktifkan agar riwayat tarif tetap utuh.
+export const removeJenisNaskahItem = async (id, user = null, req = null) => {
+  const current = await prisma.jenisNaskahItem.findUnique({ where: { id } });
+  if (!current) fail(404, 'Item jenis naskah tidak ditemukan.');
+  return prisma.$transaction(async (tx) => {
+    const used = await tx.manuscriptItem.count({ where: { item_id: id } });
+    if (used > 0) {
+      fail(409, `${current.name} sudah dipakai pada ${used} naskah sehingga tidak dapat dihapus. Gunakan Nonaktifkan.`);
+    }
+    await tx.jenisNaskahItem.delete({ where: { id } });
+    await audit(tx, user, 'DELETE_JENIS_NASKAH_ITEM', 'JenisNaskahItem', id, null, req, current);
+    return current;
+  });
+};
+
 export const reorderJenisNaskahItems = async (orderedIds, user = null, req = null) => {
   if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
     fail(422, 'Daftar urutan item wajib diisi.');

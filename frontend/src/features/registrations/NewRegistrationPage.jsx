@@ -12,7 +12,7 @@ import {
   REGISTRATION_STEPS,
 } from './steps/RegistrationStepper';
 import { Step1MushafData } from './steps/Step1MushafData';
-import { Step2JenisMateri } from './steps/Step2JenisMateri';
+import { Step2JenisMateri, jenisNaskahLabel } from './steps/Step2JenisMateri';
 import { Step3Berkas } from './steps/Step3Berkas';
 import { Step4ReviewSubmit } from './steps/Step4ReviewSubmit';
 import { normalizeLegacyToItemCodes } from '@/lib/item-calculator';
@@ -301,7 +301,7 @@ export const NewRegistrationPage = () => {
       setNegaraAsalMushaf(meta.negara_asal_mushaf || meta.country_of_origin || '');
       setPenerbitAsalMushaf(meta.penerbit_asal_mushaf || meta.foreign_publisher_name || '');
       setLembagaPentashihAsal(meta.lembaga_pentashih_asal_mushaf || meta.foreign_tashih_institution || '');
-      setSelectedJenisNaskah(meta.jenis_naskah?.length ? meta.jenis_naskah : (primary?.items?.map(item => item.item?.name).filter(Boolean) || ["1. Al-Qur'an 30 Juz"]));
+      setSelectedJenisNaskah(meta.jenis_naskah?.length ? meta.jenis_naskah : (primary?.items?.map(item => item.item?.name && jenisNaskahLabel(item.item)).filter(Boolean) || []));
       setSelectedMateriTambahan(meta.materi_tambahan || []);
       setPenanggungJawabMateri(meta.penanggung_jawab_materi || meta.penanggung_jawab_materi_tambahan || '');
       setAdditionalManuscripts(manus.slice(1).map(m => {
@@ -366,6 +366,19 @@ export const NewRegistrationPage = () => {
     };
     fetchMaster();
   }, []);
+
+  // Draf/autosave lama bisa berisi UUID item atau label yang tidak ada di Data Induk aktif: ganti UUID jadi label
+  // dan buang sisanya agar tidak ada pilihan tersembunyi (penyebab "30 Juz" + UUID ikut terkirim).
+  useEffect(() => {
+    const active = jenisNaskahItems.filter((item) => item.status === 'ACTIVE' || !item.status);
+    if (!active.length) return;
+    const byId = new Map(active.map((item) => [item.id, jenisNaskahLabel(item)]));
+    const labels = new Set(byId.values());
+    const next = [...new Set(selectedJenisNaskah.map((value) => byId.get(value) || value))].filter((value) => labels.has(value));
+    if (next.length !== selectedJenisNaskah.length || next.some((value, i) => value !== selectedJenisNaskah[i])) {
+      setSelectedJenisNaskah(next);
+    }
+  }, [jenisNaskahItems, selectedJenisNaskah]);
 
   // Check sessionStorage for autosaved draft on mount
   useEffect(() => {
@@ -534,6 +547,7 @@ export const NewRegistrationPage = () => {
   ]);
 
   const isDigital = selectedJenisNaskah.includes('2. Digital');
+  const isAudioVisual = selectedJenisNaskah.includes('2. Audio/Visual');
   const isPerpanjangan = kategoriPendaftaran === 'Perpanjangan Tanda Tashih';
   const isLuarNegeri =
     kategoriPendaftaran === 'Mushaf Luar Negeri' ||
@@ -688,7 +702,7 @@ export const NewRegistrationPage = () => {
       suratPermohonan: 'file-surat-permohonan',
       cover: 'file-cover',
       contohHalaman: 'file-contoh-halaman',
-      apk: isDigital && !apkFile && !apkFileId ? 'apk-download-url' : 'file-apk',
+      apk: !isDigital || (!apkFile && !apkFileId) ? 'apk-download-url' : 'file-apk',
       suratPernyataan: 'file-surat-pernyataan',
       buktiTashih: 'file-bukti-tashih',
     };
@@ -804,6 +818,9 @@ export const NewRegistrationPage = () => {
       errors.apk = 'File aplikasi mushaf digital (.apk) atau tautan unduhan cloud wajib disediakan.';
     } else if (isDigital && !apkFile && !apkFileId) {
       const urlError = validateHttpsUrl(apkUrl);
+      if (urlError) errors.apk = urlError;
+    } else if (!isDigital && isAudioVisual) {
+      const urlError = apkUrl.trim() ? validateHttpsUrl(apkUrl) : 'Tautan naskah audio/visual wajib disediakan.';
       if (urlError) errors.apk = urlError;
     }
     if (isPerpanjangan && !suratPernyataanFile && !suratPernyataanFileId) {
@@ -1378,6 +1395,7 @@ export const NewRegistrationPage = () => {
             buktiTashihFileId={buktiTashihFileId}
             setBuktiTashihFileId={setBuktiTashihFileId}
             isDigital={isDigital}
+            isAudioVisual={isAudioVisual}
             fieldErrors={fieldErrors}
             clearFieldError={clearFieldError}
             namaMushaf={namaMushaf}
@@ -1441,6 +1459,7 @@ export const NewRegistrationPage = () => {
             buktiTashihFile={buktiTashihFile}
             buktiTashihFileId={buktiTashihFileId}
             isDigital={isDigital}
+            isAudioVisual={isAudioVisual}
             isPerpanjangan={isPerpanjangan}
             isLuarNegeri={isLuarNegeri}
             calculation={calculation}
@@ -1530,10 +1549,10 @@ export const NewRegistrationPage = () => {
                   <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
                   Contoh Halaman (1–3): <span className="font-medium text-ink">{contohHalamanFile?.name || (contohHalamanFileId ? 'Berkas tersimpan' : 'File dipilih')}</span>
                 </p>
-                {isDigital && (apkFile || apkUrl) && (
+                {(isDigital || isAudioVisual) && (apkFile || apkUrl) && (
                   <p className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                    File APK: <span className="font-medium text-ink">{apkFile?.name || apkUrl}</span>
+                    {apkFile ? 'File APK' : 'Tautan naskah'}: <span className="font-medium text-ink break-all">{apkFile?.name || apkUrl}</span>
                   </p>
                 )}
               </div>

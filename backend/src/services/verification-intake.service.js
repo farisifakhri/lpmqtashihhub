@@ -9,7 +9,7 @@ import {
 } from './queue-filters.js';
 import { calculateDueAt } from './sla.service.js';
 import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
-import { advanceRotationAfterManualVerifierSelection } from './core-team.service.js';
+import { advanceRotationAfterManualVerifierSelection, teamSnapshotForVerifier } from './core-team.service.js';
 
 const transactionOptions = { isolationLevel: 'ReadCommitted' };
 
@@ -239,9 +239,15 @@ export const createVerificationAssignment = async (id, data, user, req) => {
         fail(400, 'Pilih pengguna aktif dengan peran Verifikator.');
       }
       if (targetVerifierId !== reg.core_verifier_id) {
+        // Memilih verifikator berarti memilih timnya: distributor dan dokumentator ikut tim yang sama,
+        // agar satu pengajuan tidak dipegang anggota dari tim berbeda.
+        const team = await teamSnapshotForVerifier(tx, targetVerifierId);
+        if (!team && reg.core_team_number) {
+          fail(400, 'Pilih verifikator yang terdaftar pada roster tim inti agar verifikator, distributor, dan dokumentator tetap satu tim.');
+        }
         await tx.registration.update({
           where: { id },
-          data: { core_verifier_id: targetVerifierId },
+          data: team || { core_verifier_id: targetVerifierId },
         });
         await advanceRotationAfterManualVerifierSelection(tx, targetVerifierId, user, req);
       }

@@ -85,6 +85,7 @@ export const validateSizeRows = (rows) => {
 
 export const validateHttpsUrl = (value) => {
   if (!value || !value.trim()) return null;
+  if (value.trim().length > 191) return 'Tautan maksimal 191 karakter. Gunakan tautan pendek/berbagi.';
 
   try {
     const parsedUrl = new URL(value.trim());

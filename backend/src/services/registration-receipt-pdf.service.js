@@ -127,7 +127,7 @@ export async function renderRegistrationReceiptPdf(reg) {
   if (!jenisNaskahStr) {
     const jenisNaskahRaw = meta.jenis_naskah;
     jenisNaskahStr = Array.isArray(jenisNaskahRaw)
-      ? jenisNaskahRaw.map((j, i) => `${i + 1}. ${j}`).join(', ')
+      ? jenisNaskahRaw.map((j, i) => `${i + 1}. ${String(j).replace(/^[123]\.\s*/, '')}`).join(', ')
       : (jenisNaskahRaw || "1. Al-Qur'an 30 Juz, 2. Audio/Visual, 3. Kode Tajwid, 3. Tajwid Warna, 3. Waqaf Ibtida'");
   }
 

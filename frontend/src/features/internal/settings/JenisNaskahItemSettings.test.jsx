@@ -8,6 +8,7 @@ vi.mock('@/api/master.api', () => ({
     updateJenisNaskahItem: vi.fn(),
     createJenisNaskahItem: vi.fn(),
     deleteJenisNaskahItem: vi.fn(),
+    removeJenisNaskahItem: vi.fn(),
   },
 }));
 
@@ -36,5 +37,21 @@ describe('JenisNaskahItemSettings', () => {
       fee_per_unit: 1000000, duration_initial: 20, duration_revision: 7, duration_dummy: 3,
     }));
     expect(await screen.findByRole('status')).toHaveTextContent('tersimpan');
+  });
+
+  it('item kelompok 2 (media) tidak punya input tarif/SLA dan bisa dihapus', async () => {
+    const DIGITAL = { id: 'i-2', code: 'DIGITAL', name: 'Digital', group_number: 2, role: 'DASAR', status: 'ACTIVE', fee_per_unit: '1000000', duration_initial: 15, duration_revision: 7, duration_dummy: 3 };
+    masterApi.getJenisNaskahItems.mockResolvedValue({ data: [{ ...JUZ30, group_number: 1, status: 'ACTIVE' }, DIGITAL] });
+    masterApi.removeJenisNaskahItem.mockResolvedValue({ data: DIGITAL });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<JenisNaskahItemSettings />);
+
+    await screen.findByLabelText("Tarif per unit Al-Qur'an 30 Juz");
+    expect(screen.queryByLabelText('Tarif per unit Digital')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('SLA awal Digital (hari kerja)')).not.toBeInTheDocument();
+    expect(screen.getByText(/Media naskah, tanpa tarif/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus Digital' }));
+    await waitFor(() => expect(masterApi.removeJenisNaskahItem).toHaveBeenCalledWith('i-2'));
   });
 });

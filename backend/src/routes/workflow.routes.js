@@ -12,7 +12,7 @@ import * as notifications from '../services/notification.service.js';
 import { getSidebarBadges } from '../services/sidebar-badge.service.js';
 import { listPemaraf } from '../services/paraf.service.js';
 import { listMyParafQueue } from '../services/paraf-queue.service.js';
-import { upload, MAX_UPLOAD_BYTES, MAX_DOC_BYTES, MAX_APK_BYTES } from '../services/storage.service.js';
+import { upload, MAX_UPLOAD_BYTES, MAX_DOC_BYTES, MAX_APK_BYTES, REDUCED_MAX_BYTES, REDUCED_LIMIT_FIELD_LABELS } from '../services/storage.service.js';
 import { readPrivateFile } from '../services/private-file.service.js';
 import { uploadRateLimiter } from '../middlewares/rateLimiter.middleware.js';
 import { documentationArchiveSchema, printingReportSchema } from '../validators/workflow.validator.js';
@@ -94,6 +94,14 @@ router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', '
   (req, res, next) => {
     const ctype = req.get('content-type')?.split(';')[0]?.toLowerCase();
     const clen = Number(req.get('content-length'));
+    let fileLabel = req.get('x-file-label');
+    try { fileLabel = fileLabel ? decodeURIComponent(fileLabel) : fileLabel; } catch { /* keep raw value */ }
+    if (fileLabel && REDUCED_LIMIT_FIELD_LABELS.has(fileLabel) && clen && clen > REDUCED_MAX_BYTES) {
+      return res.status(400).json({
+        success: false,
+        message: `Berkas '${fileLabel}' melebihi batas ukuran 2 MB. Harap perkecil ukuran berkas, lalu unggah kembali.`,
+      });
+    }
     // Pisahkan batas per tipe di parser sebelum ditampung di memori
     if ([
       'application/pdf',

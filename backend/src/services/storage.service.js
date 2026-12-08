@@ -13,6 +13,10 @@ export const MAX_APK_BYTES = 10 * 1024 * 1024; // 10 MB for APK files
 export const MAX_DOC_BYTES = 10 * 1024 * 1024;
 export const MAX_ZIP_ENTRIES = 10000;
 
+// Batas 2 MB khusus berkas pendaftaran awal (surat permohonan, cover, contoh halaman) — field label dikirim via header x-file-label
+export const REDUCED_MAX_BYTES = 2 * 1024 * 1024;
+export const REDUCED_LIMIT_FIELD_LABELS = new Set(['Surat Permohonan', 'Gambar Cover / Sampul Mushaf', 'Contoh Halaman Mushaf']);
+
 export const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const MIME_DOC = 'application/msword';
 export const MIME_APK = 'application/vnd.android.package-archive';
@@ -331,6 +335,9 @@ export async function upload(bytesOrFile, mime, user, originalName = null, field
   }
 
   const detected = detectMime(bytes, zipKind, { fileName: rawFileName, fieldLabel: safeFieldLabel });
+  if (REDUCED_LIMIT_FIELD_LABELS.has(safeFieldLabel) && bytes.length > REDUCED_MAX_BYTES) {
+    fail(400, `${subject} melebihi batas ukuran 2 MB. Harap perkecil ukuran berkas, lalu unggah kembali.`);
+  }
   const compatibleMimes = COMPATIBLE_CLIENT_MIMES[detected] || [detected];
   const ext = rawFileName ? path.extname(rawFileName).toLowerCase() : '';
   const allowedByExt = EXPECTED_MIMES_BY_EXTENSION[ext];

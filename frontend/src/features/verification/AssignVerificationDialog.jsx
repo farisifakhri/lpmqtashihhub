@@ -297,7 +297,7 @@ export const AssignVerificationDialog = ({ registration, onClose, onSuccess, onC
                     const taskCount = v.active_assignment_count ?? v.active_assignments_count ?? 0;
                     return (
                       <option key={v.id} value={v.id}>
-                        {v.name} · {taskCount} tugas aktif
+                        {v.core_team_number ? `Tim ${v.core_team_number} · ` : ''}{v.name} · {taskCount} tugas aktif
                       </option>
                     );
                   })}

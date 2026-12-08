@@ -34,6 +34,17 @@ test('B22-T3: Server menghitung ulang tarif dari master data dan mengabaikan man
   assert.equal(summary.totalFee === 10000, false);
 });
 
+test('Item kelompok 2 (media) tidak menambah tarif/SLA; tarif ikut item kelompok 1', () => {
+  const yasin = calculateItemTarifAndSla(['YASIN']);
+  const yasinDigital = calculateItemTarifAndSla(['DIGITAL', 'YASIN']);
+  assert.equal(yasinDigital.fee, yasin.fee);
+  assert.equal(yasinDigital.slaInitial, yasin.slaInitial);
+  assert.equal(yasinDigital.dasar_code, 'YASIN');
+  // Media dari Data Induk (bukan tabel bawaan) juga diabaikan.
+  const audio = { code: 'AUDIO', group_number: 2, role: 'DASAR', fee_per_unit: 900000, unit_fee_rate: 1, duration_initial: 40, duration_revision: 1, duration_dummy: 1 };
+  assert.equal(calculateItemTarifAndSla([audio, 'YASIN']).fee, yasin.fee);
+});
+
 test('B22-T2: Naskah bebas tarif atau 0 dihitung dengan benar', () => {
   // Simulasi item yang menghasilkan 0 bila ada kategori bebas tarif atau perpanjangan tanpa perubahan
   // Pastikan summary mengembalikan totalFee sebagai number yang valid
@@ -406,6 +417,7 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     service_type: { name: 'Audio/Visual', service_kind: 'AUDIO_VISUAL', base_fee: 1000000, duration_initial: 30, duration_revision: 15, duration_dummy: 7 },
     addons: [{ addon: { code: 'ADD-MATERI', fee: 500000 }, fee_snapshot: 500000, quantity: 1 }],
     manuscript_files: [],
+    apk_url: 'https://drive.google.com/file/d/av-uji',
     foreign_metadata: {
       penanggung_jawab_produk: 'PJ Uji',
       jenis_mushaf: 'Mushaf Standar Usmani',
@@ -448,8 +460,8 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     assert.equal(createdSnapshot.base_fee, 6000000);
     assert.equal(createdSnapshot.addons_fee, 0);
     assert.equal(createdSnapshot.total_variant_count, 3);
-    assert.equal(createdSnapshot.sla_initial_days, 60);
-    assert.equal(createdSnapshot.working_days, 60);
+    assert.equal(createdSnapshot.sla_initial_days, 45); // media AV tanpa SLA: JUZ30 15 + TAFSIR 30
+    assert.equal(createdSnapshot.working_days, 45);
 
     txMode = 'SUBMIT';
     await submitRegistration('reg-new-3', { id: 'usr-pub', publisherId: 'pub-1', roles: ['PENERBIT'] });
@@ -458,8 +470,8 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     assert.equal(submittedSnapshot.base_fee, 6000000);
     assert.equal(submittedSnapshot.addons_fee, 0);
     assert.equal(submittedSnapshot.total_variant_count, 3);
-    assert.equal(submittedSnapshot.sla_initial_days, 60);
-    assert.equal(submittedSnapshot.working_days, 60);
+    assert.equal(submittedSnapshot.sla_initial_days, 45); // media AV tanpa SLA: JUZ30 15 + TAFSIR 30
+    assert.equal(submittedSnapshot.working_days, 45);
     assert.equal(submittedSnapshot.manuscripts[0].variant_count, 3);
     assert.equal(submittedSnapshot.manuscripts[0].fee, 6000000);
   } finally {
@@ -577,8 +589,8 @@ test('saveFeeCalculation mereset addons_fee lama, menyetel working_days konsiste
     assert.equal(res.snapshot.total_fee, 6000000);
     assert.equal(res.snapshot.base_fee, 6000000);
     assert.equal(res.snapshot.addons_fee, 0);
-    assert.equal(res.snapshot.sla_initial_days, 60);
-    assert.equal(res.snapshot.working_days, 60);
+    assert.equal(res.snapshot.sla_initial_days, 45); // media AV tanpa SLA: JUZ30 15 + TAFSIR 30
+    assert.equal(res.snapshot.working_days, 45);
     assert.equal(updatedSnapshot.total_fee, 6000000);
     assert.equal(updatedPaymentAmount, 6000000);
     assert.equal(updatedDocBilling, '6000000');

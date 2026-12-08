@@ -69,6 +69,7 @@ export const Step3Berkas = ({
   storedFiles = {},
   kategoriPendaftaran,
   isDigital,
+  isAudioVisual,
   fieldErrors = {},
   setFieldError,
   clearFieldError,
@@ -165,7 +166,7 @@ export const Step3Berkas = ({
                 1. Surat Permohonan Tanda Tashih <span className="text-civic-danger">*</span>
               </label>
               <p className="text-xs text-ink-muted mt-0.5">
-                Surat permohonan resmi bertanda tangan pimpinan penerbit / penanggung jawab (Format PDF, maksimal 10 MB).
+                Surat permohonan resmi bertanda tangan pimpinan penerbit / penanggung jawab (Format PDF, maksimal 2 MB).
               </p>
             </div>
             <span className="text-xs font-semibold text-brand-700 bg-brand-50 px-2 py-0.5 rounded border border-brand-200 shrink-0">
@@ -206,7 +207,7 @@ export const Step3Berkas = ({
               </div>
             </div>
             <p className="text-[11px] text-ink-muted leading-relaxed">
-              Cetak format surat ini di atas <strong>kop resmi penerbit</strong>, bubuhkan <strong>tanda tangan pimpinan</strong> dan <strong>stempel basah</strong>, lalu scan PDF (maksimal 10 MB) untuk diunggah di bawah ini. Naskah master fisik mushaf dikirimkan ke Kantor LPMQ bersama bukti registrasi.
+              Cetak format surat ini di atas <strong>kop resmi penerbit</strong>, bubuhkan <strong>tanda tangan pimpinan</strong> dan <strong>stempel basah</strong>, lalu scan PDF (maksimal 2 MB) untuk diunggah di bawah ini. Naskah master fisik mushaf dikirimkan ke Kantor LPMQ bersama bukti registrasi.
             </p>
           </div>
 
@@ -221,7 +222,7 @@ export const Step3Berkas = ({
                 {
                   allowedExtensions: ['.pdf'],
                   allowedMimes: ['application/pdf'],
-                  maxBytes: 10 * 1024 * 1024,
+                  maxBytes: 2 * 1024 * 1024,
                   fieldLabel: 'Surat Permohonan',
                 },
                 setSuratPermohonanFile,
@@ -272,7 +273,7 @@ export const Step3Berkas = ({
                 2. Gambar Cover / Sampul Mushaf <span className="text-civic-danger">*</span>
               </label>
               <p className="text-xs text-ink-muted mt-0.5">
-                Desain sampul depan dan belakang mushaf (Format PNG, JPEG/JPG, atau WEBP, maksimal 10 MB).
+                Desain sampul depan dan belakang mushaf (Format PNG, JPEG/JPG, atau WEBP, maksimal 2 MB).
               </p>
             </div>
             <span className="text-xs font-semibold text-brand-fg bg-brand-50 px-2 py-0.5 rounded border border-brand-200 shrink-0">
@@ -291,7 +292,7 @@ export const Step3Berkas = ({
                 {
                   allowedExtensions: ['.png', '.jpg', '.jpeg', '.webp'],
                   allowedMimes: ['image/png', 'image/jpeg', 'image/webp'],
-                  maxBytes: 10 * 1024 * 1024,
+                  maxBytes: 2 * 1024 * 1024,
                   fieldLabel: 'Gambar Cover / Sampul Mushaf',
                 },
                 setCoverFile,
@@ -342,7 +343,7 @@ export const Step3Berkas = ({
                 3. Contoh Halaman Mushaf (Halaman 1–3) <span className="text-civic-danger">*</span>
               </label>
               <p className="text-xs text-ink-muted mt-0.5">
-                Sampel tata letak halaman mushaf (Al-Fatihah dan awal Al-Baqarah) (Format PDF, maksimal 10 MB).
+                Sampel tata letak halaman mushaf (Al-Fatihah dan awal Al-Baqarah) (Format PDF, maksimal 2 MB).
               </p>
             </div>
             <span className="text-xs font-semibold text-brand-fg bg-brand-50 px-2 py-0.5 rounded border border-brand-200 shrink-0">
@@ -361,7 +362,7 @@ export const Step3Berkas = ({
                 {
                   allowedExtensions: ['.pdf'],
                   allowedMimes: ['application/pdf'],
-                  maxBytes: 10 * 1024 * 1024,
+                  maxBytes: 2 * 1024 * 1024,
                   fieldLabel: 'Contoh Halaman Mushaf',
                 },
                 setContohHalamanFile,
@@ -404,83 +405,28 @@ export const Step3Berkas = ({
           )}
         </div>
 
-        {/* 4. Berkas Aplikasi Digital (APK atau Tautan Cloud) jika 2. Digital */}
-        {isDigital && (
+        {/* 4. Tautan Naskah Digital / Audio Visual (Digital boleh juga unggah APK) */}
+        {(isDigital || isAudioVisual) && (
           <div className="space-y-4 p-4 rounded-xl bg-civic-infoSoft border border-civic-infoLine">
             <div>
               <div className="flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-civic-info shrink-0" />
                 <label className="block text-xs font-bold text-civic-info">
-                  Aplikasi Mushaf Digital (APK atau Tautan Cloud) <span className="text-civic-danger">*</span>
+                  4. Tautan Naskah {isDigital && isAudioVisual ? 'Digital & Audio/Visual' : isDigital ? 'Digital' : 'Audio/Visual'} <span className="text-civic-danger">*</span>
                 </label>
               </div>
               <p className="text-xs text-ink-muted mt-1">
-                Karena Anda memilih naskah "2. Digital", silakan unggah installer APK Android (maksimal 100 MB) atau sertakan tautan unduhan cloud (Google Drive, Dropbox, atau Play Store) untuk diuji oleh pentashih.
+                {isDigital
+                  ? 'Karena Anda memilih naskah Digital, sertakan tautan (Google Drive, Dropbox, atau Play Store) agar aplikasi dapat diuji oleh pentashih.'
+                  : 'Karena Anda memilih naskah Audio/Visual, sertakan tautan HTTPS (Google Drive, YouTube, Dropbox, dll.) agar dapat diakses dan diuji oleh pentashih.'}
               </p>
             </div>
 
-            {/* Opsi A: Unggah Berkas APK */}
-            <div className="space-y-1.5 bg-white p-3 rounded-xl border border-line">
-              <label htmlFor="file-apk" className="block text-xs font-bold text-ink">
-                Opsi 1: Unggah Installer APK (.apk, maks 100 MB)
-              </label>
-              <input
-                id="file-apk"
-                type="file"
-                accept=".apk,application/vnd.android.package-archive"
-                onChange={(e) =>
-                  handleFileChange(
-                    e,
-                    'apk',
-                    {
-                      allowedExtensions: ['.apk'],
-                      allowedMimes: [
-                        'application/vnd.android.package-archive',
-                        'application/octet-stream',
-                        'application/zip',
-                        'application/x-zip-compressed',
-                      ],
-                      maxBytes: 100 * 1024 * 1024,
-                      fieldLabel: 'File Aplikasi APK',
-                    },
-                    setApkFile,
-                    setApkFileId,
-                    'apk'
-                  )
-                }
-                aria-invalid={Boolean(fieldErrors.apk)}
-                aria-describedby={fieldErrors.apk ? 'file-apk-error' : undefined}
-                className={`w-full text-xs text-ink-muted file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-surface-subtle file:text-ink cursor-pointer p-1 rounded-lg border ${fieldErrors.apk ? 'border-civic-danger' : 'border-line-strong'} bg-white${apkFile || apkFileId ? ' hidden' : ''}`}
-              />
-
-              {apkFile && (
-                <div className="flex items-center justify-between p-2 rounded-lg bg-brand-50 border border-brand-200 text-xs text-ink">
-                  <div className="flex items-center gap-2 truncate">
-                    <Smartphone className="w-4 h-4 text-brand-700 shrink-0" />
-                    <span className="font-semibold truncate">{apkFile.name}</span>
-                    <span className="text-ink-muted shrink-0">({formatFileSize(apkFile.size)})</span>
-                    <span className="text-xs font-bold text-civic-success bg-civic-successSoft px-1.5 py-0.5 rounded shrink-0">
-                      Valid
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveFile(setApkFile, setApkFileId, 'apk')}
-                    className="p-1 text-civic-danger hover:bg-civic-dangerSoft rounded transition-colors ml-2"
-                    title="Hapus berkas"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-              {!apkFile && <StoredAttachment fileId={apkFileId} info={storedFiles.APK} inputId="file-apk" label="Installer APK" onRemove={() => handleRemoveFile(setApkFile, setApkFileId, 'apk')} />}
-            </div>
-
-            {/* Opsi B: Tautan Unduhan Cloud */}
+            {/* Tautan */}
             <div className="space-y-1.5 bg-white p-3 rounded-xl border border-line">
               <label htmlFor="apk-download-url" className="block text-xs font-bold text-ink flex items-center gap-1.5">
                 <LinkIcon className="w-3.5 h-3.5 text-ink-muted" />
-                <span>Opsi 2: Tautan Unduhan Aplikasi / Cloud Storage (Alternatif)</span>
+                <span>{isDigital ? 'Tautan Unduhan Aplikasi / Cloud Storage' : 'Tautan Naskah (HTTPS)'}</span>
               </label>
               <input
                 id="apk-download-url"
@@ -492,15 +438,21 @@ export const Step3Berkas = ({
                 }}
                 aria-invalid={Boolean(fieldErrors.apk)}
                 aria-describedby={fieldErrors.apk ? 'file-apk-error' : undefined}
-                placeholder="https://drive.google.com/... atau tautan installer aplikasi"
+                placeholder={isDigital ? 'https://drive.google.com/... atau tautan installer aplikasi' : 'https://drive.google.com/... atau https://youtube.com/...'}
+                maxLength={191}
                 className={`w-full text-xs px-3 py-2 rounded-lg border focus:outline-none focus:ring-1 focus:ring-brand-700 text-ink ${
                   fieldErrors.apk ? 'border-civic-danger' : 'border-line-strong'
                 }`}
               />
               <p className="text-xs text-ink-muted">
-                Dapat digunakan jika berkas APK Anda berukuran besar atau dihosting secara khusus.
+                Pastikan tautan dapat dibuka tanpa meminta izin akses.
               </p>
             </div>
+            {apkFileId && (
+              <div className="space-y-1.5 bg-white p-3 rounded-xl border border-line">
+                <StoredAttachment fileId={apkFileId} info={storedFiles.APK} inputId="file-apk" label="Installer APK (lama)" onRemove={() => handleRemoveFile(setApkFile, setApkFileId, 'apk')} />
+              </div>
+            )}
 
             {fieldErrors.apk && (
               <p id="file-apk-error" className="text-xs text-civic-danger flex items-center gap-1.5 font-semibold">

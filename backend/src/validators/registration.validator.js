@@ -99,7 +99,8 @@ export const createRegistrationSchema = {
       contoh_halaman_file_id: z.string().uuid().optional().nullable(),
       surat_pernyataan_perubahan_file_id: z.string().uuid().optional().nullable(),
       apk_file_id: z.string().uuid().optional().nullable(),
-      apk_url: z.string().url('URL aplikasi mushaf digital harus valid (cth: https://...)').refine(
+      // Kolom registrations.apk_url VARCHAR(191): tolak di sini agar tidak jadi error 500 saat simpan.
+      apk_url: z.string().max(191, 'Tautan maksimal 191 karakter. Gunakan tautan pendek/berbagi.').url('URL aplikasi mushaf digital harus valid (cth: https://...)').refine(
         (val) => { try { const u = new URL(val); return u.protocol === 'https:'; } catch { return false; } },
         { message: 'URL aplikasi mushaf digital harus menggunakan protokol HTTPS (bukan http://, javascript:, atau data:).' }
       ).optional().nullable(),

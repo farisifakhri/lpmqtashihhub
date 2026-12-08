@@ -59,5 +59,6 @@ router.post('/jenis-naskah-items', authenticate, authorize('SUPERADMIN'), valida
 router.put('/jenis-naskah-items/reorder', authenticate, authorize('SUPERADMIN'), validate(reorderJenisNaskahItemsSchema), masterController.reorderJenisNaskahItems);
 router.put('/jenis-naskah-items/:id', authenticate, authorize('SUPERADMIN'), validate(updateJenisNaskahItemSchema), masterController.updateJenisNaskahItem);
 router.delete('/jenis-naskah-items/:id', authenticate, authorize('SUPERADMIN'), validate(idParamSchema), masterController.deleteJenisNaskahItem);
+router.delete('/jenis-naskah-items/:id/permanent', authenticate, authorize('SUPERADMIN'), validate(idParamSchema), masterController.removeJenisNaskahItem);
 
 export default router;

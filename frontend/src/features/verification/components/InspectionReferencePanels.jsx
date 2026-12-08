@@ -3,6 +3,7 @@ import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { AssignedOfficer } from '@/components/ui/AssignedOfficer';
 import { PrivateFileViewer } from '@/components/common/PrivateFileViewer';
 import { Button } from '@/components/ui/Button';
+import { jenisNaskahName } from '@/lib/item-calculator';
 import { FileText, Building2, Clock, PackageCheck, Calendar, History, Copy, Check, Eye, Download, ExternalLink, BookOpen, Layers, FileCode, AlertCircle, Calculator, CreditCard } from 'lucide-react';
 
 export const InspectionReferencePanels = ({
@@ -101,6 +102,21 @@ export const InspectionReferencePanels = ({
                 {registration.service_type?.category?.name || 'Mushaf Cetak'}
               </span>
             </div>
+
+            {registration.apk_url && (
+              <div className="border-t border-line pt-2.5 space-y-1">
+                <span className="text-ink-muted block text-xs">Tautan Naskah Digital / Audio Visual</span>
+                <a
+                  href={registration.apk_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline break-all"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  {registration.apk_url}
+                </a>
+              </div>
+            )}
 
             {notaDinas.document_no && (
               <div className="border-t border-line pt-2.5 space-y-1">
@@ -206,7 +222,7 @@ export const InspectionReferencePanels = ({
                       <span className="font-bold block text-brand-950">Konten Tambahan Jenis Naskah (+Addon & +SLA):</span>
                       <ul className="list-disc list-inside space-y-0.5 text-ink">
                         {jenisNaskahList.filter(j => typeof j === 'string' && (j.startsWith('3.') || /transliterasi|terjemah|tajwid|waqaf|tafsir|perkata/i.test(j))).map((j, i) => (
-                          <li key={i}><span className="font-semibold text-brand-900">{j}</span></li>
+                          <li key={i}><span className="font-semibold text-brand-900">{jenisNaskahName(j)}</span></li>
                         ))}
                       </ul>
                     </div>

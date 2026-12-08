@@ -11,6 +11,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { jenisNaskahName } from '@/lib/item-calculator';
 
 const INITIAL_CONTENT_CATEGORIES = [
   { id: 'STANDAR_RASM', name: 'Standar Rasm & Tanda Baca' },
@@ -36,7 +37,7 @@ export function MushafContentReviewTable({
       : 'Standar';
 
     const jenisNaskahStr = Array.isArray(meta.jenis_naskah) && meta.jenis_naskah.length > 0
-      ? meta.jenis_naskah.join(', ')
+      ? meta.jenis_naskah.map(jenisNaskahName).join(', ')
       : (registration?.service_type?.name || 'Mushaf Standar');
 
     const materiTambahanStr = Array.isArray(meta.materi_tambahan) && meta.materi_tambahan.length > 0

@@ -190,8 +190,8 @@ test('B-01 Sesi 0b: Edge Cases & Resolusi Deterministik vs Tebakan Teks', () => 
   assert.ok(c3.includes('AV'));
   assert.ok(c3.includes('QIRAAT'));
   const res3 = calculateItemTarifAndSla(c3);
-  assert.equal(res3.fee, 1500000); // 1.000.000 + 500.000
-  assert.equal(res3.sla_initial, 37); // 30 + 7
+  assert.equal(res3.fee, 1500000); // AV media tanpa tarif -> dasar JUZ30 1.000.000 + 500.000
+  assert.equal(res3.sla_initial, 22); // JUZ30 15 + 7 (media tidak ber-SLA)
   assert.equal(res3.service_kind, 'AUDIO_VISUAL');
 
   // 4. Digital

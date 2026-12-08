@@ -303,7 +303,7 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
     expect(onFeeSaved).toHaveBeenCalledWith(savedSnapshot);
   });
 
-  it('Skenario 4: Kartu ringkasan atas dan footer tabel PnbpBreakdown menampilkan nilai SLA konsisten untuk Perdana (60 HK) dan Perpanjangan (16 HK)', () => {
+  it('Skenario 4: Kartu ringkasan atas dan footer tabel PnbpBreakdown menampilkan nilai SLA konsisten untuk Perdana (45 HK) dan Perpanjangan (12 HK)', () => {
     const regAvTafsir = {
       id: 'reg-sla-sync',
       title: 'Mushaf Audio Visual + Tafsir',
@@ -324,19 +324,19 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
 
     render(<VerificationCalculatorTab registration={regAvTafsir} />);
 
-    // Mode Perdana: AV (30 HK) + TAFSIR (30 HK) = 60 HK di kartu atas (Acuan Aktif) maupun footer PnbpBreakdown
+    // Mode Perdana: AV media tanpa SLA -> dasar JUZ30 (15 HK) + TAFSIR (30 HK) = 45 HK
     expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/6\.000\.000/);
-    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('60');
+    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('45');
     expect(screen.getByTestId('active-sla-badge-initial')).toHaveTextContent('Acuan Aktif');
-    expect(screen.getByText(/Estimasi SLA Layanan:/i).closest('div')).toHaveTextContent('60 Hari Kerja');
+    expect(screen.getByText(/Estimasi SLA Layanan:/i).closest('div')).toHaveTextContent('45 Hari Kerja');
 
     // Mode Perpanjangan / Tambah Oplah: Kartu SLA Perdana tetap 60 HK, Kartu Dumi / Perpanjangan 16 HK menjadi Acuan Aktif & footer 16 Hari Kerja
     fireEvent.click(screen.getByRole('button', { name: 'Perpanjangan / Tambah Oplah' }));
     expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/6\.000\.000/);
-    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('60');
-    expect(screen.getByTestId('summary-sla-dummy')).toHaveTextContent('16');
+    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('45');
+    expect(screen.getByTestId('summary-sla-dummy')).toHaveTextContent('12'); // JUZ30 3 + TAFSIR 9
     expect(screen.getByTestId('active-sla-badge-dummy')).toHaveTextContent('Acuan Aktif');
-    expect(screen.getByText(/Estimasi SLA Layanan:/i).closest('div')).toHaveTextContent('16 Hari Kerja');
+    expect(screen.getByText(/Estimasi SLA Layanan:/i).closest('div')).toHaveTextContent('12 Hari Kerja');
   });
 
   it('Skenario 5: Mode Perpanjangan JUZ30 + TAFSIR menjaga SLA Perdana 45 HK, menandai Dumi 12 HK Acuan Aktif, dan menyimpan 12 HK saat Terapkan ke Pengajuan', async () => {
