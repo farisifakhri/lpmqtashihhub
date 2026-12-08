@@ -111,7 +111,9 @@ const renderVolumePage = (doc, volume, { draft, documentNo, qrBuffer }) => {
   drawRtlWords(doc, ['جاكرتا،'], RIGHT, y + 10);
   const dateRight = RIGHT - doc.widthOfString('جاكرتا،') - 12;
   drawRtlWords(doc, splitWords(volume.hijri_pegon), dateRight, y);
-  doc.moveTo(dateRight - 140, y + 20).lineTo(dateRight + 4, y + 20).lineWidth(0.7).strokeColor(BLACK).stroke();
+  // Garis selebar tanggal terpanjang (Hijriah/Masehi), bukan panjang tetap.
+  const dateWidth = Math.max(...[volume.hijri_pegon, volume.masehi_pegon].map((t) => wordsWidth(doc, splitWords(arabicDigits(t)))));
+  doc.moveTo(dateRight - dateWidth - 4, y + 20).lineTo(dateRight + 4, y + 20).lineWidth(0.7).strokeColor(BLACK).stroke();
   drawRtlWords(doc, splitWords(volume.masehi_pegon), dateRight, y + 21);
 
   y += 52;
