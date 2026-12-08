@@ -233,10 +233,23 @@ export const listPentashihCandidates = async (req, res, next) => {
 
 export const listJenisNaskahItems = async (req, res, next) => {
   try {
-    const items = await masterService.listJenisNaskahItems();
+    const items = await masterService.listJenisNaskahItems(req.query);
     res.status(200).json({
       success: true,
       data: items,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createJenisNaskahItem = async (req, res, next) => {
+  try {
+    const item = await masterService.createJenisNaskahItem(req.body, req.user, req);
+    res.status(201).json({
+      success: true,
+      data: item,
+      message: 'Item jenis naskah berhasil ditambahkan.',
     });
   } catch (error) {
     next(error);
@@ -250,6 +263,32 @@ export const updateJenisNaskahItem = async (req, res, next) => {
       success: true,
       data: item,
       message: 'Tarif dan SLA item berhasil diperbarui.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteJenisNaskahItem = async (req, res, next) => {
+  try {
+    const item = await masterService.deleteJenisNaskahItem(req.params.id, req.user, req);
+    res.status(200).json({
+      success: true,
+      data: item,
+      message: 'Item jenis naskah berhasil dinonaktifkan.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const reorderJenisNaskahItems = async (req, res, next) => {
+  try {
+    const items = await masterService.reorderJenisNaskahItems(req.body.ordered_ids, req.user, req);
+    res.status(200).json({
+      success: true,
+      data: items,
+      message: 'Urutan item jenis naskah berhasil diperbarui.',
     });
   } catch (error) {
     next(error);
@@ -275,5 +314,8 @@ export default {
   listDistributionTeams,
   listPentashihCandidates,
   listJenisNaskahItems,
+  createJenisNaskahItem,
   updateJenisNaskahItem,
+  deleteJenisNaskahItem,
+  reorderJenisNaskahItems,
 };

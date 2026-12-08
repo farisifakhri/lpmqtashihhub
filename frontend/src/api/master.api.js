@@ -69,6 +69,18 @@ export const masterApi = {
     return apiClient(`/master/jenis-naskah-items/${id}`, { method: 'PUT', body: data });
   },
 
+  createJenisNaskahItem: async (data) => {
+    return apiClient('/master/jenis-naskah-items', { method: 'POST', body: data });
+  },
+
+  deleteJenisNaskahItem: async (id) => {
+    return apiClient(`/master/jenis-naskah-items/${id}`, { method: 'DELETE' });
+  },
+
+  reorderJenisNaskahItems: async (orderedIds) => {
+    return apiClient('/master/jenis-naskah-items/reorder', { method: 'PUT', body: { ordered_ids: orderedIds } });
+  },
+
   // Pentashih Candidates (B-05)
   getPentashihCandidates: async (params = {}) => {
     const query = new URLSearchParams(params).toString();

@@ -12,6 +12,7 @@ describe('Publisher new registration handoff', () => {
   beforeEach(() => {
     global.URL.createObjectURL = vi.fn(() => 'blob:http://localhost/mock-receipt');
     global.URL.revokeObjectURL = vi.fn();
+    vi.spyOn(masterApi, 'getJenisNaskahItems').mockResolvedValue({ data: [] });
     vi.spyOn(registrationApi, 'getReceiptPdf').mockResolvedValue(new Blob(['pdf content']));
   });
 

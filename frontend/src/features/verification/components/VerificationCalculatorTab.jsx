@@ -19,7 +19,6 @@ import {
   ITEM_TAMBAHAN_MAP,
   calculateItemTarifAndSla,
   calculateRegistrationSummary,
-  applyMasterItem,
   normalizeVariants,
   SLA_INITIAL_CAP_DAYS,
 } from '@/lib/item-calculator';
@@ -186,9 +185,74 @@ export const VerificationCalculatorTab = ({
       .catch(() => {});
     return () => { active = false; };
   }, []);
-  const masterByCode = useMemo(() => new Map(masterItems.map((it) => [it.code, it])), [masterItems]);
-  const dasarOptions = Object.values(ITEM_DASAR_MAP).map((it) => applyMasterItem(it, masterByCode.get(it.code)));
-  const tambahanOptions = Object.values(ITEM_TAMBAHAN_MAP).map((it) => applyMasterItem(it, masterByCode.get(it.code)));
+  const masterDasarOptions = useMemo(
+    () => {
+      const active = masterItems
+        .filter((item) => item.status === 'ACTIVE' && item.role === 'DASAR')
+        .sort((a, b) => (a.group_number - b.group_number) || ((a.sort_order ?? 0) - (b.sort_order ?? 0)));
+      if (active.length === 0) {
+        return Object.values(ITEM_DASAR_MAP).map((item) => ({
+          id: item.code,
+          code: item.code,
+          name: item.name,
+          group_number: item.group_number,
+          fee: item.fee,
+          sla_initial: item.sla_initial,
+          sla_revision: item.sla_revision,
+          sla_dummy: item.sla_dummy,
+        }));
+      }
+      return active.map((item) => ({
+        id: item.id,
+        code: item.code,
+        name: item.name,
+        group_number: item.group_number,
+        fee: Number(item.fee_per_unit) * (Number(item.unit_fee_rate) || 1),
+        sla_initial: Number(item.duration_initial),
+        sla_revision: Number(item.duration_revision),
+        sla_dummy: Number(item.duration_dummy),
+      }));
+    },
+    [masterItems]
+  );
+  const kelompok1Options = masterDasarOptions.filter((item) => item.group_number === 1);
+  const kelompok2Options = masterDasarOptions.filter((item) => item.group_number === 2);
+  const tambahanOptions = useMemo(
+    () => {
+      const active = masterItems
+        .filter((item) => item.status === 'ACTIVE' && item.role === 'TAMBAHAN')
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+      if (active.length === 0) {
+        return Object.values(ITEM_TAMBAHAN_MAP).map((item) => ({
+          id: item.code,
+          code: item.code,
+          name: item.name,
+          group_number: item.group_number,
+          fee: item.fee,
+          delta_initial: item.delta_initial,
+          delta_revision: item.delta_revision,
+          delta_dummy: item.delta_dummy,
+          covers_item_code: item.covers_item_code || null,
+          legacy: Boolean(item.legacy),
+          sla_initial: item.delta_initial,
+        }));
+      }
+      return active.map((item) => ({
+        id: item.id,
+        code: item.code,
+        name: item.name,
+        group_number: item.group_number,
+        fee: Number(item.fee_per_unit) * (Number(item.unit_fee_rate) || 1),
+        delta_initial: Number(item.duration_initial),
+        delta_revision: Number(item.duration_revision),
+        delta_dummy: Number(item.duration_dummy),
+        covers_item_code: item.covers_item_code || null,
+        legacy: false,
+        sla_initial: Number(item.duration_initial),
+      }));
+    },
+    [masterItems]
+  );
 
   const isPaymentLocked = useMemo(() => {
     return (registration?.payment_records || []).some(
@@ -738,42 +802,45 @@ export const VerificationCalculatorTab = ({
                 </div>
               </div>
 
-              {/* Item Dasar Selector (Kelompok 1 & 2) */}
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-ink">
-                  1. Item Dasar (Kelompok 1 & 2 — Pilih tepat satu):
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                  {dasarOptions.map((dasar) => (
-                    <button
-                      key={dasar.code}
-                      type="button"
-                      aria-label={dasar.name}
-                      onClick={() => handleUpdateDasar(idx, dasar.code)}
-                      className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${m.dasar === dasar.code
-                        ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
-                        : 'border-line bg-white/70 hover:bg-white text-ink'
-                        }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold">{dasar.name}</span>
-                        {m.dasar === dasar.code && (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                        )}
-                      </div>
-                      <div className="text-[11px] text-ink-muted mt-1">
-                        {formatRupiah(dasar.fee)} • {dasar.sla_initial} HK
-                      </div>
-                    </button>
-                  ))}
+              {/* Item Dasar Selector: dikelompokkan dari master data */}
+              {[
+                ["1. Mushaf Al-Qur'an dan Bacaan Lainnya", kelompok1Options],
+                ['2. Media Digital & Audio Visual', kelompok2Options],
+              ].map(([label, options]) => options.length > 0 && (
+                <div key={label} className="space-y-2">
+                  <label className="block text-xs font-bold text-ink">{label}</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                    {options.map((dasar) => (
+                      <button
+                        key={dasar.id}
+                        type="button"
+                        aria-label={dasar.name}
+                        onClick={() => handleUpdateDasar(idx, dasar.code)}
+                        className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${m.dasar === dasar.code
+                          ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
+                          : 'border-line bg-white/70 hover:bg-white text-ink'
+                          }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold">{dasar.name}</span>
+                          {m.dasar === dasar.code && (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+                          )}
+                        </div>
+                        <div className="text-[11px] text-ink-muted mt-1">
+                          {formatRupiah(dasar.fee)} • {dasar.sla_initial} HK
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ))}
 
               {/* Item Tambahan Selector (Kelompok 3) */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-bold text-ink">
-                    2. Item Tambahan (Kelompok 3 — Pilih materi terkait):
+                    3. Fitur / Konten Tambahan Naskah:
                   </label>
                   {hasAbsorbedTerjemah && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-900 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-md">

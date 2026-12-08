@@ -6,6 +6,8 @@ vi.mock('@/api/master.api', () => ({
   masterApi: {
     getJenisNaskahItems: vi.fn(),
     updateJenisNaskahItem: vi.fn(),
+    createJenisNaskahItem: vi.fn(),
+    deleteJenisNaskahItem: vi.fn(),
   },
 }));
 

@@ -58,3 +58,59 @@ describe('PublisherRegistrationCard SLA verifikasi', () => {
     expect(screen.getByText(/Verifikasi: maks. 2 HK/)).toBeInTheDocument();
   });
 });
+
+const steps = (current) => ['SUBMITTED', 'PARAF', 'APPROVED', 'SENT', 'PAYMENT', 'HANDOVER'].map((key, i, all) => ({
+  key,
+  label: {
+    SUBMITTED: 'Diajukan Verifikator', PARAF: 'Paraf Pemaraf', APPROVED: 'Disahkan Kepala LPMQ',
+    SENT: 'Dikirim ke Penerbit', PAYMENT: 'Pembayaran PNBP', HANDOVER: 'Serah Terima ke Distributor',
+  }[key],
+  state: i < all.indexOf(current) ? 'DONE' : key === current ? 'CURRENT' : 'PENDING',
+}));
+
+describe('PublisherRegistrationCard SLA verifikasi dari server (terkunci saat TTD Kepala LPMQ)', () => {
+  it('menampilkan Tepat Waktu yang terkunci beserta progres sampai Serah Terima ke Distributor', () => {
+    card({
+      status: 'WAITING_DISTRIBUTOR_RECEIPT',
+      verification_sla: {
+        status: 'ON_TIME', status_label: 'Tepat Waktu', locked: true, cutoff_at: '2026-11-17T08:00:00Z',
+        working_days_used: 2, target_working_days: 2, due_at: '2026-11-17T16:59:59Z',
+        summary: 'Selesai dalam 2/2 hari kerja (Tepat Waktu).',
+        progress: { steps: steps('HANDOVER'), current_step: 'HANDOVER', current_label: 'Menunggu konfirmasi distributor' },
+      },
+    });
+    expect(screen.getByTestId('verification-sla-badge')).toHaveTextContent('Tepat Waktu');
+    expect(screen.getByText('Selesai dalam 2/2 hari kerja (Tepat Waktu).')).toBeInTheDocument();
+    expect(screen.getByText(/Terkunci saat disahkan Kepala LPMQ/)).toBeInTheDocument();
+    expect(screen.getByText('Menunggu konfirmasi distributor')).toBeInTheDocument();
+    expect(screen.getByText('Serah Terima ke Distributor')).toBeInTheDocument();
+    expect(screen.getByText('Pembayaran PNBP')).toBeInTheDocument();
+  });
+
+  it('menampilkan Mendekati Batas Waktu saat verifikasi masih berjalan', () => {
+    card({
+      verification_sla: {
+        status: 'NEAR_DUE', status_label: 'Mendekati Batas Waktu', locked: false, due_at: inHours(10),
+        working_days_used: 2, target_working_days: 2, summary: 'Berjalan 2/2 hari kerja.',
+        progress: { steps: steps('SUBMITTED'), current_label: 'Menunggu pemeriksaan verifikator' },
+      },
+    });
+    expect(screen.getByTestId('verification-sla-badge')).toHaveTextContent('Mendekati Batas Waktu');
+    expect(screen.getByText(/Hitungan berhenti saat disahkan Kepala LPMQ/)).toBeInTheDocument();
+  });
+
+  it('menampilkan Terlambat beserta jumlah hari kerja keterlambatan', () => {
+    card({
+      status: 'AWAITING_PAYMENT',
+      verification_sla: {
+        status: 'OVERDUE', status_label: 'Terlambat', locked: true, cutoff_at: '2026-11-20T04:00:00Z',
+        working_days_used: 5, target_working_days: 2, days_late: 3,
+        summary: 'Selesai dalam 5/2 hari kerja, terlambat 3 hari kerja.',
+        progress: { steps: steps('PAYMENT'), current_label: 'Menunggu pembayaran PNBP' },
+      },
+    });
+    expect(screen.getByTestId('verification-sla-badge')).toHaveTextContent('Terlambat');
+    expect(screen.getByText(/terlambat 3 hari kerja/)).toBeInTheDocument();
+    expect(screen.getByText('Menunggu pembayaran PNBP')).toBeInTheDocument();
+  });
+});

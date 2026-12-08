@@ -33,6 +33,7 @@ import { PublisherPhysicalMasterTab } from "./detail/PublisherPhysicalMasterTab"
 import { PublisherTimelineTab } from "./detail/PublisherTimelineTab";
 import { PublisherOfficialDocsTab } from "./detail/PublisherOfficialDocsTab";
 import { PublisherDetailModals } from "./detail/PublisherDetailModals";
+import { VerificationSlaPanel } from "./VerificationSlaPanel";
 import { latestManuscriptFiles } from "@/lib/manuscript-files";
 
 export function PublisherRegistrationDetailPage() {
@@ -437,6 +438,9 @@ export function PublisherRegistrationDetailPage() {
                             showPhysicalReceipt={showPhysicalReceipt}
                             handleTabChange={handleTabChange}
                         />
+
+                        {/* SLA verifikasi (terkunci saat pengesahan Kepala LPMQ) + posisi berkas sampai distributor */}
+                        <VerificationSlaPanel sla={data.verification_sla} />
 
                         {/* 3. Structured Tab Navigation: 2 Tab Utama */}
                         <div className="border-b border-line pt-2">

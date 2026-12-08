@@ -33,6 +33,7 @@ export const DEFAULT_MATERI_TAMBAHAN_OPTIONS = [
 
 export const Step2JenisMateri = ({
   JENIS_NASKAH_OPTIONS,
+  masterJenisItems,
   MATERI_TAMBAHAN_OPTIONS,
   selectedJenisNaskah = [],
   handleJenisNaskahChange,
@@ -45,9 +46,23 @@ export const Step2JenisMateri = ({
   fieldErrors = {},
 }) => {
   const rawJenis = JENIS_NASKAH_OPTIONS || DEFAULT_JENIS_NASKAH_OPTIONS;
-  const flatJenisOptions = Array.isArray(rawJenis) ? rawJenis.flat() : DEFAULT_JENIS_NASKAH_OPTIONS;
-  const firstJenisOption = flatJenisOptions.find((option) => option.startsWith('1.'));
+  const dynamicItems = Array.isArray(masterJenisItems) ? masterJenisItems.filter((item) => item.status === 'ACTIVE' || !item.status) : [];
+  const hasDynamicItems = dynamicItems.length > 0;
+  const dynamicOptionsByGroup = (groupNumber) => dynamicItems
+    .filter((item) => item.group_number === groupNumber)
+    .map((item) => ({ value: item.id, label: item.name }));
+  const flatJenisOptions = hasDynamicItems
+    ? dynamicItems.map((item) => ({ value: item.id, label: item.name }))
+    : (Array.isArray(rawJenis) ? rawJenis.flat() : DEFAULT_JENIS_NASKAH_OPTIONS);
+  const firstJenisOption = hasDynamicItems
+    ? dynamicOptionsByGroup(1)[0]?.value
+    : flatJenisOptions.find((option) => typeof option === 'string' && option.startsWith('1.'));
   const materiOptions = MATERI_TAMBAHAN_OPTIONS || DEFAULT_MATERI_TAMBAHAN_OPTIONS;
+  const getGroupOptions = (groupNumber) => hasDynamicItems
+    ? dynamicOptionsByGroup(groupNumber)
+    : flatJenisOptions
+        .filter((option) => typeof option === 'string' && option.startsWith(`${groupNumber}.`))
+        .map((option) => ({ value: option, label: option }));
 
   const onJenisChange = handleJenisNaskahChange || toggleJenisNaskah;
   const onMateriChange = handleMateriTambahanChange || toggleMateriTambahan;
@@ -83,25 +98,25 @@ export const Step2JenisMateri = ({
               1. Mushaf Al-Qur'an dan Bacaan Lainnya
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {flatJenisOptions.filter((o) => o.startsWith('1.')).map((opt) => (
+              {getGroupOptions(1).map((opt) => (
                 <label
-                  key={opt}
+                  key={opt.value}
                   className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${
-                    selectedJenisNaskah.includes(opt)
+                    selectedJenisNaskah.includes(opt.value)
                       ? 'border-brand-700 bg-brand-50/50 font-bold text-brand-950 shadow-2xs'
                       : 'border-line-strong hover:bg-canvas text-ink'
                   }`}
                 >
                   <input
                     type="checkbox"
-                    id={opt === firstJenisOption ? 'registration-jenis-naskah' : undefined}
-                    checked={selectedJenisNaskah.includes(opt)}
-                    onChange={() => onJenisChange?.(opt)}
+                    id={opt.value === firstJenisOption ? 'registration-jenis-naskah' : undefined}
+                    checked={selectedJenisNaskah.includes(opt.value)}
+                    onChange={() => onJenisChange?.(opt.value)}
                     aria-invalid={Boolean(fieldErrors.jenisNaskah)}
                     aria-describedby={fieldErrors.jenisNaskah ? 'registration-jenis-naskah-error' : undefined}
                     className="mt-0.5 rounded border-line text-brand-700 focus:ring-brand-700"
                   />
-                  <span>{opt}</span>
+                  <span>{opt.label}</span>
                 </label>
               ))}
             </div>
@@ -113,22 +128,22 @@ export const Step2JenisMateri = ({
               2. Media Digital & Audio Visual
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {flatJenisOptions.filter((o) => o.startsWith('2.')).map((opt) => (
+              {getGroupOptions(2).map((opt) => (
                 <label
-                  key={opt}
+                  key={opt.value}
                   className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${
-                    selectedJenisNaskah.includes(opt)
+                    selectedJenisNaskah.includes(opt.value)
                       ? 'border-brand-700 bg-brand-50/50 font-bold text-brand-950 shadow-2xs'
                       : 'border-line-strong hover:bg-canvas text-ink'
                   }`}
                 >
                   <input
                     type="checkbox"
-                    checked={selectedJenisNaskah.includes(opt)}
-                    onChange={() => onJenisChange?.(opt)}
+                    checked={selectedJenisNaskah.includes(opt.value)}
+                    onChange={() => onJenisChange?.(opt.value)}
                     className="mt-0.5 rounded border-line text-brand-700 focus:ring-brand-700"
                   />
-                  <span>{opt}</span>
+                  <span>{opt.label}</span>
                 </label>
               ))}
             </div>
@@ -145,22 +160,22 @@ export const Step2JenisMateri = ({
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {flatJenisOptions.filter((o) => o.startsWith('3.')).map((opt) => (
+              {getGroupOptions(3).map((opt) => (
                 <label
-                  key={opt}
+                  key={opt.value}
                   className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${
-                    selectedJenisNaskah.includes(opt)
+                    selectedJenisNaskah.includes(opt.value)
                       ? 'border-brand-700 bg-brand-50/50 font-bold text-brand-950 shadow-2xs'
                       : 'border-line-strong hover:bg-canvas text-ink'
                   }`}
                 >
                   <input
                     type="checkbox"
-                    checked={selectedJenisNaskah.includes(opt)}
-                    onChange={() => onJenisChange?.(opt)}
+                    checked={selectedJenisNaskah.includes(opt.value)}
+                    onChange={() => onJenisChange?.(opt.value)}
                     className="mt-0.5 rounded border-line text-brand-700 focus:ring-brand-700"
                   />
-                  <span>{opt}</span>
+                  <span>{opt.label}</span>
                 </label>
               ))}
             </div>

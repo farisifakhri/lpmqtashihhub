@@ -820,6 +820,7 @@ model JenisNaskahItem {
   code              String       @unique // Misal: JUZ30, YASIN, TERJEMAH, PERKATA, TAFSIR
   name              String // Nama resmi item
   group_number      Int // 1, 2, atau 3
+  sort_order        Int          @default(0)
   role              ItemRole     @default(DASAR)
   service_kind      ServiceKind  @default(CETAK)
   unit_fee_rate     Int          @default(1) // Pengali unit (misal: Perkata/Tafsir = 2, materi biasa = 1)
@@ -835,6 +836,7 @@ model JenisNaskahItem {
   // Relations
   manuscript_items ManuscriptItem[]
 
+  @@index([group_number, sort_order])
   @@map("jenis_naskah_items")
 }
 
