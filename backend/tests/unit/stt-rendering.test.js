@@ -72,3 +72,20 @@ test('renderDraft surat pengembalian menerima catatan multi-baris dan titik teng
 test('renderDraft surat pengembalian tetap menolak huruf Arab dengan 422', async () => {
   await assert.rejects(renderDraft(returnLetter('Catatan:\nبسم')), error => error.statusCode === 422);
 });
+
+test('STT Pegon: satu halaman per volume dengan huruf Arab tersematkan', async () => {
+  const volume = (kode) => ({
+    kode, jenis_mushaf_pegon: 'مصحف القران 30 جزء', penerbit_pegon: 'ڤوندوك مودرن ڬونتور، ڤونوروڬو',
+    ukuran_pegon: '14,8 x 21 چ م', hijri_pegon: '23 صفر 1448 ه', masehi_pegon: '7 اڬوستوس 2026 م',
+  });
+  const document = {
+    id: 'stt-pegon-01', document_type: 'SURAT_TANDA_TASHIH', document_no: 'STT/LPMQ/2026/0002', status: 'DRAFT',
+    content_snapshot: { stt_volumes: [volume('I1IA42024091'), volume('I2IA42024091'), volume('I3IA42024091')] },
+  };
+
+  const pdfBytes = await renderDraft(document);
+  assert.equal(pdfBytes.subarray(0, 5).toString(), '%PDF-');
+  const text = pdfBytes.toString('latin1');
+  assert.equal(text.match(/\/Type \/Page\b/g)?.length, 3);
+  assert.match(text, /\/FontFile2/); // font Arab (Amiri atau STT_PEGON_FONT) tersemat sebagai TrueType
+});

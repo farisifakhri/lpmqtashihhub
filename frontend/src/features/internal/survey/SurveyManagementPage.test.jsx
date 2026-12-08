@@ -132,7 +132,9 @@ describe('SurveyManagementPage (Super Admin)', () => {
     expect(screen.getByText('Kategori Indeks Kepuasan Masyarakat')).toBeInTheDocument();
     expect(screen.getByText('Kepuasan secara keseluruhan (1–5)')).toBeInTheDocument();
     expect(screen.getByText('1 promotor (9–10) · 0 pasif (7–8) · 1 detraktor (1–6)')).toBeInTheDocument();
-    expect(screen.getByText('Tidak ada pungutan liar (pungli) oleh petugas pada unit ini.')).toBeInTheDocument();
+    // Anti-korupsi sudah menjadi survei tersendiri: tidak tampil di laporan per nama survei.
+    expect(screen.queryByText(/Pengukuran perilaku anti-korupsi/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Tidak ada pungutan liar (pungli) oleh petugas pada unit ini.')).not.toBeInTheDocument();
     expect(screen.getByText('Layanan cepat.')).toBeInTheDocument();
 
     // Pilih rentang tanggal pada Laporan Survei lalu klik Lihat Laporan
@@ -303,9 +305,19 @@ describe('SurveyManagementPage (Super Admin)', () => {
       },
       satisfaction: { average: null, distribution: [] }, nps: { score: null, respondents: 0, promoters: 0, passives: 0, detractors: 0 }, anti_corruption: [],
     } });
+    vi.spyOn(surveyApi, 'listResponses').mockResolvedValue({ data: {
+      items: [{ id: 'resp-1', respondent_name: 'Ahmad Fauzi', gender: 'L', age: 35, education: 'S1', occupation: 'Swasta',
+        submitted_at: '2026-12-01T03:00:00.000Z', registration: { registration_no: 'REG-202611-0008', publisher: { legal_name: 'PT Dummy Mushaf' } } }],
+      pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    } });
     renderPage('/internal/surveys?tab=responden&survey=s1');
     // Tiap kartu demografi punya diagram donat yang menyebut isinya untuk pembaca layar.
     expect(await screen.findByRole('img', { name: 'Jenis kelamin: Laki-laki 100%' })).toBeInTheDocument();
+    // Tabel daftar responden per orang
+    const table = await screen.findByRole('table', { name: 'Daftar responden' });
+    expect(within(table).getByText('Ahmad Fauzi')).toBeInTheDocument();
+    expect(within(table).getByText('PT Dummy Mushaf')).toBeInTheDocument();
+    expect(within(table).getByText('Laki-laki')).toBeInTheDocument();
     // Disabilitas, jenis & kategori layanan tidak lagi ditanyakan, jadi kartunya tidak ditampilkan.
     expect(screen.queryByText('Penyandang disabilitas')).not.toBeInTheDocument();
     expect(screen.queryByText('Kategori layanan')).not.toBeInTheDocument();

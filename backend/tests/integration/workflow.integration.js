@@ -14,16 +14,21 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     assert.equal(result.status, status, JSON.stringify(result.json));
     return result.json.data;
   };
-  const uploadAs = async (token) => {
+  const uploadAs = async (token, { body = Buffer.from('%PDF-1.4\n%%EOF'), contentType = 'application/pdf', fileName = 'dokumen.pdf', fieldLabel } = {}) => {
     const response = await fetch(`${base}/uploads`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/pdf' },
-      body: Buffer.from('%PDF-1.4\n%%EOF'),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': contentType,
+        'X-File-Name': encodeURIComponent(fileName),
+        ...(fieldLabel ? { 'X-File-Label': encodeURIComponent(fieldLabel) } : {}),
+      },
+      body,
     });
     assert.equal(response.status, 201);
     return (await response.json()).data;
   };
-  const upload = () => uploadAs(publisherToken);
+  const upload = (opts) => uploadAs(publisherToken, opts);
   let reg, file, payment, assignments;
   const distributor = (await loginAs('distributor@lpmq.kemenag.go.id')).token;
   const pentashih = (await loginAs('pentashih@lpmq.kemenag.go.id')).token;
@@ -64,7 +69,77 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     assert.equal(read.status, 200);
     assert.equal(read.headers.get('content-disposition'), `attachment; filename="${file.id}"`);
     assert.equal(read.headers.get('x-content-type-options'), 'nosniff');
-    await expect(`/registrations/${reg.id}/status`, verifikatorToken, 'PATCH', { to_status: 'WAITING_VERIFICATION_APPROVAL' });
+    const pdfResult = await expect(`/registrations/${reg.id}/status`, verifikatorToken, 'PATCH', { to_status: 'WAITING_VERIFICATION_APPROVAL' });
+    assert.ok(pdfResult);
+  });
+
+  await test('Upload & Registrasi Naskah: mendukung PDF BOM/whitespace, JPEG berekstensi .png, dan menolak berkas palsu dengan detail nama berkas', async () => {
+    const validPng = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+    const validJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]);
+    const bomPdf = Buffer.concat([Buffer.from('\uFEFF  \n%PDF-1.4\n%%EOF', 'utf8')]);
+
+    // 1. PDF normal, PDF BOM/whitespace, PNG normal, JPEG normal
+    const suratFile = await upload({ body: bomPdf, contentType: 'application/pdf', fileName: 'surat_bom.pdf', fieldLabel: 'Surat Permohonan' });
+    assert.equal(suratFile.mime_type, 'application/pdf');
+    const contohFile = await upload({ body: Buffer.from('%PDF-1.4\n%%EOF'), contentType: 'application/x-pdf', fileName: 'contoh.pdf', fieldLabel: 'Contoh Halaman Mushaf' });
+    assert.equal(contohFile.mime_type, 'application/pdf');
+    const normalPng = await upload({ body: validPng, contentType: 'image/png', fileName: 'cover_asli.png', fieldLabel: 'Gambar Cover / Sampul Mushaf' });
+    assert.equal(normalPng.mime_type, 'image/png');
+    const normalJpg = await upload({ body: validJpeg, contentType: 'image/jpeg', fileName: 'cover_asli.jpg', fieldLabel: 'Gambar Cover / Sampul Mushaf' });
+    assert.equal(normalJpg.mime_type, 'image/jpeg');
+
+    // 2. JPEG valid yang berekstensi .png diterima dan dinormalisasi
+    const jpgAsPng = await upload({
+      body: validJpeg,
+      contentType: 'image/png',
+      fileName: 'cover_canva.png',
+      fieldLabel: 'Gambar Cover / Sampul Mushaf',
+    });
+    assert.equal(jpgAsPng.mime_type, 'image/jpeg');
+    assert.equal(jpgAsPng.file_name, 'cover_canva.jpg');
+
+    const regJpgAsPng = await expect('/registrations', publisherToken, 'POST', {
+      service_type_id: serviceId,
+      title: 'Mushaf Uji Cover JPEG Ekstensi PNG',
+      manuscripts: [{
+        seq_number: 1,
+        title: 'Mushaf Uji Cover JPEG Ekstensi PNG',
+        items: ['JUZ30'],
+        variants: [{ ukuran: 'Standar A4 (21,0 x 29,7 cm)', oplah: 1000 }],
+        sample_file_id: contohFile.id,
+      }],
+      mushaf_details: {
+        penanggung_jawab_produk: 'Ustadz Penguji',
+        jenis_mushaf: 'Mushaf Standar Usmani',
+        sizes: [{ ukuran: 'Standar A4 (21,0 x 29,7 cm)', oplah: 1000 }],
+      },
+      surat_permohonan_file_id: suratFile.id,
+      cover_file_id: jpgAsPng.id,
+      contoh_halaman_file_id: contohFile.id,
+    }, 201);
+    await expect(`/registrations/${regJpgAsPng.id}/submit`, publisherToken, 'POST');
+
+    // 3. Penolakan HTML/text/EXE ber-ekstensi .pdf/.png dan gambar ber-ekstensi .pdf
+    for (const bad of [
+      { body: Buffer.from('<html>fake pdf</html>'), contentType: 'application/pdf', fileName: 'html_palsu.pdf', fieldLabel: 'Surat Permohonan' },
+      { body: Buffer.from('MZ\x90\x00executable'), contentType: 'image/png', fileName: 'virus.png', fieldLabel: 'Gambar Cover / Sampul Mushaf' },
+      { body: validPng, contentType: 'application/pdf', fileName: 'gambar_rename.pdf', fieldLabel: 'Contoh Halaman Mushaf' },
+    ]) {
+      const res = await fetch(`${base}/uploads`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${publisherToken}`,
+          'Content-Type': bad.contentType,
+          'X-File-Name': encodeURIComponent(bad.fileName),
+          'X-File-Label': encodeURIComponent(bad.fieldLabel),
+        },
+        body: bad.body,
+      });
+      assert.equal(res.status, 400);
+      const errJson = await res.json();
+      assert.ok(errJson.message.includes(bad.fieldLabel), `Harus menyebut field: ${errJson.message}`);
+      assert.ok(errJson.message.includes(bad.fileName), `Harus menyebut nama file: ${errJson.message}`);
+    }
   });
 
   await test('SOP: persetujuan Kepala dan pengembalian draf tetap menjadi tugas verifikator', async () => {

@@ -17,52 +17,169 @@ export const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordproc
 export const MIME_DOC = 'application/msword';
 export const MIME_APK = 'application/vnd.android.package-archive';
 
-// Content-type yang boleh dikirim klien untuk satu isi berkas (Word & APK sama-sama ZIP/oktet)
+// Content-type yang boleh dikirim klien untuk satu isi berkas (termasuk alias browser/OS & konversi gambar lintas format aman)
 const COMPATIBLE_CLIENT_MIMES = {
+  'application/pdf': [
+    'application/pdf',
+    'application/x-pdf',
+    'application/acrobat',
+    'applications/vnd.pdf',
+    'text/pdf',
+    'text/x-pdf',
+    'application/octet-stream',
+  ],
+  'image/png': [
+    'image/png',
+    'image/x-png',
+    'image/jpeg',
+    'image/jpg',
+    'image/pjpeg',
+    'image/webp',
+    'application/octet-stream',
+  ],
+  'image/jpeg': [
+    'image/jpeg',
+    'image/jpg',
+    'image/pjpeg',
+    'image/png',
+    'image/x-png',
+    'image/webp',
+    'application/octet-stream',
+  ],
+  'image/webp': [
+    'image/webp',
+    'image/png',
+    'image/x-png',
+    'image/jpeg',
+    'image/jpg',
+    'image/pjpeg',
+    'application/octet-stream',
+  ],
   [MIME_APK]: [MIME_APK, 'application/octet-stream', 'application/zip', 'application/x-zip-compressed'],
   [MIME_DOCX]: [MIME_DOCX, 'application/octet-stream', 'application/zip', 'application/x-zip-compressed'],
   [MIME_DOC]: [MIME_DOC, 'application/octet-stream'],
 };
 
+const EXPECTED_MIMES_BY_EXTENSION = {
+  '.pdf': ['application/pdf'],
+  '.png': ['image/png', 'image/jpeg', 'image/webp'],
+  '.jpg': ['image/png', 'image/jpeg', 'image/webp'],
+  '.jpeg': ['image/png', 'image/jpeg', 'image/webp'],
+  '.webp': ['image/png', 'image/jpeg', 'image/webp'],
+  '.doc': [MIME_DOC],
+  '.docx': [MIME_DOCX],
+  '.apk': [MIME_APK],
+};
+
+const NORMALIZED_IMAGE_EXT = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/webp': '.webp',
+};
+
+const PDF_FORBIDDEN_PREFIXES = ['<!doctype', '<html', '<script', '<?php', '<svg'];
+
+function decodeSafeHeader(value) {
+  if (typeof value !== 'string') return null;
+  let decoded = value;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    decoded = value;
+  }
+  const cleaned = decoded.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return cleaned || null;
+}
+
+function sanitizeFileName(originalName) {
+  const decoded = decodeSafeHeader(originalName);
+  if (!decoded) return null;
+  return path.basename(decoded.replace(/[\\/]/g, '/')).slice(0, 255) || null;
+}
+
+function formatUploadSubject(fileName = null, fieldLabel = null) {
+  if (fieldLabel && fileName) return `Berkas '${fieldLabel}' (${fileName})`;
+  if (fileName) return `Berkas (${fileName})`;
+  if (fieldLabel) return `Berkas '${fieldLabel}'`;
+  return 'Berkas';
+}
+
+function normalizeImageFileName(safeFileName, detectedMime) {
+  const targetExt = NORMALIZED_IMAGE_EXT[detectedMime];
+  if (!safeFileName || !targetExt) return safeFileName;
+  const currentExt = path.extname(safeFileName).toLowerCase();
+  if (detectedMime === 'image/jpeg' && (currentExt === '.jpg' || currentExt === '.jpeg')) {
+    return safeFileName;
+  }
+  if (currentExt === targetExt) return safeFileName;
+  if (['.png', '.jpg', '.jpeg', '.webp'].includes(currentExt)) {
+    return `${safeFileName.slice(0, -currentExt.length)}${targetExt}`;
+  }
+  return safeFileName;
+}
+
+async function resolveUploadedBytes(bytesOrFile) {
+  if (Buffer.isBuffer(bytesOrFile)) return bytesOrFile;
+  if (bytesOrFile && typeof bytesOrFile === 'object') {
+    if (Buffer.isBuffer(bytesOrFile.buffer) && bytesOrFile.buffer.length > 0) {
+      return bytesOrFile.buffer;
+    }
+    if (typeof bytesOrFile.path === 'string' && bytesOrFile.path.trim()) {
+      return readFile(bytesOrFile.path);
+    }
+  }
+  return bytesOrFile;
+}
+
 /**
  * @param {Buffer} bytes
  * @param {string|null} zipKind isi ZIP yang sudah diperiksa: 'docx' | 'apk'.
  *   Null berarti belum diperiksa dan ZIP diasumsikan APK (perilaku lama).
+ * @param {{ fileName?: string|null, fieldLabel?: string|null }} [context]
  */
-export function detectMime(bytes, zipKind = null) {
+export function detectMime(bytes, zipKind = null, context = {}) {
+  const subject = formatUploadSubject(context?.fileName, context?.fieldLabel);
   if (!Buffer.isBuffer(bytes) || !bytes.length || bytes.length > MAX_UPLOAD_BYTES) {
-    fail(400, 'Berkas belum dipilih, kosong, atau melebihi batas yang didukung (PDF/gambar/Word max 10 MB, APK max 10 MB, total max 15 MB). Pilih berkas yang lebih kecil, lalu unggah kembali.');
+    fail(400, `${subject} belum dipilih, kosong, atau melebihi batas yang didukung (PDF/gambar/Word max 10 MB, APK max 10 MB, total max 15 MB). Pilih berkas yang lebih kecil, lalu unggah kembali.`);
   }
-  if (bytes.subarray(0, 5).toString() === '%PDF-' && bytes.subarray(-1024).includes(Buffer.from('%%EOF'))) {
-    if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas PDF melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen PDF, lalu unggah kembali.');
-    return 'application/pdf';
+  // Sesuai spesifikasi PDF (ISO 32000), %PDF- dapat muncul di dalam 1024 byte pertama (mis. setelah UTF-8 BOM / whitespace)
+  const pdfHeadSlice = bytes.subarray(0, 1024);
+  const pdfHeaderOffset = pdfHeadSlice.indexOf(Buffer.from('%PDF-'));
+  if (pdfHeaderOffset !== -1) {
+    const prefixLower = pdfHeadSlice.subarray(0, pdfHeaderOffset).toString('latin1').toLowerCase();
+    const hasForbiddenPrefix = PDF_FORBIDDEN_PREFIXES.some((marker) => prefixLower.includes(marker));
+    const pdfTailSlice = bytes.subarray(Math.max(0, bytes.length - 4096));
+    if (!hasForbiddenPrefix && pdfTailSlice.includes(Buffer.from('%%EOF'))) {
+      if (bytes.length > MAX_DOC_BYTES) fail(400, `${subject} (PDF) melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen PDF, lalu unggah kembali.`);
+      return 'application/pdf';
+    }
   }
-  if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
-    if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas gambar PNG melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.');
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    if (bytes.length > MAX_DOC_BYTES) fail(400, `${subject} (PNG) melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.`);
     return 'image/png';
   }
-  if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 && bytes.at(-2) === 255 && bytes.at(-1) === 217) {
-    if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas gambar JPEG melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.');
+  if (bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) {
+    if (bytes.length > MAX_DOC_BYTES) fail(400, `${subject} (JPEG) melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.`);
     return 'image/jpeg';
   }
-  if (bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP') {
-    if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas gambar WEBP melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.');
+  if (bytes.length >= 12 && bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP') {
+    if (bytes.length > MAX_DOC_BYTES) fail(400, `${subject} (WEBP) melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.`);
     return 'image/webp';
   }
   // Word 97-2003 (.doc): kontainer OLE2 Compound File
-  if (bytes.subarray(0, 8).equals(Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]))) {
-    if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas dokumen Word melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen, lalu unggah kembali.');
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]))) {
+    if (bytes.length > MAX_DOC_BYTES) fail(400, `${subject} (Word) melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen, lalu unggah kembali.`);
     return MIME_DOC;
   }
-  if (bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4B, 0x03, 0x04]))) {
+  if (bytes.length >= 4 && bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4B, 0x03, 0x04]))) {
     if (zipKind === 'docx') {
-      if (bytes.length > MAX_DOC_BYTES) fail(400, 'Berkas dokumen Word melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen, lalu unggah kembali.');
+      if (bytes.length > MAX_DOC_BYTES) fail(400, `${subject} (Word) melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen, lalu unggah kembali.`);
       return MIME_DOCX;
     }
-    if (bytes.length > MAX_APK_BYTES) fail(400, 'Berkas APK Android melebihi batas ukuran 10 MB. Harap kompres atau gunakan versi yang lebih kecil.');
+    if (bytes.length > MAX_APK_BYTES) fail(400, `${subject} (APK Android) melebihi batas ukuran 10 MB. Harap kompres atau gunakan versi yang lebih kecil.`);
     return MIME_APK;
   }
-  fail(400, 'Berkas tidak dikenali sebagai PDF, PNG, JPEG, WEBP, Word (.doc/.docx), atau APK Android yang didukung. Ekspor ulang ke salah satu format tersebut; mengganti nama atau ekstensi berkas saja tidak cukup.');
+  fail(400, `${subject} tidak dikenali sebagai PDF, PNG, JPEG, WEBP, Word (.doc/.docx), atau APK Android yang didukung. Ekspor ulang ke salah satu format tersebut; mengganti nama atau ekstensi berkas saja tidak cukup.`);
 }
 
 /**
@@ -191,22 +308,39 @@ export async function classifyZipArchive(bytes) {
   });
 }
 
-export async function upload(bytes, mime, user, originalName = null) {
+export async function upload(bytesOrFile, mime, user, originalName = null, fieldLabel = null) {
+  const bytes = await resolveUploadedBytes(bytesOrFile);
+  const rawFileName = sanitizeFileName(
+    originalName || (bytesOrFile && typeof bytesOrFile === 'object' ? bytesOrFile.originalname : null)
+  );
+  const safeFieldLabel = decodeSafeHeader(fieldLabel);
+  const subject = formatUploadSubject(rawFileName, safeFieldLabel);
+  const normalizedMime = String(mime || (bytesOrFile && typeof bytesOrFile === 'object' ? bytesOrFile.mimetype : '') || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+
   // ZIP bisa berupa DOCX atau APK; isinya diperiksa dulu agar deteksi tipe tidak salah
   let zipKind = null;
   if (Buffer.isBuffer(bytes) && bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4B, 0x03, 0x04]))) {
     try {
       zipKind = await classifyZipArchive(bytes);
     } catch (zipErr) {
-      fail(zipErr.statusCode || 400, zipErr.message || 'Berkas arsip tidak dapat dibaca.');
+      fail(zipErr.statusCode || 400, zipErr.message || `${subject} tidak dapat dibaca sebagai arsip yang valid.`);
     }
   }
 
-  const detected = detectMime(bytes, zipKind);
+  const detected = detectMime(bytes, zipKind, { fileName: rawFileName, fieldLabel: safeFieldLabel });
   const compatibleMimes = COMPATIBLE_CLIENT_MIMES[detected] || [detected];
-  if (!compatibleMimes.includes(mime)) {
-    fail(400, 'Jenis berkas yang dikirim tidak sesuai dengan isi berkasnya. Pilih ulang berkas asli dalam format PDF, PNG, JPEG, WEBP, Word (.doc/.docx), atau APK, lalu unggah kembali.');
+  const ext = rawFileName ? path.extname(rawFileName).toLowerCase() : '';
+  const allowedByExt = EXPECTED_MIMES_BY_EXTENSION[ext];
+  const extMatches = !allowedByExt || allowedByExt.includes(detected);
+
+  if (!compatibleMimes.includes(normalizedMime) || !extMatches) {
+    fail(400, `${subject} tidak sesuai dengan isi berkasnya. Pilih ulang berkas asli dalam format PDF, PNG, JPEG, WEBP, Word (.doc/.docx), atau APK, lalu unggah kembali.`);
   }
+
+  const safeFileName = normalizeImageFileName(rawFileName, detected);
 
   // Validasi struktur berkas paket APK Android menggunakan daftar entri ZIP riil
   if (detected === MIME_APK) {
@@ -250,13 +384,6 @@ export async function upload(bytes, mime, user, originalName = null) {
 
   try {
     return await prisma.$transaction(async tx => {
-      let decodedName = originalName;
-      if (typeof originalName === 'string') {
-        try { decodedName = decodeURIComponent(originalName); } catch { decodedName = originalName; }
-      }
-      const safeFileName = typeof decodedName === 'string'
-        ? path.basename(decodedName.replace(/[\\/]/g, '/')).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 255) || null
-        : null;
       const file = await tx.storedFile.create({ data: {
         id, owner_id: user.id, file_name: safeFileName, mime_type: detected, file_size: bytes.length,
         checksum: createHash('sha256').update(bytes).digest('hex'),

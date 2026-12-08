@@ -262,6 +262,59 @@ export function RespondentsView({ surveyId }) {
         <DistributionCard title="Pendidikan" rows={d.education} />
         <DistributionCard title="Pekerjaan" rows={d.occupation} />
       </div>
+      <RespondentTable surveyId={surveyId} />
+    </div>
+  );
+}
+
+const GENDER_LABELS = { L: 'Laki-laki', P: 'Perempuan' };
+
+// Daftar responden per orang (data profil yang diisi penerbit saat survei).
+function RespondentTable({ surveyId }) {
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    surveyApi.listResponses(surveyId, { page, limit: 20 }).then((r) => setData(r.data)).catch(() => {});
+  }, [surveyId, page]);
+  if (!data) return <p className="text-sm text-ink-muted">Memuat daftar responden…</p>;
+  if (!data.items.length) return <EmptyState title="Belum ada responden" description="Daftar responden muncul setelah penerbit mengisi survei ini." />;
+
+  const { page: current, limit, totalPages } = data.pagination;
+  return (
+    <div className="space-y-3">
+      <div className="overflow-x-auto rounded-xl border border-line bg-white">
+        <table className="w-full text-sm">
+          <caption className="p-3 text-left text-xs font-bold uppercase tracking-wider text-ink-muted">Daftar responden</caption>
+          <thead className="bg-surface-subtle text-left text-xs uppercase tracking-wider text-ink-muted">
+            <tr>
+              <th className="p-3">No.</th><th className="p-3">Nama responden</th><th className="p-3">Penerbit</th><th className="p-3">Nomor Pendaftaran</th>
+              <th className="p-3">Jenis kelamin</th><th className="p-3">Usia</th><th className="p-3">Pendidikan</th><th className="p-3">Pekerjaan</th><th className="p-3">Waktu survei</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {data.items.map((r, i) => (
+              <tr key={r.id}>
+                <td className="p-3 tabular-nums">{(current - 1) * limit + i + 1}</td>
+                <td className="p-3">{r.respondent_name || '-'}</td>
+                <td className="p-3">{r.registration?.publisher?.legal_name || '-'}</td>
+                <td className="p-3 font-mono text-xs">{r.registration?.registration_no || '-'}</td>
+                <td className="p-3">{GENDER_LABELS[r.gender] || r.gender || '-'}</td>
+                <td className="p-3">{r.age ?? '-'}</td>
+                <td className="p-3">{r.education || '-'}</td>
+                <td className="p-3">{r.occupation || '-'}</td>
+                <td className="p-3 text-xs">{formatDateTime(r.submitted_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {totalPages > 1 && (
+        <nav className="flex items-center gap-3 text-sm" aria-label="Halaman daftar responden">
+          <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Sebelumnya</Button>
+          <span>Halaman {page} dari {totalPages}</span>
+          <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Selanjutnya</Button>
+        </nav>
+      )}
     </div>
   );
 }
@@ -338,25 +391,7 @@ export function ReportView({ surveyId, from = '', to = '' }) {
           hint={report.nps.respondents ? `${report.nps.promoters} promotor (9–10) · ${report.nps.passives} pasif (7–8) · ${report.nps.detractors} detraktor (1–6)` : 'Belum ada data.'} />
       </div>
 
-      <section className="space-y-2">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Pengukuran perilaku anti-korupsi (1–5: Sangat tidak setuju – Sangat setuju)</h4>
-        <div className="overflow-x-auto rounded-xl border border-line bg-white">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-subtle text-left text-xs uppercase tracking-wider text-ink-muted">
-              <tr><th className="p-3">Aspek</th><th className="p-3">Pernyataan</th><th className="p-3">Jawaban</th><th className="p-3">Rata-rata</th></tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {report.anti_corruption.map((a) => (
-                <tr key={a.key}>
-                  <td className="p-3">{ANTI_CORRUPTION_STATEMENTS[a.key]?.aspect}</td><td className="p-3">{ANTI_CORRUPTION_STATEMENTS[a.key]?.text}</td>
-                  <td className="p-3">{a.answers}</td><td className="p-3">{a.average ?? '-'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
+      {/* Pengukuran perilaku anti-korupsi tidak ditampilkan di laporan per survei: sudah menjadi nama survei tersendiri. */}
       <div className="rounded-xl border border-line bg-white p-4 space-y-2">
         <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Kritik, saran & jawaban esai ({report.essays.length})</h4>
         {!report.essays.length ? <p className="text-xs text-ink-muted">Belum ada kritik atau saran.</p> : report.essays.map((e, i) => (

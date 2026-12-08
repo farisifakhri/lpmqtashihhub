@@ -12,6 +12,7 @@ import { sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppNotification } from './whatsapp-provider.service.js';
 import { renderRegistrationReceiptPdf, renderShippingLabelPdf } from './registration-receipt-pdf.service.js';
 import { computeRegistrationSla } from './sla.service.js';
+import { attachVerificationSla } from './verification-sla.service.js';
 import { allocateCoreTeam } from './core-team.service.js';
 export {
   SLA_INITIAL_CAP_DAYS,
@@ -664,7 +665,7 @@ export const validateRegistrationRequiredFieldsForSubmit = (registration) => {
     failValidation('Contoh halaman mushaf wajib diunggah.');
   }
   assertLinkedFileMime('surat_permohonan_file_id', ['SURAT_PERMOHONAN'], ['application/pdf'], 'Surat permohonan');
-  assertLinkedFileMime('cover_file_id', ['COVER'], ['image/png', 'image/jpeg'], 'Cover mushaf');
+  assertLinkedFileMime('cover_file_id', ['COVER'], ['image/png', 'image/jpeg', 'image/webp'], 'Cover mushaf');
   assertLinkedFileMime('contoh_halaman_file_id', ['SAMPLE_PAGE_1_5', 'SAMPLE_PAGE'], ['application/pdf'], 'Contoh halaman');
   if (registration.registration_type === 'EXTENSION' || registration.registration_category === 'EXTENSION') {
     assertLinkedFileMime('surat_pernyataan_file_id', ['SURAT_PERNYATAAN'], ['application/pdf'], 'Surat pernyataan');
@@ -1087,7 +1088,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
     }
     const typedFiles = [
       [data.surat_permohonan_file_id, ['application/pdf'], 'Surat permohonan'],
-      [data.cover_file_id, ['image/png', 'image/jpeg'], 'Cover mushaf'],
+      [data.cover_file_id, ['image/png', 'image/jpeg', 'image/webp'], 'Cover mushaf'],
       [data.contoh_halaman_file_id, ['application/pdf'], 'Contoh halaman mushaf'],
       [data.surat_pernyataan_file_id || data.surat_pernyataan_perubahan_file_id, ['application/pdf'], 'Surat pernyataan'],
       [data.apk_file_id, ['application/vnd.android.package-archive'], 'Berkas APK'],
@@ -2287,6 +2288,9 @@ export const listRegistrations = async ({
       })).map(paraf => [paraf.subject_id, paraf]))
     : new Map();
 
+  // Portal Penerbit: SLA verifikasi (terkunci saat TTD Kepala LPMQ) + progres sampai serah terima distributor.
+  const verificationSlaById = publisherScope ? await attachVerificationSla(prisma, items) : new Map();
+
   const enrichedItems = await Promise.all(items.map(async item => {
     const assignedVerifier = item.verification_assignments?.[0]?.verifier || teamUserMap.get(item.core_verifier_id) || null;
     const coreDistributor = teamUserMap.get(item.core_distributor_id) || null;
@@ -2318,6 +2322,7 @@ export const listRegistrations = async ({
       assigned_distributor: assignedDistributor,
       distributor: assignedDistributor,
       sla: slaInfo,
+      ...(publisherScope ? { verification_sla: verificationSlaById.get(item.id) || null } : {}),
       elapsed_working_days: slaInfo.elapsed_working_days,
       target_working_days: slaInfo.target_working_days,
       due_at: slaInfo.due_at,
@@ -2477,6 +2482,7 @@ export const getDetail = async (id, user) => {
   reg.due_at = detailSla.due_at;
   reg.sla_status = detailSla.sla_status;
   reg.sla_status_label = detailSla.status_label;
+  reg.verification_sla = (await attachVerificationSla(prisma, [reg])).get(reg.id) || null;
 
   let canReadManuscriptFiles = true;
   try { await assertManuscriptAccess(reg, user); }

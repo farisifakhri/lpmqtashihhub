@@ -1,8 +1,8 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { DistributorHandoverInboxPage } from './DistributorHandoverInboxPage';
+import { DistributorHandoverInboxPage, TAB_HEADER_CONFIG } from './DistributorHandoverInboxPage';
 import * as AuthContextModule from '@/features/auth/AuthContext';
 import * as HandoverApiModule from '@/api/handover.api';
 import * as RegistrationApiModule from '@/api/registration.api';
@@ -124,7 +124,7 @@ describe('DistributorHandoverInboxPage Component', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Penugasan, Monitoring Sidang/i })).toHaveClass('bg-white');
+      expect(screen.getByRole('button', { name: /Penugasan dan Review Hasil Pentashihan/i })).toHaveClass('bg-white');
     });
   });
 
@@ -213,7 +213,7 @@ describe('DistributorHandoverInboxPage Component', () => {
       { key: 'DUMMY', allowed: true, reason: null },
     ] });
     render(<MemoryRouter><DistributorHandoverInboxPage /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: /Penugasan, Monitoring Sidang/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Penugasan dan Review Hasil Pentashihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Mulai Penugasan/i }));
     // pop-up jenis penugasan: pilihan yang belum sesuai tahap terkunci, tanpa teks petunjuk
     expect(await screen.findByRole('button', { name: /Penugasan Awal/i })).toBeDisabled();
@@ -228,7 +228,7 @@ describe('DistributorHandoverInboxPage Component', () => {
     vi.spyOn(RegistrationApiModule.registrationApi, 'listRegistrations').mockResolvedValue({ data: { items: [{ id: 'reg-1', registration_no: 'REG-2026-001', title: 'Mushaf Uji', status: 'TASHIH_IN_PROGRESS', assignments: [] }], pagination: { total: 1 } } });
     vi.spyOn(RegistrationApiModule.registrationApi, 'getDetail').mockResolvedValue({ data: { id: 'reg-1', registration_no: 'REG-2026-001', title: 'Mushaf Uji', status: 'TASHIH_IN_PROGRESS', assignments: [] } });
     render(<MemoryRouter><DistributorHandoverInboxPage /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: /Penugasan, Monitoring Sidang/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Penugasan dan Review Hasil Pentashihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Lihat Hasil Anggota/i }));
     // Judul dialog, bukan heading panel yang kini memakai kata yang sama.
     expect(await screen.findByText(/Reviu Hasil Sidang Pentashihan/i)).toBeInTheDocument();
@@ -272,5 +272,60 @@ describe('DistributorHandoverInboxPage Component', () => {
     await waitFor(() =>
       expect(listSpy).toHaveBeenCalledWith(expect.objectContaining({ segment: 'TASHIH_HISTORY' }))
     );
+  });
+
+  it('memperbarui judul h1, breadcrumb, deskripsi, dan badge SOP di header saat berpindah antar ke-4 tab serta menyegarkan tab aktif', async () => {
+    const listSpy = vi
+      .spyOn(RegistrationApiModule.registrationApi, 'listRegistrations')
+      .mockResolvedValue({ data: { items: [], pagination: { total: 0 } } });
+
+    render(
+      <MemoryRouter>
+        <DistributorHandoverInboxPage />
+      </MemoryRouter>
+    );
+
+    const assertHeaderMatches = (key) => {
+      const cfg = TAB_HEADER_CONFIG[key];
+      const header = screen.getByRole('banner');
+      const breadcrumb = within(header).getByRole('navigation', { name: 'Breadcrumb' });
+      expect(within(header).getByRole('heading', { level: 1 })).toHaveTextContent(cfg.title);
+      expect(breadcrumb).toHaveTextContent(cfg.breadcrumbLabel);
+      expect(within(header).getByText(cfg.description)).toBeInTheDocument();
+      expect(within(header).getByText(cfg.sopBadge)).toBeInTheDocument();
+    };
+
+    // Tab 1 (default)
+    assertHeaderMatches('HANDOVER');
+
+    // Tab 2
+    fireEvent.click(screen.getByRole('button', { name: /2\. Penugasan dan Review Hasil Pentashihan/i }));
+    await waitFor(() => {
+      assertHeaderMatches('MONITORING');
+      const headerEl = screen.getByRole('banner');
+      expect(within(headerEl).getByRole('heading', { level: 1 })).toHaveTextContent('Penugasan dan Review Hasil Pentashihan');
+      expect(within(headerEl).getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Penugasan dan Review Hasil Pentashihan');
+      expect(screen.getByRole('heading', { level: 3, name: /Penugasan dan Review Hasil Pentashihan/i })).toBeInTheDocument();
+    });
+
+    // Tombol Segarkan di header menyegarkan antrean tab 2 aktif
+    const callsBeforeRefresh = listSpy.mock.calls.length;
+    const header = screen.getByRole('banner');
+    fireEvent.click(within(header).getByRole('button', { name: /Segarkan/i }));
+    await waitFor(() => {
+      expect(listSpy.mock.calls.length).toBeGreaterThan(callsBeforeRefresh);
+    });
+
+    // Tab 3
+    fireEvent.click(screen.getByRole('button', { name: /3\. Pengajuan STT & TU/i }));
+    await waitFor(() => assertHeaderMatches('STT_LIFECYCLE'));
+
+    // Tab 4
+    fireEvent.click(screen.getByRole('button', { name: /4\. Riwayat Penugasan/i }));
+    await waitFor(() => assertHeaderMatches('ASSIGNMENT_HISTORY'));
+
+    // Kembali ke Tab 1
+    fireEvent.click(screen.getByRole('button', { name: /1\. Serah-Terima Fisik dari Verifikator/i }));
+    await waitFor(() => assertHeaderMatches('HANDOVER'));
   });
 });

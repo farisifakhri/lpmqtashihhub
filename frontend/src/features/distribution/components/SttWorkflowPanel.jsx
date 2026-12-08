@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   FileCheck2,
   RefreshCw,
-  Send,
   Building2,
   CheckCircle2,
   Clock,
@@ -14,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { clsx } from 'clsx';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { documentationApi } from '@/api/documentation.api';
@@ -27,25 +27,8 @@ export const SttWorkflowPanel = ({
   readyRegistrations,
   fetchDistributionData,
 }) => {
-  const [requestNotesModalReg, setRequestNotesModalReg] = useState(null);
-  const [requestNotes, setRequestNotes] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [sttSubmitTarget, setSttSubmitTarget] = useState(null);
-
-  const handleRequestStt = async (regId) => {
-    setActionLoadingId(regId);
-    try {
-      await documentationApi.requestStt(regId, requestNotes.trim());
-      showToast('Pengajuan pembuatan STT berhasil dikirim ke Admin Internal.', 'success');
-      setRequestNotesModalReg(null);
-      setRequestNotes('');
-      await fetchDistributionData();
-    } catch (err) {
-      showToast(err.message || 'Gagal mengajukan pembuatan STT ke admin.', 'error');
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
 
   const handleSubmitToTu = async (regId, documentId, pemarafIds = []) => {
     setActionLoadingId(regId);
@@ -114,14 +97,11 @@ export const SttWorkflowPanel = ({
           {readyRegistrations.map((reg) => {
             const docs = reg.official_documents || [];
             const sttDoc = docs.find((d) => d.document_type === 'SURAT_TANDA_TASHIH') || null;
-            const meta = reg.foreign_metadata || {};
-            const sttRequest = meta.stt_request || null;
             const tuWorkflow = sttDoc?.content_snapshot?.tu_workflow || null;
             // submitted_at tetap ada setelah diparaf (status berubah ke PARAF_COMPLETED)
             const isSubmittedToTu = Boolean(tuWorkflow?.submitted_at);
             const paraf = sttParafProgress(tuWorkflow); // seluruh Pemaraf wajib memaraf, urutan bebas
             const isIssued = reg.status === 'STT_ISSUED' || sttDoc?.status === 'ISSUED';
-            const isDraftSentToDist = sttDoc && (sttRequest?.status === 'DRAFT_READY' || tuWorkflow);
 
             return (
               <div
@@ -157,18 +137,15 @@ export const SttWorkflowPanel = ({
 
                   {/* Action Buttons for Distributor */}
                   <div className="flex flex-wrap items-center gap-2">
-                    {/* 1. Request STT from Admin */}
-                    {!sttRequest && reg.status === 'READY_FOR_STT' && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={actionLoadingId === reg.id}
-                        onClick={() => setRequestNotesModalReg(reg)}
-                        className="bg-brand-fill hover:bg-brand-fill-hover text-white shadow-xs text-xs font-bold"
-                        icon={<Send className="w-3.5 h-3.5" />}
+                    {/* 1. Distributor menyusun draf STT di halaman Pengesahan & Dokumen Tashih */}
+                    {!sttDoc && reg.status === 'READY_FOR_STT' && (
+                      <Link
+                        to={`/internal/documents?id=${encodeURIComponent(reg.id)}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-fill hover:bg-brand-fill-hover text-white font-bold text-xs shadow-xs"
                       >
-                        Ajukan Pembuatan STT ke Admin
-                      </Button>
+                        <FileText className="w-3.5 h-3.5" />
+                        Buat Draf STT
+                      </Link>
                     )}
 
                     {/* 2. Submit to TU */}
@@ -212,15 +189,15 @@ export const SttWorkflowPanel = ({
 
                   {/* Step 2: Pengajuan ke Admin */}
                   <div className="flex items-start gap-2">
-                    {sttRequest ? (
+                    {sttDoc ? (
                       <CheckCircle2 className="w-4 h-4 text-civic-success shrink-0 mt-0.5" />
                     ) : (
                       <Clock className="w-4 h-4 text-civic-warning shrink-0 mt-0.5" />
                     )}
                     <div>
-                      <div className="font-bold text-ink">2. Permintaan STT ke Admin</div>
+                      <div className="font-bold text-ink">2. Draf STT oleh Distributor</div>
                       <div className="text-ink-muted text-[11px]">
-                        {sttRequest ? 'Diajukan ke Admin Internal' : 'Belum diajukan'}
+                        {sttDoc ? 'Draf STT per volume tersusun' : 'Belum disusun'}
                       </div>
                     </div>
                   </div>
@@ -237,7 +214,7 @@ export const SttWorkflowPanel = ({
                     <div>
                       <div className="font-bold text-ink">3. Penyerahan ke Pemaraf</div>
                       <div className="text-ink-muted text-[11px]">
-                        {isSubmittedToTu ? (paraf.complete ? 'Paraf lengkap, menunggu TTD Kepala' : `Menunggu paraf Pemaraf (${paraf.done}/${paraf.required})`) : sttDoc ? 'Draf siap dikirim ke Pemaraf' : 'Menunggu draf Admin'}
+                        {isSubmittedToTu ? (paraf.complete ? 'Paraf lengkap, menunggu TTD Kepala' : `Menunggu paraf Pemaraf (${paraf.done}/${paraf.required})`) : sttDoc ? 'Draf siap dikirim ke Pemaraf' : 'Menunggu draf STT'}
                       </div>
                     </div>
                   </div>
@@ -289,56 +266,6 @@ export const SttWorkflowPanel = ({
         </div>
       )}
 
-      {/* Modal Dialog: Catatan Pengajuan STT */}
-      {requestNotesModalReg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-line space-y-4">
-            <div>
-              <h3 className="text-lg font-bold text-ink">
-                Ajukan Pembuatan Draf STT ke Admin
-              </h3>
-              <p className="text-xs text-ink-muted mt-1">
-                Pengajuan untuk naskah <strong>{requestNotesModalReg.registration_no}</strong> ({requestNotesModalReg.title}).
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-ink mb-1">
-                Catatan Distributor untuk Admin Internal (Opsional)
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Misal: Seluruh catatan pentashihan telah terpenuhi dan rekomendasi sidang disetujui tanpa catatan perbaikan."
-                value={requestNotes}
-                onChange={(e) => setRequestNotes(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-line">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setRequestNotesModalReg(null);
-                  setRequestNotes('');
-                }}
-              >
-                Batal
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={actionLoadingId === requestNotesModalReg.id}
-                onClick={() => handleRequestStt(requestNotesModalReg.id)}
-                className="bg-brand-fill hover:bg-brand-fill-hover text-white font-bold text-xs"
-              >
-                {actionLoadingId === requestNotesModalReg.id ? 'Mengirim...' : 'Kirim Pengajuan STT'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

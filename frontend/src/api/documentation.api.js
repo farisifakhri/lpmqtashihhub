@@ -12,20 +12,6 @@ export const documentationApi = {
     });
   },
 
-  requestStt: async (registrationId, notes = '') => {
-    return apiClient(`/registrations/${encodeURIComponent(registrationId)}/request-stt`, {
-      method: 'POST',
-      body: { notes },
-    });
-  },
-
-  sendDraftToDistributor: async (documentId, notes = '') => {
-    return apiClient(`/official-documents/${encodeURIComponent(documentId)}/send-to-distributor`, {
-      method: 'POST',
-      body: { notes },
-    });
-  },
-
   submitToTu: async (documentId, data = {}) => {
     return apiClient(`/official-documents/${encodeURIComponent(documentId)}/submit-to-tu`, {
       method: 'POST',

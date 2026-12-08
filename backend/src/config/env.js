@@ -43,6 +43,9 @@ export const ENV = {
     ? rawAllowedOrigins.split(',').map((origin) => origin.trim()).filter(Boolean)
     : defaultOrigins,
   PUBLIC_APP_URL: process.env.PUBLIC_APP_URL || (isProduction ? null : 'http://localhost:3000'),
+  // Font Arab surat STT Pegon (Sakkal Majalla berlisensi Microsoft, tidak disimpan di repo); kosong = Amiri bawaan.
+  STT_PEGON_FONT: process.env.STT_PEGON_FONT || '',
+  STT_PEGON_FONT_BOLD: process.env.STT_PEGON_FONT_BOLD || '',
   ENABLE_PASSWORD_RESET: process.env.ENABLE_PASSWORD_RESET !== 'false',
   AV_SCAN_MODE: (process.env.AV_SCAN_MODE || (process.env.ENABLE_CLAMAV === 'false' ? 'off' : isProduction ? 'required' : 'optional')).toLowerCase(),
   CLAMAV_HOST: process.env.CLAMAV_HOST || '127.0.0.1',

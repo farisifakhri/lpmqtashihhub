@@ -1,3 +1,4 @@
+import './pdf-text-guard.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -119,22 +120,26 @@ export async function renderHandoverPdf(handover) {
 
   const introText = `Pada hari ini, ${handoverDate}, bertempat di Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ) Kementerian Agama RI, kami yang bertanda tangan di bawah ini:`;
 
-  const words = introText.split(' ');
-  let lineBuf = '';
-  for (const w of words) {
-    const candidate = lineBuf ? `${lineBuf} ${w}` : w;
-    if (font.widthOfTextAtSize(candidate, 8.5) > contentWidth) {
-      page.drawText(lineBuf, { x: margin, y, font, size: 8.5, color: black });
-      y -= 12;
-      lineBuf = w;
-    } else {
-      lineBuf = candidate;
+  // Tulis paragraf dengan pembungkusan baris agar tidak keluar dari batas kertas.
+  const drawWrapped = (text, { size, lineGap, afterGap, useFont = font }) => {
+    let lineBuf = '';
+    const flush = (gap) => {
+      page.drawText(lineBuf, { x: margin, y, font: useFont, size, color: black });
+      y -= gap;
+    };
+    for (const w of printable(text).split(' ')) {
+      const candidate = lineBuf ? `${lineBuf} ${w}` : w;
+      if (lineBuf && useFont.widthOfTextAtSize(candidate, size) > contentWidth) {
+        flush(lineGap);
+        lineBuf = w;
+      } else {
+        lineBuf = candidate;
+      }
     }
-  }
-  if (lineBuf) {
-    page.drawText(lineBuf, { x: margin, y, font, size: 8.5, color: black });
-    y -= 14;
-  }
+    if (lineBuf) flush(afterGap);
+  };
+
+  drawWrapped(introText, { size: 8.5, lineGap: 12, afterGap: 14 });
 
   // 3. Identitas Pihak Pertama & Kedua
   const drawParty = (no, roleTitle, name, nip, partyType) => {
@@ -157,14 +162,10 @@ export async function renderHandoverPdf(handover) {
   drawParty('1', 'Verifikator Pentashihan Mushaf Al-Qur\'an', handover.from_user?.name || 'Verifikator', handover.from_user?.nip, 'PIHAK PERTAMA (yang menyerahkan)');
   drawParty('2', 'Distributor Naskah Pentashihan', handover.to_user?.name || 'Distributor', handover.to_user?.nip, 'PIHAK KEDUA (yang menerima)');
 
-  page.drawText('PIHAK PERTAMA menyerahkan kepada PIHAK KEDUA, dan PIHAK KEDUA menyatakan telah menerima dari PIHAK PERTAMA naskah master fisik mushaf Al-Qur\'an dengan rincian sebagai berikut:', {
-    x: margin,
-    y,
-    font,
-    size: 8,
-    color: black,
-  });
-  y -= 14;
+  drawWrapped(
+    'PIHAK PERTAMA menyerahkan kepada PIHAK KEDUA, dan PIHAK KEDUA menyatakan telah menerima dari PIHAK PERTAMA naskah master fisik mushaf Al-Qur\'an dengan rincian sebagai berikut:',
+    { size: 8, lineGap: 11, afterGap: 14 },
+  );
 
   // 4. Tabel Rincian Naskah BAST
   const statusLabel =
@@ -194,16 +195,36 @@ export async function renderHandoverPdf(handover) {
   if (handover.notes) {
     tableRows.push(['11', 'Catatan Tambahan', handover.notes]);
   }
+  // Nomor baris berurutan walau sebagian baris opsional tidak muncul.
+  tableRows.forEach((row, idx) => { row[0] = String(idx + 1); });
 
   const colNoW = 24;
   const colLabelW = 160;
   const rowHeight = 17.5;
+  const valLineH = 10;
   const tableStartY = y;
+  const maxValW = contentWidth - colNoW - colLabelW - 12;
+  const splitVal = (val, f) => {
+    const lines = [];
+    let buf = '';
+    for (const w of printable(val).split(' ')) {
+      const cand = buf ? `${buf} ${w}` : w;
+      if (buf && f.widthOfTextAtSize(cand, 8) > maxValW) { lines.push(buf); buf = w; } else buf = cand;
+    }
+    lines.push(buf);
+    return lines;
+  };
+  let rowBottom = tableStartY;
 
   for (let i = 0; i < tableRows.length; i++) {
     const [no, label, val] = tableRows[i];
-    const curRowY = tableStartY - (i + 1) * rowHeight;
     const isHighlight = label === 'Status Serah Terima';
+    const valLines = splitVal(val, isHighlight ? bold : font);
+    const thisRowH = rowHeight + (valLines.length - 1) * valLineH;
+    const rowTop = rowBottom;
+    rowBottom -= thisRowH;
+    const textY = rowTop - 12;
+    const curRowY = rowBottom;
 
     page.drawLine({
       start: { x: margin, y: curRowY },
@@ -214,7 +235,7 @@ export async function renderHandoverPdf(handover) {
 
     page.drawText(printable(no), {
       x: margin + 6,
-      y: curRowY + 5.5,
+      y: textY,
       size: 8,
       font,
       color: black,
@@ -222,31 +243,24 @@ export async function renderHandoverPdf(handover) {
 
     page.drawText(printable(label), {
       x: margin + colNoW + 6,
-      y: curRowY + 5.5,
+      y: textY,
       size: 8,
       font: bold,
       color: black,
     });
 
-    const maxValW = contentWidth - colNoW - colLabelW - 12;
-    let displayVal = printable(val);
-    if (font.widthOfTextAtSize(displayVal, 8) > maxValW) {
-      while (displayVal.length > 5 && font.widthOfTextAtSize(displayVal + '...', 8) > maxValW) {
-        displayVal = displayVal.slice(0, -1);
-      }
-      displayVal += '...';
-    }
-
-    page.drawText(displayVal, {
-      x: margin + colNoW + colLabelW + 6,
-      y: curRowY + 5.5,
-      size: 8,
-      font: isHighlight ? bold : font,
-      color: isHighlight ? darkGreen : black,
+    valLines.forEach((line, li) => {
+      page.drawText(line, {
+        x: margin + colNoW + colLabelW + 6,
+        y: textY - li * valLineH,
+        size: 8,
+        font: isHighlight ? bold : font,
+        color: isHighlight ? darkGreen : black,
+      });
     });
   }
 
-  const tableTotalH = rowHeight * tableRows.length;
+  const tableTotalH = tableStartY - rowBottom;
   page.drawRectangle({
     x: margin,
     y: tableStartY - tableTotalH,
@@ -272,14 +286,10 @@ export async function renderHandoverPdf(handover) {
   y = tableStartY - tableTotalH - 14;
 
   // 5. Penutup BAST
-  page.drawText('Demikian Berita Acara Serah Terima ini dibuat dengan sebenarnya dalam rangkap yang sah untuk dipergunakan sebagaimana mestinya.', {
-    x: margin,
-    y,
-    font,
-    size: 7.5,
-    color: black,
-  });
-  y -= 18;
+  drawWrapped(
+    'Demikian Berita Acara Serah Terima ini dibuat dengan sebenarnya dalam rangkap yang sah untuk dipergunakan sebagaimana mestinya.',
+    { size: 7.5, lineGap: 10, afterGap: 18 },
+  );
 
   // 6. Pengesahan Dua Belah Pihak
   const colLeftX = margin + 20;

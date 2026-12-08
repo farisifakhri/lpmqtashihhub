@@ -159,6 +159,36 @@ try {
   await call(`/official-documents/${issued.id}/pdf`, token, 'GET', undefined, 409);
   await prisma.officialDocument.update({ where: { id: issued.id }, data: { status: 'ISSUED', valid_until: new Date('2000-01-01T00:00:00Z') } });
   await call(`/official-documents/${issued.id}/pdf`, token, 'GET', undefined, 409);
+
+  // SLA verifikasi pada "Permohonan Saya": terkunci saat TTD Kepala LPMQ, progres sampai serah terima distributor.
+  const verifier = await prisma.user.findUnique({ where: { email: 'verifikator@lpmq.kemenag.go.id' } });
+  const distributorUser = await prisma.user.findFirst({ where: { roles: { some: { role: { code: 'DISTRIBUTOR' } } } } });
+  const slaPrefix = `Publisher SLA ${Date.now()}`;
+  const slaReg = await prisma.registration.create({ data: { title: `${slaPrefix} locked`, registration_no: `${slaPrefix}-locked`, service_type_id: service.id, publisher_id: owner.publisher.id, status: 'WAITING_DISTRIBUTOR_RECEIPT' } });
+  const longAgo = new Date(Date.now() - 60 * 86400000);
+  const signedAt = new Date(longAgo.getTime() + 3600000);
+  await prisma.verificationAssignment.create({ data: {
+    registration_id: slaReg.id, verifier_id: verifier.id, status: 'COMPLETED', decision: 'PASSED',
+    assigned_at: longAgo, started_at: longAgo, due_at: new Date(longAgo.getTime() + 2 * 86400000),
+    review_submitted_at: longAgo, completed_at: signedAt, result_sent_at: signedAt,
+    sla_outcome: 'ON_TIME', sla_working_days_used: 1,
+  } });
+  await prisma.paymentRecord.create({ data: { registration_id: slaReg.id, billing_no: `${slaPrefix}-bill`, amount: 100000, status: 'VERIFIED', paid_at: new Date(), verified_at: new Date() } });
+  await prisma.physicalManuscriptHandover.create({ data: { registration_id: slaReg.id, from_user_id: verifier.id, to_user_id: distributorUser.id, stage: 'VERIFICATION_TO_DISTRIBUTION', status: 'PENDING', handed_over_at: new Date() } });
+  const slaList = await call(`/registrations?search=${encodeURIComponent(slaPrefix)}`, token);
+  const slaItem = slaList.data[0];
+  assert.equal(slaItem.verification_sla.status, 'ON_TIME', 'Menunggu PNBP & serah terima 60 hari tidak membuat SLA verifikasi terlambat');
+  assert.equal(slaItem.verification_sla.locked, true);
+  assert.equal(slaItem.verification_sla.working_days_used, 1);
+  assert.equal(slaItem.verification_sla.cutoff_at, signedAt.toISOString());
+  assert.deepEqual(slaItem.verification_sla.progress.steps.map(s => s.key), ['SUBMITTED', 'PARAF', 'APPROVED', 'SENT', 'PAYMENT', 'HANDOVER']);
+  assert.equal(slaItem.verification_sla.progress.current_step, 'HANDOVER');
+  assert.equal(slaItem.verification_sla.progress.current_label, 'Menunggu konfirmasi distributor');
+  const slaDetail = await call(`/registrations/${slaReg.id}`, token);
+  assert.equal(slaDetail.data.verification_sla.status, 'ON_TIME');
+  const staffList = await call(`/registrations?search=${encodeURIComponent(slaPrefix)}`, staffToken);
+  assert.equal(staffList.data.every(item => item.verification_sla === undefined), true, 'Daftar internal tidak dibebani SLA portal penerbit');
+
   console.log(`Publisher dashboard integration passed: ${checks} HTTP checks plus scoped totals, pagination, versioning and immutable PDF assertions.`);
 } finally {
   await new Promise(resolve => server.close(resolve));

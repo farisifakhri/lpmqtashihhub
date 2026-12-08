@@ -64,8 +64,6 @@ router.post('/registrations/batch-remind-publishers', authenticate, authorize('A
 
 // Alur Penerbitan STT & Dokumen Resmi
 router.post('/registrations/:id/official-documents', authenticate, authorize('ADMIN_INTERNAL', 'DISTRIBUTOR', 'DOKUMENTATOR', 'SUPERADMIN'), validate(documentSchema), action(req => documents.createDocument(req.params.id, req.body, req.user, req), 201));
-router.post('/registrations/:id/request-stt', authenticate, authorize('DISTRIBUTOR', 'SUPERADMIN', 'ADMIN_INTERNAL'), action(req => documents.requestSttFromAdmin(req.params.id, req.body, req.user, req)));
-router.post('/official-documents/:id/send-to-distributor', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => documents.sendDraftToDistributor(req.params.id, req.user, req)));
 router.post('/official-documents/:id/submit-to-tu', authenticate, authorize('DISTRIBUTOR', 'DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(submitToTuSchema), action(req => documents.submitToTu(req.params.id, req.body, req.user, req)));
 // Penunjukan ulang Pemaraf untuk draf STT (misal bila ada Pemaraf berhalangan sebelum selesai memaraf)
 router.post('/official-documents/:id/reassign-pemaraf', authenticate, authorize('DISTRIBUTOR', 'DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(reassignPemarafSchema), action(req => documents.reassignSttPemaraf(req.params.id, req.body, req.user, req)));
@@ -96,7 +94,18 @@ router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', '
     const ctype = req.get('content-type')?.split(';')[0]?.toLowerCase();
     const clen = Number(req.get('content-length'));
     // Pisahkan batas per tipe di parser sebelum ditampung di memori
-    if (['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(ctype)) {
+    if ([
+      'application/pdf',
+      'application/x-pdf',
+      'image/png',
+      'image/x-png',
+      'image/jpeg',
+      'image/jpg',
+      'image/pjpeg',
+      'image/webp',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ].includes(ctype)) {
       if (clen && clen > MAX_DOC_BYTES) {
         return res.status(400).json({
           success: false,
@@ -116,8 +125,12 @@ router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', '
   express.raw({
     type: [
       'application/pdf',
+      'application/x-pdf',
       'image/png',
+      'image/x-png',
       'image/jpeg',
+      'image/jpg',
+      'image/pjpeg',
       'image/webp',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -128,7 +141,13 @@ router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', '
     ],
     limit: MAX_UPLOAD_BYTES,
   }),
-  action(req => upload(req.body, req.get('content-type')?.split(';')[0], req.user, req.get('x-file-name')), 201));
+  action(req => upload(
+    req.body,
+    req.get('content-type')?.split(';')[0],
+    req.user,
+    req.get('x-file-name'),
+    req.get('x-file-label')
+  ), 201));
 
 router.get('/uploads/:id', authenticate, authorize('PENERBIT', 'VERIFIKATOR', 'PENTASHIH', 'DISTRIBUTOR', 'DOKUMENTATOR', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN'), async (req, res, next) => {
   try {
