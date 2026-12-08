@@ -198,6 +198,7 @@ export const NewRegistrationPage = () => {
   const [categories, setCategories] = useState([]);
   const [serviceTypes, setServiceTypes] = useState([]);
   const [addons, setAddons] = useState([]);
+  const [jenisNaskahItems, setJenisNaskahItems] = useState([]);
   const [loadingMaster, setLoadingMaster] = useState(false);
 
   // Step 1: Identitas & Data Mushaf
@@ -347,14 +348,16 @@ export const NewRegistrationPage = () => {
     const fetchMaster = async () => {
       setLoadingMaster(true);
       try {
-        const [resCat, resSt, resAddon] = await Promise.all([
+        const [resCat, resSt, resAddon, resJenisItems] = await Promise.all([
           masterApi.getCategories(),
           masterApi.getServiceTypes(),
           masterApi.getAddons(),
+          masterApi.getJenisNaskahItems(),
         ]);
         if (resCat?.data) setCategories(resCat.data);
         if (resSt?.data) setServiceTypes(resSt.data);
         if (resAddon?.data) setAddons(resAddon.data);
+        if (resJenisItems?.data) setJenisNaskahItems(resJenisItems.data);
       } catch (err) {
         setError('Gagal memuat master data layanan: ' + err.message);
       } finally {
@@ -1019,6 +1022,7 @@ export const NewRegistrationPage = () => {
       const primaryItems = normalizeLegacyToItemCodes(selectedJenisNaskah, {
         jenis_mushaf: jenisStandarMushaf,
         kategori_pendaftaran: kategoriPendaftaran,
+        masterItems: jenisNaskahItems,
       });
 
       const validVariantsPrimary = sizes
@@ -1295,6 +1299,7 @@ export const NewRegistrationPage = () => {
         {/* Step 2: Jenis & Materi */}
         <div className={currentStep === 2 ? 'block space-y-4' : 'hidden'}>
           <Step2JenisMateri
+            masterJenisItems={jenisNaskahItems}
             selectedJenisNaskah={selectedJenisNaskah}
             toggleJenisNaskah={toggleJenisNaskah}
             selectedMateriTambahan={selectedMateriTambahan}

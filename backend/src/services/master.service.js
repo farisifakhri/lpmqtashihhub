@@ -475,10 +475,57 @@ export const getPentashihCandidates = async ({ search, team_id } = {}) => {
   }));
 };
 
-export const listJenisNaskahItems = async () => {
+export const listJenisNaskahItems = async (options = {}) => {
+  const includeInactive = options.include_inactive === true || options.include_inactive === 'true';
+  const status = options.status;
+  const where = {};
+  if (status) where.status = status;
+  else if (!includeInactive) where.status = 'ACTIVE';
   return await prisma.jenisNaskahItem.findMany({
-    where: { status: 'ACTIVE' },
-    orderBy: [{ group_number: 'asc' }, { id: 'asc' }],
+    where,
+    orderBy: [{ group_number: 'asc' }, { sort_order: 'asc' }, { id: 'asc' }],
+  });
+};
+
+export const createJenisNaskahItem = async (data, user = null, req = null) => {
+  const groupNumber = data.group_number ?? data.category ?? 1;
+  const lastInGroup = await prisma.jenisNaskahItem.findFirst({
+    where: { group_number: groupNumber },
+    orderBy: [{ sort_order: 'desc' }, { id: 'desc' }],
+    select: { sort_order: true },
+  });
+  const baseCode = data.code?.trim().toUpperCase() ||
+    data.name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Z0-9]+/gi, '_').replace(/^_+|_+$/g, '').toUpperCase();
+  if (!baseCode) {
+    fail(422, 'Kode item jenis naskah tidak dapat dibuat.');
+  }
+  const existing = await prisma.jenisNaskahItem.findUnique({ where: { code: baseCode } });
+  if (existing) {
+    fail(409, `Kode item "${baseCode}" sudah digunakan.`);
+  }
+  if (data.role === 'DASAR' && [data.duration_initial, data.duration_revision, data.duration_dummy].some(value => value === 0)) {
+    fail(422, 'SLA item dasar minimal 1 hari kerja.');
+  }
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.jenisNaskahItem.create({
+      data: {
+        code: baseCode,
+        name: data.name.trim(),
+        group_number: groupNumber,
+        sort_order: data.sort_order ?? ((lastInGroup?.sort_order ?? -1) + 1),
+        role: data.role || 'DASAR',
+        service_kind: data.service_kind || 'CETAK',
+        unit_fee_rate: data.unit_fee_rate ?? 1,
+        fee_per_unit: data.fee_per_unit ?? 0,
+        duration_initial: data.duration_initial ?? 15,
+        duration_revision: data.duration_revision ?? 7,
+        duration_dummy: data.duration_dummy ?? 3,
+        status: data.status || 'ACTIVE',
+      },
+    });
+    await audit(tx, user, 'CREATE_JENIS_NASKAH_ITEM', 'JenisNaskahItem', item.id, item, req, null);
+    return item;
   });
 };
 
@@ -488,21 +535,87 @@ export const updateJenisNaskahItem = async (id, data, user = null, req = null) =
     fail(404, 'Item jenis naskah tidak ditemukan.');
   }
   // SLA item dasar adalah durasi mutlak, jadi tidak boleh 0 hari kerja.
-  if (current.role === 'DASAR' && ['duration_initial', 'duration_revision', 'duration_dummy'].some(key => data[key] === 0)) {
+  const effectiveRole = data.role || current.role;
+  if (effectiveRole === 'DASAR' && ['duration_initial', 'duration_revision', 'duration_dummy'].some(key => data[key] === 0)) {
     fail(422, 'SLA item dasar minimal 1 hari kerja.');
+  }
+  if (data.code && data.code.trim().toUpperCase() !== current.code) {
+    const existing = await prisma.jenisNaskahItem.findUnique({ where: { code: data.code.trim().toUpperCase() } });
+    if (existing) fail(409, `Kode item "${data.code.trim().toUpperCase()}" sudah digunakan.`);
   }
 
   return prisma.$transaction(async (tx) => {
     const updated = await tx.jenisNaskahItem.update({
       where: { id },
       data: {
+        ...(data.code && { code: data.code.trim().toUpperCase() }),
+        ...(data.name && { name: data.name.trim() }),
+        ...((data.group_number !== undefined || data.category !== undefined) && {
+          group_number: data.group_number ?? data.category,
+        }),
+        ...(data.sort_order !== undefined && { sort_order: data.sort_order }),
+        ...(data.role && { role: data.role }),
+        ...(data.service_kind && { service_kind: data.service_kind }),
+        ...(data.unit_fee_rate !== undefined && { unit_fee_rate: data.unit_fee_rate }),
         ...(data.fee_per_unit !== undefined && { fee_per_unit: data.fee_per_unit }),
         ...(data.duration_initial !== undefined && { duration_initial: data.duration_initial }),
         ...(data.duration_revision !== undefined && { duration_revision: data.duration_revision }),
         ...(data.duration_dummy !== undefined && { duration_dummy: data.duration_dummy }),
+        ...(data.status && { status: data.status }),
       },
     });
     await audit(tx, user, 'UPDATE_JENIS_NASKAH_ITEM', 'JenisNaskahItem', id, updated, req, current);
+    return updated;
+  });
+};
+
+export const deleteJenisNaskahItem = async (id, user = null, req = null) => {
+  const current = await prisma.jenisNaskahItem.findUnique({ where: { id } });
+  if (!current) fail(404, 'Item jenis naskah tidak ditemukan.');
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.jenisNaskahItem.update({
+      where: { id },
+      data: { status: 'INACTIVE' },
+    });
+    await audit(tx, user, 'DEACTIVATE_JENIS_NASKAH_ITEM', 'JenisNaskahItem', id, item, req, current);
+    return item;
+  });
+};
+
+export const reorderJenisNaskahItems = async (orderedIds, user = null, req = null) => {
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+    fail(422, 'Daftar urutan item wajib diisi.');
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const items = await tx.jenisNaskahItem.findMany({
+      where: { id: { in: orderedIds } },
+      select: { id: true, group_number: true, sort_order: true },
+    });
+    if (items.length !== orderedIds.length) {
+      fail(404, 'Ada item jenis naskah yang tidak ditemukan.');
+    }
+
+    const groupNumbers = new Set(items.map((item) => item.group_number));
+    if (groupNumbers.size !== 1) {
+      fail(422, 'Urutan hanya boleh diubah dalam satu kategori.');
+    }
+
+    await Promise.all(orderedIds.map((id, index) =>
+      tx.jenisNaskahItem.update({
+        where: { id },
+        data: { sort_order: index },
+      })
+    ));
+
+    const groupNumber = [...groupNumbers][0];
+    const updated = await tx.jenisNaskahItem.findMany({
+      where: { group_number: groupNumber },
+      orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
+    });
+    await audit(tx, user, 'REORDER_JENIS_NASKAH_ITEMS', 'JenisNaskahItem', String(groupNumber), {
+      ordered_ids: orderedIds,
+    }, req, null);
     return updated;
   });
 };
@@ -526,5 +639,8 @@ export default {
   getDistributionTeams,
   getPentashihCandidates,
   listJenisNaskahItems,
+  createJenisNaskahItem,
   updateJenisNaskahItem,
+  deleteJenisNaskahItem,
+  reorderJenisNaskahItems,
 };
