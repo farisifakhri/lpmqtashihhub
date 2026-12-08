@@ -132,7 +132,9 @@ describe('SurveyManagementPage (Super Admin)', () => {
     expect(screen.getByText('Kategori Indeks Kepuasan Masyarakat')).toBeInTheDocument();
     expect(screen.getByText('Kepuasan secara keseluruhan (1–5)')).toBeInTheDocument();
     expect(screen.getByText('1 promotor (9–10) · 0 pasif (7–8) · 1 detraktor (1–6)')).toBeInTheDocument();
-    expect(screen.getByText('Tidak ada pungutan liar (pungli) oleh petugas pada unit ini.')).toBeInTheDocument();
+    // Anti-korupsi sudah menjadi survei tersendiri: tidak tampil di laporan per nama survei.
+    expect(screen.queryByText(/Pengukuran perilaku anti-korupsi/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Tidak ada pungutan liar (pungli) oleh petugas pada unit ini.')).not.toBeInTheDocument();
     expect(screen.getByText('Layanan cepat.')).toBeInTheDocument();
 
     // Pilih rentang tanggal pada Laporan Survei lalu klik Lihat Laporan

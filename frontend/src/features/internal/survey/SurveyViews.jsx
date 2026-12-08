@@ -338,25 +338,7 @@ export function ReportView({ surveyId, from = '', to = '' }) {
           hint={report.nps.respondents ? `${report.nps.promoters} promotor (9–10) · ${report.nps.passives} pasif (7–8) · ${report.nps.detractors} detraktor (1–6)` : 'Belum ada data.'} />
       </div>
 
-      <section className="space-y-2">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Pengukuran perilaku anti-korupsi (1–5: Sangat tidak setuju – Sangat setuju)</h4>
-        <div className="overflow-x-auto rounded-xl border border-line bg-white">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-subtle text-left text-xs uppercase tracking-wider text-ink-muted">
-              <tr><th className="p-3">Aspek</th><th className="p-3">Pernyataan</th><th className="p-3">Jawaban</th><th className="p-3">Rata-rata</th></tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {report.anti_corruption.map((a) => (
-                <tr key={a.key}>
-                  <td className="p-3">{ANTI_CORRUPTION_STATEMENTS[a.key]?.aspect}</td><td className="p-3">{ANTI_CORRUPTION_STATEMENTS[a.key]?.text}</td>
-                  <td className="p-3">{a.answers}</td><td className="p-3">{a.average ?? '-'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
+      {/* Pengukuran perilaku anti-korupsi tidak ditampilkan di laporan per survei: sudah menjadi nama survei tersendiri. */}
       <div className="rounded-xl border border-line bg-white p-4 space-y-2">
         <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Kritik, saran & jawaban esai ({report.essays.length})</h4>
         {!report.essays.length ? <p className="text-xs text-ink-muted">Belum ada kritik atau saran.</p> : report.essays.map((e, i) => (
