@@ -12,7 +12,9 @@ import {
   updateServiceTypeSchema,
   createAddonSchema,
   updateAddonSchema,
+  createJenisNaskahItemSchema,
   updateJenisNaskahItemSchema,
+  reorderJenisNaskahItemsSchema,
 } from '../validators/master.validator.js';
 
 const router = Router();
@@ -53,6 +55,9 @@ router.get('/pentashih-candidates', authenticate, authorize('ADMIN_INTERNAL', 'D
 
 // 5. MASTER ITEM JENIS NASKAH (B-01 §4)
 router.get('/jenis-naskah-items', masterController.listJenisNaskahItems);
+router.post('/jenis-naskah-items', authenticate, authorize('SUPERADMIN'), validate(createJenisNaskahItemSchema), masterController.createJenisNaskahItem);
+router.put('/jenis-naskah-items/reorder', authenticate, authorize('SUPERADMIN'), validate(reorderJenisNaskahItemsSchema), masterController.reorderJenisNaskahItems);
 router.put('/jenis-naskah-items/:id', authenticate, authorize('SUPERADMIN'), validate(updateJenisNaskahItemSchema), masterController.updateJenisNaskahItem);
+router.delete('/jenis-naskah-items/:id', authenticate, authorize('SUPERADMIN'), validate(idParamSchema), masterController.deleteJenisNaskahItem);
 
 export default router;

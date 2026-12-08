@@ -489,6 +489,21 @@ export function normalizeLegacyToItemCodes(jenisNaskahList = [], metadata = {}) 
 
   const itemCodes = new Set();
 
+  for (const raw of list) {
+    if (typeof raw !== 'string') continue;
+    const matchedById = (metadata?.masterItems || []).find((item) => item.id === raw);
+    if (matchedById?.code) {
+      itemCodes.add(matchedById.code);
+      continue;
+    }
+    const rawName = raw.replace(/^[123]\.\s*/, '').trim().toLowerCase();
+    const matched = (metadata?.masterItems || []).find((item) =>
+      item.name?.trim().toLowerCase() === rawName ||
+      raw.toLowerCase().includes(item.name?.trim().toLowerCase())
+    );
+    if (matched?.code) itemCodes.add(matched.code);
+  }
+
   // 1. Tentukan Item Dasar secara deterministik (Kelompok 1 & 2)
   if (jenisMushaf.includes('braille') || textJoined.includes('braille')) {
     itemCodes.add('BRAILLE');

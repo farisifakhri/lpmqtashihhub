@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const masterListQuerySchema = {
   query: z.object({
     status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
+    include_inactive: z.enum(['true', 'false']).optional(),
     category_id: z.string().uuid('ID Kategori tidak valid').optional(),
     category: z.string().trim().max(64).optional(),
     search: z.string().trim().max(100).optional(),
@@ -117,9 +118,42 @@ export const updateJenisNaskahItemSchema = {
     id: z.string().uuid('ID item tidak valid'),
   }),
   body: z.object({
+    code: z.string().trim().min(2).max(50).regex(/^[A-Z0-9_ -]+$/, 'Kode item hanya boleh huruf besar, angka, spasi, atau underscore').optional(),
+    name: z.string().trim().min(2).max(150).optional(),
+    group_number: z.coerce.number().int().min(1).max(3).optional(),
+    category: z.coerce.number().int().min(1).max(3).optional(),
+    sort_order: z.coerce.number().int().nonnegative().max(1000).optional(),
+    role: z.enum(['DASAR', 'TAMBAHAN']).optional(),
+    service_kind: z.enum(['CETAK', 'DIGITAL', 'AUDIO_VISUAL', 'BRAILLE']).optional(),
+    unit_fee_rate: z.coerce.number().int().min(1).max(100).optional(),
     fee_per_unit: z.coerce.number().nonnegative('Tarif tidak boleh negatif').optional(),
     duration_initial: z.coerce.number().int().nonnegative('Durasi tidak boleh negatif').max(365).optional(),
     duration_revision: z.coerce.number().int().nonnegative('Durasi tidak boleh negatif').max(365).optional(),
     duration_dummy: z.coerce.number().int().nonnegative('Durasi tidak boleh negatif').max(365).optional(),
+    status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
+  }),
+};
+
+export const createJenisNaskahItemSchema = {
+  body: z.object({
+    code: z.string().trim().min(2).max(50).regex(/^[A-Z0-9_ -]+$/, 'Kode item hanya boleh huruf besar, angka, spasi, atau underscore').optional(),
+    name: z.string().trim().min(2).max(150),
+    group_number: z.coerce.number().int().min(1).max(3).optional(),
+    category: z.coerce.number().int().min(1).max(3).optional(),
+    sort_order: z.coerce.number().int().nonnegative().max(1000).optional(),
+    role: z.enum(['DASAR', 'TAMBAHAN']).default('DASAR'),
+    service_kind: z.enum(['CETAK', 'DIGITAL', 'AUDIO_VISUAL', 'BRAILLE']).default('CETAK'),
+    unit_fee_rate: z.coerce.number().int().min(1).max(100).default(1),
+    fee_per_unit: z.coerce.number().nonnegative('Tarif tidak boleh negatif').default(0),
+    duration_initial: z.coerce.number().int().nonnegative('Durasi tidak boleh negatif').max(365).default(15),
+    duration_revision: z.coerce.number().int().nonnegative('Durasi tidak boleh negatif').max(365).default(7),
+    duration_dummy: z.coerce.number().int().nonnegative('Durasi tidak boleh negatif').max(365).default(3),
+    status: z.enum(['ACTIVE', 'INACTIVE']).default('ACTIVE'),
+  }),
+};
+
+export const reorderJenisNaskahItemsSchema = {
+  body: z.object({
+    ordered_ids: z.array(z.string().uuid('ID item tidak valid')).min(1).max(100),
   }),
 };

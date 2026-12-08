@@ -320,6 +320,30 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
       }
     } else if (ITEM_TAMBAHAN_MAP[code]) {
       tambahanItems.push(applyMasterItem(ITEM_TAMBAHAN_MAP[code], master.get(code)));
+    } else {
+      const masterItem = master.get(code);
+      if (masterItem) {
+        const genericItem = {
+          code: masterItem.code,
+          name: masterItem.name,
+          group_number: masterItem.group_number,
+          role: masterItem.role,
+          fee: Number(masterItem.fee_per_unit || 0) * (masterItem.unit_fee_rate || 1),
+          sla_initial: masterItem.duration_initial,
+          sla_revision: masterItem.duration_revision,
+          sla_dummy: masterItem.duration_dummy,
+          delta_initial: masterItem.duration_initial,
+          delta_revision: masterItem.duration_revision,
+          delta_dummy: masterItem.duration_dummy,
+          service_kind: masterItem.service_kind,
+          covers_item_code: masterItem.covers_item_code || null,
+        };
+        if (masterItem.role === 'DASAR') {
+          if (!dasarItem) dasarItem = genericItem;
+        } else {
+          tambahanItems.push(genericItem);
+        }
+      }
     }
   }
 
