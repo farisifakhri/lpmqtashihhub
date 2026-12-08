@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { UploadCloud, FileText, Image, Smartphone, CheckCircle2, Trash2, AlertCircle, Link as LinkIcon, Eye, Download } from 'lucide-react';
-import { formatFileSize, validateSelectedFile } from './registration-validation';
+import { formatFileSize, validateSelectedFile, validateSelectedFileContent } from './registration-validation';
 import { fileApi } from '@/api/file.api';
 import { SuratPermohonanTemplateModal, buildSuratPermohonanText, buildSuratPermohonanDocHtml, downloadWordDoc } from '../components/SuratPermohonanTemplateModal';
 
@@ -80,6 +80,7 @@ export const Step3Berkas = ({
   currentUser = null,
 }) => {
   const [showTemplateModal, setShowTemplateModal] = useState(false);
+  const validationSeqRef = useRef({});
   const isPerpanjangan = kategoriPendaftaran === 'Perpanjangan Tanda Tashih';
 
   const templateData = {
@@ -99,18 +100,31 @@ export const Step3Berkas = ({
   };
   const isLuarNegeri = kategoriPendaftaran === 'Mushaf Luar Negeri';
 
-  // Handler validasi instan saat berkas dipilih
-  const handleFileChange = (e, fileType, options, setFile, setFileId, errorKey) => {
+  // Handler validasi instan (ukuran, ekstensi, dan magic bytes) saat berkas dipilih
+  const handleFileChange = async (e, fileType, options, setFile, setFileId, errorKey) => {
     const file = e.target.files?.[0] || null;
     e.target.value = ''; // Reset input agar event onchange tetap terpicu jika memilih ulang berkas sama
 
     if (!file) return;
 
-    const validationError = validateSelectedFile(file, options);
-    if (validationError) {
+    const seq = (validationSeqRef.current[errorKey] || 0) + 1;
+    validationSeqRef.current[errorKey] = seq;
+
+    const syncError = validateSelectedFile(file, options);
+    if (syncError) {
       setFile(null);
       setFileId(null);
-      setFieldError?.(errorKey, validationError);
+      setFieldError?.(errorKey, syncError);
+      return;
+    }
+
+    const contentError = await validateSelectedFileContent(file, { ...options, expectedKind: fileType });
+    if (validationSeqRef.current[errorKey] !== seq) return;
+
+    if (contentError) {
+      setFile(null);
+      setFileId(null);
+      setFieldError?.(errorKey, contentError);
       return;
     }
 
@@ -120,6 +134,7 @@ export const Step3Berkas = ({
   };
 
   const handleRemoveFile = (setFile, setFileId, errorKey) => {
+    validationSeqRef.current[errorKey] = (validationSeqRef.current[errorKey] || 0) + 1;
     setFile(null);
     setFileId(null);
     clearFieldError?.(errorKey);
@@ -249,7 +264,7 @@ export const Step3Berkas = ({
           )}
         </div>
 
-        {/* 2. Cover Mushaf (PNG/JPEG only, not image/*) */}
+        {/* 2. Cover Mushaf (PNG/JPEG/WEBP only, not image/*) */}
         <div className="space-y-2 p-4 rounded-xl bg-canvas border border-line">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -257,27 +272,27 @@ export const Step3Berkas = ({
                 2. Gambar Cover / Sampul Mushaf <span className="text-civic-danger">*</span>
               </label>
               <p className="text-xs text-ink-muted mt-0.5">
-                Desain sampul depan dan belakang mushaf (Format PNG atau JPEG/JPG, maksimal 10 MB).
+                Desain sampul depan dan belakang mushaf (Format PNG, JPEG/JPG, atau WEBP, maksimal 10 MB).
               </p>
             </div>
             <span className="text-xs font-semibold text-brand-fg bg-brand-50 px-2 py-0.5 rounded border border-brand-200 shrink-0">
-              Wajib (PNG/JPEG)
+              Wajib (PNG/JPEG/WEBP)
             </span>
           </div>
 
           <input
             id="file-cover"
             type="file"
-            accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+            accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
             onChange={(e) =>
               handleFileChange(
                 e,
                 'image',
                 {
-                  allowedExtensions: ['.png', '.jpg', '.jpeg'],
-                  allowedMimes: ['image/png', 'image/jpeg'],
+                  allowedExtensions: ['.png', '.jpg', '.jpeg', '.webp'],
+                  allowedMimes: ['image/png', 'image/jpeg', 'image/webp'],
                   maxBytes: 10 * 1024 * 1024,
-                  fieldLabel: 'Gambar Cover',
+                  fieldLabel: 'Gambar Cover / Sampul Mushaf',
                 },
                 setCoverFile,
                 setCoverFileId,

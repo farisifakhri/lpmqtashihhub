@@ -106,14 +106,15 @@ describe('Publisher new registration handoff', () => {
     await changeStep('Lanjut: Langkah 3 (Berkas Persyaratan)', 3);
 
     fireEvent.change(document.getElementById('file-surat-permohonan'), {
-      target: { files: [new File(['surat'], 'surat.pdf', { type: 'application/pdf' })] },
+      target: { files: [new File(['%PDF-1.4\n%%EOF'], 'surat.pdf', { type: 'application/pdf' })] },
     });
     fireEvent.change(document.getElementById('file-cover'), {
-      target: { files: [new File(['cover'], 'cover.jpg', { type: 'image/jpeg' })] },
+      target: { files: [new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9])], 'cover.jpg', { type: 'image/jpeg' })] },
     });
     fireEvent.change(document.getElementById('file-contoh-halaman'), {
-      target: { files: [new File(['contoh'], 'contoh.pdf', { type: 'application/pdf' })] },
+      target: { files: [new File(['%PDF-1.4\n%%EOF'], 'contoh.pdf', { type: 'application/pdf' })] },
     });
+    await waitFor(() => expect(screen.getAllByText('Valid')).toHaveLength(3));
     await changeStep('Lanjut: Langkah 4 (Tinjau & Kirim)', 4);
     await changeStep('Kembali ke Berkas', 3);
     await changeStep('Sebelumnya: Langkah 2', 2);
@@ -417,14 +418,16 @@ describe('Publisher new registration handoff', () => {
     fireEvent.change(screen.getByPlaceholderText('Tulis oplah'), { target: { value: '1000' } });
 
     // Mock upload file untuk 3 file wajib
-    const file1 = new File(['dummy surat'], 'surat_permohonan.pdf', { type: 'application/pdf' });
-    const file2 = new File(['dummy cover'], 'cover.jpg', { type: 'image/jpeg' });
-    const file3 = new File(['dummy contoh'], 'contoh_halaman.pdf', { type: 'application/pdf' });
+    const file1 = new File(['%PDF-1.4\n%%EOF'], 'surat_permohonan.pdf', { type: 'application/pdf' });
+    const file2 = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9])], 'cover.jpg', { type: 'image/jpeg' });
+    const file3 = new File(['%PDF-1.4\n%%EOF'], 'contoh_halaman.pdf', { type: 'application/pdf' });
 
     const allInputs = document.querySelectorAll('input[type="file"]');
     if (allInputs[0]) fireEvent.change(allInputs[0], { target: { files: [file1] } });
     if (allInputs[1]) fireEvent.change(allInputs[1], { target: { files: [file2] } });
     if (allInputs[2]) fireEvent.change(allInputs[2], { target: { files: [file3] } });
+
+    await waitFor(() => expect(screen.getAllByText('Valid')).toHaveLength(3));
 
     // Klik Kirim Permohonan
     fireEvent.click(submitButtons[0]);
@@ -545,5 +548,49 @@ describe('Publisher new registration handoff', () => {
         })
       );
     });
+  });
+
+  it('menampilkan detail nama berkas dan field bermasalah di Langkah 4 ketika server menolak unggahan berkas', async () => {
+    vi.spyOn(Auth, 'useAuth').mockReturnValue({ currentUser: { roles: ['PENERBIT'] } });
+    vi.spyOn(masterApi, 'getCategories').mockResolvedValue({ data: [{ id: 'cat1', name: 'Mushaf' }] });
+    vi.spyOn(masterApi, 'getServiceTypes').mockResolvedValue({ data: [{ id: 'svc1', category_id: 'cat1', name: 'Reguler', status: 'ACTIVE' }] });
+    vi.spyOn(masterApi, 'getAddons').mockResolvedValue({ data: [] });
+    vi.spyOn(fileApi, 'upload').mockRejectedValueOnce(new Error('Format tidak cocok di server'));
+
+    render(
+      <MemoryRouter initialEntries={['/publisher/new-registration']}>
+        <Routes>
+          <Route path="/publisher/new-registration" element={<NewRegistrationPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const submitButtons = screen.getAllByRole('button', { name: 'Kirim Permohonan' });
+    await waitFor(() => expect(submitButtons[0]).toBeEnabled());
+
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: Mushaf Al-Qur/), { target: { value: 'Mushaf Uji Error' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis nama penanggung jawab Produk/Mushaf'), { target: { value: 'Ahmad Penguji' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis ukuran (cth: 29,7 x 20)'), { target: { value: '29 x 20' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis oplah'), { target: { value: '1000' } });
+
+    fireEvent.change(document.getElementById('file-surat-permohonan'), {
+      target: { files: [new File(['%PDF-1.4\n%%EOF'], 'surat_ok.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.change(document.getElementById('file-cover'), {
+      target: { files: [new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9])], 'sampul_bermasalah.png', { type: 'image/png' })] },
+    });
+    fireEvent.change(document.getElementById('file-contoh-halaman'), {
+      target: { files: [new File(['%PDF-1.4\n%%EOF'], 'contoh_ok.pdf', { type: 'application/pdf' })] },
+    });
+
+    await waitFor(() => expect(screen.getAllByText('Valid')).toHaveLength(3));
+
+    fireEvent.click(submitButtons[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Kirim Permohonan' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Gambar Cover / Sampul Mushaf');
+    expect(alert).toHaveTextContent('sampul_bermasalah.png');
+    expect(alert).toHaveTextContent('Format tidak cocok di server');
   });
 });
