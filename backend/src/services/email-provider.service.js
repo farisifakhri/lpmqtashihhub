@@ -76,8 +76,8 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 
-// Isi email (teks & HTML) per template; dipakai bersama oleh pengirim SMTP dan API Brevo
-// agar tampilan email tidak berbeda antar jalur pengiriman.
+// Isi email (teks & HTML) per template, dipisahkan dari pengiriman agar mudah diuji
+// dan dipakai ulang bila ada jalur pengiriman lain.
 export function renderEmailBody({ toName, template, payload }) {
     const text = payloadToText(payload);
     let html = `<div style="font-family:Arial,sans-serif;white-space:pre-wrap">${escapeHtml(text)}</div>`;
@@ -183,55 +183,10 @@ export class SmtpEmailProvider {
   }
 }
 
-// Pengiriman lewat API HTTP Brevo, untuk server yang memblokir port SMTP keluar.
-export class BrevoEmailProvider {
-  constructor() {
-    if (!ENV.BREVO_API_KEY) fail(500, 'Pengiriman email Brevo belum dapat digunakan karena BREVO_API_KEY belum diisi pada konfigurasi server.');
-  }
-
-  async sendEmail({ to, toName, subject, template, payload, attachments }) {
-    const { messageText, html } = renderEmailBody({ toName, template, payload });
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ENV.SMTP_TIMEOUT_MS);
-    let response;
-    let body;
-    try {
-      response = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { 'api-key': ENV.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          sender: { email: ENV.MAIL_FROM_ADDRESS, name: ENV.MAIL_FROM_NAME },
-          to: [toName ? { email: to, name: toName } : { email: to }],
-          subject,
-          textContent: messageText,
-          htmlContent: html,
-          ...(template ? { headers: { 'X-LPMQ-Template': template } } : {}),
-          ...(Array.isArray(attachments) && attachments.length
-            ? { attachment: attachments.map((a) => ({ name: a.filename, content: Buffer.from(a.content).toString('base64') })) }
-            : {}),
-        }),
-      });
-      body = await response.json().catch(() => ({}));
-    } catch (err) {
-      throw new Error(err.name === 'AbortError'
-        ? `Pengiriman email via Brevo melebihi batas waktu ${ENV.SMTP_TIMEOUT_MS} ms.`
-        : `Koneksi ke layanan email Brevo gagal: ${err.message}`);
-    } finally {
-      clearTimeout(timer);
-    }
-
-    if (!response.ok) {
-      throw new Error(`Layanan email Brevo menolak pengiriman (HTTP ${response.status}): ${body?.message || 'tanpa keterangan'}`);
-    }
-    return { success: true, messageId: body?.messageId || `brevo_${randomUUID().slice(0, 8)}` };
-  }
-}
-
 // Never send real emails from the test runtime, even if .env selects a live driver.
-const liveProviders = { smtp: SmtpEmailProvider, brevo: BrevoEmailProvider };
-const LiveProvider = ENV.NODE_ENV === 'test' ? null : liveProviders[ENV.MAIL_DRIVER];
-export const emailProvider = LiveProvider ? new LiveProvider() : new MockEmailProvider();
+export const emailProvider = ENV.NODE_ENV === 'test' || ENV.MAIL_DRIVER !== 'smtp'
+  ? new MockEmailProvider()
+  : new SmtpEmailProvider();
 
 /**
  * Memproses pengiriman email melalui Outbox dengan Idempotency Key
