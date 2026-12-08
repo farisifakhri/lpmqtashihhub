@@ -62,6 +62,7 @@ export const ENV = {
   SMTP_PASS: process.env.SMTP_PASS || null,
   SMTP_REQUIRE_TLS: process.env.SMTP_REQUIRE_TLS !== 'false',
   SMTP_TIMEOUT_MS: parseInt(process.env.SMTP_TIMEOUT_MS || '15000', 10),
+  BREVO_API_KEY: process.env.BREVO_API_KEY || null,
   LPMQ_QURAN_MODE: (process.env.LPMQ_QURAN_MODE || 'hybrid').toLowerCase(),
   LPMQ_QURAN_API_BASE_URL: (process.env.LPMQ_QURAN_API_BASE_URL || 'https://quran-api.lpmqkemenag.id/api-alquran').replace(/\/+$/, ''),
   LPMQ_QURAN_USERNAME: process.env.LPMQ_QURAN_USERNAME || null,
@@ -81,12 +82,16 @@ export const ENV = {
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || null,
 };
 
-if (!['internal', 'smtp'].includes(ENV.MAIL_DRIVER)) {
-  throw new Error('MAIL_DRIVER harus bernilai "internal" atau "smtp".');
+if (!['internal', 'smtp', 'brevo'].includes(ENV.MAIL_DRIVER)) {
+  throw new Error('MAIL_DRIVER harus bernilai "internal", "smtp", atau "brevo".');
 }
 
 if (ENV.MAIL_DRIVER === 'smtp' && (!ENV.SMTP_HOST || !ENV.SMTP_USER || !ENV.SMTP_PASS)) {
   throw new Error('MAIL_DRIVER=smtp memerlukan SMTP_HOST, SMTP_USER, dan SMTP_PASS.');
+}
+
+if (ENV.MAIL_DRIVER === 'brevo' && !ENV.BREVO_API_KEY) {
+  throw new Error('MAIL_DRIVER=brevo memerlukan BREVO_API_KEY.');
 }
 
 if (!['hybrid', 'remote', 'local'].includes(ENV.LPMQ_QURAN_MODE)) {
@@ -105,10 +110,10 @@ if (
   ENV.PUBLIC_APP_URL &&
   !ENV.PUBLIC_APP_URL.includes('localhost') &&
   !ENV.PUBLIC_APP_URL.includes('127.0.0.1') &&
-  ENV.MAIL_DRIVER !== 'smtp'
+  !['smtp', 'brevo'].includes(ENV.MAIL_DRIVER)
 ) {
   console.warn(
-    `⚠️  MAIL WARNING: PUBLIC_APP_URL (${ENV.PUBLIC_APP_URL}) bukan localhost, tetapi MAIL_DRIVER diatur ke "${ENV.MAIL_DRIVER}". Email tidak akan terkirim ke pengguna nyata via SMTP.`
+    `⚠️  MAIL WARNING: PUBLIC_APP_URL (${ENV.PUBLIC_APP_URL}) bukan localhost, tetapi MAIL_DRIVER diatur ke "${ENV.MAIL_DRIVER}". Email tidak akan terkirim ke pengguna nyata.`
   );
 }
 
