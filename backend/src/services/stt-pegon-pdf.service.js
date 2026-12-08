@@ -26,7 +26,7 @@ const TIM_PELAKSANA = [
   'محمد رشيد اوابين', 'محمد منذر', 'باڬوس اجي هاندرييان', 'الفي زكية درمانيتا',
   'الفيتا ايكا رحمة', 'امي مسرورة', 'نادية الحكمة صحفي', 'لطيفة رحمي',
 ];
-const arabicDigits = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+const arabicDigits = (n) => String(n).replace(/(\d),(\d)/g, '$1،$2').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 
 // fontkit menyusun huruf tiap kata dari kanan ke kiri; urutan antar-kata diatur di sini
 // dengan menaruh kata pertama paling kanan (angka/Latin di dalam kata tetap kiri ke kanan).
@@ -41,7 +41,8 @@ const visualWord = (word) => (ARABIC_DIGIT.test(word) && !ARABIC_LETTER.test(wor
 
 const drawRtlWords = (doc, rawWords, right, y) => {
   let x = right;
-  for (const word of rawWords.map(visualWord)) {
+  // Seluruh teks Arab memakai angka Arab (١٢٣) agar seragam, termasuk tanggal dan isian bebas distributor.
+  for (const word of rawWords.map((w) => visualWord(arabicDigits(w)))) {
     x -= doc.widthOfString(word);
     doc.text(word, x, y, { lineBreak: false });
     x -= doc.widthOfString(' ');
