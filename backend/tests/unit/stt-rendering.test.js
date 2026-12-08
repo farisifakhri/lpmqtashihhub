@@ -87,5 +87,5 @@ test('STT Pegon: satu halaman per volume dengan huruf Arab tersematkan', async (
   assert.equal(pdfBytes.subarray(0, 5).toString(), '%PDF-');
   const text = pdfBytes.toString('latin1');
   assert.equal(text.match(/\/Type \/Page\b/g)?.length, 3);
-  assert.match(text, /Amiri/);
+  assert.match(text, /\/FontFile2/); // font Arab (Amiri atau STT_PEGON_FONT) tersemat sebagai TrueType
 });

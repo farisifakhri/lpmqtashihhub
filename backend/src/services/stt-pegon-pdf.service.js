@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { ENV } from '../config/env.js';
@@ -25,7 +26,7 @@ const TIM_PELAKSANA = [
   'محمد رشيد اوابين', 'محمد منذر', 'باڬوس اجي هاندرييان', 'الفي زكية درمانيتا',
   'الفيتا ايكا رحمة', 'امي مسرورة', 'نادية الحكمة صحفي', 'لطيفة رحمي',
 ];
-const arabicDigits = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+const arabicDigits = (n) => String(n).replace(/(\d),(\d)/g, '$1،$2').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 
 // fontkit menyusun huruf tiap kata dari kanan ke kiri; urutan antar-kata diatur di sini
 // dengan menaruh kata pertama paling kanan (angka/Latin di dalam kata tetap kiri ke kanan).
@@ -40,7 +41,8 @@ const visualWord = (word) => (ARABIC_DIGIT.test(word) && !ARABIC_LETTER.test(wor
 
 const drawRtlWords = (doc, rawWords, right, y) => {
   let x = right;
-  for (const word of rawWords.map(visualWord)) {
+  // Seluruh teks Arab memakai angka Arab (١٢٣) agar seragam, termasuk tanggal dan isian bebas distributor.
+  for (const word of rawWords.map((w) => visualWord(arabicDigits(w)))) {
     x -= doc.widthOfString(word);
     doc.text(word, x, y, { lineBreak: false });
     x -= doc.widthOfString(' ');
@@ -150,8 +152,10 @@ export async function renderPegonSttPdf(document, snap, { draft = false } = {}) 
   }
 
   const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false });
-  doc.registerFont('Pegon', ENV.STT_PEGON_FONT || bundledFont('Amiri-Regular.ttf'));
-  doc.registerFont('Pegon-Bold', ENV.STT_PEGON_FONT_BOLD || ENV.STT_PEGON_FONT || bundledFont('Amiri-Bold.ttf'));
+  // Font yang diatur tapi filenya hilang tidak boleh menggagalkan STT: kembali ke Amiri bawaan.
+  const fontOr = (configured, fallback) => (configured && existsSync(configured) ? configured : bundledFont(fallback));
+  doc.registerFont('Pegon', fontOr(ENV.STT_PEGON_FONT, 'Amiri-Regular.ttf'));
+  doc.registerFont('Pegon-Bold', fontOr(ENV.STT_PEGON_FONT_BOLD || ENV.STT_PEGON_FONT, 'Amiri-Bold.ttf'));
   const chunks = [];
   doc.on('data', (chunk) => chunks.push(chunk));
   const done = new Promise((resolve, reject) => { doc.on('end', resolve); doc.on('error', reject); });
