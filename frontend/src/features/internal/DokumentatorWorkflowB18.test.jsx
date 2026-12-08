@@ -91,12 +91,12 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
     expect(within(cardsContainer).queryByText("Mushaf Al-Qur'an Rasm Usmani Standar")).not.toBeInTheDocument();
   });
 
-  it('B18-FE-02: Tombol Buat Draf STT memicu pembuatan dokumen dan modal konfirmasi', async () => {
+  it('B18-FE-02: Distributor mengisi tabel volume lalu membuat draf STT Pegon', async () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       currentUser: {
-        id: 'dok-1',
-        name: 'Ahmad Dokumentator',
-        roles: ['DOKUMENTATOR'],
+        id: 'dist-1',
+        name: 'Koordinator Distribusi',
+        roles: ['DISTRIBUTOR'],
       },
     });
 
@@ -108,6 +108,7 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
       publisher: { legal_name: 'PT Pustaka Imam Bonjol' },
       service_type: { name: 'Mushaf Standar Usmani' },
       created_at: '2026-11-05T09:00:00Z',
+      foreign_metadata: { jenis_mushaf: 'Mushaf Al-Quran 30 Juz', sizes: [{ ukuran: '14,8 x 21 cm' }, { ukuran: '21 x 29 cm' }] },
       official_documents: [],
     };
 
@@ -147,20 +148,26 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
     expect(createDraftBtn).toBeInTheDocument();
     fireEvent.click(createDraftBtn);
 
-    // Modal konfirmasi pembuatan Draf STT terbuka
-    expect(await screen.findByText('Buat Draf Surat Tanda Tashih (STT)')).toBeInTheDocument();
-    expect(screen.getAllByText('PT Pustaka Imam Bonjol').length).toBeGreaterThan(0);
+    // Tabel isian: satu baris per ukuran, Pegon terisi otomatis dari data pengajuan
+    expect(await screen.findByText('Draf Surat Tanda Tashih (STT)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Ukuran Pegon volume 1')).toHaveValue('١٤،٨ x ٢١ چ م');
+    const submitBtn = screen.getByRole('button', { name: 'Buat 2 Draf STT' });
+    expect(submitBtn).toBeDisabled();
 
-    // Klik tombol konfirmasi
-    const confirmBtn = screen.getByRole('button', { name: /Buat Draf STT Sekarang/i });
-    fireEvent.click(confirmBtn);
+    fireEvent.change(screen.getByLabelText('Kode volume 1'), { target: { value: 'I1IA42024091' } });
+    fireEvent.change(screen.getByLabelText('Kode volume 2'), { target: { value: 'I2IA42024091' } });
+    fireEvent.click(submitBtn);
 
     await waitFor(() => {
       expect(DocumentationApiModule.documentationApi.createOfficialDocument).toHaveBeenCalledWith(
         'reg-stt-ready',
-        { document_type: 'SURAT_TANDA_TASHIH' }
+        expect.objectContaining({ document_type: 'SURAT_TANDA_TASHIH' })
       );
     });
+    const [, payload] = DocumentationApiModule.documentationApi.createOfficialDocument.mock.calls[0];
+    expect(payload.stt_volumes).toHaveLength(2);
+    expect(payload.stt_volumes[1]).toMatchObject({ kode: 'I2IA42024091', ukuran: '21 x 29 cm', jenis_mushaf_pegon: 'مصحف القران 30 جزء', penerbit: 'PT Pustaka Imam Bonjol' });
+    expect(payload.stt_volumes[0].hijri_pegon).toMatch(/ ه$/);
   });
 
   it('B18-FE-03: SignatureCenterPage menampilkan satu tombol paraf untuk role Pemaraf saja', async () => {

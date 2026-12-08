@@ -71,7 +71,13 @@ test('B18-01: Transisi READY_FOR_STT ke STT_ISSUED via generic transition ditola
   }
 });
 
-test('B18-02: Dokumentator berwenang membuat draf STT (createDocument) pada status READY_FOR_STT', async () => {
+const sttVolume = {
+  kode: 'I1IA42024091', jenis_mushaf: 'Mushaf Al-Quran 30 Juz', jenis_mushaf_pegon: 'مصحف القران 30 جزء',
+  penerbit: 'PT Pustaka Quran', penerbit_pegon: 'ڤت ڤوستاك قران', ukuran: '14,8 x 21 cm', ukuran_pegon: '14,8 x 21 چ م',
+  tanggal_masehi: '2026-08-07', masehi_pegon: '7 اڬوستوس 2026 م', hijri_pegon: '23 صفر 1448 ه',
+};
+
+test('B18-02: Distributor membuat draf STT per volume (createDocument) pada status READY_FOR_STT', async () => {
   const regId = 'reg-b18-02';
   let createdDocData = null;
 
@@ -110,18 +116,20 @@ test('B18-02: Dokumentator berwenang membuat draf STT (createDocument) pada stat
   prisma.$transaction = async (fn) => fn(mockTx);
 
   try {
-    const userDokumentator = {
-      id: 'user-dok-1',
-      name: 'Dokumentator LPMQ',
-      roles: ['DOKUMENTATOR'],
-    };
+    const userDistributor = { id: 'user-dist-1', name: 'Distributor LPMQ', roles: ['DISTRIBUTOR'] };
+    const userDokumentator = { id: 'user-dok-1', name: 'Dokumentator LPMQ', roles: ['DOKUMENTATOR'] };
 
-    const doc = await createDocument(regId, { document_type: 'SURAT_TANDA_TASHIH' }, userDokumentator);
+    // Admin/Dokumentator tidak lagi menyusun draf STT; tabel volume wajib diisi
+    await assert.rejects(() => createDocument(regId, { document_type: 'SURAT_TANDA_TASHIH', stt_volumes: [sttVolume] }, userDokumentator), { statusCode: 403 });
+    await assert.rejects(() => createDocument(regId, { document_type: 'SURAT_TANDA_TASHIH' }, userDistributor), { statusCode: 422 });
+
+    const doc = await createDocument(regId, { document_type: 'SURAT_TANDA_TASHIH', stt_volumes: [sttVolume, { ...sttVolume, kode: 'I2IA42024091' }] }, userDistributor);
     assert.ok(doc);
     assert.equal(createdDocData.document_type, 'SURAT_TANDA_TASHIH');
     assert.ok(createdDocData.document_no.startsWith('DRAFT-'));
     assert.equal(createdDocData.content_snapshot.title, 'Mushaf Utsmani Standar');
     assert.equal(createdDocData.content_snapshot.total_oplah, 5000);
+    assert.deepEqual(createdDocData.content_snapshot.stt_volumes.map((v) => [v.volume, v.kode]), [[1, 'I1IA42024091'], [2, 'I2IA42024091']]);
   } finally {
     prisma.$transaction = origTx;
   }
