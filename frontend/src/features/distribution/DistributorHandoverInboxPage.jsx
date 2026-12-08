@@ -531,6 +531,14 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
           onRevokePentashih={(assignment, reg) => setRevokeTarget({ assignment, registration: reg })}
           // Sama dengan distribution.revokeAssignment: Distributor (tim inti: hanya distributornya) atau Super Admin.
           canRevoke={(reg) => isSuperAdmin || (isDistributor && (!reg.core_team_number || reg.core_distributor_id === currentUser?.id))}
+          // Menambah anggota di tengah sidang: penugasan baru masuk ke iterasi & tahap yang sedang berjalan.
+          canAddMember={(reg) => (reg?.core_team_number ? isDistributor && reg.core_distributor_id === currentUser?.id : isDistributor || isAdmin)}
+          onAddMember={(reg) => {
+            const latest = [...(reg.assignments || [])].sort((a, b) => (b.iteration || 1) - (a.iteration || 1))[0];
+            setAssignmentStage(latest?.stage || null);
+            setAssignmentReason(null);
+            setAssignmentModalId(reg.id);
+          }}
         />
         <RevisionInPublisherPanel />
         </div>

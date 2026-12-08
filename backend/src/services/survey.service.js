@@ -11,15 +11,11 @@ const MUTU = [
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
-// IPAK memakai rentang yang sama, labelnya menurut kategori IPAK BPS (A = "Bersih dari korupsi" seperti sistem lama).
-const IPAK_LABELS = { A: 'Bersih dari korupsi', B: 'Cukup bersih dari korupsi', C: 'Kurang bersih dari korupsi', D: 'Tidak bersih dari korupsi' };
-
-// labels: label kustom per huruf dari Super Admin (Survey.mutu_labels); kosong = label bawaan.
-export function mutuFor(indexValue, kind = 'IKM', labels = null) {
+// labels: label kustom per huruf (Survey.mutu_labels); kosong = label bawaan PermenPANRB.
+export function mutuFor(indexValue, labels = null) {
   if (indexValue == null) return null;
   const mutu = MUTU.find((m) => indexValue >= m.min) || MUTU[MUTU.length - 1];
-  const label = labels?.[mutu.grade] || (kind === 'IPAK' ? IPAK_LABELS[mutu.grade] : mutu.label);
-  return { ...mutu, label };
+  return { ...mutu, label: labels?.[mutu.grade] || mutu.label };
 }
 
 // Survei AKTIF yang lewat tanggal selesai ditampilkan "BERAKHIR" tanpa perlu diubah manual.
@@ -36,9 +32,9 @@ const withAudit = (user, req, actionName, subjectType, fn) =>
   });
 
 // ---------------------------------------------------------------- Unsur
-export async function listUnsur({ kind, include_archived } = {}) {
+export async function listUnsur({ include_archived } = {}) {
   return prisma.surveyUnsur.findMany({
-    where: { ...(kind ? { kind } : {}), ...(include_archived === 'true' ? {} : { is_archived: false }) },
+    where: include_archived === 'true' ? {} : { is_archived: false },
     orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
     include: { survey: { select: { id: true, name: true } }, _count: { select: { items: true } } },
   });
@@ -60,7 +56,7 @@ const STANDARD_IKM_UNSUR = [
   ['G', 'Perilaku Pelaksana', 'Sikap petugas dalam memberikan pelayanan.'],
   ['H', 'Penanganan Pengaduan, Saran dan Masukan', 'Tata cara pelaksanaan penanganan pengaduan dan tindak lanjut.'],
   ['I', 'Sarana dan Prasarana', 'Segala sesuatu yang dapat dipakai sebagai alat dalam mencapai maksud dan tujuan. Prasarana adalah segala sesuatu yang merupakan penunjang utama terselenggaranya suatu proses. Sarana digunakan untuk benda yang bergerak dan prasarana untuk benda yang tidak bergerak.'],
-].map(([code, name, definition], i) => ({ code, name, definition, kind: 'IKM', sort_order: i + 1 }));
+].map(([code, name, definition], i) => ({ code, name, definition, sort_order: i + 1 }));
 
 // 10 unsur "Indeks Persepsi Anti Korupsi" di tashih.lpmqkemenag.id lama (kode 1–10 sesuai rekapnya).
 const STANDARD_IPAK_UNSUR = [
@@ -77,7 +73,7 @@ const STANDARD_IPAK_UNSUR = [
   // Pengukuran Perilaku Anti-Korupsi (skala Likert 1–5).
   ['11', 'Transparansi Pelayanan', 'Keterbukaan informasi mengenai standar dan prosedur pemberian layanan kepada pengguna layanan.'],
   ['12', 'Integritas Petugas Pelayanan', 'Sikap petugas yang bebas dari pungutan liar, percaloan, dan penerimaan imbalan di luar ketentuan yang berlaku.'],
-].map(([code, name, definition], i) => ({ code, name, definition, kind: 'IPAK', sort_order: 11 + i }));
+].map(([code, name, definition], i) => ({ code, name, definition, sort_order: 11 + i }));
 
 export const STANDARD_UNSUR = [...STANDARD_IKM_UNSUR, ...STANDARD_IPAK_UNSUR];
 
@@ -127,7 +123,7 @@ export async function restoreStandardUnsur(user, req) {
     for (const std of STANDARD_UNSUR) {
       const existing = await tx.surveyUnsur.findFirst({ where: { code: std.code } })
         || await tx.surveyUnsur.findFirst({ where: { name: std.name }, orderBy: { created_at: 'asc' } });
-      const data = { code: std.code, name: std.name, kind: std.kind, is_standard: true, sort_order: std.sort_order, is_archived: false };
+      const data = { code: std.code, name: std.name, is_standard: true, sort_order: std.sort_order, is_archived: false };
       if (existing) await tx.surveyUnsur.update({ where: { id: existing.id }, data: { ...data, definition: existing.definition || std.definition } });
       else await tx.surveyUnsur.create({ data: { ...data, definition: std.definition } });
     }
@@ -316,20 +312,9 @@ export async function getSurvey(id) {
 }
 
 export async function createSurvey(data, user, req) {
-  return present(await withAudit(user, req, 'SURVEY_CREATE', 'Survey', async (tx) => {
-    const survey = await tx.survey.create({ data, include: surveyListInclude });
-    if (survey.kind !== 'IPAK') return survey;
-    // Survei IPAK baru langsung memuat unsur baku IPAK beserta pertanyaan pilihannya.
-    const unsur = await tx.surveyUnsur.findMany({
-      where: { kind: 'IPAK', is_standard: true, is_archived: false },
-      orderBy: { sort_order: 'asc' },
-      include: { questions: { where: { type: 'PILIHAN' }, orderBy: { created_at: 'asc' }, select: { id: true } } },
-    });
-    const items = unsur.flatMap((u) => u.questions.map((q) => ({ survey_id: survey.id, unsur_id: u.id, question_id: q.id }))).map((it, i) => ({ ...it, sort_order: i }));
-    if (!items.length) return survey;
-    await tx.surveyItem.createMany({ data: items });
-    return tx.survey.findUnique({ where: { id: survey.id }, include: surveyListInclude });
-  }));
+  // Unsur & pertanyaannya disusun sendiri lewat Pemilihan Survei.
+  return present(await withAudit(user, req, 'SURVEY_CREATE', 'Survey', (tx) =>
+    tx.survey.create({ data, include: surveyListInclude })));
 }
 
 export async function updateSurvey(id, data, user, req) {
@@ -405,7 +390,6 @@ export async function duplicateSurvey(id, user, req) {
     tx.survey.create({
       data: {
         name: `${source.name} (salinan)`,
-        kind: source.kind,
         description: source.description,
         starts_at: source.starts_at,
         ends_at: source.ends_at,
@@ -512,7 +496,7 @@ export async function getSurveyReport(id, range = {}) {
       const average = count ? round2(sum / count) : null; // NRR pada skala aslinya
       const nrr4 = count ? norm / count : null;
       const converted = nrr4 == null ? null : round2(nrr4 * 25);
-      return { id: u.id, code: u.code, name: u.name, definition: u.definition, sum, answers: count, respondents: respondents.size, scale, average, converted, mutu: mutuFor(converted, survey.kind, survey.mutu_labels) };
+      return { id: u.id, code: u.code, name: u.name, definition: u.definition, sum, answers: count, respondents: respondents.size, scale, average, converted, mutu: mutuFor(converted, survey.mutu_labels) };
     });
   const scored = unsur.filter((u) => u.converted != null);
   const averageAll = scored.length ? scored.reduce((s, u) => s + u.converted / 25, 0) / scored.length : null;
@@ -525,7 +509,7 @@ export async function getSurveyReport(id, range = {}) {
     unsur,
     average: averageAll == null ? null : round2(averageAll),
     index: indexValue,
-    mutu: mutuFor(indexValue, survey.kind, survey.mutu_labels),
+    mutu: mutuFor(indexValue, survey.mutu_labels),
     demographics: {
       gender: countBy(responses, (r) => (r.gender === 'L' ? 'Laki-laki' : r.gender === 'P' ? 'Perempuan' : null)),
       age: countBy(responses, (r) => ageBucket(r.age)),
@@ -559,10 +543,11 @@ const AK_FIELDS = ['ak_transparency', 'ak_no_extortion', 'ak_no_broker', 'ak_no_
 const PUBLIC_STATUSES = ['AKTIF', 'NONAKTIF'];
 
 export async function listPublicSurveys() {
+  // show_landing per survei: Super Admin menandainya sendiri lewat Nama Survei.
   return prisma.survey.findMany({
     where: { status: { in: PUBLIC_STATUSES } },
     orderBy: [{ sort_order: 'asc' }, { created_at: 'desc' }],
-    select: { id: true, name: true, kind: true, starts_at: true, ends_at: true },
+    select: { id: true, name: true, show_landing: true, starts_at: true, ends_at: true },
   });
 }
 
@@ -572,9 +557,9 @@ export async function getPublicSurveyReport(id, range = {}) {
   const survey = await prisma.survey.findUnique({ where: { id }, select: { status: true } });
   if (!survey || !PUBLIC_STATUSES.includes(survey.status)) fail(404, 'Survei tidak ditemukan.');
   const report = await getSurveyReport(id, range);
-  const { id: surveyId, name, kind, description, starts_at, ends_at, mutu_labels } = report.survey;
+  const { id: surveyId, name, description, starts_at, ends_at, mutu_labels } = report.survey;
   return {
-    survey: { id: surveyId, name, kind, description, starts_at, ends_at, mutu_labels },
+    survey: { id: surveyId, name, description, starts_at, ends_at, mutu_labels },
     respondents: report.respondents,
     unsur: report.unsur,
     average: report.average,

@@ -175,8 +175,19 @@ export const outgoingDispatchSchema = { params, body: z.object({
   outgoing_dispatch_date: z.string().datetime().optional().or(z.string().trim().optional()),
   outgoing_notes: z.string().trim().max(1000).optional(),
 }).strict() };
+const sttText = (label) => z.string().trim().min(1, `${label} wajib diisi.`).max(300);
+// Satu baris per volume/ukuran: isian bahasa Indonesia beserta hasil Pegon yang sudah dikoreksi distributor.
+const sttVolume = z.object({
+  kode: sttText('Kode').max(50),
+  jenis_mushaf: sttText('Jenis mushaf'), jenis_mushaf_pegon: sttText('Jenis mushaf (Pegon)'),
+  penerbit: sttText('Nama penerbit'), penerbit_pegon: sttText('Nama penerbit (Pegon)'),
+  ukuran: sttText('Ukuran'), ukuran_pegon: sttText('Ukuran (Pegon)'),
+  tanggal_masehi: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal Masehi tidak valid.'),
+  masehi_pegon: sttText('Tanggal Masehi (Pegon)'), hijri_pegon: sttText('Tanggal Hijriah (Pegon)'),
+}).strict();
 export const documentSchema = { params, body: z.object({
   document_type: z.enum(['BERITA_ACARA_TASHIH', 'SURAT_TANDA_TASHIH', 'REVISION_RETURN_LETTER']),
+  stt_volumes: z.array(sttVolume).min(1).max(20).optional(),
 }).strict() };
 const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const date = new Date(`${value}T00:00:00Z`);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Database, ExternalLink, FileCheck2, Lock, Mail, MapPin, Phone, ShieldCheck, UserCheck } from 'lucide-react';
+import { ArrowLeft, Database, FileCheck2, Lock, Mail, MapPin, Phone, ShieldCheck, UserCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
 import { PublicFooter } from '@/components/public/PublicFooter';
@@ -35,13 +35,13 @@ const PRIVACY_SECTIONS = [
         <p>Kami hanya mengumpulkan data yang relevan dan dibutuhkan untuk penyelenggaraan layanan pentashihan resmi:</p>
         <ul className="list-disc space-y-2.5 pl-5">
           <li>
-            <strong className="text-ink">Data Akun Google (Google OAuth 2.0):</strong> Saat pengguna memilih fitur <em>Masuk dengan Google</em>, sistem hanya meminta cakupan akses dasar yang terverifikasi (<code className="rounded bg-surface-subtle px-1.5 py-0.5 text-xs text-ink">openid</code>, <code className="rounded bg-surface-subtle px-1.5 py-0.5 text-xs text-ink">email</code>, <code className="rounded bg-surface-subtle px-1.5 py-0.5 text-xs text-ink">profile</code>), yaitu <strong className="text-ink">alamat email</strong>, <strong className="text-ink">nama lengkap</strong>, dan <strong className="text-ink">foto profil</strong>.
+            <strong className="text-ink">Data Akun Pengguna:</strong> Alamat email dan kata sandi yang didaftarkan sendiri oleh pengguna untuk masuk ke sistem, beserta nama penanggung jawab akun.
           </li>
           <li>
             <strong className="text-ink">Data Identitas &amp; Legalitas Penerbit:</strong> Untuk pengajuan pendaftaran akun penerbit resmi (Perusahaan PT/CV, Yayasan, atau Lembaga Pemerintah), sistem mengumpulkan nama lembaga, alamat kantor, titik koordinat lokasi kantor (bila diisi), NPWP, NIB, nama pimpinan/penanggung jawab, nomor WhatsApp/telepon aktif, serta dokumen persyaratan legalitas berformat PDF yang diunggah.
           </li>
           <li>
-            <strong className="text-ink">Data Pengaduan &amp; Survei Layanan:</strong> Informasi yang disampaikan secara sukarela oleh masyarakat saat mengirimkan laporan pengaduan mushaf Al-Qur&apos;an atau mengisi survei kepuasan masyarakat (IKM/IPAK).
+            <strong className="text-ink">Data Pengaduan &amp; Survei Layanan:</strong> Informasi yang disampaikan secara sukarela oleh masyarakat saat mengirimkan laporan pengaduan mushaf Al-Qur&apos;an atau mengisi survei kepuasan pengguna layanan.
           </li>
         </ul>
       </div>
@@ -72,11 +72,11 @@ const PRIVACY_SECTIONS = [
     content: (
       <div className="space-y-3 text-sm leading-7 text-ink-muted">
         <p>
-          Sesuai komitmen keterbukaan layanan publik dan kepatuhan terhadap <strong className="text-ink">Google API Services User Data Policy</strong>, LPMQ menegaskan bahwa:
+          Sesuai komitmen keterbukaan layanan publik dan pelindungan data pribadi, LPMQ menegaskan bahwa:
         </p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            LPMQ <strong className="text-ink">tidak menjual, menyewakan, memperdagangkan, atau membagikan</strong> data akun Google maupun data pribadi pengguna kepada pihak ketiga mana pun untuk tujuan komersial, periklanan, atau kepentingan di luar mandat layanan LPMQ.
+            LPMQ <strong className="text-ink">tidak menjual, menyewakan, memperdagangkan, atau membagikan</strong> data pribadi pengguna kepada pihak ketiga mana pun untuk tujuan komersial, periklanan, atau kepentingan di luar mandat layanan LPMQ.
           </li>
           <li>
             Seluruh dokumen legalitas dan informasi akun disimpan dengan pengamanan akses terautentikasi, dan hak aksesnya dibatasi secara ketat hanya kepada petugas LPMQ yang berwenang sesuai tugas verifikasi dan pentashihan.
@@ -88,7 +88,7 @@ const PRIVACY_SECTIONS = [
   {
     id: 'hak-pengguna',
     number: '5',
-    title: 'Hak Pengguna & Pencabutan Izin Akses Google',
+    title: 'Hak Pengguna atas Data Pribadi',
     icon: UserCheck,
     content: (
       <div className="space-y-3 text-sm leading-7 text-ink-muted">
@@ -97,17 +97,7 @@ const PRIVACY_SECTIONS = [
             Pengguna berhak mengakses informasi akunnya, memperbarui data profil sesuai prosedur yang berlaku, atau mengajukan permohonan penonaktifan maupun penghapusan akun melalui Sekretariat LPMQ.
           </li>
           <li>
-            Pengguna yang menggunakan <em>Masuk dengan Google</em> dapat mencabut izin akses aplikasi ini kapan saja melalui pengaturan akun Google pada menu{' '}
-            <strong className="text-ink">Keamanan &gt; Akses Pihak Ketiga</strong> di{' '}
-            <a
-              href="https://myaccount.google.com/permissions"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-brand-fg hover:underline"
-            >
-              https://myaccount.google.com/permissions
-              <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-            </a>.
+            Pengguna dapat mengubah kata sandi akunnya kapan saja melalui menu profil, atau memakai fitur <em>Lupa Kata Sandi</em> pada halaman masuk bila kata sandi terlupa.
           </li>
         </ul>
       </div>

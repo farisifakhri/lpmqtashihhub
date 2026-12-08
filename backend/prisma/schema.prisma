@@ -22,8 +22,6 @@ model User {
   whatsapp_verified_at DateTime?
   password_hash        String?
   password_changed_at  DateTime?
-  google_id            String?    @unique
-  auth_provider        String     @default("LOCAL")
   nip                  String?    @unique
   profile_image_file_id String?   @db.VarChar(191)
   status               UserStatus @default(ACTIVE) // ACTIVE, INACTIVE, SUSPENDED
@@ -235,8 +233,6 @@ model PublisherRegistration {
   pic_name             String                      @db.VarChar(255)
   pic_phone            String                      @db.VarChar(50)
   email                String                      @db.VarChar(255)
-  google_id            String?                     @db.VarChar(191)
-  auth_provider        String                      @default("LOCAL")
   npwp                 String                      @db.VarChar(50)
   nib                  String?                     @db.VarChar(50)
   active_npwp          String?                     @unique(map: "pub_reg_active_npwp_key") @db.VarChar(50)
@@ -1660,8 +1656,9 @@ model LandingPageQuickLink {
   @@map("landing_page_quick_links")
 }
 
+// Jenis survei (IKM, IPAK, IPKP, ...) dikelola Super Admin, bukan daftar tetap di kode.
 // ============================================================================
-// Survei Layanan (IKM / IPAK) — dikelola Super Admin
+// Survei Layanan — dikelola Super Admin
 // Unsur & pertanyaan adalah bank global; SurveyItem menyusun pertanyaan per unsur
 // untuk satu survei (pengganti menu "Pemilihan Survey" di sistem lama).
 // ============================================================================
@@ -1670,13 +1667,12 @@ model SurveyUnsur {
   id          String           @id @default(uuid())
   code        String?          @unique @db.VarChar(30) // opsional; diisi A–I untuk unsur baku
   name        String           @db.VarChar(255)
-  kind        String           @default("IKM") @db.VarChar(20) // IKM | IPAK | LAINNYA
   definition  String?          @db.Text
   // 9 unsur baku Pedoman Menteri PANRB 9/2024 (diisi migrasi); tidak boleh dihapus, hanya diarsipkan.
   is_standard Boolean          @default(false)
   sort_order  Int              @default(100) // 1–9 = urutan unsur di Pedoman; unsur lain di belakangnya
   is_archived Boolean          @default(false)
-  // Opsional: unsur khusus satu survei (mis. unsur IPAK); kosong = unsur umum untuk semua survei.
+  // Opsional: unsur khusus satu survei; kosong = unsur umum untuk semua survei.
   survey_id   String?
   survey      Survey?          @relation(fields: [survey_id], references: [id], onDelete: SetNull)
   created_at  DateTime         @default(now())
@@ -1684,7 +1680,6 @@ model SurveyUnsur {
   items       SurveyItem[]
   questions   SurveyQuestion[]
 
-  @@index([kind])
   @@map("survey_unsur")
 }
 
@@ -1721,7 +1716,6 @@ model SurveyOption {
 model Survey {
   id          String           @id @default(uuid())
   name        String           @db.VarChar(255)
-  kind        String           @default("IKM") @db.VarChar(20) // IKM | IPAK | LAINNYA
   description String?          @db.Text
   starts_at   DateTime?
   ends_at     DateTime?
@@ -1729,6 +1723,8 @@ model Survey {
   sort_order  Int              @default(0) // urutan tampil, diatur Super Admin lewat seret
   // Label mutu kustom per huruf, mis. {"A":"Sangat Memuaskan"}; kosong = label bawaan.
   mutu_labels Json?
+  // Tampilkan ringkasan survei ini di landing page.
+  show_landing Boolean         @default(false)
   created_at  DateTime         @default(now())
   updated_at  DateTime         @updatedAt
   items       SurveyItem[]

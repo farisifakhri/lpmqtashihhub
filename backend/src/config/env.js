@@ -43,6 +43,9 @@ export const ENV = {
     ? rawAllowedOrigins.split(',').map((origin) => origin.trim()).filter(Boolean)
     : defaultOrigins,
   PUBLIC_APP_URL: process.env.PUBLIC_APP_URL || (isProduction ? null : 'http://localhost:3000'),
+  // Font Arab surat STT Pegon (Sakkal Majalla berlisensi Microsoft, tidak disimpan di repo); kosong = Amiri bawaan.
+  STT_PEGON_FONT: process.env.STT_PEGON_FONT || '',
+  STT_PEGON_FONT_BOLD: process.env.STT_PEGON_FONT_BOLD || '',
   ENABLE_PASSWORD_RESET: process.env.ENABLE_PASSWORD_RESET !== 'false',
   AV_SCAN_MODE: (process.env.AV_SCAN_MODE || (process.env.ENABLE_CLAMAV === 'false' ? 'off' : isProduction ? 'required' : 'optional')).toLowerCase(),
   CLAMAV_HOST: process.env.CLAMAV_HOST || '127.0.0.1',
@@ -75,7 +78,6 @@ export const ENV = {
   QONTAK_TEMPLATE_NAME: process.env.QONTAK_TEMPLATE_NAME || null,
   QONTAK_TEMPLATE_UUID: process.env.QONTAK_TEMPLATE_UUID || null,
   QONTAK_TIMEOUT_MS: parseInt(process.env.QONTAK_TIMEOUT_MS || '15000', 10),
-  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || null,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || null,
 };
 

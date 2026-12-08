@@ -8,6 +8,7 @@ import {
   Check,
   AlertTriangle,
   UserX,
+  UserPlus,
   Users,
   ChevronDown,
   ChevronUp,
@@ -72,7 +73,7 @@ const renderSlaBadge = (slaStatus, slaStatusLabel) => {
   }
 };
 
-const renderAnggotaSidangAccordion = (regId, currentAssignments, isExpanded, toggleExpanded, onRevokePentashih, reg) => {
+const renderAnggotaSidangAccordion = (regId, currentAssignments, isExpanded, toggleExpanded, onRevokePentashih, reg, onAddMember) => {
   if (!currentAssignments || currentAssignments.length === 0) return null;
 
   return (
@@ -165,6 +166,18 @@ const renderAnggotaSidangAccordion = (regId, currentAssignments, isExpanded, tog
               </span>
             );
           })}
+          {/* Distributor bisa lupa memasukkan seorang pentashih; anggota baru masuk ke sidang yang sedang berjalan. */}
+          {onAddMember && (
+            <button
+              type="button"
+              onClick={() => onAddMember(reg)}
+              title="Tambahkan pentashih ke sidang yang sedang berjalan"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-brand-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-800 hover:border-brand-700 hover:bg-brand-50 transition-colors cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+              Tambah Anggota
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -251,6 +264,8 @@ export const ReviewProgressPanel = ({
   onRevokePentashih,
   canAssign = () => false,
   canRevoke = () => false,
+  canAddMember = () => false,
+  onAddMember,
   onStartAssignment,
 }) => {
   const [expandedMembers, setExpandedMembers] = useState({});
@@ -536,7 +551,8 @@ export const ReviewProgressPanel = ({
                   isExpanded,
                   toggleExpanded,
                   canRevoke(reg) ? onRevokePentashih : null,
-                  reg
+                  reg,
+                  canAddMember(reg) && onAddMember ? onAddMember : null
                 )}
 
                 {/* Footer: Distributor & SLA */}

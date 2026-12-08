@@ -6,9 +6,9 @@ import { SurveyManagementPage } from './SurveyManagementPage';
 import { surveyApi } from '@/api/survey.api';
 import * as toastModule from '@/components/ui/toast';
 
-const unsur = { id: 'u1', code: 'A', name: 'Persyaratan Pelayanan', kind: 'IKM', definition: 'Syarat yang harus dipenuhi dalam pengurusan suatu jenis pelayanan.', is_standard: true, sort_order: 1, is_archived: false, _count: { items: 0 } };
+const unsur = { id: 'u1', code: 'A', name: 'Persyaratan Pelayanan', definition: 'Syarat yang harus dipenuhi dalam pengurusan suatu jenis pelayanan.', is_standard: true, sort_order: 1, is_archived: false, _count: { items: 0 } };
 const question = { id: 'q1', text: 'Bagaimana kesesuaian persyaratan?', type: 'PILIHAN', unsur_id: 'u1', unsur: { id: 'u1', code: 'A', name: 'Persyaratan Pelayanan', sort_order: 1 }, options: [{ id: 'o1', label: 'Sangat sesuai', value: 4 }, { id: 'o2', label: 'Tidak sesuai', value: 1 }], _count: { items: 0, answers: 0 } };
-const baseSurvey = { id: 's1', name: 'Survei IKM 2027', kind: 'IKM', description: null, starts_at: '2027-01-01T00:00:00.000Z', ends_at: '2027-12-31T00:00:00.000Z', status: 'DRAFT', display_status: 'DRAFT', updated_at: 'v1', _count: { items: 0, responses: 0 } };
+const baseSurvey = { id: 's1', name: 'Survei IKM 2027', description: null, show_landing: false, starts_at: '2027-01-01T00:00:00.000Z', ends_at: '2027-12-31T00:00:00.000Z', status: 'DRAFT', display_status: 'DRAFT', updated_at: 'v1', _count: { items: 0, responses: 0 } };
 
 const renderPage = (path = '/internal/surveys') => render(<MemoryRouter initialEntries={[path]}><SurveyManagementPage /></MemoryRouter>);
 
@@ -59,7 +59,7 @@ describe('SurveyManagementPage (Super Admin)', () => {
     fireEvent.change(screen.getByLabelText(/Status/), { target: { value: 'AKTIF' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
 
-    await waitFor(() => expect(create).toHaveBeenCalledWith({ name: 'Indeks Persepsi Kualitas Pelayanan', status: 'AKTIF', mutu_labels: {} }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ name: 'Indeks Persepsi Kualitas Pelayanan', status: 'AKTIF', show_landing: false, mutu_labels: {} }));
   });
 
   it('tombol Aktifkan Survei tetap bisa dipakai walau survei belum punya pertanyaan', async () => {
@@ -81,8 +81,10 @@ describe('SurveyManagementPage (Super Admin)', () => {
     // Label mutu bisa diganti; placeholder menunjukkan label bawaan.
     expect(screen.getByLabelText('Label mutu A')).toHaveAttribute('placeholder', 'Sangat baik');
     fireEvent.change(screen.getByLabelText('Label mutu A'), { target: { value: 'Sangat Memuaskan' } });
+    // Penanda landing page kini milik survei, bukan jenis survei.
+    fireEvent.click(screen.getByLabelText('Tampilkan di landing page'));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
-    await waitFor(() => expect(update).toHaveBeenCalledWith('s1', { name: 'Survei IKM 2027', status: 'NONAKTIF', mutu_labels: { A: 'Sangat Memuaskan' } }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('s1', { name: 'Survei IKM 2027', status: 'NONAKTIF', show_landing: true, mutu_labels: { A: 'Sangat Memuaskan' } }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Lihat Survei IKM 2027' }));
     expect(await screen.findByRole('heading', { name: 'Detail Survei' })).toBeInTheDocument();

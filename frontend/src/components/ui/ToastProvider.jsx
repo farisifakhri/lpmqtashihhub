@@ -7,7 +7,8 @@ export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
 
   useEffect(() => subscribeToasts(toast => {
-    setToasts(items => [...items, toast]);
+    // Pesan yang sama tidak ditumpuk: banyak permintaan gagal sekaligus membuat toast seolah tak pernah hilang.
+    setToasts(items => (items.some(item => item.message === toast.message && item.variant === toast.variant) ? items : [...items, toast]));
   }), []);
 
   useEffect(() => {

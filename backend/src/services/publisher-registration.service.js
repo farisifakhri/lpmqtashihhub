@@ -148,50 +148,9 @@ export async function sendPublisherRegistrationEmail(event, { email, name, code,
 // 1. PENDAFTARAN PUBLIK
 // ---------------------------------------------------------------------------
 
-function verifyGoogleOnboardingToken(rawToken, formEmail) {
-  let decoded;
-  try {
-    decoded = jwt.verify(rawToken, ENV.JWT_SECRET);
-  } catch {
-    const err = new Error('Sesi verifikasi Google tidak valid atau telah kedaluwarsa. Silakan masuk ulang dengan Google.');
-    err.statusCode = 401;
-    err.code = 'INVALID_GOOGLE_ONBOARDING_TOKEN';
-    throw err;
-  }
-
-  if (
-    decoded?.purpose !== 'google-publisher-onboarding'
-    || !decoded?.email
-    || !decoded?.googleId
-  ) {
-    const err = new Error('Token onboarding Google tidak valid.');
-    err.statusCode = 401;
-    err.code = 'INVALID_GOOGLE_ONBOARDING_TOKEN';
-    throw err;
-  }
-
-  const tokenEmail = String(decoded.email).trim().toLowerCase();
-  if (tokenEmail !== formEmail) {
-    const err = new Error('Alamat email pendaftaran harus sama dengan email akun Google yang terverifikasi.');
-    err.statusCode = 400;
-    err.code = 'GOOGLE_EMAIL_MISMATCH';
-    throw err;
-  }
-
-  return {
-    googleId: String(decoded.googleId),
-    email: tokenEmail,
-  };
-}
-
 export async function registerPublisher(body, files = {}) {
   // 1. Validasi skema isian formulir teks
   const validated = createPublisherRegistrationSchema.body.parse(body);
-
-  // 1b. Verifikasi token onboarding Google bila pendaftaran berasal dari login Google
-  const googleOnboarding = validated.googleOnboardingToken
-    ? verifyGoogleOnboardingToken(validated.googleOnboardingToken, validated.email)
-    : null;
 
   // 2. Validasi dokumen persyaratan per jenis penerbit
   validateRequiredDocuments(validated.jenis_penerbit, files);
@@ -281,9 +240,6 @@ export async function registerPublisher(body, files = {}) {
         name: validated.nama_penanggung_jawab,
         email: validated.email,
         password_hash: passwordHash,
-        ...(googleOnboarding
-          ? { google_id: googleOnboarding.googleId, auth_provider: 'GOOGLE' }
-          : {}),
         status: 'INACTIVE', // Akun tidak dapat login sebelum pendaftaran DISETUJUI
         roles: penerbitRole ? { create: { role_id: penerbitRole.id } } : undefined,
       },
@@ -301,9 +257,6 @@ export async function registerPublisher(body, files = {}) {
         pic_name: validated.nama_penanggung_jawab,
         pic_phone: validated.telepon_penanggung_jawab,
         email: validated.email,
-        ...(googleOnboarding
-          ? { google_id: googleOnboarding.googleId, auth_provider: 'GOOGLE' }
-          : {}),
         npwp: validated.npwp.trim(),
         nib: validated.nib ? validated.nib.trim() : null,
         active_npwp: activeIdentifiers.active_npwp,
@@ -328,8 +281,10 @@ export async function registerPublisher(body, files = {}) {
     return registration;
   });
 
-  // 8. Kirim email notifikasi
-  await sendPublisherRegistrationEmail('PUBLISHER_REGISTRATION_SUBMITTED', {
+  // 8. Kirim email notifikasi tanpa ditunggu: SMTP lambat (timeout 3×15 dtk) membuat proxy memutus
+  // koneksi sehingga pendaftar melihat galat jaringan padahal datanya sudah tersimpan.
+  // Fungsi ini sudah menangkap galatnya sendiri.
+  void sendPublisherRegistrationEmail('PUBLISHER_REGISTRATION_SUBMITTED', {
     email: validated.email,
     name: validated.nama_penerbit,
     code: registrationCode,
@@ -954,12 +909,7 @@ export async function decidePublisherRegistration(id, {
       if (reg.user_id) {
         await tx.user.update({
           where: { id: reg.user_id },
-          data: {
-            status: 'ACTIVE',
-            ...(reg.google_id
-              ? { google_id: reg.google_id, auth_provider: reg.auth_provider || 'GOOGLE' }
-              : {}),
-          },
+          data: { status: 'ACTIVE' },
         });
 
         // 2. Tentukan Nomor Induk Penerbit (NIP) resmi (U-06)

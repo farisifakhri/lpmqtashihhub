@@ -25,15 +25,15 @@ export async function runSurveyTests({ test, prisma, base, loginAs, adminToken, 
     assert.equal((await call('/admin/surveys', helperAdminToken)).status, 403);
   });
 
-  await test('Survei: 9 unsur baku IKM dan 10 unsur baku IPAK (nama sesuai sistem lama) langsung tersedia beserta definisinya', async () => {
+  await test('Survei: 9 unsur baku berkode huruf dan 12 berkode angka (nama sesuai sistem lama) langsung tersedia beserta definisinya', async () => {
     const list = await ok('/admin/survey-unsur', adminToken, 'GET');
-    const standard = list.filter((u) => u.is_standard && u.kind === 'IKM');
+    const standard = list.filter((u) => u.is_standard && /^[A-Z]$/.test(u.code));
     assert.deepEqual(standard.map((u) => `${u.code} ${u.name}`), [
       'A Persyaratan Pelayanan Pentashihan', 'B Sistem, Mekanisme, dan Prosedur Pelayanan', 'C Waktu Penyelesaian Pelayanan', 'D Biaya/Tarif',
       'E Produk Spesifikasi Jenis Pelayanan', 'F Kompetensi Pelaksana', 'G Perilaku Pelaksana',
       'H Penanganan Pengaduan, Saran dan Masukan', 'I Sarana dan Prasarana',
     ]);
-    assert.deepEqual(list.filter((u) => u.is_standard && u.kind === 'IPAK').map((u) => `${u.code} ${u.name}`), [
+    assert.deepEqual(list.filter((u) => u.is_standard && /^\d+$/.test(u.code)).map((u) => `${u.code} ${u.name}`), [
       '1 Manipulasi Peraturan', '2 Penyalahgunaan Jabatan', '3 Menjual Pengaruh', '4 Transparansi Biaya', '5 Biaya Tambahan',
       '6 Hadiah', '7 Transparansi Pembayaran', '8 Percaloan', '9 Perbuatan Curang', '10 Transaksi Rahasia',
       '11 Transparansi Pelayanan', '12 Integritas Petugas Pelayanan',
@@ -54,7 +54,6 @@ export async function runSurveyTests({ test, prisma, base, loginAs, adminToken, 
     const tanpaKode1 = await ok('/admin/survey-unsur', adminToken, 'POST', { name: 'Unsur tanpa kode satu', definition: 'Definisi satu.' }, 201);
     const tanpaKode2 = await ok('/admin/survey-unsur', adminToken, 'POST', { name: 'Unsur tanpa kode dua' }, 201);
     assert.equal(tanpaKode1.code, null);
-    assert.equal(tanpaKode1.kind, 'IKM');
     const ordered = (await ok('/admin/survey-unsur', adminToken, 'GET')).map((u) => u.id);
     assert.ok(ordered.indexOf(standard[8].id) < ordered.indexOf(tanpaKode1.id), 'unsur baku tampil lebih dulu');
     await ok(`/admin/survey-unsur/${tanpaKode1.id}`, adminToken, 'DELETE');
@@ -75,7 +74,7 @@ export async function runSurveyTests({ test, prisma, base, loginAs, adminToken, 
       'Penanganan Pengaduan, Saran dan Masukan', 'Sarana dan Prasarana',
     ]);
     assert.deepEqual(restoredStandard.map((u) => u.sort_order), [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
-    assert.ok(restoredStandard.slice(9).every((u) => u.kind === 'IPAK'));
+    assert.ok(restoredStandard.slice(9).every((u) => /^\d+$/.test(u.code)));
     // Unsur buatan ulang dijadikan baku (tanpa duplikat) dan definisi admin dipertahankan.
     assert.equal(restoredStandard[0].id, recreated.id);
     assert.equal(restoredStandard[0].definition, 'Definisi buatan admin.');
@@ -85,16 +84,18 @@ export async function runSurveyTests({ test, prisma, base, loginAs, adminToken, 
     assert.equal((await ok('/admin/survey-unsur', adminToken, 'GET')).at(-1).id, custom.id);
     await ok(`/admin/survey-unsur/${custom.id}`, adminToken, 'DELETE');
 
-    // Regresi: mengarsipkan unsur IPAK tidak boleh mengubah jenisnya menjadi IKM.
-    const ipak = await ok('/admin/survey-unsur', adminToken, 'POST', { code: 'T-IPAK', name: 'Pungutan liar', kind: 'IPAK' }, 201);
-    assert.equal((await ok(`/admin/survey-unsur/${ipak.id}`, adminToken, 'PUT', { is_archived: true })).kind, 'IPAK');
-    await ok(`/admin/survey-unsur/${ipak.id}`, adminToken, 'DELETE');
+    // Regresi: mengarsipkan unsur tidak boleh mengubah nama atau kodenya.
+    const arsip = await ok('/admin/survey-unsur', adminToken, 'POST', { code: 'T-IPAK', name: 'Pungutan liar' }, 201);
+    const diarsipkan = await ok(`/admin/survey-unsur/${arsip.id}`, adminToken, 'PUT', { is_archived: true });
+    assert.equal(diarsipkan.is_archived, true);
+    assert.equal(diarsipkan.name, 'Pungutan liar');
+    await ok(`/admin/survey-unsur/${arsip.id}`, adminToken, 'DELETE');
   });
 
   await test('Survei: Super Admin menyiapkan unsur dan bank pertanyaan', async () => {
-    unsurA = await ok('/admin/survey-unsur', adminToken, 'POST', { code: 'T-A', name: 'Persyaratan Pelayanan', kind: 'IKM' }, 201);
-    unsurB = await ok('/admin/survey-unsur', adminToken, 'POST', { code: 'T-B', name: 'Prosedur Pelayanan', kind: 'IKM' }, 201);
-    assert.equal((await call('/admin/survey-unsur', adminToken, 'POST', { code: 'T-A', name: 'Duplikat kode', kind: 'IKM' })).status, 409);
+    unsurA = await ok('/admin/survey-unsur', adminToken, 'POST', { code: 'T-A', name: 'Persyaratan Pelayanan' }, 201);
+    unsurB = await ok('/admin/survey-unsur', adminToken, 'POST', { code: 'T-B', name: 'Prosedur Pelayanan' }, 201);
+    assert.equal((await call('/admin/survey-unsur', adminToken, 'POST', { code: 'T-A', name: 'Duplikat kode' })).status, 409);
 
     const tooFewOptions = await call('/admin/survey-questions', adminToken, 'POST', { text: 'Pertanyaan tanpa opsi cukup', type: 'PILIHAN', unsur_id: unsurA.id, options: [{ label: 'Baik', value: 4 }] });
     assert.equal(tooFewOptions.status, 400);
@@ -122,7 +123,7 @@ export async function runSurveyTests({ test, prisma, base, loginAs, adminToken, 
   });
 
   await test('Survei: status bebas diatur (seperti sistem lama), lalu pertanyaan disusun', async () => {
-    const invalidDates = await call('/admin/surveys', adminToken, 'POST', { name: 'Survei tanggal terbalik', kind: 'IKM', starts_at: '2027-12-31', ends_at: '2027-01-01' });
+    const invalidDates = await call('/admin/surveys', adminToken, 'POST', { name: 'Survei tanggal terbalik', starts_at: '2027-12-31', ends_at: '2027-01-01' });
     assert.equal(invalidDates.status, 400);
 
     // Cukup nama (topik) + status; Aktif boleh dipilih walau pertanyaan belum disusun.
@@ -294,9 +295,8 @@ export async function runSurveyTests({ test, prisma, base, loginAs, adminToken, 
 
   await test('Survei: dua survei baku Pedoman PANRB tersedia sejak awal berstatus Pending', async () => {
     const byName = new Map((await ok('/admin/surveys', adminToken, 'GET')).map((s) => [s.name, s]));
-    for (const [name, kind] of [['Indeks Persepsi Kualitas Pelayanan', 'IKM'], ['Indeks Persepsi Anti Korupsi', 'IPAK']]) {
+    for (const name of ['Indeks Persepsi Kualitas Pelayanan', 'Indeks Persepsi Anti Korupsi']) {
       assert.ok(byName.get(name), `survei baku "${name}" tidak ada`);
-      assert.equal(byName.get(name).kind, kind);
       assert.equal(byName.get(name).display_status, 'DRAFT');
     }
     // Survei IPAK baku: 10 unsur sistem lama (skala 1–4) + Pengukuran Perilaku Anti-Korupsi (Likert 1–5).
@@ -314,9 +314,9 @@ export async function runSurveyTests({ test, prisma, base, loginAs, adminToken, 
       ['Sangat Setuju', 5], ['Setuju', 4], ['Antara Setuju dan Tidak Setuju', 3], ['Tidak Setuju', 2], ['Sangat Tidak Setuju', 1],
     ]);
 
-    // Survei IPAK baru langsung memuat semua pernyataan unsur IPAK baku.
-    const baru = await ok('/admin/surveys', adminToken, 'POST', { name: 'IPAK uji otomatis', kind: 'IPAK' }, 201);
-    assert.equal(baru._count.items, 14);
+    // Survei baru selalu mulai kosong; unsur & pertanyaannya disusun lewat Pemilihan Survei.
+    const baru = await ok('/admin/surveys', adminToken, 'POST', { name: 'Survei uji otomatis' }, 201);
+    assert.equal(baru._count.items, 0);
     await ok(`/admin/surveys/${baru.id}`, adminToken, 'DELETE');
   });
 

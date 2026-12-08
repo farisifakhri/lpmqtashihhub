@@ -28,4 +28,16 @@ describe('ToastProvider', () => {
     expect(screen.queryByText('Tersimpan.')).not.toBeInTheDocument();
     vi.useRealTimers();
   });
+
+  it('tidak menumpuk pesan yang sama dan tidak mengulang timernya', () => {
+    vi.useFakeTimers();
+    render(<ToastProvider><span>Halaman</span></ToastProvider>);
+    act(() => { showToast('Server mati.'); });
+    act(() => { vi.advanceTimersByTime(3000); });
+    act(() => { showToast('Server mati.'); });
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
 });

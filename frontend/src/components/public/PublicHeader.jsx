@@ -14,7 +14,7 @@ export const PUBLIC_NAV_ITEMS = [
       { label: 'Panduan Permohonan Surat Tanda Tashih/Izin Edar', href: '/informasi/panduan-permohonan-surat-tanda-tashih' },
       { label: 'SOP Pelayanan Surat Tanda Tashih', href: '/informasi/sop-pelayanan-surat-tanda-tashih' },
       { label: "Direktori Penerbit Mushaf Al-Qur'an", href: '/informasi/direktori-penerbit-mushaf' },
-      { label: 'Survei IKM dan IPAK Pelayanan Surat Tanda Tashih', href: '/informasi/survei-ikm-ipak-pelayanan-surat-tanda-tashih' },
+      { label: 'Hasil Survei Pelayanan Surat Tanda Tashih', href: '/informasi/survei-ikm-ipak-pelayanan-surat-tanda-tashih' },
       { label: 'Siaran Pers', href: '/informasi/siaran-pers' },
       { label: 'Unduh Dokumen Seputar Pelayanan Surat Tanda Tashih/Izin Edar', href: '/informasi/unduh-dokumen-pelayanan-surat-tanda-tashih' },
     ],

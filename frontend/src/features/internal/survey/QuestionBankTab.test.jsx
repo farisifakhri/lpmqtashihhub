@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QuestionBankTab } from './QuestionBankTab';
 import { surveyApi } from '@/api/survey.api';
 
-const unsur = { id: 'u1', code: '12', name: 'Integritas Petugas Pelayanan', kind: 'IPAK', definition: null };
+const unsur = { id: 'u1', code: '12', name: 'Integritas Petugas Pelayanan', definition: null };
 const terkunci = {
   id: 'q1',
   text: 'Tidak ada pungutan liar (pungli) oleh petugas pada Unit Penyelenggara Pelayanan ini.',
@@ -17,15 +17,16 @@ const terkunci = {
 };
 
 describe('QuestionBankTab — filter survei', () => {
-  const unsurIkm = { id: 'u-ikm', code: '3', name: 'Persyaratan', kind: 'IKM', definition: null };
-  const unsurIpak = { id: 'u-ipak', code: '12', name: 'Integritas Petugas Pelayanan', kind: 'IPAK', definition: null };
+  // Unsur umum dipakai semua survei; unsur khusus hanya pada survei pemiliknya.
+  const unsurUmum = { id: 'u-ikm', code: '3', name: 'Persyaratan', definition: null, survey_id: null };
+  const unsurKhusus = { id: 'u-ipak', code: '12', name: 'Integritas Petugas Pelayanan', definition: null, survey_id: 's-ipak' };
 
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(surveyApi, 'listQuestions').mockResolvedValue({ data: [] });
-    vi.spyOn(surveyApi, 'listUnsur').mockResolvedValue({ data: [unsurIkm, unsurIpak] });
+    vi.spyOn(surveyApi, 'listUnsur').mockResolvedValue({ data: [unsurUmum, unsurKhusus] });
     vi.spyOn(surveyApi, 'listSurveys').mockResolvedValue({
-      data: [{ id: 's-ikm', name: 'Indeks Kepuasan Masyarakat', kind: 'IKM' }, { id: 's-ipak', name: 'Indeks Persepsi Anti Korupsi', kind: 'IPAK' }],
+      data: [{ id: 's-ikm', name: 'Indeks Kepuasan Masyarakat' }, { id: 's-ipak', name: 'Indeks Persepsi Anti Korupsi' }],
     });
   });
 
@@ -38,7 +39,7 @@ describe('QuestionBankTab — filter survei', () => {
 
     await waitFor(() => expect(surveyApi.listQuestions).toHaveBeenLastCalledWith(expect.objectContaining({ survey_id: 's-ikm' })));
     expect(screen.getByRole('option', { name: '3 · Persyaratan' })).toBeInTheDocument();
-    // unsur IPAK tidak berlaku pada survei IKM
+    // unsur khusus milik survei lain tidak ditawarkan
     expect(screen.queryByRole('option', { name: '12 · Integritas Petugas Pelayanan' })).toBeNull();
   });
 

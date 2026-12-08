@@ -119,6 +119,16 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
   const team = teams.find(item => item.id === teamId);
 
   // Pool pentashih yang tersedia: jika kelompok dipilih, ambil dari kelompok itu; jika mode individu, ambil seluruh kandidat
+  // Penugasan aktif pada ronde & tahap yang sedang berjalan; REVOKED/COMPLETED tidak termasuk.
+  const alreadyAssignedIds = useMemo(() => {
+    if (registration?.status !== 'TASHIH_IN_PROGRESS') return new Set();
+    const list = registration.assignments || [];
+    const maxIteration = Math.max(0, ...list.map((a) => a.iteration || 0));
+    return new Set(list
+      .filter((a) => (a.iteration || 0) === maxIteration && ['ASSIGNED', 'IN_PROGRESS'].includes(a.status))
+      .map((a) => a.assignee_id));
+  }, [registration]);
+
   const availablePentashih = useMemo(() => {
     let pool = [];
     if (assignmentMode === 'TEAM' && team) {
@@ -140,6 +150,10 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
       }));
     }
 
+    // Menambah anggota di tengah sidang: yang sudah bertugas aktif disembunyikan karena server menolaknya
+    // (duplikat penugasan). Yang penugasannya dicabut tetap muncul agar bisa ditugaskan ulang.
+    if (alreadyAssignedIds.size) pool = pool.filter((p) => !alreadyAssignedIds.has(p.id));
+
     if (!searchQuery.trim()) return pool;
     const q = searchQuery.trim().toLowerCase();
     return pool.filter((p) =>
@@ -147,7 +161,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
       String(p.nip || '').toLowerCase().includes(q) ||
       String(p.email || '').toLowerCase().includes(q)
     );
-  }, [assignmentMode, team, allCandidates, searchQuery]);
+  }, [assignmentMode, team, allCandidates, searchQuery, alreadyAssignedIds]);
 
   const ready = ['WAITING_DISTRIBUTION', 'TASHIH_IN_PROGRESS'].includes(registration?.status) &&
     registration.payment_records?.some(item => item.status === 'VERIFIED');
@@ -364,7 +378,9 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
       <div className="sticky top-0 z-10 bg-surface flex items-center justify-between gap-4 border-b border-line p-5">
         <h2 id="manual-team-title" className="flex items-center gap-2 font-bold text-ink">
           <Users className="h-5 w-5 text-brand-700" />
-          Penetapan Penugasan Pentashihan (Kelompok & Individu)
+          {registration?.status === 'TASHIH_IN_PROGRESS'
+            ? 'Tambah Anggota Sidang Pentashihan'
+            : 'Penetapan Penugasan Pentashihan (Kelompok & Individu)'}
         </h2>
         <button
           type="button"

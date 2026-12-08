@@ -73,7 +73,6 @@ export const createPublisherRegistrationSchema = {
     telepon_penanggung_jawab: z.string().trim().min(9, 'Nomor telepon minimal 9 digit').max(20, 'Nomor telepon maksimal 20 karakter'),
     email: z.string().trim().toLowerCase().email('Format email tidak valid'),
     password: z.string().optional().nullable(),
-    googleOnboardingToken: z.string().trim().optional().nullable(),
     npwp: z.string().trim().min(15, 'NPWP minimal 15 digit').max(20, 'NPWP maksimal 20 karakter'),
     nib: z.string().trim().min(13, 'NIB minimal 13 karakter').max(20, 'NIB maksimal 20 karakter').optional().nullable(),
   }).superRefine((data, ctx) => {
@@ -86,17 +85,14 @@ export const createPublisherRegistrationSchema = {
     }
 
     const rawPassword = typeof data.password === 'string' ? data.password : '';
-    const hasGoogleToken = Boolean(data.googleOnboardingToken);
-    if (!hasGoogleToken || rawPassword.length > 0) {
-      const check = strongPasswordSchema.safeParse(rawPassword);
-      if (!check.success) {
-        for (const issue of check.error.issues) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ['password'],
-            message: issue.message,
-          });
-        }
+    const check = strongPasswordSchema.safeParse(rawPassword);
+    if (!check.success) {
+      for (const issue of check.error.issues) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['password'],
+          message: issue.message,
+        });
       }
     }
   }),

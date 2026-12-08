@@ -9,7 +9,7 @@ import { prisma } from '../config/database.js';
 import { ENV } from '../config/env.js';
 import { fail, requireRole, registration, requireStatus, audit, move } from './workflow-utils.js';
 import { readStoredFile } from './storage.service.js';
-import { assertReadyForSttEligibility } from './distribution.service.js';
+import { renderPegonSttPdf } from './stt-pegon-pdf.service.js';
 import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParafs, pemarafGateActive, ACTIVE_PEMARAF, assertCanDispense, hasParafedPersonally } from './paraf.service.js';
 
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
@@ -33,6 +33,9 @@ export const createDocument = (id, data, user, req = null) => prisma.$transactio
     fail(409, 'Surat revisi/dumi terbit otomatis dari keputusan sidang setelah diparaf Pemaraf yang ditunjuk dan disahkan Kepala LPMQ.');
   }
   if (data.document_type === 'SURAT_TANDA_TASHIH') {
+    // Draf STT disusun langsung oleh distributor (tanpa perantara Admin) lewat tabel isian per volume.
+    requireRole(user, ['DISTRIBUTOR', 'SUPERADMIN']);
+    if (!data.stt_volumes?.length) fail(422, 'Isi tabel STT per volume terlebih dahulu.');
     requireStatus(reg, ['READY_FOR_STT', 'STT_ISSUED']);
     const verifiedPayment = await tx.paymentRecord.findFirst({
       where: { registration_id: id, status: 'VERIFIED' },
@@ -97,6 +100,7 @@ export const createDocument = (id, data, user, req = null) => prisma.$transactio
       status: item.status,
       due_at: item.due_at,
     })),
+    ...(data.stt_volumes ? { stt_volumes: data.stt_volumes.map((volume, index) => ({ volume: index + 1, ...volume })) } : {}),
   };
   const document = await tx.officialDocument.create({ data: {
     registration_id: id, document_type: data.document_type, document_no: `DRAFT-${randomUUID()}`,
@@ -172,6 +176,8 @@ export async function renderSttPdf(document, { draft = false } = {}) {
   const snap = typeof document.content_snapshot === 'string'
     ? JSON.parse(document.content_snapshot)
     : (document.content_snapshot || {});
+  // Draf baru (isian volume Pegon dari distributor) memakai format STT Pegon; draf lama tetap format Latin.
+  if (Array.isArray(snap.stt_volumes) && snap.stt_volumes.length) return renderPegonSttPdf(document, snap, { draft });
 
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
@@ -571,101 +577,6 @@ export async function documentPdf(document, user = null, { forDownload = false }
   }
   return bytes;
 }
-
-export const requestSttFromAdmin = (id, data, user, req) => prisma.$transaction(async tx => {
-  requireRole(user, ['DISTRIBUTOR', 'SUPERADMIN', 'ADMIN_INTERNAL']);
-  const reg = await registration(tx, id);
-  if (reg.core_team_number && reg.core_distributor_id !== user.id && !user.roles.includes('SUPERADMIN') && !user.roles.includes('ADMIN_INTERNAL')) {
-    fail(403, 'Hanya distributor tim inti yang dapat mengajukan STT.');
-  }
-
-  if (reg.status !== 'READY_FOR_STT') {
-    await assertReadyForSttEligibility(tx, id);
-  }
-
-  if (reg.status === 'TASHIH_IN_PROGRESS') {
-    await move(tx, reg, 'READY_FOR_STT', user, 'Sidang pentashihan selesai, distributor mengajukan STT ke Admin', req);
-  }
-
-  const meta = reg.foreign_metadata || {};
-  await tx.registration.update({
-    where: { id },
-    data: {
-      foreign_metadata: {
-        ...meta,
-        stt_request: {
-          requested_by_id: user.id,
-          requested_at: new Date().toISOString(),
-          status: 'REQUESTED',
-          notes: data?.notes || null,
-        },
-      },
-    },
-  });
-
-  const admins = await tx.userRole.findMany({
-    where: { role: { code: { in: ['ADMIN_INTERNAL', 'SUPERADMIN'] } } },
-    select: { user_id: true },
-  });
-  for (const admin of admins) {
-    await tx.notification.create({
-      data: {
-        user_id: admin.user_id,
-        registration_id: id,
-        type: 'STT_REQUEST',
-        title: 'Permintaan Penerbitan Draf STT',
-        payload: {
-          link: `/internal/distributions`,
-          registration_no: reg.registration_no,
-          notes: data?.notes || 'Sidang pentashihan telah lengkap & disetujui.',
-        },
-      },
-    });
-  }
-
-  await audit(tx, user, 'REQUEST_STT_FROM_ADMIN', 'Registration', id, { notes: data?.notes }, req);
-  return { success: true, message: 'Permintaan penerbitan STT berhasil dikirimkan ke Admin Internal.' };
-}, { isolationLevel: 'ReadCommitted' });
-
-export const sendDraftToDistributor = (documentId, user, req) => prisma.$transaction(async tx => {
-  requireRole(user, ['ADMIN_INTERNAL', 'SUPERADMIN']);
-  const doc = await tx.officialDocument.findUnique({
-    where: { id: documentId },
-    include: { registration: true },
-  });
-  if (!doc) fail(404, 'Dokumen draf STT tidak ditemukan.');
-  if (doc.status !== 'DRAFT') fail(409, 'Hanya draf dokumen yang dapat dikirimkan ke distributor.');
-
-  const snapshot = typeof doc.content_snapshot === 'string' ? JSON.parse(doc.content_snapshot) : (doc.content_snapshot || {});
-  snapshot.admin_draft_ready = true;
-  snapshot.admin_sent_at = new Date().toISOString();
-  snapshot.admin_sent_by = { id: user.id, name: user.name };
-
-  const updated = await tx.officialDocument.update({
-    where: { id: documentId },
-    data: { content_snapshot: snapshot },
-  });
-
-  const distributorId = doc.registration.core_distributor_id;
-  if (distributorId) {
-    await tx.notification.create({
-      data: {
-        user_id: distributorId,
-        registration_id: doc.registration_id,
-        type: 'STT_DRAFT_SENT',
-        title: 'Draf STT Siap untuk Pengesahan TU',
-        payload: {
-          document_id: doc.id,
-          link: `/internal/documents?id=${doc.registration_id}`,
-          message: 'Admin telah menyelesaikan draf STT. Silakan teruskan ke Pemaraf.',
-        },
-      },
-    });
-  }
-
-  await audit(tx, user, 'SEND_STT_DRAFT_TO_DISTRIBUTOR', 'OfficialDocument', documentId, snapshot, req);
-  return updated;
-}, { isolationLevel: 'ReadCommitted' });
 
 // Alur pengesahan STT: draf diserahkan -> SEMUA Pemaraf yang ditunjuk (dan masih aktif) memaraf, urutan bebas,
 // masing-masing sekali -> baru tanda tangan Kepala LPMQ. Tidak ada slot Paraf 1/Paraf 2 dan bukan Tata Usaha.

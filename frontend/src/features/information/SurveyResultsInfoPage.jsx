@@ -6,10 +6,10 @@ import { PublicHeader, PUBLIC_INFORMATION_NAV_ITEMS } from '@/components/public/
 import { publicApi } from '@/api/public.api';
 import { DistributionCard } from '@/features/internal/survey/SurveyViews';
 import { DateRangeField } from './DateRangeField';
-import { inputClass, IKM_CATEGORIES, IPAK_KINERJA } from '@/features/internal/survey/survey-constants';
+import { inputClass, IKM_CATEGORIES } from '@/features/internal/survey/survey-constants';
 
 const BASE_PATH = '/informasi/survei-ikm-ipak-pelayanan-surat-tanda-tashih';
-const TITLE = 'Survei IKM dan IPAK Pelayanan Surat Tanda Tashih';
+const TITLE = 'Hasil Survei Pelayanan Surat Tanda Tashih';
 
 const fmt = (value) => (value == null ? '-' : Number(value).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
@@ -62,22 +62,22 @@ export const UnsurChart = ({ report }) => (
   />
 );
 
-export const indexTitle = (kind) => (kind === 'IPAK' ? 'Indeks Persepsi Anti Korupsi' : 'Indeks Kepuasan Masyarakat');
-export const indexCode = (kind) => (kind === 'IPAK' ? 'IPAK' : 'IKM');
+// Nama & kode jenis datang dari data (SurveyKind), bukan daftar tetap: jenis baru seperti IPKP ikut terbaca.
+export const indexTitle = (survey) => survey?.name || 'Hasil Survei Layanan';
 
 // Banner mutu + 4 kartu ringkasan, dipakai juga di landing page.
 export function SurveySummary({ report }) {
   return (
     <>
       <div className="rounded-xl bg-brand-700 px-6 py-5 text-center text-white">
-        <p className="text-sm">{report.survey?.name || indexTitle(report.survey?.kind)}</p>
+        <p className="text-sm">{indexTitle(report.survey)}</p>
         <p className="mt-1 text-2xl font-extrabold">{report.mutu?.label || '-'}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Unsur Penilaian" value={report.unsur.length} />
         <StatCard label="Responden" value={report.respondents} />
-        <StatCard label={`Nilai ${indexCode(report.survey.kind)}`} value={fmt(report.average)} />
-        <StatCard label={`${indexCode(report.survey.kind)} Terkonversi`} value={fmt(report.index)} />
+        <StatCard label="Nilai Rata-Rata" value={fmt(report.average)} />
+        <StatCard label="Nilai Terkonversi" value={fmt(report.index)} />
       </div>
     </>
   );
@@ -130,12 +130,11 @@ function UnsurTable({ report }) {
   );
 }
 
-// Definisi kategori mutu: arti "Sangat baik" (IKM) atau "Bersih dari korupsi" (IPAK); baris hasil saat ini ditandai.
-function MutuTable({ kind, labels, current }) {
-  const ipak = kind === 'IPAK';
+// Definisi kategori mutu PermenPANRB 14/2017; baris hasil saat ini ditandai.
+function MutuTable({ labels, current }) {
   return (
     <section aria-labelledby="kategori-mutu" className="space-y-3">
-      <h2 id="kategori-mutu" className="text-base font-bold text-ink">Definisi Kategori {ipak ? 'IPAK' : 'IKM'}</h2>
+      <h2 id="kategori-mutu" className="text-base font-bold text-ink">Definisi Kategori Penilaian</h2>
       <dl className="grid gap-2 rounded-xl border border-line bg-white p-4 text-xs leading-relaxed text-ink-muted sm:grid-cols-3">
         <div><dt className="font-bold text-ink">NRR (Nilai Rata-Rata)</dt><dd>Rata-rata jawaban responden untuk satu unsur. Jawaban terendah bernilai 1 dan tertinggi bernilai 4, jadi makin dekat ke 4 makin baik.</dd></div>
         <div><dt className="font-bold text-ink">Nilai Konversi</dt><dd>NRR yang diubah ke skala 25–100 agar mudah dibaca (NRR × 25). Contoh: NRR 3,65 menjadi 91,25.</dd></div>
@@ -153,7 +152,7 @@ function MutuTable({ kind, labels, current }) {
                 <td className="px-3 py-2.5">{c.interval}</td>
                 <td className="px-3 py-2.5">{c.konversi}</td>
                 <td className="px-3 py-2.5 font-bold">{c.mutu}</td>
-                <td className="px-3 py-2.5">{labels?.[c.mutu] || (ipak ? IPAK_KINERJA[c.mutu] : c.kinerja)}</td>
+                <td className="px-3 py-2.5">{labels?.[c.mutu] || c.kinerja}</td>
               </tr>
             ))}
           </tbody>
@@ -176,7 +175,7 @@ function SurveyReport({ report }) {
         <UnsurTable report={report} />
         <UnsurChart report={report} />
       </section>
-      <MutuTable kind={report.survey.kind} labels={report.survey.mutu_labels} current={report.mutu?.grade} />
+      <MutuTable labels={report.survey.mutu_labels} current={report.mutu?.grade} />
       <section aria-labelledby="data-responden" className="space-y-3">
         <h2 id="data-responden" className="text-base font-bold text-ink">Data Responden</h2>
         <div className="grid gap-3 md:grid-cols-2">
@@ -190,7 +189,7 @@ function SurveyReport({ report }) {
   );
 }
 
-// Halaman Informasi publik: rekap hasil survei IKM/IPAK (pengganti /hasil-survey sistem lama).
+// Halaman Informasi publik: rekap hasil survei layanan (pengganti /hasil-survey sistem lama).
 export function SurveyResultsInfoPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();

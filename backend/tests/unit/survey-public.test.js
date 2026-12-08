@@ -9,7 +9,7 @@ const ID = '11111111-1111-4111-8111-111111111111';
 const unsurA = { id: 'ua', code: 'A', name: 'Persyaratan', definition: 'Definisi unsur A', sort_order: 1 };
 const unsurB = { id: 'ub', code: 'B', name: 'Prosedur', definition: null, sort_order: 2 };
 const survey = (status) => ({
-  id: ID, name: 'Indeks Persepsi Kualitas Pelayanan', kind: 'IKM', description: null, status, starts_at: null, ends_at: null,
+  id: ID, name: 'Indeks Persepsi Kualitas Pelayanan', description: null, status, starts_at: null, ends_at: null,
   items: [
     { question_id: 'q1', unsur_id: 'ua', unsur: unsurA, question: { type: 'PILIHAN', text: 'Q1' } },
     { question_id: 'q2', unsur_id: 'ub', unsur: unsurB, question: { type: 'PILIHAN', text: 'Q2' } },
@@ -98,10 +98,10 @@ test('query rentang tanggal divalidasi', () => {
   }
 });
 
-test('unsur baku: 9 unsur IKM (A–I) dan 12 unsur IPAK (1–10 sistem lama + 2 anti-korupsi)', async () => {
+test('unsur baku: 9 unsur berkode huruf (A–I) dan 12 unsur berkode angka (1–12)', async () => {
   const { STANDARD_UNSUR } = await import('../../src/services/survey.service.js');
-  const ikm = STANDARD_UNSUR.filter((u) => u.kind === 'IKM');
-  const ipak = STANDARD_UNSUR.filter((u) => u.kind === 'IPAK');
+  const ikm = STANDARD_UNSUR.filter((u) => /^[A-Z]$/.test(u.code));
+  const ipak = STANDARD_UNSUR.filter((u) => /^\d+$/.test(u.code));
   assert.deepEqual(ikm.map((u) => u.code), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']);
   assert.equal(ikm[0].name, 'Persyaratan Pelayanan Pentashihan');
   assert.equal(ikm[7].name, 'Penanganan Pengaduan, Saran dan Masukan');
@@ -113,45 +113,14 @@ test('unsur baku: 9 unsur IKM (A–I) dan 12 unsur IPAK (1–10 sistem lama + 2 
   assert.equal(new Set(STANDARD_UNSUR.map((u) => u.code)).size, 21); // kode unik (kolom code @unique)
 });
 
-test('mutu IPAK memakai label anti korupsi dengan rentang yang sama', async () => {
+test('label mutu kustom survei menimpa label bawaan tanpa mengubah rentangnya', async () => {
   const { mutuFor } = await import('../../src/services/survey.service.js');
-  assert.equal(mutuFor(98.48, 'IPAK').label, 'Bersih dari korupsi');
-  assert.equal(mutuFor(98.48, 'IPAK').grade, 'A');
-  assert.equal(mutuFor(80, 'IPAK').label, 'Cukup bersih dari korupsi');
+  // Label kustom disimpan per survei (Survey.mutu_labels), mis. istilah anti korupsi.
+  const labels = { A: 'Bersih dari korupsi', B: 'Cukup bersih dari korupsi', C: 'Kurang bersih dari korupsi', D: 'Tidak bersih dari korupsi' };
+  assert.equal(mutuFor(98.48, labels).label, 'Bersih dari korupsi');
+  assert.equal(mutuFor(98.48, labels).grade, 'A');
+  assert.equal(mutuFor(80, labels).label, 'Cukup bersih dari korupsi');
   assert.equal(mutuFor(91.27).label, 'Sangat Baik');
-});
-
-test('survei IPAK baru langsung memuat 10 unsur baku IPAK dengan pertanyaan pertamanya', async () => {
-  const { createSurvey } = await import('../../src/services/survey.service.js');
-  const original = prisma.$transaction;
-  let created;
-  const tx = {
-    survey: {
-      create: async ({ data }) => ({ id: 'sv', ...data, _count: { items: 0, responses: 0 } }),
-      findUnique: async () => ({ id: 'sv', kind: 'IPAK', _count: { items: created.length, responses: 0 } }),
-    },
-    surveyUnsur: {
-      findMany: async (args) => {
-        assert.deepEqual(args.where, { kind: 'IPAK', is_standard: true, is_archived: false });
-        return [
-          { id: 'u1', questions: [{ id: 'q1' }] },
-          { id: 'u2', questions: [] }, // unsur tanpa pertanyaan dilewati
-          { id: 'u3', questions: [{ id: 'q3' }] },
-        ];
-      },
-    },
-    surveyItem: { createMany: async ({ data }) => { created = data; } },
-    auditLog: { create: async () => ({}) },
-  };
-  prisma.$transaction = async (fn) => fn(tx);
-  try {
-    const result = await createSurvey({ name: 'IPAK 2027', kind: 'IPAK' }, { id: 'admin' }, { headers: {}, ip: '127.0.0.1' });
-    assert.deepEqual(created, [
-      { survey_id: 'sv', unsur_id: 'u1', question_id: 'q1', sort_order: 0 },
-      { survey_id: 'sv', unsur_id: 'u3', question_id: 'q3', sort_order: 1 },
-    ]);
-    assert.equal(result._count.items, 2);
-  } finally { prisma.$transaction = original; }
 });
 
 test('jawaban Likert 1–5 dikonversi ke 25–100 setara skala 1–4', async () => {
@@ -160,7 +129,8 @@ test('jawaban Likert 1–5 dikonversi ke 25–100 setara skala 1–4', async () 
   const u5 = { id: 'u5', code: '12', name: 'Integritas Petugas Pelayanan', definition: null, sort_order: 2 };
   const originals = { s: prisma.survey.findUnique, a: prisma.surveyAnswer.findMany, r: prisma.surveyResponse.findMany };
   prisma.survey.findUnique = async () => ({
-    id: ID, name: 'IPAK', kind: 'IPAK', status: 'AKTIF',
+    id: ID, name: 'IPAK', status: 'AKTIF',
+    mutu_labels: { A: 'Bersih dari korupsi', B: 'Cukup bersih dari korupsi' },
     items: [
       { question_id: 'q4', unsur_id: 'u4', unsur: u4, question: { type: 'PILIHAN', text: 'Q4', options: opts(4) } },
       { question_id: 'q5', unsur_id: 'u5', unsur: u5, question: { type: 'PILIHAN', text: 'Q5', options: opts(5) } },
@@ -190,9 +160,9 @@ test('jawaban Likert 1–5 dikonversi ke 25–100 setara skala 1–4', async () 
 test('label mutu kustom dari Super Admin menggantikan label bawaan', async () => {
   const { mutuFor } = await import('../../src/services/survey.service.js');
   const { updateSurveySchema } = await import('../../src/validators/survey.validator.js');
-  assert.equal(mutuFor(95, 'IKM', { A: 'Sangat Memuaskan' }).label, 'Sangat Memuaskan');
-  assert.equal(mutuFor(80, 'IKM', { A: 'Sangat Memuaskan' }).label, 'Baik'); // huruf lain tetap bawaan
-  assert.equal(mutuFor(95, 'IPAK', { A: 'Bebas Korupsi' }).label, 'Bebas Korupsi');
+  assert.equal(mutuFor(95, { A: 'Sangat Memuaskan' }).label, 'Sangat Memuaskan');
+  assert.equal(mutuFor(80, { A: 'Sangat Memuaskan' }).label, 'Baik'); // huruf lain tetap bawaan
+  assert.equal(mutuFor(95, { A: 'Bebas Korupsi' }).label, 'Bebas Korupsi');
   const parse = (mutu_labels) => updateSurveySchema.body.parse({ mutu_labels }).mutu_labels;
   assert.deepEqual(parse({ A: ' Sangat Memuaskan ', B: '' }), { A: 'Sangat Memuaskan' });
   assert.equal(parse({ A: '', B: '' }), null); // semua kosong = kembali ke bawaan

@@ -29,6 +29,17 @@ export class ApiError extends Error {
   }
 }
 
+function errorMessageFrom(data, status) {
+  const details = Array.isArray(data?.errors)
+    ? [...new Set(data.errors.map(item => item?.message).filter(message => typeof message === 'string' && message.trim()))]
+    : [];
+  let errorMessage = typeof data?.message === 'string' && data.message.trim() ? data.message : responseError(status);
+  if (details.length && !details.some(message => errorMessage.includes(message))) {
+    errorMessage = `Periksa isian Anda: ${details.slice(0, 3).join(' ')}${details.length > 3 ? ' Periksa juga isian lainnya.' : ''}`;
+  }
+  return errorMessage;
+}
+
 export const getAuthToken = () => {
   return localStorage.getItem('lpmq_token');
 };
@@ -43,28 +54,31 @@ export const setAuthToken = (token) => {
 
 export const DATA_MUTATED_EVENT = 'lpmq:data-mutated';
 
+function baseHeaders(token) {
+  const headers = { Accept: 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  // Peran aktif untuk pengguna multi-role; backend memakainya menyaring badge dan menu.
+  try {
+    const activeRole = localStorage.getItem('lpmq_active_role');
+    if (activeRole) headers['X-Active-Role'] = activeRole;
+  } catch { /* localStorage tidak tersedia */ }
+  return headers;
+}
+
+function resolveUrl(endpoint) {
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  return { cleanEndpoint, url: cleanEndpoint.startsWith('/api/') ? cleanEndpoint : `${API_BASE}${cleanEndpoint}` };
+}
+
 export async function apiClient(endpoint, options = {}) {
   // `silent`: untuk permintaan latar belakang (mis. polling badge) agar kegagalan tidak memunculkan toast.
   const { body, headers = {}, silent = false, responseType, ...customConfig } = options;
   const token = getAuthToken();
 
-  const defaultHeaders = {
-    Accept: 'application/json',
-  };
-
+  const defaultHeaders = baseHeaders(token);
   if (!(body instanceof FormData)) {
     defaultHeaders['Content-Type'] = 'application/json';
   }
-
-  if (token) {
-    defaultHeaders['Authorization'] = `Bearer ${token}`;
-  }
-
-  // Peran aktif untuk pengguna multi-role; backend memakainya menyaring badge dan menu.
-  try {
-    const activeRole = localStorage.getItem('lpmq_active_role');
-    if (activeRole) defaultHeaders['X-Active-Role'] = activeRole;
-  } catch { /* localStorage tidak tersedia */ }
 
   const config = {
     method: body ? 'POST' : 'GET',
@@ -80,8 +94,7 @@ export async function apiClient(endpoint, options = {}) {
     config.body = body instanceof FormData ? body : JSON.stringify(body);
   }
 
-  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  const url = cleanEndpoint.startsWith('/api/') ? cleanEndpoint : `${API_BASE}${cleanEndpoint}`;
+  const { cleanEndpoint, url } = resolveUrl(endpoint);
 
   try {
     const response = await fetch(url, config);
@@ -104,16 +117,7 @@ export async function apiClient(endpoint, options = {}) {
       data = await response.text();
     }
 
-    if (!response.ok) {
-      const details = Array.isArray(data?.errors)
-        ? [...new Set(data.errors.map(item => item?.message).filter(message => typeof message === 'string' && message.trim()))]
-        : [];
-      let errorMessage = typeof data?.message === 'string' && data.message.trim() ? data.message : responseError(response.status);
-      if (details.length && !details.some(message => errorMessage.includes(message))) {
-        errorMessage = `Periksa isian Anda: ${details.slice(0, 3).join(' ')}${details.length > 3 ? ' Periksa juga isian lainnya.' : ''}`;
-      }
-      throw new ApiError(errorMessage, response.status, data);
-    }
+    if (!response.ok) throw new ApiError(errorMessageFrom(data, response.status), response.status, data);
 
     if (String(config.method).toUpperCase() !== 'GET' && typeof window !== 'undefined') {
       // Memberi tahu komponen (mis. badge sidebar) bahwa data antrean mungkin berubah.
@@ -141,6 +145,50 @@ export async function apiClient(endpoint, options = {}) {
     if (!silent) showToast(networkError.message);
     throw networkError;
   }
+}
+
+export const UPLOAD_INTERRUPTED = 'UPLOAD_INTERRUPTED';
+export const UPLOAD_RESPONSE_LOST = 'UPLOAD_RESPONSE_LOST';
+
+/**
+ * Unggah multipart lewat XHR, karena fetch belum bisa melaporkan kemajuan unggah.
+ * Galat jaringan dibedakan: putus saat berkas masih terkirim (aman dikirim ulang) atau
+ * putus setelah berkas sampai (server mungkin sudah menyimpan; periksa dulu sebelum mengirim ulang).
+ * Tidak memunculkan toast: pemanggil menampilkan galatnya di formulir.
+ */
+export function apiUpload(endpoint, formData, { method = 'POST', onProgress, timeout = 5 * 60 * 1000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let uploaded = false;
+    xhr.open(method, resolveUrl(endpoint).url);
+    xhr.timeout = timeout;
+    for (const [name, value] of Object.entries(baseHeaders(getAuthToken()))) xhr.setRequestHeader(name, value);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+    };
+    xhr.upload.onload = () => { uploaded = true; onProgress?.(100); };
+
+    const lost = () => reject(uploaded
+      ? new ApiError('Berkas sudah terkirim, tetapi jawaban server terputus. Permintaan Anda mungkin sudah tercatat; periksa hasilnya sebelum mengirim ulang.', 0, { code: UPLOAD_RESPONSE_LOST })
+      : new ApiError('Koneksi terputus saat mengunggah berkas. Periksa sinyal internet Anda lalu kirim ulang.', 0, { code: UPLOAD_INTERRUPTED }));
+    xhr.onerror = lost;
+    xhr.ontimeout = lost;
+    xhr.onabort = () => reject(new ApiError('Pengunggahan dibatalkan.', 0, { code: UPLOAD_INTERRUPTED }));
+
+    xhr.onload = () => {
+      let data = null;
+      try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch { data = null; }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(DATA_MUTATED_EVENT));
+        resolve(data);
+      } else {
+        reject(new ApiError(errorMessageFrom(data, xhr.status), xhr.status, data));
+      }
+    };
+
+    xhr.send(formData);
+  });
 }
 
 export default apiClient;

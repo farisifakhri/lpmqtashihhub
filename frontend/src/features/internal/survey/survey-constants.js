@@ -108,10 +108,6 @@ export const formatDateTime = (value) =>
   value ? new Date(value).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 
 // Unsur yang boleh dipakai pada survei: unsur umum + unsur khusus survei itu. Tanpa survei = semua unsur.
-// Survei IKM/IPAK hanya menawarkan unsur sejenis (unsur IPAK tidak muncul di survei IKM); LAINNYA bebas.
-export const unsurForSurvey = (list, surveyId, kind) => (surveyId
-  ? list.filter((u) => (!u.survey_id || u.survey_id === surveyId) && (!kind || kind === 'LAINNYA' || !u.kind || u.kind === kind))
+export const unsurForSurvey = (list, surveyId) => (surveyId
+  ? list.filter((u) => !u.survey_id || u.survey_id === surveyId)
   : list);
-
-// Label mutu IPAK (rentang sama dengan IKM), mengikuti label backend.
-export const IPAK_KINERJA = { A: 'Bersih dari korupsi', B: 'Cukup bersih dari korupsi', C: 'Kurang bersih dari korupsi', D: 'Tidak bersih dari korupsi' };

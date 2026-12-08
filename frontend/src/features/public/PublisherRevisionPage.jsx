@@ -51,6 +51,7 @@ export const PublisherRevisionPage = () => {
 
     const [isLoading, setIsLoading] = useState(Boolean(initialToken));
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState(0);
     const [revisionData, setRevisionData] = useState(null);
     const [loadError, setLoadError] = useState("");
     const [submitError, setSubmitError] = useState("");
@@ -206,8 +207,9 @@ export const PublisherRevisionPage = () => {
         });
 
         setIsSubmitting(true);
+        setUploadProgress(0);
         try {
-            const res = await publisherRegistrationApi.submitRevision(currentToken, payload);
+            const res = await publisherRegistrationApi.submitRevision(currentToken, payload, setUploadProgress);
             if (res?.success) {
                 setSubmitSuccess(true);
             } else {
@@ -643,7 +645,7 @@ export const PublisherRevisionPage = () => {
                                 {isSubmitting ? (
                                     <span className="inline-flex items-center gap-2">
                                         <RefreshCw className="w-4 h-4 animate-spin" />
-                                        Mengunggah & Mengirimkan Perbaikan...
+                                        {uploadProgress < 100 ? `Mengunggah berkas… ${uploadProgress}%` : "Memeriksa berkas di server…"}
                                     </span>
                                 ) : (
                                     <>

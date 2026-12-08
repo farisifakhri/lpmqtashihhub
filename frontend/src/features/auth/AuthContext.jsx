@@ -3,7 +3,6 @@ import { authApi } from '@/api/auth.api';
 import { setAuthToken, getAuthToken } from '@/api/client';
 import { useIdleTimeout } from './useIdleTimeout';
 import { SessionTimeoutDialog } from './SessionTimeoutDialog';
-import { clearGoogleOnboardingState, saveGoogleOnboardingState } from './googleOnboarding';
 
 export const SEED_ACCOUNTS = [
   {
@@ -137,31 +136,6 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await requestFn();
       if (response.success && response.data) {
-        if (!response.data.token && response.data.status === 'NEEDS_REGISTRATION') {
-          saveGoogleOnboardingState({
-            onboardingToken: response.data.onboardingToken,
-            profile: response.data.profile,
-          });
-          return {
-            success: false,
-            status: 'NEEDS_REGISTRATION',
-            onboardingToken: response.data.onboardingToken,
-            profile: response.data.profile,
-          };
-        }
-
-        if (!response.data.token && response.data.status === 'REGISTRATION_STATUS') {
-          clearGoogleOnboardingState();
-          return {
-            success: false,
-            status: 'REGISTRATION_STATUS',
-            registrationStatus: response.data.registrationStatus,
-            registrationCode: response.data.registrationCode,
-            email: response.data.email,
-            reason: response.data.reason || null,
-          };
-        }
-
         const { token: receivedToken, user: u } = response.data;
         setIdleMinutes(response.data.idle_minutes ?? null);
         setAuthToken(receivedToken);
@@ -213,9 +187,6 @@ export const AuthProvider = ({ children }) => {
 
   const login = (email, password) =>
     authenticateWith(() => authApi.login({ email, password }), 'Gagal login ke server');
-
-  const loginWithGoogle = (credential) =>
-    authenticateWith(() => authApi.loginWithGoogle(credential), 'Gagal masuk menggunakan Google');
 
   const registerPublisher = async (payload) => {
     setIsLoading(true);
@@ -319,7 +290,6 @@ export const AuthProvider = ({ children }) => {
         isLoading,
         authError,
         login,
-        loginWithGoogle,
         registerPublisher,
         updateProfileImage,
         logout,

@@ -7,13 +7,11 @@ import lpmqLogo from '@/assets/logo-lpmq1.png';
 import quran3dImg from '@/assets/quran-3d.webp';
 import Switcher from '../darkmode/Switcher';
 import { ForgotPasswordModal } from './ForgotPasswordModal';
-import { GoogleSignInSection } from './components/GoogleSignInSection';
-import { saveGoogleOnboardingState } from './googleOnboarding';
 import { BRAND } from '../../lib/brand';
 import { CONTACT } from '../../lib/contact';
 
 export const LoginPage = () => {
-  const { login, loginWithGoogle, isLoading, authError } = useAuth();
+  const { login, isLoading, authError } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const resetToken = new URLSearchParams(location.search).get('token')
@@ -28,28 +26,6 @@ export const LoginPage = () => {
   const [isPublisherNotApproved, setIsPublisherNotApproved] = useState(false);
 
   const handleAuthResult = (res, fallbackMessage) => {
-    if (res?.status === 'NEEDS_REGISTRATION') {
-      const onboardingPayload = {
-        onboardingToken: res.onboardingToken,
-        profile: res.profile,
-      };
-      saveGoogleOnboardingState(onboardingPayload);
-      navigate('/register', {
-        replace: true,
-        state: { googleOnboarding: onboardingPayload },
-      });
-      return;
-    }
-
-    if (res?.status === 'REGISTRATION_STATUS') {
-      const kodeOrEmail = res.registrationCode || res.email || '';
-      navigate(`/cek-status?kode=${encodeURIComponent(kodeOrEmail)}`, {
-        replace: true,
-        state: { googleRegistrationStatus: res },
-      });
-      return;
-    }
-
     if (res?.success) {
       const isPublisher = res.user.roles?.includes('PENERBIT') || res.user.role === 'PENERBIT';
       const defaultTarget = isPublisher ? '/publisher' : '/internal';
@@ -76,13 +52,6 @@ export const LoginPage = () => {
 
     const res = await login(email, password);
     handleAuthResult(res, 'Autentikasi gagal. Periksa email atau kata sandi Anda.');
-  };
-
-  const handleGoogleCredential = async (credential) => {
-    setError('');
-    setIsPublisherNotApproved(false);
-    const res = await loginWithGoogle(credential);
-    handleAuthResult(res, 'Autentikasi Google gagal. Silakan coba lagi.');
   };
 
   return (
@@ -297,12 +266,6 @@ export const LoginPage = () => {
                     </>
                   )}
                 </button>
-
-                <GoogleSignInSection
-                  onCredential={handleGoogleCredential}
-                  onError={(message) => setError(message)}
-                  isLoading={isLoading}
-                />
 
                 <div className="pt-2 text-center">
                   <Link
