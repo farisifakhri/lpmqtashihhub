@@ -1,3 +1,4 @@
+import './pdf-text-guard.js';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { drawLetterQr } from './letter-link.service.js';
 import { readFile } from 'node:fs/promises';
@@ -165,7 +166,18 @@ export async function renderRegistrationReceiptPdf(reg) {
     });
 
     const maxValW = contentWidth - colWidth - 15;
-    const words = String(valueText || '-').split(' ');
+    // Kata tanpa spasi yang lebih lebar dari kolom (mis. URL) dipecah per karakter.
+    const words = [];
+    for (const w of String(valueText || '-').split(' ')) {
+      let rest = w;
+      while (rest && font.widthOfTextAtSize(rest, 8.5) > maxValW) {
+        let cut = rest.length - 1;
+        while (cut > 1 && font.widthOfTextAtSize(rest.slice(0, cut), 8.5) > maxValW) cut--;
+        words.push(rest.slice(0, cut));
+        rest = rest.slice(cut);
+      }
+      if (rest) words.push(rest);
+    }
     let line = '';
     let curY = yPos;
 

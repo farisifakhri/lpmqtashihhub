@@ -1,3 +1,4 @@
+import './pdf-text-guard.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { pendingSurveysForRegistration } from './survey.service.js';
 import { fileURLToPath } from 'node:url';
@@ -437,9 +438,29 @@ export async function renderDraft(document) {
         fail(422, 'PDF draf belum dapat dibuat karena ada karakter, misalnya huruf Arab, yang belum didukung. Data draf tetap tersimpan. Hubungi administrator untuk dukungan huruf pada dokumen; jangan mengubah isi naskah hanya untuk mengatasi kendala ini.');
       }
     }
-    if (y < 60) newPage();
-    page.drawText(str, { x: indent, y, font: activeFont, size });
-    y -= size + 5;
+    // Bungkus baris panjang agar tidak keluar kertas; baris lanjutan sejajar setelah ": ".
+    const maxW = page.getWidth() - 42 - indent;
+    const colon = str.indexOf(': ');
+    const hang = colon > 0 && colon < 30 ? activeFont.widthOfTextAtSize(str.slice(0, colon + 2), size) : 0;
+    let line = '';
+    let first = true;
+    const flush = () => {
+      if (y < 60) newPage();
+      page.drawText(line, { x: indent + (first ? 0 : hang), y, font: activeFont, size });
+      y -= size + 5;
+      first = false;
+    };
+    for (const word of str.split(' ')) {
+      const candidate = line ? `${line} ${word}` : word;
+      const limit = maxW - (first ? 0 : hang);
+      if (line && activeFont.widthOfTextAtSize(candidate, size) > limit) {
+        flush();
+        line = word;
+      } else {
+        line = candidate;
+      }
+    }
+    flush();
   };
 
   const isRevisionLetter = document.document_type === 'REVISION_RETURN_LETTER';

@@ -1,3 +1,4 @@
+import './pdf-text-guard.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -144,11 +145,28 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
   const colNoW = 24;
   const colLabelW = 165;
   const rowHeight = 19;
+  const valLineH = 10;
   const tableStartY = y;
+  const maxValW = contentWidth - colNoW - colLabelW - 12;
+  const splitVal = (val) => {
+    const lines = [];
+    let buf = '';
+    for (const w of printable(val).split(' ')) {
+      const cand = buf ? `${buf} ${w}` : w;
+      if (buf && font.widthOfTextAtSize(cand, 8) > maxValW) { lines.push(buf); buf = w; } else buf = cand;
+    }
+    lines.push(buf);
+    return lines;
+  };
+  let rowBottom = tableStartY;
 
   for (let i = 0; i < rows.length; i++) {
     const [no, label, val] = rows[i];
-    const curRowY = tableStartY - (i + 1) * rowHeight;
+    const valLines = splitVal(val);
+    const rowTop = rowBottom;
+    rowBottom -= rowHeight + (valLines.length - 1) * valLineH;
+    const textY = rowTop - rowHeight + 6;
+    const curRowY = rowBottom;
 
     // Garis horizontal pembatas baris
     page.drawLine({
@@ -161,7 +179,7 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
     // No
     page.drawText(printable(no), {
       x: margin + 6,
-      y: curRowY + 6,
+      y: textY,
       size: 8,
       font,
       color: black,
@@ -170,33 +188,26 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
     // Label
     page.drawText(printable(label), {
       x: margin + colNoW + 6,
-      y: curRowY + 6,
+      y: textY,
       size: 8,
       font: bold,
       color: black,
     });
 
-    // Nilai (wrap jika terlalu panjang)
-    const maxValW = contentWidth - colNoW - colLabelW - 12;
-    let displayVal = printable(val);
-    if (font.widthOfTextAtSize(displayVal, 8) > maxValW) {
-      while (displayVal.length > 5 && font.widthOfTextAtSize(displayVal + '...', 8) > maxValW) {
-        displayVal = displayVal.slice(0, -1);
-      }
-      displayVal += '...';
-    }
-
-    page.drawText(displayVal, {
-      x: margin + colNoW + colLabelW + 6,
-      y: curRowY + 6,
-      size: 8,
-      font,
-      color: black,
+    // Nilai: dibungkus ke beberapa baris, tinggi baris tabel ikut bertambah
+    valLines.forEach((line, li) => {
+      page.drawText(line, {
+        x: margin + colNoW + colLabelW + 6,
+        y: textY - li * valLineH,
+        size: 8,
+        font,
+        color: black,
+      });
     });
   }
 
   // Bingkai luar tabel
-  const tableTotalH = rowHeight * rows.length;
+  const tableTotalH = tableStartY - rowBottom;
   page.drawRectangle({
     x: margin,
     y: tableStartY - tableTotalH,
