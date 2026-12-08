@@ -1148,10 +1148,14 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
       });
     }
   } else if (status === 'READY_FOR_STT') {
+    // Distributor tim inti yang menyusun draf STT, Dokumentator memantau arsipnya.
     const signatories = await tx.user.findMany({
       where: {
         status: 'ACTIVE',
-        roles: { some: { role: { code: 'DOKUMENTATOR' } } },
+        OR: [
+          { roles: { some: { role: { code: 'DOKUMENTATOR' } } } },
+          ...(reg.core_distributor_id ? [{ id: reg.core_distributor_id }] : []),
+        ],
       },
     });
     for (const officer of signatories) {

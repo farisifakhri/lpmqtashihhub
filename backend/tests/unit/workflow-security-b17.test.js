@@ -267,9 +267,13 @@ test('B17-05: createDocument tidak membocorkan nama pentashih (assignee) dan rev
   };
 
   prisma.$transaction = async (fn) => fn(mockTx);
-  const adminUser = { id: 'usr-admin', roles: ['ADMIN_INTERNAL'], name: 'Admin Internal' };
+  const distributorUser = { id: 'usr-dist', roles: ['DISTRIBUTOR'], name: 'Distributor' };
+  const sttVolume = {
+    kode: 'K-1', jenis_mushaf: 'Mushaf', jenis_mushaf_pegon: 'مصحف', penerbit: 'PT A', penerbit_pegon: 'ڤت ا',
+    ukuran: 'A5', ukuran_pegon: 'A5', tanggal_masehi: '2026-08-07', masehi_pegon: '7 اڬوستوس 2026 م', hijri_pegon: '23 صفر 1448 ه',
+  };
 
-  await createDocument(regId, { document_type: 'SURAT_TANDA_TASHIH' }, adminUser);
+  await createDocument(regId, { document_type: 'SURAT_TANDA_TASHIH', stt_volumes: [sttVolume] }, distributorUser);
 
   assert.ok(createdSnapshot, 'content_snapshot dokumen harus terbentuk');
   assert.ok(Array.isArray(createdSnapshot.assignments), 'snapshot harus memiliki array assignments');

@@ -16,8 +16,6 @@ import {
   PenTool,
   History,
   Send,
-  X,
-  FileCheck2,
   SlidersHorizontal,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -30,6 +28,7 @@ import { showToast } from '@/components/ui/toast';
 import { TashihLoader } from '@/components/ui/TashihLoader';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
 import { DokumentatorHistoryModal } from './components/DokumentatorHistoryModal';
+import { SttDraftDialog } from './components/SttDraftDialog';
 
 const archiveHref = (id) => `/internal/archive?id=${encodeURIComponent(id)}`;
 
@@ -132,6 +131,8 @@ export const DokumentatorArchivePage = () => {
   const { currentUser } = useAuth();
   const userRoles = currentUser?.roles || (currentUser?.role ? [currentUser.role] : []);
   const canRecordArchive = userRoles.some((role) => ARCHIVE_RECORDER_ROLES.includes(role));
+  // Sama dengan createDocument STT di backend: draf STT disusun distributor
+  const canDraftStt = userRoles.some((role) => ['DISTRIBUTOR', 'SUPERADMIN'].includes(role));
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedParamId = searchParams.get('id');
@@ -304,10 +305,10 @@ export const DokumentatorArchivePage = () => {
     setCategoryFilter('ALL');
   };
 
-  const handleCreateDraftStt = async (regId) => {
+  const handleCreateDraftStt = async (regId, sttVolumes) => {
     setSaving(true);
     try {
-      await documentationApi.createOfficialDocument(regId, { document_type: 'SURAT_TANDA_TASHIH' });
+      await documentationApi.createOfficialDocument(regId, { document_type: 'SURAT_TANDA_TASHIH', stt_volumes: sttVolumes });
       showToast('Draf Surat Tanda Tashih (STT) berhasil dibuat.', 'success');
       setCreateDraftModalReg(null);
       await fetchRegistrations();
@@ -624,7 +625,7 @@ export const DokumentatorArchivePage = () => {
 
                       {/* Card Action Buttons */}
                       <div className="mt-3 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                        {item.status === 'READY_FOR_STT' && !sttDoc && (
+                        {canDraftStt && item.status === 'READY_FOR_STT' && !sttDoc && (
                           <Button
                             size="sm"
                             variant="primary"
@@ -782,69 +783,14 @@ export const DokumentatorArchivePage = () => {
         </div>
       </div>
 
-      {/* Modal: Buat Draf STT (Paket B-11) */}
+      {/* Modal: Tabel isian draf STT per volume */}
       {createDraftModalReg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-surface rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-line">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <div className="flex items-center gap-2 text-ink font-bold text-sm">
-                <FileCheck2 className="w-5 h-5 text-brand-700" />
-                Buat Draf Surat Tanda Tashih (STT)
-              </div>
-              <button
-                type="button"
-                onClick={() => setCreateDraftModalReg(null)}
-                aria-label="Tutup modal buat draf STT"
-                className="text-ink-muted hover:text-ink p-1 rounded-lg cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p className="text-xs text-ink-muted">
-              Naskah ini telah menyelesaikan sidang pentashihan dan dinyatakan lolos. Anda akan membuat berkas draf STT atomik dengan penomoran draf resmi yang nantinya diteruskan ke Pemaraf untuk diparaf, lalu ditandatangani Kepala LPMQ.
-            </p>
-
-            <div className="p-3 bg-canvas border border-line rounded-lg text-xs space-y-1.5">
-              <div className="flex justify-between gap-2">
-                <span className="text-ink-muted">Nomor Registrasi:</span>
-                <strong className="font-mono text-ink">{createDraftModalReg.registration_no}</strong>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-ink-muted">Judul Naskah:</span>
-                <strong className="text-ink text-right">{createDraftModalReg.title}</strong>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-ink-muted">Penerbit:</span>
-                <strong className="text-ink text-right">{createDraftModalReg.publisher?.legal_name}</strong>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-ink-muted">Layanan / Standar:</span>
-                <strong className="text-ink text-right">{createDraftModalReg.service_type?.name}</strong>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-line">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCreateDraftModalReg(null)}
-                disabled={saving}
-              >
-                Batal
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => handleCreateDraftStt(createDraftModalReg.id)}
-                disabled={saving}
-                className="font-bold"
-              >
-                {saving ? 'Memproses...' : 'Buat Draf STT Sekarang'}
-              </Button>
-            </div>
-          </div>
-        </div>
+        <SttDraftDialog
+          registration={createDraftModalReg}
+          saving={saving}
+          onClose={() => setCreateDraftModalReg(null)}
+          onSubmit={(rows) => handleCreateDraftStt(createDraftModalReg.id, rows)}
+        />
       )}
 
       {/* Modal: Riwayat Dokumen & Tahapan Proses */}
