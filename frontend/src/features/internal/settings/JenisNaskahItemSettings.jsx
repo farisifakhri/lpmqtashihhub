@@ -16,8 +16,10 @@ import {
   Plus,
   Save,
   Star,
+  Trash2,
   X,
 } from 'lucide-react';
+import { MEDIA_GROUP } from '@/lib/item-calculator';
 
 const FIELDS = ['fee_per_unit', 'duration_initial', 'duration_revision', 'duration_dummy'];
 const toDraft = (item) => Object.fromEntries(FIELDS.map((key) => [key, String(Number(item[key] ?? 0))]));
@@ -160,6 +162,21 @@ export const JenisNaskahItemSettings = () => {
     }
   };
 
+  const handleRemove = async (item) => {
+    if (!window.confirm(`Hapus permanen item "${item.name}"? Item yang sudah dipakai pengajuan tidak dapat dihapus (gunakan Nonaktifkan).`)) return;
+    setSavingId(item.id);
+    setMessage(null);
+    try {
+      await masterApi.removeJenisNaskahItem(item.id);
+      await load();
+      setMessage({ type: 'success', text: `${item.name} dihapus.` });
+    } catch (err) {
+      setMessage({ type: 'error', text: err?.message || 'Item belum dapat dihapus.' });
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   const handleMove = async (item, direction) => {
     const groupItems = items
       .filter((candidate) => candidate.group_number === item.group_number && candidate.status !== 'INACTIVE')
@@ -191,6 +208,9 @@ export const JenisNaskahItemSettings = () => {
     free: activeItems.filter((item) => Number(item.fee_per_unit) === 0).length,
   };
   const inputClass = 'w-24 px-2 py-1.5 text-sm text-right border border-line rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-brand-700';
+  // Urutan tampil kelompok 1, 3, 2 — sama seperti tampilan penerbit & verifikator (Step2JenisMateri, VerificationCalculatorTab)
+  const GROUP_DISPLAY_ORDER = { 1: 0, 3: 1, 2: 2 };
+  const displayItems = [...items].sort((a, b) => (GROUP_DISPLAY_ORDER[a.group_number] ?? 99) - (GROUP_DISPLAY_ORDER[b.group_number] ?? 99));
 
   return (
     <div className="space-y-4">
@@ -224,17 +244,24 @@ export const JenisNaskahItemSettings = () => {
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead><tr className="bg-brand-100 text-brand-700 text-xs font-semibold uppercase"><th className="py-3 px-6">Item</th><th className="py-3 px-4">Peran</th><th className="py-3 px-4 text-right">Tarif / Unit</th><th className="py-3 px-4 text-right">SLA Awal</th><th className="py-3 px-4 text-right">SLA Revisi</th><th className="py-3 px-4 text-right">SLA Dumi</th><th className="py-3 px-6 text-right">Urutan / Aksi</th></tr></thead>
             <tbody className="divide-y divide-line text-sm">
-              {items.map((item) => {
+              {displayItems.map((item) => {
                 const draft = drafts[item.id] || toDraft(item);
                 const inactive = item.status === 'INACTIVE';
+                const media = item.group_number === MEDIA_GROUP;
                 return (
                   <tr key={item.id} className={inactive ? 'bg-canvas opacity-70' : 'hover:bg-canvas'}>
                     <td className="py-2.5 px-6"><div className="font-semibold text-ink">{item.name}</div><div className="text-xs text-ink-muted font-mono">{item.code} · Kelompok {item.group_number}</div></td>
                     <td className="py-2.5 px-4"><div className="text-xs">{item.role === 'DASAR' ? 'Dasar (mutlak)' : 'Tambahan (+HK)'}</div>{inactive ? <Badge variant="default">Nonaktif</Badge> : null}</td>
-                    <td className="py-2.5 px-4 text-right"><input type="number" min="0" step="1000" aria-label={`Tarif per unit ${item.name}`} disabled={inactive} className={`${inputClass} w-32`} value={draft.fee_per_unit} onChange={(e) => handleChange(item.id, 'fee_per_unit', e.target.value)} /></td>
-                    {['duration_initial', 'duration_revision', 'duration_dummy'].map((key) => (
-                      <td key={key} className="py-2.5 px-4 text-right"><input type="number" min={item.role === 'DASAR' ? 1 : 0} step="1" disabled={inactive} aria-label={`${key === 'duration_initial' ? 'SLA awal' : key === 'duration_revision' ? 'SLA revisi' : 'SLA dumi'} ${item.name} (hari kerja)`} className={inputClass} value={draft[key]} onChange={(e) => handleChange(item.id, key, e.target.value)} /></td>
-                    ))}
+                    {media ? (
+                      <td colSpan={4} className="py-2.5 px-4 text-center text-xs text-ink-muted">Media naskah, tanpa tarif &amp; SLA (mengikuti item kelompok 1)</td>
+                    ) : (
+                      <>
+                        <td className="py-2.5 px-4 text-right"><input type="number" min="0" step="1000" aria-label={`Tarif per unit ${item.name}`} disabled={inactive} className={`${inputClass} w-32`} value={draft.fee_per_unit} onChange={(e) => handleChange(item.id, 'fee_per_unit', e.target.value)} /></td>
+                        {['duration_initial', 'duration_revision', 'duration_dummy'].map((key) => (
+                          <td key={key} className="py-2.5 px-4 text-right"><input type="number" min={item.role === 'DASAR' ? 1 : 0} step="1" disabled={inactive} aria-label={`${key === 'duration_initial' ? 'SLA awal' : key === 'duration_revision' ? 'SLA revisi' : 'SLA dumi'} ${item.name} (hari kerja)`} className={inputClass} value={draft[key]} onChange={(e) => handleChange(item.id, key, e.target.value)} /></td>
+                        ))}
+                      </>
+                    )}
                     <td className="py-2.5 px-6 text-right space-x-2">
                       {!inactive && (
                         <>
@@ -243,7 +270,8 @@ export const JenisNaskahItemSettings = () => {
                         </>
                       )}
                       <Button variant="outline" size="sm" onClick={() => openEdit(item)}>Edit</Button>
-                      {!inactive && <><Button variant="primary" size="sm" disabled={!isDirty(item) || savingId === item.id} onClick={() => handleSave(item)} icon={savingId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}>Simpan</Button><Button variant="outline" size="sm" disabled={savingId === item.id} onClick={() => handleDeactivate(item)}>Nonaktifkan</Button></>}
+                      {!inactive && <>{!media && <Button variant="primary" size="sm" disabled={!isDirty(item) || savingId === item.id} onClick={() => handleSave(item)} icon={savingId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}>Simpan</Button>}<Button variant="outline" size="sm" disabled={savingId === item.id} onClick={() => handleDeactivate(item)}>Nonaktifkan</Button></>}
+                      <Button variant="danger" size="sm" aria-label={`Hapus ${item.name}`} disabled={savingId === item.id} onClick={() => handleRemove(item)} icon={<Trash2 className="w-3.5 h-3.5" />}>Hapus</Button>
                     </td>
                   </tr>
                 );
@@ -264,9 +292,9 @@ export const JenisNaskahItemSettings = () => {
               <label className="text-sm">Peran<select className="mt-1 w-full border border-line rounded-md px-3 py-2" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="DASAR">Dasar</option><option value="TAMBAHAN">Tambahan</option></select></label>
               <label className="text-sm">Jenis layanan<select className="mt-1 w-full border border-line rounded-md px-3 py-2" value={form.service_kind} onChange={(e) => setForm({ ...form, service_kind: e.target.value })}><option value="CETAK">Cetak</option><option value="DIGITAL">Digital</option><option value="AUDIO_VISUAL">Audio Visual</option><option value="BRAILLE">Braille</option></select></label>
               <label className="text-sm">Pengali unit<input type="number" min="1" className="mt-1 w-full border border-line rounded-md px-3 py-2" value={form.unit_fee_rate} onChange={(e) => setForm({ ...form, unit_fee_rate: e.target.value })} /></label>
-              <label className="text-sm">Tarif per unit<input type="number" min="0" className="mt-1 w-full border border-line rounded-md px-3 py-2" value={form.fee_per_unit} onChange={(e) => setForm({ ...form, fee_per_unit: e.target.value })} /></label>
+              {form.group_number !== MEDIA_GROUP && <label className="text-sm">Tarif per unit<input type="number" min="0" className="mt-1 w-full border border-line rounded-md px-3 py-2" value={form.fee_per_unit} onChange={(e) => setForm({ ...form, fee_per_unit: e.target.value })} /></label>}
               <label className="text-sm">Status<select className="mt-1 w-full border border-line rounded-md px-3 py-2" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="ACTIVE">Aktif</option><option value="INACTIVE">Nonaktif</option></select></label>
-              {[
+              {form.group_number !== MEDIA_GROUP && [
                 ['duration_initial', 'SLA awal'],
                 ['duration_revision', 'SLA revisi'],
                 ['duration_dummy', 'SLA dumi'],

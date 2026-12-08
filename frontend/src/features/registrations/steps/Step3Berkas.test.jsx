@@ -86,6 +86,31 @@ describe('Step3Berkas saved attachments', () => {
   });
 });
 
+describe('Step3Berkas poin 4 tautan naskah', () => {
+  const base = {
+    kategoriPendaftaran: 'Mushaf Baru',
+    setSuratPermohonanFile: vi.fn(), setSuratPermohonanFileId: vi.fn(),
+    setCoverFile: vi.fn(), setCoverFileId: vi.fn(),
+    setContohHalamanFile: vi.fn(), setContohHalamanFileId: vi.fn(),
+  };
+
+  it('Audio/Visual menampilkan input tautan tanpa opsi APK', () => {
+    render(<Step3Berkas {...base} isDigital={false} isAudioVisual />);
+    expect(screen.getByText(/4\. Tautan Naskah Audio\/Visual/)).toBeInTheDocument();
+    expect(document.getElementById('apk-download-url')).toBeInTheDocument();
+    expect(document.getElementById('file-apk')).not.toBeInTheDocument();
+  });
+
+  it('Digital menampilkan input tautan tanpa opsi upload APK; naskah cetak tidak menampilkan poin 4', () => {
+    const { unmount } = render(<Step3Berkas {...base} isDigital isAudioVisual={false} />);
+    expect(document.getElementById('file-apk')).not.toBeInTheDocument();
+    expect(document.getElementById('apk-download-url')).toBeInTheDocument();
+    unmount();
+    render(<Step3Berkas {...base} isDigital={false} isAudioVisual={false} />);
+    expect(document.getElementById('apk-download-url')).not.toBeInTheDocument();
+  });
+});
+
 describe('Step3Berkas magic-bytes validation', () => {
   it('menerima PDF normal, PDF dengan BOM/whitespace, PNG/JPEG normal, serta JPEG berekstensi .png di Cover', async () => {
     render(<Step3StatefulHarness />);

@@ -77,6 +77,10 @@ export const masterApi = {
     return apiClient(`/master/jenis-naskah-items/${id}`, { method: 'DELETE' });
   },
 
+  removeJenisNaskahItem: async (id) => {
+    return apiClient(`/master/jenis-naskah-items/${id}/permanent`, { method: 'DELETE' });
+  },
+
   reorderJenisNaskahItems: async (orderedIds) => {
     return apiClient('/master/jenis-naskah-items/reorder', { method: 'PUT', body: { ordered_ids: orderedIds } });
   },

@@ -82,7 +82,12 @@ try {
     nota_no: `CORE-NOTA-${randomUUID()}`, verifier_id: otherVerifierId,
   }, adminActor);
   assert.equal(overridden.assignment.verifier_id, otherVerifierId);
-  assert.equal((await prisma.registration.findUnique({ where: { id: drafts[1].id } })).core_verifier_id, otherVerifierId);
+  // Memilih verifikator tim 6 memindahkan seluruh tim: distributor & dokumentator ikut tim 6, tidak campur tim.
+  const overriddenReg = await prisma.registration.findUnique({ where: { id: drafts[1].id } });
+  assert.equal(overriddenReg.core_team_number, 6);
+  assert.equal(overriddenReg.core_verifier_id, otherVerifierId);
+  assert.equal(overriddenReg.core_distributor_id, teams[5].distributor_id);
+  assert.equal(overriddenReg.core_documenter_id, teams[5].documenter_id);
   assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 7);
 
   const afterOverrideDraft = await prisma.registration.create({ data: {
@@ -119,8 +124,13 @@ try {
   } finally {
     await prisma.user.update({ where: { id: verifiers[4] }, data: { status: 'ACTIVE' } });
   }
-  assert.equal(skippedInactive.core_team_number, 1);
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 2);
+  // Verifikator tim 5 nonaktif (cuti): tim 5 tetap dipakai, posisi verifikatornya diisi verifikator tim berikutnya
+  // (berputar ke tim 1); distributor & dokumentator tetap tim 5.
+  assert.equal(skippedInactive.core_team_number, 5);
+  assert.equal(skippedInactive.core_verifier_id, teams[0].verifier_id);
+  assert.equal(skippedInactive.core_distributor_id, teams[4].distributor_id);
+  assert.equal(skippedInactive.core_documenter_id, teams[4].documenter_id);
+  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 1);
 
   await setNextCoreTeam(5, 'Uji nomor tim terakhir roster lima tim', adminActor);
   const resizedDrafts = await Promise.all([1, 2].map(index => prisma.registration.create({ data: {

@@ -1315,8 +1315,10 @@ export const recordOutgoingDispatch = async (registrationId, data, user, req) =>
 
     const isDistributor = user.roles.includes('DISTRIBUTOR') || reg.core_distributor_id === user.id;
     const isAdmin = user.roles.some((r) => ['ADMIN_INTERNAL', 'SUPERADMIN'].includes(r));
-    if (!isDistributor && !isAdmin) {
-      fail(403, 'Hanya petugas Distributor atau Admin Internal yang berwenang mencatat resi pengiriman keluar.');
+    // Penerbit pemilik pengajuan boleh mengoreksi resi keluar: ia yang menerima paket dan tahu nomor resi sebenarnya.
+    const isOwner = Boolean(reg.publisher?.user_id) && reg.publisher.user_id === user.id;
+    if (!isDistributor && !isAdmin && !isOwner) {
+      fail(403, 'Hanya petugas Distributor, Admin Internal, atau penerbit pemilik pengajuan yang berwenang mencatat resi pengiriman keluar.');
     }
 
     const dispatchDate = data.outgoing_dispatch_date ? new Date(data.outgoing_dispatch_date) : new Date();
@@ -1338,7 +1340,8 @@ export const recordOutgoingDispatch = async (registrationId, data, user, req) =>
       outgoing_notes: data.outgoing_notes,
     }, req);
 
-    if (reg.publisher_id) {
+    // Penerbit tidak diberi tahu atas koreksinya sendiri.
+    if (reg.publisher_id && !isOwner) {
       const publisher = await tx.publisher.findUnique({
         where: { id: reg.publisher_id },
         select: { user_id: true },

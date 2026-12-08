@@ -190,7 +190,8 @@ async function runTests() {
 
       console.log('\n--- Kategori E: Validasi Bisnis Pembuatan Draf Pengajuan ---');
       let validRegId = '';
-      const selectedService = serviceTypesList[0];
+      // Pilih layanan cetak secara eksplisit: urutan alfabet menaruh "Audio/Visual" di depan, yang wajib tautan HTTPS saat submit.
+      const selectedService = serviceTypesList.find((s) => s.service_kind === 'CETAK') || serviceTypesList[0];
 
       await test('Penerbit membuat draf pengajuan baru (NEW) yang valid', async () => {
         const res = await fetch(`${BASE_URL}/registrations`, {

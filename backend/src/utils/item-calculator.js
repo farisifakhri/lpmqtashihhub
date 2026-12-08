@@ -296,6 +296,8 @@ export function applyMasterItem(base, rec) {
  * @param {Array<object>} [options.variants] - Daftar varian ukuran & oplah untuk menghitung pengali bila variantCount tidak diberikan
  * @returns {object} Detail kalkulasi tarif dan SLA naskah
  */
+export const MEDIA_GROUP = 2;
+
 export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) {
   const list = Array.isArray(itemCodesOrObjects) ? itemCodesOrObjects : [];
   const codes = list
@@ -311,9 +313,16 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
   }
 
   let dasarItem = null;
+  let mediaItem = null; // jenis layanan (Digital/AV) tetap dari media walau tarif/SLA dari kelompok 1
   const tambahanItems = [];
 
   for (const code of codes) {
+    // Kelompok 2 (media: Audio/Visual, Digital, Cetak, Audio) tidak bertarif/ber-SLA; tarif & SLA ikut item kelompok 1/3.
+    if ((master.get(code)?.group_number ?? ITEM_DASAR_MAP[code]?.group_number) === MEDIA_GROUP) {
+      const kind = master.get(code)?.service_kind ?? ITEM_DASAR_MAP[code]?.service_kind;
+      if (!mediaItem && kind && kind !== 'CETAK') mediaItem = { service_kind: kind, service_type_name: ITEM_DASAR_MAP[code]?.service_type_name };
+      continue;
+    }
     if (ITEM_DASAR_MAP[code]) {
       if (!dasarItem) {
         dasarItem = applyMasterItem(ITEM_DASAR_MAP[code], master.get(code));
@@ -430,8 +439,8 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
   return {
     dasar_code: dasarItem.code,
     dasar_name: dasarItem.name,
-    service_kind: dasarItem.service_kind,
-    service_type_name: dasarItem.service_type_name,
+    service_kind: mediaItem?.service_kind || dasarItem.service_kind,
+    service_type_name: mediaItem?.service_type_name || dasarItem.service_type_name,
     layanan_display: layananDisplay,
     layananDisplay: layananDisplay,
     unit_fee: unitFee,

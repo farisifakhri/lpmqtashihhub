@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
-import { reorderJenisNaskahItems } from '../../src/services/master.service.js';
+import { reorderJenisNaskahItems, removeJenisNaskahItem } from '../../src/services/master.service.js';
 
 async function withDelegates(delegates, fn) {
   const originals = Object.fromEntries(Object.keys(delegates).map((key) => [key, Object.getOwnPropertyDescriptor(prisma, key)]));
@@ -50,4 +50,26 @@ test('reorder menyimpan subject_id audit sebagai string', async () => {
   assert.equal(auditData.subject_type, 'JenisNaskahItem');
   assert.equal(auditData.subject_id, '1');
   assert.equal(typeof auditData.subject_id, 'string');
+});
+
+test('hapus permanen hanya untuk item yang belum dipakai naskah', async () => {
+  const item = { id: 'item-audio', name: 'Audio', group_number: 2 };
+  const run = (usedCount) => {
+    const deleted = [];
+    const tx = {
+      manuscriptItem: { count: async () => usedCount },
+      jenisNaskahItem: { delete: async ({ where }) => deleted.push(where.id) },
+      auditLog: { create: async ({ data }) => data },
+    };
+    return withDelegates(
+      {
+        jenisNaskahItem: { findUnique: async () => item },
+        $transaction: async (callback) => callback(tx),
+      },
+      () => removeJenisNaskahItem('item-audio', { id: 'admin-1' }),
+    ).then(() => deleted);
+  };
+
+  assert.deepEqual(await run(0), ['item-audio']);
+  await assert.rejects(run(3), (error) => error.statusCode === 409 && error.message.includes('Nonaktifkan'));
 });

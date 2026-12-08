@@ -797,11 +797,11 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
       .find((btn) => !/Lanjutkan/i.test(btn.textContent || ''));
     fireEvent.click(calcTabBtn);
 
-    // Kartu atas kalkulator & footer PnbpBreakdown harus konsisten: Rp 6.000.000 & 60 Hari Kerja
+    // Kartu atas kalkulator & footer PnbpBreakdown harus konsisten: Rp 6.000.000 & 45 HK (AV media: JUZ30 15 + Tafsir 30)
     expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/6\.000\.000/);
-    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('60');
+    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('45');
     expect(screen.getByTestId('pnbp-breakdown-total')).toHaveTextContent(/6\.000\.000/);
-    expect(screen.getByText(/Estimasi SLA Layanan:/i).closest('div')).toHaveTextContent('60 Hari Kerja');
+    expect(screen.getByText(/Estimasi SLA Layanan:/i).closest('div')).toHaveTextContent('45 Hari Kerja');
 
     // Klik Terapkan ke Pengajuan -> header banner, panel kiri, dan tab hasil langsung sinkron ke Rp 6.000.000 & 60 HK
     fireEvent.click(screen.getByRole('button', { name: /Terapkan ke Pengajuan/i }));

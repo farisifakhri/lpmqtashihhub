@@ -76,21 +76,9 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 
-export class SmtpEmailProvider {
-  constructor() {
-    this.transporter = nodemailer.createTransport({
-      host: ENV.SMTP_HOST,
-      port: ENV.SMTP_PORT,
-      secure: ENV.SMTP_SECURE,
-      requireTLS: ENV.SMTP_REQUIRE_TLS,
-      auth: { user: ENV.SMTP_USER, pass: ENV.SMTP_PASS },
-      connectionTimeout: ENV.SMTP_TIMEOUT_MS,
-      greetingTimeout: ENV.SMTP_TIMEOUT_MS,
-      socketTimeout: ENV.SMTP_TIMEOUT_MS,
-    });
-  }
-
-  async sendEmail({ to, toName, subject, template, payload, attachments }) {
+// Isi email (teks & HTML) per template, dipisahkan dari pengiriman agar mudah diuji
+// dan dipakai ulang bila ada jalur pengiriman lain.
+export function renderEmailBody({ toName, template, payload }) {
     const text = payloadToText(payload);
     let html = `<div style="font-family:Arial,sans-serif;white-space:pre-wrap">${escapeHtml(text)}</div>`;
     let messageText = text;
@@ -163,6 +151,25 @@ export class SmtpEmailProvider {
       </div>`;
     }
 
+  return { messageText, html };
+}
+
+export class SmtpEmailProvider {
+  constructor() {
+    this.transporter = nodemailer.createTransport({
+      host: ENV.SMTP_HOST,
+      port: ENV.SMTP_PORT,
+      secure: ENV.SMTP_SECURE,
+      requireTLS: ENV.SMTP_REQUIRE_TLS,
+      auth: { user: ENV.SMTP_USER, pass: ENV.SMTP_PASS },
+      connectionTimeout: ENV.SMTP_TIMEOUT_MS,
+      greetingTimeout: ENV.SMTP_TIMEOUT_MS,
+      socketTimeout: ENV.SMTP_TIMEOUT_MS,
+    });
+  }
+
+  async sendEmail({ to, toName, subject, template, payload, attachments }) {
+    const { messageText, html } = renderEmailBody({ toName, template, payload });
     const result = await this.transporter.sendMail({
       from: { address: ENV.MAIL_FROM_ADDRESS, name: ENV.MAIL_FROM_NAME },
       to: toName ? { address: to, name: toName } : to,
@@ -176,7 +183,7 @@ export class SmtpEmailProvider {
   }
 }
 
-// Never send real emails from the test runtime, even if .env selects SMTP.
+// Never send real emails from the test runtime, even if .env selects a live driver.
 export const emailProvider = ENV.NODE_ENV === 'test' || ENV.MAIL_DRIVER !== 'smtp'
   ? new MockEmailProvider()
   : new SmtpEmailProvider();

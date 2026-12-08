@@ -43,7 +43,9 @@ export function CoreTeamPage() {
       reload(),
       ...fields.map(async ([, role]) => {
         const result = await userApi.listUsers({ role, status: 'ACTIVE', limit: 100 });
-        return [role, result.data.items || []];
+        // API mengurutkan akun dari yang terbaru dibuat; di sini diurutkan menurut nama agar mudah dicari.
+        const items = [...(result.data.items || [])].sort((a, b) => a.name.localeCompare(b.name, 'id'));
+        return [role, items];
       }),
     ]).then(([, ...lists]) => setUsers(Object.fromEntries(lists)))
       .catch(err => setError(err.message || 'Gagal memuat pengaturan tim.'));
@@ -51,6 +53,17 @@ export function CoreTeamPage() {
 
   const updateTeam = (index, field, value) => setTeams(current => current.map((team, i) =>
     i === index ? { ...team, [field]: value } : team));
+
+  // Satu akun hanya boleh menempati satu posisi di seluruh roster (ditegakkan juga di backend),
+  // jadi akun yang sudah dipakai tim lain disembunyikan dari pilihan agar tidak dipilih dua kali.
+  const takenIds = new Set(teams.flatMap(team => fields.map(([key]) => team[key]).filter(Boolean)));
+  // Anggota roster yang nonaktif (mis. cuti) tidak ada di daftar akun aktif; diambil dari roster tersimpan
+  // agar tetap tampil di posisinya dan ditandai nonaktif.
+  const inactiveMembers = (config?.rosters || [])
+    .flatMap(row => [row.verifier, row.distributor, row.documenter])
+    .filter(account => account && account.status !== 'ACTIVE');
+  const accountById = new Map([...Object.values(users).flat(), ...inactiveMembers].map(account => [account.id, account]));
+  const isInactive = (id) => inactiveMembers.some(account => account.id === id);
 
   const addTeam = () => setTeams(current => [...current, {
     team_number: current.length + 1, verifier_id: '', distributor_id: '', documenter_id: '',
@@ -100,7 +113,17 @@ export function CoreTeamPage() {
       </div>
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="text-left p-2">Tim</th>{fields.map(([, , label]) => <th key={label} className="text-left p-2">{label}</th>)}</tr></thead>
         <tbody>{teams.map((team, index) => <tr key={team.team_number} className="border-t"><td className="p-2">{team.team_number}</td>{fields.map(([field, role, label]) =>
-          <td key={field} className="p-2"><select aria-label={`${label} tim ${team.team_number}`} value={team[field]} onChange={event => updateTeam(index, field, event.target.value)} className="border rounded p-2 w-full min-w-44"><option value="">Pilih akun aktif</option>{(users[role] || []).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></td>
+          <td key={field} className="p-2 align-top"><select aria-label={`${label} tim ${team.team_number}`} value={team[field]} onChange={event => updateTeam(index, field, event.target.value)} className="border rounded p-2 w-full min-w-44"><option value="">Pilih akun aktif</option>{(users[role] || [])
+            .filter(account => account.id === team[field] || !takenIds.has(account.id))
+            .map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
+            {isInactive(team[field]) && <option value={team[field]}>{accountById.get(team[field])?.name} (nonaktif)</option>}</select>
+            {/* Email akun yang dipilih: nama petugas kerap mirip, email memastikan akunnya benar. */}
+            <p className="mt-1 text-xs text-ink-muted break-all">{accountById.get(team[field])?.email || ' '}</p>
+            {isInactive(team[field]) && (
+              <p className="mt-0.5 text-xs font-semibold text-civic-danger">
+                Akun nonaktif: tugas baru posisi ini dilanjutkan {label.toLowerCase()} tim berikutnya.
+              </p>
+            )}</td>
         )}</tr>)}</tbody></table></div>
       <label className="block text-sm font-medium">Alasan perubahan
         <textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} className="block border rounded p-2 w-full mt-1" />

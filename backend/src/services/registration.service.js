@@ -23,6 +23,7 @@ import {
   normalizeLegacyToItemCodes,
   ITEM_DASAR_MAP,
   ITEM_TAMBAHAN_MAP,
+  MEDIA_GROUP,
   SLA_INITIAL_CAP_DAYS,
 } from '../utils/item-calculator.js';
 
@@ -682,20 +683,26 @@ export const validateRegistrationRequiredFieldsForSubmit = (registration) => {
     registration.service_type?.service_kind === 'DIGITAL' ||
     itemRecords.some((item) => item.service_kind === 'DIGITAL') ||
     selectedTypes.some((type) => typeof type === 'string' && type.toLowerCase().includes('digital'));
-  if (isDigital) {
-    const apkUrl = registration.apk_url || metadata.apk_url;
-    let hasHttpsUrl = false;
-    if (hasText(apkUrl)) {
-      try {
-        hasHttpsUrl = new URL(apkUrl.trim()).protocol === 'https:';
-      } catch {
-        hasHttpsUrl = false;
-      }
+  const isAudioVisual =
+    registration.service_type?.service_kind === 'AUDIO_VISUAL' ||
+    itemRecords.some((item) => item.service_kind === 'AUDIO_VISUAL') ||
+    selectedTypes.some((type) => typeof type === 'string' && type.toLowerCase().includes('audio'));
+  const apkUrl = registration.apk_url || metadata.apk_url;
+  let hasHttpsUrl = false;
+  if (hasText(apkUrl)) {
+    try {
+      hasHttpsUrl = new URL(apkUrl.trim()).protocol === 'https:';
+    } catch {
+      hasHttpsUrl = false;
     }
+  }
+  if (isDigital) {
     if (!hasMetadataOrLinkedFile('apk_file_id', ['APK']) && !hasHttpsUrl) {
       failValidation('Berkas APK atau tautan unduhan HTTPS aplikasi mushaf digital wajib disediakan.');
     }
     assertLinkedFileMime('apk_file_id', ['APK'], ['application/vnd.android.package-archive'], 'Berkas APK');
+  } else if (isAudioVisual && !hasHttpsUrl) {
+    failValidation('Tautan HTTPS naskah audio/visual wajib disediakan.');
   }
 
   if (registration.registration_type === 'EXTENSION' || registration.registration_category === 'EXTENSION') {
@@ -1236,15 +1243,16 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           // Simpan ManuscriptItems dengan snapshot tarif & SLA
           for (const itemRecord of m.resolvedItems) {
             const detail = m.calc?.items?.find((ci) => ci.id === itemRecord.id || ci.code === itemRecord.code);
+            const media = itemRecord.group_number === MEDIA_GROUP; // media tidak bertarif/ber-SLA
             await tx.manuscriptItem.create({
               data: {
                 manuscript_id: createdM.id,
                 item_id: itemRecord.id,
                 role: itemRecord.role,
-                fee_snapshot: detail ? detail.fee : Number(itemRecord.fee_per_unit || 0),
-                initial_days_snapshot: detail ? detail.duration_initial : Number(itemRecord.duration_initial || 0),
-                revision_days_snapshot: detail ? detail.duration_revision : Number(itemRecord.duration_revision || 0),
-                dummy_days_snapshot: detail ? detail.duration_dummy : Number(itemRecord.duration_dummy || 0),
+                fee_snapshot: media ? 0 : detail ? detail.fee : Number(itemRecord.fee_per_unit || 0),
+                initial_days_snapshot: media ? 0 : detail ? detail.duration_initial : Number(itemRecord.duration_initial || 0),
+                revision_days_snapshot: media ? 0 : detail ? detail.duration_revision : Number(itemRecord.duration_revision || 0),
+                dummy_days_snapshot: media ? 0 : detail ? detail.duration_dummy : Number(itemRecord.duration_dummy || 0),
               },
             });
           }
