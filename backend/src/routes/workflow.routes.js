@@ -58,7 +58,8 @@ router.post('/registrations/:id/distribution-review/paraf-override', authenticat
 router.post('/registrations/:id/distribution-review/approve', authenticate, authorize('KEPALA_LPMQ'), validate(emptyAction), action(req => distribution.headApproveDistribution(req.params.id, req.user, req)));
 // D1-14: Pemaraf ditunjuk / Kepala LPMQ yang tidak setuju mengembalikan keputusan ke distributor (alasan wajib).
 router.post('/registrations/:id/distribution-review/return', authenticate, authorize('KEPALA_LPMQ'), validate(returnDistributionSchema), action(req => distribution.returnDistributionDecision(req.params.id, req.body, req.user, req)));
-router.post('/registrations/:id/outgoing-dispatch', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(outgoingDispatchSchema), action(req => distribution.recordOutgoingDispatch(req.params.id, req.body, req.user, req)));
+// PENERBIT dibatasi lagi di service: hanya pemilik pengajuan yang boleh mengoreksi resi keluarnya sendiri.
+router.post('/registrations/:id/outgoing-dispatch', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN', 'PENERBIT'), validate(outgoingDispatchSchema), action(req => distribution.recordOutgoingDispatch(req.params.id, req.body, req.user, req)));
 router.post('/registrations/:id/remind-publisher', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), action(req => distribution.sendPublisherReminder(req.params.id, req.user, req)));
 router.post('/registrations/batch-remind-publishers', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => distribution.sendPeriodicReminders(req.user, req.body)));
 

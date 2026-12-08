@@ -669,6 +669,7 @@ export function PublisherRegistrationDetailPage() {
                                 <div id="section-physical-master">
                                     <PublisherPhysicalMasterTab
                                         data={data}
+                                        onOutgoingDispatchSaved={() => setRefresh((n) => n + 1)}
                                         volumeCount={volumeCount}
                                         setVolumeCount={setVolumeCount}
                                         busy={busy}

@@ -14,11 +14,90 @@ import {
 } from 'lucide-react';
 import { fileApi } from '@/api/file.api';
 import { registrationApi } from '@/api/registration.api';
+import { tashihApi } from '@/api/tashih.api';
 import { Button } from '@/components/ui/Button';
 import { formatRegistrationStatus } from '@/lib/glossary';
 
+// Koreksi resi keluar setelah tercatat: nomor resi kerap salah ketik atau diganti kurir,
+// dan tetap dapat diperbaiki meski tahapannya sudah selesai.
+function OutgoingDispatchEditor({ data, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [form, setForm] = useState({
+    outgoing_courier: data.outgoing_courier || '',
+    outgoing_tracking_no: data.outgoing_tracking_no || '',
+    outgoing_notes: data.outgoing_notes || '',
+  });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await tashihApi.recordOutgoingDispatch(data.id, {
+        outgoing_courier: form.outgoing_courier.trim(),
+        outgoing_tracking_no: form.outgoing_tracking_no.trim(),
+        outgoing_notes: form.outgoing_notes.trim() || undefined,
+        // Tanggal kirim asli dipertahankan; koreksi ini hanya untuk kurir, resi, dan catatan.
+        ...(data.outgoing_dispatch_date ? { outgoing_dispatch_date: data.outgoing_dispatch_date } : {}),
+      });
+      setEditing(false);
+      onSaved?.();
+    } catch (err) {
+      setError(err.message || 'Gagal menyimpan perubahan nomor resi.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!editing) {
+    return (
+      <div className="flex justify-end">
+        <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>
+          Perbaiki Nomor Resi
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} aria-label="Perbaiki resi keluar" className="space-y-3 rounded-lg border border-civic-infoLine/70 bg-white p-3.5">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="outgoing-courier" className="mb-1 block text-xs font-bold text-ink">Kurir / Ekspedisi</label>
+          <input id="outgoing-courier" type="text" required maxLength={100}
+            className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink"
+            value={form.outgoing_courier}
+            onChange={(e) => setForm({ ...form, outgoing_courier: e.target.value })} />
+        </div>
+        <div>
+          <label htmlFor="outgoing-tracking-no" className="mb-1 block text-xs font-bold text-ink">Nomor Resi</label>
+          <input id="outgoing-tracking-no" type="text" required maxLength={100}
+            className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 font-mono text-sm text-ink"
+            value={form.outgoing_tracking_no}
+            onChange={(e) => setForm({ ...form, outgoing_tracking_no: e.target.value })} />
+        </div>
+      </div>
+      <div>
+        <label htmlFor="outgoing-notes" className="mb-1 block text-xs font-bold text-ink">Catatan (opsional)</label>
+        <input id="outgoing-notes" type="text" maxLength={1000}
+          className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink"
+          value={form.outgoing_notes}
+          onChange={(e) => setForm({ ...form, outgoing_notes: e.target.value })} />
+      </div>
+      {error && <p className="text-xs text-civic-danger">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => setEditing(false)}>Batal</Button>
+        <Button type="submit" size="sm" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</Button>
+      </div>
+    </form>
+  );
+}
+
 export function PublisherPhysicalMasterTab({
   data,
+  onOutgoingDispatchSaved,
   volumeCount,
   setVolumeCount,
   busy,
@@ -179,6 +258,8 @@ export function PublisherPhysicalMasterTab({
               <span>{data.outgoing_notes}</span>
             </div>
           )}
+
+          <OutgoingDispatchEditor data={data} onSaved={onOutgoingDispatchSaved} />
         </section>
       )}
 

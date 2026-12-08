@@ -137,3 +137,46 @@ test('B-07: recordOutgoingDispatch updates registration outgoing fields and noti
     prisma.$transaction = originalTx;
   }
 });
+
+// Resi keluar kerap salah ketik; penerbit pemilik pengajuan boleh mengoreksinya sendiri kapan pun,
+// tetapi tidak diberi notifikasi atas koreksinya sendiri. Penerbit lain tetap ditolak.
+test('B-07: penerbit pemilik pengajuan dapat mengoreksi resi keluar tanpa notifikasi ke dirinya', async () => {
+  const originalTx = prisma.$transaction;
+  let updatedData = null;
+  let createdNotification = null;
+
+  const runAs = (user) => {
+    prisma.$transaction = async (callback) => callback({
+      registration: {
+        findUnique: async () => ({
+          id: 'reg-b07-disp-2',
+          publisher_id: 'pub-b07-2',
+          core_distributor_id: 'dist-user-9',
+          publisher: { id: 'pub-b07-2', user_id: 'pub-user-acc-2' },
+        }),
+        update: async ({ data }) => { updatedData = data; return { id: 'reg-b07-disp-2', ...data }; },
+      },
+      publisher: { findUnique: async () => ({ id: 'pub-b07-2', user_id: 'pub-user-acc-2' }) },
+      notification: { create: async ({ data }) => { createdNotification = data; return { id: 'n', ...data }; } },
+      auditLog: { create: async ({ data }) => ({ id: 'a', ...data }) },
+    });
+    return recordOutgoingDispatch('reg-b07-disp-2', {
+      outgoing_courier: 'JNE Express',
+      outgoing_tracking_no: 'JNE-KOREKSI-01',
+    }, user);
+  };
+
+  try {
+    await runAs({ id: 'pub-user-acc-2', name: 'Penerbit Pemilik', roles: ['PENERBIT'] });
+    assert.equal(updatedData.outgoing_tracking_no, 'JNE-KOREKSI-01', 'penerbit pemilik boleh mengoreksi resi keluar');
+    assert.equal(createdNotification, null, 'penerbit tidak diberi notifikasi atas koreksinya sendiri');
+
+    await assert.rejects(
+      () => runAs({ id: 'penerbit-lain', name: 'Penerbit Lain', roles: ['PENERBIT'] }),
+      (err) => err.statusCode === 403,
+      'penerbit lain harus ditolak dengan 403',
+    );
+  } finally {
+    prisma.$transaction = originalTx;
+  }
+});
