@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { ENV } from '../config/env.js';
@@ -150,8 +151,10 @@ export async function renderPegonSttPdf(document, snap, { draft = false } = {}) 
   }
 
   const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false });
-  doc.registerFont('Pegon', ENV.STT_PEGON_FONT || bundledFont('Amiri-Regular.ttf'));
-  doc.registerFont('Pegon-Bold', ENV.STT_PEGON_FONT_BOLD || ENV.STT_PEGON_FONT || bundledFont('Amiri-Bold.ttf'));
+  // Font yang diatur tapi filenya hilang tidak boleh menggagalkan STT: kembali ke Amiri bawaan.
+  const fontOr = (configured, fallback) => (configured && existsSync(configured) ? configured : bundledFont(fallback));
+  doc.registerFont('Pegon', fontOr(ENV.STT_PEGON_FONT, 'Amiri-Regular.ttf'));
+  doc.registerFont('Pegon-Bold', fontOr(ENV.STT_PEGON_FONT_BOLD || ENV.STT_PEGON_FONT, 'Amiri-Bold.ttf'));
   const chunks = [];
   doc.on('data', (chunk) => chunks.push(chunk));
   const done = new Promise((resolve, reject) => { doc.on('end', resolve); doc.on('error', reject); });
