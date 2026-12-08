@@ -69,8 +69,16 @@ const resolveUploadMime = file => {
 };
 
 export const fileApi = {
-  upload: async file => {
-    const response = await fetch(`${base}/uploads`, { method: 'POST', headers: { 'Content-Type': resolveUploadMime(file), 'X-File-Name': encodeURIComponent(file.name), Authorization: `Bearer ${getAuthToken()}` }, body: file });
+  upload: async (file, options = {}) => {
+    const headers = {
+      'Content-Type': resolveUploadMime(file),
+      'X-File-Name': encodeURIComponent(file.name),
+      Authorization: `Bearer ${getAuthToken()}`,
+    };
+    if (options?.fieldLabel) {
+      headers['X-File-Label'] = encodeURIComponent(options.fieldLabel);
+    }
+    const response = await fetch(`${base}/uploads`, { method: 'POST', headers, body: file });
     if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
     return (await response.json()).data;
   },

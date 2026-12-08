@@ -1,6 +1,7 @@
 // Surat Persetujuan Permohonan Master Mushaf Al-Qur'an (disusun Admin, ditandatangani Kepala LPMQ via TTE).
 // PDF dirender ulang dari data permohonan setiap kali diminta, sehingga isi surat selalu konsisten
 // dengan data yang ditandatangani (lihat signature_hash).
+import './pdf-text-guard.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, StandardFonts, rgb, degrees } from 'pdf-lib';
