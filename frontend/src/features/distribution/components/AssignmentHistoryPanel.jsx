@@ -10,7 +10,7 @@ const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
 
 // Riwayat penugasan sidang: naskah yang sudah pernah ditugaskan, terbaru di atas.
 // Cakupan disaring backend per peran — distributor hanya melihat naskah yang ia tangani.
-export const AssignmentHistoryPanel = () => {
+export const AssignmentHistoryPanel = ({ externalRefreshToken = 0, onLoadingChange } = {}) => {
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(EMPTY_PAGINATION);
   const [page, setPage] = useState(1);
@@ -25,6 +25,7 @@ export const AssignmentHistoryPanel = () => {
     let active = true;
     const load = async () => {
       setLoading(true);
+      onLoadingChange?.(true);
       setError(null);
       try {
         const res = await registrationApi.listRegistrations({
@@ -39,12 +40,15 @@ export const AssignmentHistoryPanel = () => {
       } catch {
         if (active) setError('Gagal memuat riwayat penugasan. Coba segarkan kembali.');
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          onLoadingChange?.(false);
+        }
       }
     };
     load();
     return () => { active = false; };
-  }, [page, submittedSearch, refreshToken]);
+  }, [page, submittedSearch, refreshToken, externalRefreshToken]);
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();

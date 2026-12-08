@@ -649,10 +649,23 @@ export const NewRegistrationPage = () => {
   };
 
   // Upload Single File Helper
-  const uploadSingleFile = async (fileObj) => {
+  const uploadSingleFile = async (fileObj, fieldLabel, errorKey) => {
     if (!fileObj) return null;
-    const uploaded = await fileApi.upload(fileObj);
-    return uploaded?.id || null;
+    try {
+      const uploaded = await fileApi.upload(fileObj, fieldLabel ? { fieldLabel } : undefined);
+      return uploaded?.id || null;
+    } catch (err) {
+      const baseMsg = err?.message || 'Berkas belum dapat diproses.';
+      const hasFileName = fileObj.name && baseMsg.includes(fileObj.name);
+      const hasLabel = fieldLabel && baseMsg.includes(fieldLabel);
+      const enrichedMsg = hasFileName || hasLabel || !fieldLabel
+        ? baseMsg
+        : `Berkas '${fieldLabel}' (${fileObj.name}) gagal diunggah: ${baseMsg}`;
+      if (errorKey) {
+        setFieldErrors((prev) => ({ ...prev, [errorKey]: enrichedMsg }));
+      }
+      throw new Error(enrichedMsg);
+    }
   };
 
   // Focus helper for the first invalid input element
@@ -933,37 +946,37 @@ export const NewRegistrationPage = () => {
       // 1. Upload files
       let uploadedCoverId = coverFileId;
       if (coverFile && !uploadedCoverId) {
-        uploadedCoverId = await uploadSingleFile(coverFile);
+        uploadedCoverId = await uploadSingleFile(coverFile, 'Gambar Cover / Sampul Mushaf', 'cover');
         setCoverFileId(uploadedCoverId);
       }
 
       let uploadedPermohonanId = suratPermohonanFileId;
       if (suratPermohonanFile && !uploadedPermohonanId) {
-        uploadedPermohonanId = await uploadSingleFile(suratPermohonanFile);
+        uploadedPermohonanId = await uploadSingleFile(suratPermohonanFile, 'Surat Permohonan', 'suratPermohonan');
         setSuratPermohonanFileId(uploadedPermohonanId);
       }
 
       let uploadedContohHalamanId = contohHalamanFileId;
       if (contohHalamanFile && !uploadedContohHalamanId) {
-        uploadedContohHalamanId = await uploadSingleFile(contohHalamanFile);
+        uploadedContohHalamanId = await uploadSingleFile(contohHalamanFile, 'Contoh Halaman Mushaf', 'contohHalaman');
         setContohHalamanFileId(uploadedContohHalamanId);
       }
 
       let uploadedPernyataanId = suratPernyataanFileId;
       if (suratPernyataanFile && !uploadedPernyataanId) {
-        uploadedPernyataanId = await uploadSingleFile(suratPernyataanFile);
+        uploadedPernyataanId = await uploadSingleFile(suratPernyataanFile, 'Surat Pernyataan', 'suratPernyataan');
         setSuratPernyataanFileId(uploadedPernyataanId);
       }
 
       let uploadedApkId = apkFileId;
       if (apkFile && !uploadedApkId) {
-        uploadedApkId = await uploadSingleFile(apkFile);
+        uploadedApkId = await uploadSingleFile(apkFile, 'File Aplikasi APK', 'apk');
         setApkFileId(uploadedApkId);
       }
 
       let uploadedBuktiTashihId = buktiTashihFileId;
       if (buktiTashihFile && !uploadedBuktiTashihId) {
-        uploadedBuktiTashihId = await uploadSingleFile(buktiTashihFile);
+        uploadedBuktiTashihId = await uploadSingleFile(buktiTashihFile, 'Bukti Tanda Tashih Asal', 'buktiTashih');
         setBuktiTashihFileId(uploadedBuktiTashihId);
       }
 

@@ -31,6 +31,33 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
+export const TAB_HEADER_CONFIG = {
+  HANDOVER: {
+    breadcrumbLabel: 'Serah-Terima Master Fisik',
+    title: 'Antrean Serah-Terima Master Fisik',
+    description: 'Pemeriksaan dan penerimaan master mushaf cetak A4 (per juz) dari Verifikator di ruang penerimaan pentashihan (Langkah 7 & 8 SOP)',
+    sopBadge: 'SOP Pentashihan LPMQ • Langkah 8',
+  },
+  MONITORING: {
+    breadcrumbLabel: 'Penugasan dan Review Hasil Pentashihan',
+    title: 'Penugasan dan Review Hasil Pentashihan',
+    description: 'Penetapan tim pentashih, pemantauan progres sidang tashih, serta reviu hasil telaah dan perbaikan naskah mushaf.',
+    sopBadge: 'SOP Pentashihan LPMQ • Penugasan & Sidang',
+  },
+  STT_LIFECYCLE: {
+    breadcrumbLabel: 'Pengajuan STT & TU',
+    title: 'Pengajuan STT & Tata Usaha',
+    description: 'Pengajuan naskah yang telah selesai ditashih ke bagian Tata Usaha untuk proses pengesahan dan penerbitan Surat Tanda Tashih (STT).',
+    sopBadge: 'SOP Pentashihan LPMQ • Pengajuan STT & TU',
+  },
+  ASSIGNMENT_HISTORY: {
+    breadcrumbLabel: 'Riwayat Penugasan',
+    title: 'Riwayat Penugasan Tim Sidang',
+    description: 'Arsip dan daftar riwayat penugasan pentashih serta seluruh naskah yang telah selesai diproses pada tahap distribusi sidang.',
+    sopBadge: 'SOP Pentashihan LPMQ • Riwayat Distribusi',
+  },
+};
+
 // Tab aktif dari ?tab= / ?stage= (tautan notifikasi memakai alias lama).
 // Riwayat terbuka untuk semua peran halaman ini; backend sudah menyaring naskah per peran
 // (distributor hanya melihat naskah yang ia tangani) lewat buildRegistrationScopeWhere.
@@ -83,6 +110,8 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedReceipt, setCopiedReceipt] = useState(null);
   const [submittedSearch, setSubmittedSearch] = useState('');
+  const [historyRefreshToken, setHistoryRefreshToken] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const requestId = useRef(0);
 
   // Modal Konfirmasi Penerimaan Fisik
@@ -300,31 +329,46 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
     return handovers.filter((h) => h.status === 'PENDING').length;
   }, [handovers]);
 
+  const activeHeader = TAB_HEADER_CONFIG[hubStage] || TAB_HEADER_CONFIG.HANDOVER;
+  const isHeaderRefreshing = hubStage === 'HANDOVER'
+    ? loading
+    : (hubStage === 'ASSIGNMENT_HISTORY' ? historyLoading : distLoading);
+
+  const handleRefreshActiveTab = () => {
+    if (hubStage === 'HANDOVER') {
+      fetchHandovers();
+    } else if (hubStage === 'ASSIGNMENT_HISTORY') {
+      setHistoryRefreshToken((value) => value + 1);
+    } else {
+      fetchDistributionData();
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-20">
       {/* Top Header & Breadcrumb */}
       <PageHeader
-        title="Antrean Serah-Terima Master Fisik"
-        subtitle="Pemeriksaan dan penerimaan master mushaf cetak A4 (per juz) dari Verifikator di ruang penerimaan pentashihan (Langkah 7 & 8 SOP)"
+        title={activeHeader.title}
+        subtitle={activeHeader.description}
         breadcrumbs={[
           { label: 'Portal Petugas', href: '/internal' },
           { label: 'Distribusi Sidang' },
-          { label: 'Serah-Terima Master Fisik' },
+          { label: activeHeader.breadcrumbLabel },
         ]}
         actions={
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold bg-brand-50 text-brand-800 border border-brand-100">
               <ShieldCheck className="w-3.5 h-3.5 text-brand-700" />
-              SOP Pentashihan LPMQ &bull; Langkah 8
+              {activeHeader.sopBadge}
             </span>
             <Button
               variant="outline"
               size="sm"
-              onClick={fetchHandovers}
-              disabled={loading}
+              onClick={handleRefreshActiveTab}
+              disabled={isHeaderRefreshing}
               className="text-xs"
             >
-              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isHeaderRefreshing ? 'animate-spin' : ''}`} />
               Segarkan
             </Button>
           </div>
@@ -398,7 +442,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
           )}
         >
           <ShieldCheck className="w-4 h-4" />
-          <span>2. Penugasan, Monitoring Sidang & Reviu Hasil Pentashihan</span>
+          <span>2. Penugasan dan Review Hasil Pentashihan</span>
           <span className="px-2 py-0.5 rounded-full bg-surface-strong text-ink text-xs">
             {waitingDistRegistrations.length + inProgressRegistrations.length}
           </span>
@@ -500,7 +544,12 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
         />
       )}
 
-      {hubStage === 'ASSIGNMENT_HISTORY' && <AssignmentHistoryPanel />}
+      {hubStage === 'ASSIGNMENT_HISTORY' && (
+        <AssignmentHistoryPanel
+          externalRefreshToken={historyRefreshToken}
+          onLoadingChange={setHistoryLoading}
+        />
+      )}
 
 
       {stageChoiceReg && (
