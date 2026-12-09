@@ -432,7 +432,7 @@ async function main() {
       registration_id: t7.reg.id,
       from_user_id: adminInternal ? adminInternal.id : verifier.id,
       to_user_id: distributor.id,
-      stage: 'ADMIN_TO_DISTRIBUTOR',
+      stage: 'VERIFICATION_TO_DISTRIBUTION',
       receipt_no: 'BAST-DEMO-0007',
       condition: 'BAIK',
       volume_count: 30,
