@@ -13,6 +13,7 @@ import {
   Coins,
   Save,
   Ruler,
+  Eye,
 } from 'lucide-react';
 import {
   ITEM_DASAR_MAP,
@@ -20,6 +21,7 @@ import {
   calculateItemTarifAndSla,
   calculateRegistrationSummary,
   normalizeVariants,
+  MEDIA_GROUP,
   SLA_INITIAL_CAP_DAYS,
 } from '@/lib/item-calculator';
 import { verificationApi } from '@/api/verification.api';
@@ -55,22 +57,88 @@ const extractRegistrationVariants = (registration, manuscript, idx = 0) => {
 const extractItemCodes = (items = []) =>
   (Array.isArray(items) ? items : []).map((it) => it?.item?.code || it?.code).filter(Boolean);
 
-const resolveSnapshotItemOverrides = (snapMs) => {
-  if (!snapMs) return { dasar: null, tambahan: null };
-  const snapCodes = extractItemCodes(snapMs.items);
-  const dasar =
-    snapMs.dasar && ITEM_DASAR_MAP[snapMs.dasar]
-      ? snapMs.dasar
-      : snapCodes.find((c) => ITEM_DASAR_MAP[c]) || null;
-  const tambahan = Array.isArray(snapMs.tambahan)
-    ? snapMs.tambahan.filter((c) => ITEM_TAMBAHAN_MAP[c])
-    : snapCodes.length > 0
-      ? snapCodes.filter((c) => ITEM_TAMBAHAN_MAP[c])
-      : null;
-  return { dasar, tambahan };
+// Kode item -> nomor kelompok Data Induk (1 jenis naskah, 2 media, 3 fitur tambahan).
+// Urutan sumber: Data Induk, item pada pendaftaran, item pada snapshot, tabel bawaan. Item yang ditambahkan
+// admin (kodenya tidak ada di tabel bawaan) dikenali dari Data Induk atau dari item pendaftaran/snapshot.
+const TAMBAHAN_GROUP = 3;
+const groupFromRecord = (rec) => {
+  const group = rec?.item?.group_number ?? rec?.group_number;
+  if (group !== null && group !== undefined) return Number(group);
+  return (rec?.item?.role ?? rec?.role) === 'TAMBAHAN' ? TAMBAHAN_GROUP : null;
+};
+const buildItemGroups = (registration, masterItems = []) => {
+  const groups = new Map();
+  const put = (code, group) => {
+    if (code && group !== null && group !== undefined && !groups.has(code)) groups.set(code, Number(group));
+  };
+  const putRecords = (items) => (Array.isArray(items) ? items : []).forEach((it) => put(it?.item?.code || it?.code, groupFromRecord(it)));
+  masterItems.forEach((item) => put(item?.code, item?.group_number));
+  (registration?.manuscripts || []).forEach((ms) => putRecords(ms?.items));
+  (registration?.fee_sla_snapshot?.manuscripts || []).forEach((ms) => putRecords(ms?.items));
+  putRecords(registration?.fee_sla_snapshot?.items);
+  Object.values(ITEM_DASAR_MAP).forEach((item) => put(item.code, item.group_number));
+  Object.values(ITEM_TAMBAHAN_MAP).forEach((item) => put(item.code, TAMBAHAN_GROUP));
+  return groups;
 };
 
-const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = true } = {}) => {
+// Kelompok 1 (jenis naskah) menentukan tarif & SLA; kelompok 2 (media) dipilih terpisah dan tidak bertarif.
+const isMediaCode = (code, groups) => Boolean(code) && groups.get(code) === MEDIA_GROUP;
+const isJenisNaskahCode = (code, groups) => Boolean(code) && groups.get(code) === 1;
+const isTambahanCode = (code, groups) => Boolean(code) && groups.get(code) === TAMBAHAN_GROUP;
+
+const findSnapshotManuscript = (registration, manuscriptId, idx) => {
+  const list = registration?.fee_sla_snapshot?.manuscripts;
+  if (!Array.isArray(list)) return null;
+  return list.find((sm) => manuscriptId && (sm.manuscript_id === manuscriptId || sm.id === manuscriptId)) || list[idx] || null;
+};
+
+// Jenis naskah pengganti bila item dasar tersimpan ternyata media (data dari sebelum media dipisah):
+// item pada pendaftaran, lalu item pada snapshot, lalu 30 Juz.
+const fallbackJenisNaskah = (registration, manuscriptId, idx, groups) => {
+  const regList = registration?.manuscripts || [];
+  const regMs = regList.find((rm) => manuscriptId && rm.id === manuscriptId) || regList[idx];
+  const snapMs = findSnapshotManuscript(registration, manuscriptId, idx);
+  const snapTopItems = idx === 0 ? (registration?.fee_sla_snapshot?.items || []).filter((i) => i?.role === 'DASAR') : [];
+  return [regMs?.items, snapMs?.items, snapTopItems]
+    .map((items) => extractItemCodes(items).find((c) => isJenisNaskahCode(c, groups)))
+    .find(Boolean) || 'JUZ30';
+};
+
+const separateMedia = (manuscript, idx, registration, groups) => {
+  if (!isMediaCode(manuscript.dasar, groups)) return manuscript;
+  return {
+    ...manuscript,
+    dasar: fallbackJenisNaskah(registration, manuscript.id, idx, groups),
+    media: manuscript.media || manuscript.dasar,
+  };
+};
+
+const resolveSnapshotItemOverrides = (snapMs, groups) => {
+  if (!snapMs) return { dasar: null, media: undefined, tambahan: null };
+  const snapCodes = extractItemCodes(snapMs.items);
+  // Kode dasar yang belum dikenal tetap dibawa: bisa jadi media dari Data Induk (lihat separateMedia).
+  const dasar = snapMs.dasar
+    || snapCodes.find((c) => isJenisNaskahCode(c, groups))
+    || (snapMs.items || []).find((it) => it?.role === 'DASAR')?.code
+    || null;
+  // Fitur tersimpan dipertahankan walau belum dikenal tabel bawaan (item baru dari admin); yang jelas bukan fitur dibuang.
+  const tambahan = Array.isArray(snapMs.tambahan)
+    ? snapMs.tambahan.filter((c) => c && !isJenisNaskahCode(c, groups) && !isMediaCode(c, groups))
+    : snapCodes.length > 0
+      ? snapCodes.filter((c) => isTambahanCode(c, groups))
+      : null;
+  // undefined = snapshot lama yang belum menyimpan media; null = verifikator tidak memilih media.
+  const media = Object.prototype.hasOwnProperty.call(snapMs, 'media') ? snapMs.media || null : undefined;
+  return { dasar, media, tambahan };
+};
+
+const buildManuscriptsFromRegistration = (registration, options = {}) => {
+  const groups = options.groups || buildItemGroups(registration);
+  return collectManuscripts(registration, options, groups)
+    .map((m, idx) => separateMedia(m, idx, registration, groups));
+};
+
+const collectManuscripts = (registration, { useSavedOverrides = true } = {}, groups) => {
   const isVerifierSaved =
     useSavedOverrides && registration?.fee_sla_snapshot?.source === 'VERIFIKATOR_CALCULATION';
   const snapManuscripts = Array.isArray(registration?.fee_sla_snapshot?.manuscripts)
@@ -80,13 +148,15 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
   if (registration?.manuscripts && registration.manuscripts.length > 0 && !isVerifierSaved) {
     return registration.manuscripts.map((m, idx) => {
       const itemCodes = extractItemCodes(m.items);
-      const dasarCode = itemCodes.find((c) => ITEM_DASAR_MAP[c]) || 'JUZ30';
-      const tambahanCodes = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
+      const dasarCode = itemCodes.find((c) => isJenisNaskahCode(c, groups)) || 'JUZ30';
+      const mediaCode = itemCodes.find((c) => isMediaCode(c, groups)) || null;
+      const tambahanCodes = itemCodes.filter((c) => isTambahanCode(c, groups));
       const variants = extractRegistrationVariants(registration, m, idx);
       return {
         id: m.id || `m-${idx + 1}`,
         title: m.title || `Naskah ${idx + 1}`,
         dasar: dasarCode,
+        media: mediaCode,
         tambahan: tambahanCodes,
         variants,
         variantCount: Math.max(1, variants.length),
@@ -98,9 +168,10 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
     return registration.manuscripts.map((m, idx) => {
       const itemCodes = extractItemCodes(m.items);
       const snapMs = snapManuscripts.find((sm) => sm.manuscript_id && sm.manuscript_id === m.id) || snapManuscripts[idx];
-      const { dasar: snapDasar, tambahan: snapTambahan } = resolveSnapshotItemOverrides(snapMs);
-      const dasarFromItems = itemCodes.find((c) => ITEM_DASAR_MAP[c]);
-      const tambahanFromItems = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
+      const { dasar: snapDasar, media: snapMedia, tambahan: snapTambahan } = resolveSnapshotItemOverrides(snapMs, groups);
+      const dasarFromItems = itemCodes.find((c) => isJenisNaskahCode(c, groups));
+      const mediaFromItems = itemCodes.find((c) => isMediaCode(c, groups)) || null;
+      const tambahanFromItems = itemCodes.filter((c) => isTambahanCode(c, groups));
 
       const variants = extractRegistrationVariants(registration, m, idx);
       const savedCount = Number(snapMs?.variant_count);
@@ -112,6 +183,7 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
         id: m.id || snapMs?.manuscript_id || `m-${idx + 1}`,
         title: snapMs?.title || m.title || `Naskah ${idx + 1}`,
         dasar: snapDasar || dasarFromItems || 'JUZ30',
+        media: snapMedia === undefined ? mediaFromItems : snapMedia,
         tambahan: snapTambahan ?? tambahanFromItems,
         variants,
         variantCount,
@@ -121,7 +193,7 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
 
   if (snapManuscripts.length > 0) {
     return snapManuscripts.map((sm, idx) => {
-      const { dasar: snapDasar, tambahan: snapTambahan } = resolveSnapshotItemOverrides(sm);
+      const { dasar: snapDasar, media: snapMedia, tambahan: snapTambahan } = resolveSnapshotItemOverrides(sm, groups);
       const variants = normalizeVariants(
         sm.variants?.length
           ? sm.variants
@@ -137,6 +209,7 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
         id: sm.manuscript_id || sm.id || `m-${idx + 1}`,
         title: sm.title || `Naskah ${idx + 1}`,
         dasar: snapDasar || 'JUZ30',
+        media: snapMedia || null,
         tambahan: snapTambahan || [],
         variants,
         variantCount,
@@ -146,6 +219,7 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
 
   const snapshotItems = registration?.fee_sla_snapshot?.items || [];
   const dasarFromSnap = snapshotItems.find((i) => i.role === 'DASAR')?.code || 'JUZ30';
+  const mediaFromSnap = snapshotItems.find((i) => isMediaCode(i.code, groups))?.code || null;
   const tambahanFromSnap = snapshotItems.filter((i) => i.role === 'TAMBAHAN').map((i) => i.code);
   const variants = extractRegistrationVariants(registration, null, 0);
 
@@ -154,6 +228,7 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
       id: 'm-1',
       title: registration?.title || "Mushaf Al-Qur'an 30 Juz",
       dasar: dasarFromSnap,
+      media: mediaFromSnap,
       tambahan: tambahanFromSnap,
       variants,
       variantCount: Math.max(1, variants.length),
@@ -261,6 +336,12 @@ export const VerificationCalculatorTab = ({
         !(p.status === 'UNPAID' && registration?.status === 'IN_VERIFICATION')
     );
   }, [registration]);
+  // Selain verifikator yang ditugaskan hanya melihat; setelah tagihan PNBP terbit kalkulasi juga tidak bisa diubah.
+  const isLocked = isReadOnly || isPaymentLocked;
+
+  const itemGroups = useMemo(() => buildItemGroups(registration, masterItems), [registration, masterItems]);
+  const itemName = (code) =>
+    masterItems.find((item) => item.code === code)?.name || ITEM_DASAR_MAP[code]?.name || code;
 
   const initialManuscripts = useMemo(
     () => buildManuscriptsFromRegistration(registration, { useSavedOverrides: true }),
@@ -278,7 +359,7 @@ export const VerificationCalculatorTab = ({
     const nextRegId = registration?.id ?? null;
     if (nextRegId !== prevRegIdRef.current) {
       prevRegIdRef.current = nextRegId;
-      const nextManuscripts = buildManuscriptsFromRegistration(registration, { useSavedOverrides: true });
+      const nextManuscripts = buildManuscriptsFromRegistration(registration, { useSavedOverrides: true, groups: itemGroups });
       const nextExtension = Boolean(
         registration?.fee_sla_snapshot?.is_extension ?? (registration?.registration_type === 'EXTENSION')
       );
@@ -289,14 +370,29 @@ export const VerificationCalculatorTab = ({
     }
   }, [registration]);
 
+  // Setelah Data Induk termuat, media yang tersimpan sebagai item dasar (data lama) dipindah ke pilihan media.
+  // Bukan perubahan dari verifikator, jadi tidak memicu simpan otomatis; selisih tarif tetap ditandai belum disimpan.
+  useEffect(() => {
+    setSimulatedManuscripts((prev) => {
+      const next = prev.map((m, idx) => separateMedia(m, idx, registration, itemGroups));
+      if (next.every((m, idx) => m === prev[idx])) return prev;
+      if (savedPayloadRef.current === JSON.stringify({ m: prev, e: isExtension })) {
+        savedPayloadRef.current = JSON.stringify({ m: next, e: isExtension });
+      }
+      return next;
+    });
+  }, [itemGroups]);
+
   // Reset to registration actual data (membaca data asli pendaftaran termasuk ukuran & oplah)
   const handleResetToRegistration = () => {
-    setSimulatedManuscripts(buildManuscriptsFromRegistration(registration, { useSavedOverrides: false }));
+    if (isLocked) return;
+    setSimulatedManuscripts(buildManuscriptsFromRegistration(registration, { useSavedOverrides: false, groups: itemGroups }));
     setIsExtension(registration?.registration_type === 'EXTENSION' || false);
   };
 
   // Add a new manuscript simulation row (up to 20)
   const handleAddManuscript = () => {
+    if (isLocked) return;
     if (simulatedManuscripts.length >= 20) return;
     const nextIdx = simulatedManuscripts.length + 1;
     setSimulatedManuscripts([
@@ -305,6 +401,7 @@ export const VerificationCalculatorTab = ({
         id: `m-${Date.now()}-${nextIdx}`,
         title: `Naskah Mushaf ${nextIdx}`,
         dasar: 'JUZ30',
+        media: null,
         tambahan: [],
         variants: [],
         variantCount: 1,
@@ -314,19 +411,30 @@ export const VerificationCalculatorTab = ({
 
   // Remove a manuscript simulation row
   const handleRemoveManuscript = (index) => {
+    if (isLocked) return;
     if (simulatedManuscripts.length <= 1) return;
     setSimulatedManuscripts(simulatedManuscripts.filter((_, idx) => idx !== index));
   };
 
   // Update item dasar
   const handleUpdateDasar = (index, dasarCode) => {
+    if (isLocked) return;
     const next = [...simulatedManuscripts];
     next[index] = { ...next[index], dasar: dasarCode };
     setSimulatedManuscripts(next);
   };
 
+  // Pilih media (kelompok 2); klik media yang sama untuk membatalkannya.
+  const handleSelectMedia = (index, mediaCode) => {
+    if (isLocked) return;
+    const next = [...simulatedManuscripts];
+    next[index] = { ...next[index], media: next[index].media === mediaCode ? null : mediaCode };
+    setSimulatedManuscripts(next);
+  };
+
   // Toggle item tambahan
   const handleToggleTambahan = (index, itemCode) => {
+    if (isLocked) return;
     const next = [...simulatedManuscripts];
     const currentList = next[index].tambahan || [];
     const exists = currentList.includes(itemCode);
@@ -337,6 +445,7 @@ export const VerificationCalculatorTab = ({
 
   // Update variant/size multiplier count
   const handleUpdateVariantCount = (index, rawValue) => {
+    if (isLocked) return;
     const parsed = Math.max(1, Math.min(100, Math.trunc(Number(rawValue)) || 1));
     const next = [...simulatedManuscripts];
     next[index] = { ...next[index], variantCount: parsed };
@@ -346,7 +455,7 @@ export const VerificationCalculatorTab = ({
   // Calculate per-manuscript results (termasuk pengali ukuran & oplah)
   const manuscriptResults = useMemo(() => {
     return simulatedManuscripts.map((m) => {
-      const allCodes = [m.dasar, ...(m.tambahan || [])];
+      const allCodes = [m.dasar, m.media, ...(m.tambahan || [])].filter(Boolean);
       const variantCount = Math.max(1, Math.trunc(Number(m.variantCount)) || 1);
       const calc = calculateItemTarifAndSla(allCodes, {
         isExtensionOrTambahOplah: isExtension,
@@ -406,6 +515,7 @@ export const VerificationCalculatorTab = ({
           id: m.id,
           title: m.title || `Naskah ${idx + 1}`,
           dasar: m.dasar,
+          media: m.media || null,
           tambahan: m.tambahan || [],
           variants: (m.variants || []).map((v) => ({
             ukuran: v.ukuran || '',
@@ -468,6 +578,8 @@ export const VerificationCalculatorTab = ({
         seq_number: idx + 1,
         title: m.title,
         dasar: m.dasar,
+        media: m.media || null,
+        media_name: m.media ? itemName(m.media) : null,
         tambahan: m.tambahan,
         unit_fee: m.calc.unitFee,
         variant_count: m.calc.variantCount,
@@ -480,10 +592,48 @@ export const VerificationCalculatorTab = ({
         variants: m.variants || [],
       })),
     };
-  }, [manuscriptResults, summary, registration, isExtension]);
+  }, [manuscriptResults, summary, registration, isExtension, masterItems]);
 
   const formatRupiah = (val) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+
+  // Satu pilihan per kelompok. Media hanya menampilkan nama karena tidak ikut dihitung.
+  const renderChoiceGroup = ({ label, hint, options, selected, onSelect, isMedia = false }) => options.length > 0 && (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="block text-xs font-bold text-ink">{label}</span>
+        {hint && <span className="text-[11px] text-ink-muted">{hint}</span>}
+      </div>
+      <div role="group" aria-label={label} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            aria-label={option.name}
+            aria-pressed={selected === option.code}
+            disabled={isLocked}
+            onClick={() => onSelect(option.code)}
+            className={`text-left p-2.5 rounded-xl border text-xs transition-all ${isLocked ? 'cursor-default' : 'cursor-pointer'} ${selected === option.code
+              ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
+              : `border-line bg-white/70 text-ink ${isLocked ? '' : 'hover:bg-white'}`
+              }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-semibold">{option.name}</span>
+              {selected === option.code && (
+                <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+              )}
+            </div>
+            {!isMedia && (
+              <div className="text-[11px] text-ink-muted mt-1">
+                {formatRupiah(option.fee)} • {option.sla_initial} HK
+              </div>
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <div className="bg-white rounded-2xl border border-line p-5 sm:p-7 shadow-xs space-y-6 animate-fadeIn">
@@ -537,7 +687,7 @@ export const VerificationCalculatorTab = ({
             </button>
           )}
 
-          {registration && (
+          {registration && !isLocked && (
             <button
               type="button"
               onClick={handleResetToRegistration}
@@ -553,9 +703,11 @@ export const VerificationCalculatorTab = ({
             <button
               type="button"
               onClick={() => setIsExtension(false)}
-              className={`px-2.5 py-1 rounded-md transition-all ${!isExtension
+              disabled={isLocked}
+              aria-pressed={!isExtension}
+              className={`px-2.5 py-1 rounded-md transition-all disabled:cursor-default ${!isExtension
                 ? 'bg-white text-brand-900 shadow-2xs font-bold border border-line'
-                : 'text-ink-muted hover:text-ink'
+                : 'text-ink-muted enabled:hover:text-ink'
                 }`}
             >
               Perdana
@@ -563,9 +715,11 @@ export const VerificationCalculatorTab = ({
             <button
               type="button"
               onClick={() => setIsExtension(true)}
-              className={`px-2.5 py-1 rounded-md transition-all ${isExtension
+              disabled={isLocked}
+              aria-pressed={isExtension}
+              className={`px-2.5 py-1 rounded-md transition-all disabled:cursor-default ${isExtension
                 ? 'bg-white text-brand-900 shadow-2xs font-bold border border-line'
-                : 'text-ink-muted hover:text-ink'
+                : 'text-ink-muted enabled:hover:text-ink'
                 }`}
             >
               Perpanjangan / Tambah Oplah
@@ -588,6 +742,13 @@ export const VerificationCalculatorTab = ({
       {saveError && (
         <div className="p-3 bg-civic-dangerSoft border border-civic-dangerLine rounded-xl text-xs text-civic-danger">
           {saveError}
+        </div>
+      )}
+
+      {isReadOnly && (
+        <div role="note" className="flex items-center gap-2 p-3 bg-canvas border border-line rounded-xl text-xs text-ink-muted font-medium">
+          <Eye className="w-4 h-4 shrink-0" />
+          <span>Mode lihat saja: kalkulasi hanya dapat diubah oleh verifikator yang ditugaskan.</span>
         </div>
       )}
 
@@ -743,7 +904,7 @@ export const VerificationCalculatorTab = ({
             <Layers className="w-4 h-4 text-brand-700" />
             <span>Daftar Naskah Simulasi ({simulatedManuscripts.length}/20)</span>
           </h3>
-          {simulatedManuscripts.length < 20 && (
+          {!isLocked && simulatedManuscripts.length < 20 && (
             <button
               type="button"
               onClick={handleAddManuscript}
@@ -779,7 +940,8 @@ export const VerificationCalculatorTab = ({
                       setSimulatedManuscripts(next);
                     }}
                     aria-label={`Nama naskah ${idx + 1}`}
-                    className="w-full sm:max-w-md text-xs sm:text-sm font-bold text-ink bg-white px-2.5 py-1 rounded-md border border-line focus:outline-none focus:ring-1 focus:ring-brand-700"
+                    disabled={isLocked}
+                    className="w-full sm:max-w-md text-xs sm:text-sm font-bold text-ink bg-white px-2.5 py-1 rounded-md border border-line focus:outline-none focus:ring-1 focus:ring-brand-700 disabled:bg-transparent disabled:border-transparent disabled:px-0"
                     placeholder={`Nama Naskah ${idx + 1}`}
                   />
                 </div>
@@ -789,7 +951,7 @@ export const VerificationCalculatorTab = ({
                     {formatRupiah(calc.fee)} • {calc.effectiveSlaInitial} HK ({isExtension ? 'Perpanjangan' : 'Perdana'})
                   </span>
 
-                  {simulatedManuscripts.length > 1 && (
+                  {!isLocked && simulatedManuscripts.length > 1 && (
                     <button
                       type="button"
                       onClick={() => handleRemoveManuscript(idx)}
@@ -802,45 +964,19 @@ export const VerificationCalculatorTab = ({
                 </div>
               </div>
 
-              {/* Item Dasar Selector: dikelompokkan dari master data */}
-              {[
-                ["1. Mushaf Al-Qur'an dan Bacaan Lainnya", kelompok1Options],
-                ['2. Media Digital & Audio Visual', kelompok2Options],
-              ].map(([label, options]) => options.length > 0 && (
-                <div key={label} className="space-y-2">
-                  <label className="block text-xs font-bold text-ink">{label}</label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                    {options.map((dasar) => (
-                      <button
-                        key={dasar.id}
-                        type="button"
-                        aria-label={dasar.name}
-                        onClick={() => handleUpdateDasar(idx, dasar.code)}
-                        className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${m.dasar === dasar.code
-                          ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
-                          : 'border-line bg-white/70 hover:bg-white text-ink'
-                          }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold">{dasar.name}</span>
-                          {m.dasar === dasar.code && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                          )}
-                        </div>
-                        <div className="text-[11px] text-ink-muted mt-1">
-                          {formatRupiah(dasar.fee)} • {dasar.sla_initial} HK
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
+              {/* 1. Jenis naskah (Data Induk kelompok 1): menentukan tarif & SLA */}
+              {renderChoiceGroup({
+                label: "1. Mushaf Al-Qur'an dan Bacaan Lainnya",
+                options: kelompok1Options,
+                selected: m.dasar,
+                onSelect: (code) => handleUpdateDasar(idx, code),
+              })}
 
-              {/* Item Tambahan Selector (Kelompok 3) */}
+              {/* 2. Fitur / konten tambahan (Data Induk kelompok 3) */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-bold text-ink">
-                    3. Fitur / Konten Tambahan Naskah:
+                    2. Fitur / Konten Tambahan Naskah:
                   </label>
                   {hasAbsorbedTerjemah && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-900 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-md">
@@ -860,9 +996,9 @@ export const VerificationCalculatorTab = ({
                     return (
                       <label
                         key={tamb.code}
-                        className={`flex items-start gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${isSelected
+                        className={`flex items-start gap-2 p-2.5 rounded-xl border text-xs transition-all ${isLocked ? 'cursor-default' : 'cursor-pointer'} ${isSelected
                           ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs'
-                          : 'border-line bg-white/70 hover:bg-white text-ink'
+                          : `border-line bg-white/70 text-ink ${isLocked ? '' : 'hover:bg-white'}`
                           }`}
                       >
                         <input
@@ -870,7 +1006,8 @@ export const VerificationCalculatorTab = ({
                           aria-label={tamb.name}
                           checked={isSelected}
                           onChange={() => handleToggleTambahan(idx, tamb.code)}
-                          className="mt-0.5 rounded border-line text-brand-700 focus:ring-brand-700 cursor-pointer"
+                          disabled={isLocked}
+                          className="mt-0.5 rounded border-line text-brand-700 focus:ring-brand-700 cursor-pointer disabled:cursor-default"
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1">
@@ -891,7 +1028,19 @@ export const VerificationCalculatorTab = ({
                 </div>
               </div>
 
-              {/* 3. Pengali Ukuran (cm) & Oplah */}
+              {/* 3. Media penerbitan (Data Induk kelompok 2): tidak memengaruhi tarif & SLA */}
+              {renderChoiceGroup({
+                label: '3. Media Penerbitan',
+                hint: isLocked
+                  ? 'Tidak memengaruhi tarif PNBP & SLA.'
+                  : 'Tidak memengaruhi tarif PNBP & SLA. Opsional; klik lagi untuk membatalkan.',
+                options: kelompok2Options,
+                selected: m.media,
+                onSelect: (code) => handleSelectMedia(idx, code),
+                isMedia: true,
+              })}
+
+              {/* 4. Pengali Ukuran (cm) & Oplah */}
               <div className="rounded-xl border border-line bg-white p-3.5 space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="space-y-0.5">
@@ -899,7 +1048,7 @@ export const VerificationCalculatorTab = ({
                       htmlFor={`variant-count-${idx}`}
                       className="block text-xs font-bold text-ink"
                     >
-                      3. Pengali Ukuran (cm) &amp; Oplah:
+                      4. Pengali Ukuran (cm) &amp; Oplah:
                     </label>
                     <p className="text-[11px] text-ink-muted">
                       {m.variants?.length > 0
@@ -913,7 +1062,7 @@ export const VerificationCalculatorTab = ({
                       <button
                         type="button"
                         onClick={() => handleUpdateVariantCount(idx, m.variantCount - 1)}
-                        disabled={m.variantCount <= 1}
+                        disabled={isLocked || m.variantCount <= 1}
                         aria-label={`Kurangi jumlah ukuran naskah ${idx + 1}`}
                         className="p-1.5 rounded-md text-ink hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
@@ -926,13 +1075,14 @@ export const VerificationCalculatorTab = ({
                         max={100}
                         value={m.variantCount}
                         onChange={(e) => handleUpdateVariantCount(idx, e.target.value)}
+                        disabled={isLocked}
                         aria-label={`Jumlah ukuran naskah ${idx + 1}`}
                         className="w-12 text-center text-xs font-mono font-bold text-ink bg-transparent focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => handleUpdateVariantCount(idx, m.variantCount + 1)}
-                        disabled={m.variantCount >= 100}
+                        disabled={isLocked || m.variantCount >= 100}
                         aria-label={`Tambah jumlah ukuran naskah ${idx + 1}`}
                         className="p-1.5 rounded-md text-ink hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
@@ -940,7 +1090,7 @@ export const VerificationCalculatorTab = ({
                       </button>
                     </div>
 
-                    {m.variants?.length > 0 && m.variantCount !== m.variants.length && (
+                    {!isLocked && m.variants?.length > 0 && m.variantCount !== m.variants.length && (
                       <button
                         type="button"
                         onClick={() => handleUpdateVariantCount(idx, m.variants.length)}

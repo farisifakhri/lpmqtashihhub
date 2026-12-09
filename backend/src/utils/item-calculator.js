@@ -298,6 +298,26 @@ export function applyMasterItem(base, rec) {
  */
 export const MEDIA_GROUP = 2;
 
+// Item yang ditambahkan admin di Data Induk (kodenya tidak ada di tabel bawaan) dihitung langsung dari parameternya.
+function itemFromMaster(rec) {
+  const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  return {
+    code: rec.code,
+    name: rec.name,
+    group_number: rec.group_number,
+    role: rec.role,
+    fee: num(rec.fee_per_unit) * (num(rec.unit_fee_rate) || 1),
+    sla_initial: num(rec.duration_initial),
+    sla_revision: num(rec.duration_revision),
+    sla_dummy: num(rec.duration_dummy),
+    delta_initial: num(rec.duration_initial),
+    delta_revision: num(rec.duration_revision),
+    delta_dummy: num(rec.duration_dummy),
+    service_kind: rec.service_kind,
+    covers_item_code: rec.covers_item_code || null,
+  };
+}
+
 export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) {
   const list = Array.isArray(itemCodesOrObjects) ? itemCodesOrObjects : [];
   const codes = list
@@ -329,29 +349,12 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
       }
     } else if (ITEM_TAMBAHAN_MAP[code]) {
       tambahanItems.push(applyMasterItem(ITEM_TAMBAHAN_MAP[code], master.get(code)));
-    } else {
-      const masterItem = master.get(code);
-      if (masterItem) {
-        const genericItem = {
-          code: masterItem.code,
-          name: masterItem.name,
-          group_number: masterItem.group_number,
-          role: masterItem.role,
-          fee: Number(masterItem.fee_per_unit || 0) * (masterItem.unit_fee_rate || 1),
-          sla_initial: masterItem.duration_initial,
-          sla_revision: masterItem.duration_revision,
-          sla_dummy: masterItem.duration_dummy,
-          delta_initial: masterItem.duration_initial,
-          delta_revision: masterItem.duration_revision,
-          delta_dummy: masterItem.duration_dummy,
-          service_kind: masterItem.service_kind,
-          covers_item_code: masterItem.covers_item_code || null,
-        };
-        if (masterItem.role === 'DASAR') {
-          if (!dasarItem) dasarItem = genericItem;
-        } else {
-          tambahanItems.push(genericItem);
-        }
+    } else if (master.get(code)) {
+      const masterItem = itemFromMaster(master.get(code));
+      if (masterItem.role === 'DASAR') {
+        if (!dasarItem) dasarItem = masterItem;
+      } else {
+        tambahanItems.push(masterItem);
       }
     }
   }

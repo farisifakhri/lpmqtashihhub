@@ -342,7 +342,7 @@ async function main() {
       role: 'DASAR',
       service_kind: 'AUDIO_VISUAL',
       unit_fee_rate: 1,
-      fee_per_unit: 1000000,
+      fee_per_unit: 0, // media penerbitan tidak bertarif
       duration_initial: 30,
       duration_revision: 15,
       duration_dummy: 7,
@@ -355,7 +355,7 @@ async function main() {
       role: 'DASAR',
       service_kind: 'DIGITAL',
       unit_fee_rate: 1,
-      fee_per_unit: 1000000,
+      fee_per_unit: 0, // media penerbitan tidak bertarif
       duration_initial: 15,
       duration_revision: 7,
       duration_dummy: 3,

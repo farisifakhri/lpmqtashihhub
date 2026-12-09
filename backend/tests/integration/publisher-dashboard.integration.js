@@ -61,7 +61,7 @@ try {
   assert.deepEqual(documents.data[0].official_documents.map(item => item.id), [issued.id]);
   const drafts = await call(`/registrations?search=${encodeURIComponent(prefix)}&status=DRAFT`, token);
   assert.deepEqual(drafts.data[0].official_documents, []);
-  const baseItem = await prisma.jenisNaskahItem.findFirst({ where: { role: 'DASAR', service_kind: 'CETAK', status: 'ACTIVE' } });
+  const baseItem = await prisma.jenisNaskahItem.findFirst({ where: { role: 'DASAR', group_number: 1, service_kind: 'CETAK', status: 'ACTIVE' } });
   const draftUpdate = {
     title: `${prefix} draft updated`, service_type_id: service.id, registration_type: 'NEW',
     statement_accepted: true,

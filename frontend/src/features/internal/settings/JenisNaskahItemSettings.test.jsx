@@ -49,9 +49,38 @@ describe('JenisNaskahItemSettings', () => {
     await screen.findByLabelText("Tarif per unit Al-Qur'an 30 Juz");
     expect(screen.queryByLabelText('Tarif per unit Digital')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('SLA awal Digital (hari kerja)')).not.toBeInTheDocument();
-    expect(screen.getByText(/Media naskah, tanpa tarif/)).toBeInTheDocument();
+    expect(screen.getByText(/Media penerbitan, tanpa tarif/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Hapus Digital' }));
     await waitFor(() => expect(masterApi.removeJenisNaskahItem).toHaveBeenCalledWith('i-2'));
+  });
+
+  it('kategori tampil berurutan Mushaf, Fitur, Media Penerbitan dan peran mengikuti kategori', async () => {
+    masterApi.getJenisNaskahItems.mockResolvedValue({ data: [{ ...JUZ30, group_number: 1, status: 'ACTIVE' }] });
+    masterApi.createJenisNaskahItem.mockResolvedValue({ data: {} });
+    render(<JenisNaskahItemSettings />);
+    expect(await screen.findByText(/JUZ30 · 1\. Mushaf Al-Qur'an dan Bacaan Lainnya/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Item Jenis Naskah' }));
+    const kategori = screen.getByRole('combobox', { name: 'Kategori' });
+    expect([...kategori.options].map((o) => o.textContent)).toEqual([
+      "1. Mushaf Al-Qur'an dan Bacaan Lainnya",
+      '2. Fitur / Konten Tambahan Naskah',
+      '3. Media Penerbitan',
+    ]);
+    expect(screen.queryByRole('combobox', { name: 'Peran' })).not.toBeInTheDocument();
+
+    fireEvent.change(kategori, { target: { value: '3' } });
+    expect(screen.getByText('Tambahan (+tarif, +HK)')).toBeInTheDocument();
+    fireEvent.change(kategori, { target: { value: '2' } });
+    expect(screen.getByText('Media (tanpa tarif & SLA)')).toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton', { name: 'Tarif per unit' })).not.toBeInTheDocument();
+
+    const nameInput = screen.getByRole('textbox', { name: 'Nama item' });
+    fireEvent.change(nameInput, { target: { value: 'E-Book' } });
+    fireEvent.submit(nameInput.closest('form'));
+    await waitFor(() => expect(masterApi.createJenisNaskahItem).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'E-Book', group_number: 2, role: 'DASAR', fee_per_unit: 0 })
+    ));
   });
 });
