@@ -46,4 +46,31 @@ describe('DocumentArchive', () => {
       expect(screen.getByText(customErrorMsg)).toBeInTheDocument();
     });
   });
+
+  describe('Surat Pengembalian saat naskah dikembalikan untuk perbaikan', () => {
+    const arsip = [
+      { id: 'ba-1', source: 'VERIFICATION', document_type: 'BERITA_ACARA_VERIFIKASI', document_no: 'BA-001', version: 1, status: 'SENT', created_at: '2026-12-01T07:00:00.000Z', content_snapshot: {} },
+      { id: 'srv-1', source: 'OFFICIAL', document_type: 'REVISION_RETURN_LETTER', document_no: 'SRV-REG-1-1', version: 1, status: 'ISSUED', created_at: '2026-12-05T07:00:00.000Z', content_snapshot: {} },
+      { id: 'srv-2', source: 'OFFICIAL', document_type: 'REVISION_RETURN_LETTER', document_no: 'SRV-REG-1-2', version: 2, status: 'DRAFT', created_at: '2026-12-09T07:00:00.000Z', content_snapshot: {} },
+    ];
+    const judulGrup = () => screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
+
+    it('menaruh Surat Pengembalian terbaru dan tinjauannya paling atas', async () => {
+      vi.spyOn(registrationApi, 'getDocumentArchive').mockResolvedValue({ data: arsip });
+      render(<DocumentArchive registrationId="reg-1" focusReturnLetter />);
+      await waitFor(() => expect(screen.getByText('Tinjau dokumen')).toBeInTheDocument());
+
+      // Urutan: grup Surat Pengembalian, panel Tinjau dokumen, baru grup lain.
+      expect(judulGrup()).toEqual(['Surat Pengembalian dan Catatan Hasil Tashih', 'Tinjau dokumen', 'Berita Acara Verifikasi']);
+      expect(screen.getByText(/— SRV-REG-1-2/)).toBeInTheDocument();
+    });
+
+    it('tanpa fokus, urutan dan tinjauan tetap seperti biasa', async () => {
+      vi.spyOn(registrationApi, 'getDocumentArchive').mockResolvedValue({ data: arsip });
+      render(<DocumentArchive registrationId="reg-1" />);
+      await waitFor(() => expect(screen.getByText('Tinjau dokumen')).toBeInTheDocument());
+      expect(judulGrup()).toEqual(['Berita Acara Verifikasi', 'Surat Pengembalian dan Catatan Hasil Tashih', 'Tinjau dokumen']);
+      expect(screen.getByText(/— BA-001/)).toBeInTheDocument();
+    });
+  });
 });
