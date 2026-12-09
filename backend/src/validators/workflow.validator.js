@@ -138,7 +138,8 @@ export const juzChecklistSchema = {
 export const reviewSchema = { params, body: z.object({
   result: z.enum(['PASSED', 'REVISION_REQUIRED', 'REJECTED']),
   notes: z.preprocess(v => (v === null || v === undefined ? '' : String(v).trim()), z.string().max(10000)).default(''),
-  recap_file_id: z.string().uuid('ID berkas rekap wajib berupa UUID valid.'),
+  // Rekap hasil telaah internal opsional; bila diisi harus ID berkas yang valid.
+  recap_file_id: z.string().uuid('ID berkas rekap wajib berupa UUID valid.').optional().nullable(),
   recap_scope: z.enum(['TEAM', 'SELF']).default('SELF'),
   juz_items: z.array(z.object({
     id: z.string().uuid().optional(),

@@ -268,7 +268,7 @@ export const ReviewForm = ({
                       <div>
                         <div className="font-bold text-xs text-ink">Hanya Rekapan Saya</div>
                         <div className="text-[11px] text-ink-muted mt-0.5 leading-snug">
-                          Hanya bagian juz saya. Anggota kelompok lain tetap wajib mengunggah rekap mandiri.
+                          Hanya bagian juz saya. Anggota kelompok lain tetap mengirim hasil telaah masing-masing.
                         </div>
                       </div>
                     </label>
@@ -288,11 +288,11 @@ export const ReviewForm = ({
                     <label className="block text-xs font-bold text-ink uppercase tracking-wider">
                       Berkas Rekapan Hasil Telaah Internal
                     </label>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-900 border border-brand-200">
-                      Wajib Diunggah
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-subtle text-ink-muted border border-line">
+                      Opsional
                     </span>
                   </div>
-                  <span className="text-xs text-ink-muted">Gambar / PDF / Word (maks. 10 MB)</span>
+                  <span className="text-xs text-ink-muted">Gambar (JPG/PNG) / PDF / Word (maks. 10 MB)</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line-strong bg-white hover:bg-surface-subtle cursor-pointer text-xs font-semibold text-ink shadow-2xs">
@@ -302,7 +302,7 @@ export const ReviewForm = ({
                       type="file"
                       onChange={handleFileUpload}
                       disabled={uploadingRecap}
-                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only"
+                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,image/*" className="sr-only"
                     />
                   </label>
                   {recapFileName ? (
@@ -316,7 +316,7 @@ export const ReviewForm = ({
                       Berkas rekapan sidang kelompok telah tersedia
                     </span>
                   ) : (
-                    <span className="text-xs text-ink-muted italic">Belum ada berkas rekapan terpilih (wajib diunggah)</span>
+                    <span className="text-xs text-ink-muted italic">Belum ada berkas rekapan (opsional, hasil telaah tetap bisa dikirim)</span>
                   )}
                 </div>
                 {uploadError && <p className="text-xs text-civic-danger">{uploadError}</p>}
@@ -507,7 +507,7 @@ export const ReviewForm = ({
                   type="submit"
                   variant="primary"
                   size="sm"
-                  disabled={submitting || !recapFileId || (selectedAssignment.status === 'COMPLETED' && selectedAssignment.reviews?.length > 0 && selectedAssignment.registration?.status !== 'REVISION_REQUIRED')}
+                  disabled={submitting || uploadingRecap || (selectedAssignment.status === 'COMPLETED' && selectedAssignment.reviews?.length > 0 && selectedAssignment.registration?.status !== 'REVISION_REQUIRED')}
                   className="bg-brand-700 hover:bg-brand-800 text-white font-bold"
                   icon={<Send className="w-3.5 h-3.5" />}
                 >

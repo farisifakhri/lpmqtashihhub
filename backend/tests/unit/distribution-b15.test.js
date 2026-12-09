@@ -281,29 +281,56 @@ test('B15-05: Jika satu pentashih memutuskan REVISION_REQUIRED, distributor dito
   );
 });
 
-test('B15-06: Endpoint reviu pentashih menolak pengiriman tanpa berkas rekap', async () => {
-  const mockTx = {
+const reviewTx = ({ teamId = null, storedFile = null } = {}) => {
+  const calls = { created: null, teamCompleted: false };
+  const tx = {
     $queryRaw: async () => [{ id: 'reg-1' }],
     assignment: {
-      findUnique: async () => ({
-        id: 'asg-1',
-        registration_id: 'reg-1',
-        assignee_id: 'usr-pentashih',
-        reviews: [],
-      }),
+      findUnique: async () => ({ id: 'asg-1', registration_id: 'reg-1', assignee_id: 'usr-pentashih', team_id: teamId, iteration: 1, reviews: [] }),
+      update: async () => ({}),
+      updateMany: async () => { calls.teamCompleted = true; return { count: 1 }; },
     },
-    registration: {
-      findUnique: async () => ({ id: 'reg-1', status: 'TASHIH_IN_PROGRESS' }),
+    registration: { findUnique: async () => ({ id: 'reg-1', status: 'TASHIH_IN_PROGRESS' }) },
+    tashihReview: {
+      findFirst: async () => null,
+      create: async ({ data }) => { calls.created = data; return { id: 'rev-1', ...data }; },
     },
+    storedFile: { findUnique: async () => storedFile },
+    auditLog: { create: async () => ({}) },
   };
+  return { tx, calls };
+};
 
-  prisma.$transaction = async (fn) => fn(mockTx);
-
+test('B15-06: Pentashih dapat mengirim hasil telaah tanpa berkas rekap (opsional)', async () => {
   const user = { id: 'usr-pentashih', name: 'Pentashih', roles: ['PENTASHIH'] };
+  const { tx, calls } = reviewTx();
+  prisma.$transaction = async (fn) => fn(tx);
+  await recordReview('asg-1', { result: 'PASSED', notes: 'Selesai tanpa rekap', recap_file_id: null }, user);
+  assert.equal(calls.created.recap_file_id, null);
+  assert.equal(calls.created.recap_scope, 'SELF');
 
+  // Lingkup TEAM tanpa berkas rekap tidak menuntaskan anggota kelompok lain.
+  const team = reviewTx({ teamId: 'team-1' });
+  prisma.$transaction = async (fn) => fn(team.tx);
+  await recordReview('asg-1', { result: 'PASSED', recap_scope: 'TEAM' }, user);
+  assert.equal(team.calls.created.recap_scope, 'SELF');
+  assert.equal(team.calls.teamCompleted, false);
+});
+
+test('B15-06b: Berkas rekap berupa gambar (JPG/PNG) diterima; format lain tetap ditolak', async () => {
+  const user = { id: 'usr-pentashih', name: 'Pentashih', roles: ['PENTASHIH'] };
+  const fileId = '123e4567-e89b-12d3-a456-426614174000';
+  for (const mime of ['image/jpeg', 'image/png', 'application/pdf']) {
+    const { tx, calls } = reviewTx({ storedFile: { id: fileId, owner_id: user.id, file_size: 2048, mime_type: mime } });
+    prisma.$transaction = async (fn) => fn(tx);
+    await recordReview('asg-1', { result: 'PASSED', recap_file_id: fileId }, user);
+    assert.equal(calls.created.recap_file_id, fileId, `${mime} harus diterima`);
+  }
+  const { tx } = reviewTx({ storedFile: { id: fileId, owner_id: user.id, file_size: 2048, mime_type: 'application/x-msdownload' } });
+  prisma.$transaction = async (fn) => fn(tx);
   await assert.rejects(
-    recordReview('asg-1', { result: 'PASSED', notes: 'Selesai tanpa rekap', recap_file_id: null }, user),
-    (err) => err.statusCode === 400 && /dokumen rekap/i.test(err.message)
+    recordReview('asg-1', { result: 'PASSED', recap_file_id: fileId }, user),
+    (err) => err.statusCode === 400 && /Format berkas rekapan tidak didukung/.test(err.message)
   );
 });
 

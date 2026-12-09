@@ -6,6 +6,11 @@ import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resol
 import { buildMyAssignmentsWhere } from './queue-filters.js';
 
 const STAGE_LABELS = { INITIAL: 'Penugasan Awal', REVISION: 'Penugasan Perbaikan', DUMMY: 'Penugasan Dumi' };
+// Format berkas rekap hasil telaah internal pentashih: gambar (foto/pindaian), PDF, Word, atau ZIP.
+const RECAP_MIME_TYPES = [
+  'image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/x-png', 'image/webp',
+  'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip',
+];
 
 // Jenis penugasan ronde baru dikunci sesuai tahap: Awal hanya sidang pertama; Perbaikan/Dumi hanya setelah
 // keputusan reviu yang sesuai DAN penerbit sudah mengirim naskahnya (resi kurir atau diterima di loket).
@@ -681,18 +686,16 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
     }
   }
 
-  // Validasi berkas rekapan internal wajib diunggah (B-06 / Item 8)
-  if (!data.recap_file_id) {
-    fail(400, 'Dokumen rekap hasil telaah internal wajib diunggah sebelum menyelesaikan tugas.');
-  }
-  const recapFile = await tx.storedFile.findUnique({ where: { id: data.recap_file_id } });
-  if (!recapFile) {
+  // Berkas rekapan internal opsional: pentashih boleh mengirim hasil telaah tanpa berkas.
+  // Bila diunggah, berkasnya tetap diperiksa (ada, tidak kosong, milik pentashih/rekap tim, format didukung).
+  const recapFile = data.recap_file_id ? await tx.storedFile.findUnique({ where: { id: data.recap_file_id } }) : null;
+  if (data.recap_file_id && !recapFile) {
     fail(404, 'Berkas rekapan yang diunggah tidak ditemukan pada sistem.');
   }
-  if (recapFile.file_size !== undefined && recapFile.file_size <= 0) {
+  if (recapFile && recapFile.file_size !== undefined && recapFile.file_size <= 0) {
     fail(400, 'Berkas rekapan yang diunggah tidak boleh berupa berkas kosong (0 byte).');
   }
-  if (!isSuperAdmin && recapFile.owner_id && recapFile.owner_id !== user.id) {
+  if (recapFile && !isSuperAdmin && recapFile.owner_id && recapFile.owner_id !== user.id) {
     let isTeamRecap = false;
     if (assignment.team_id) {
       const teamReview = await tx.tashihReview.findFirst({
@@ -713,13 +716,15 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
       fail(403, 'Berkas rekapan bukan milik akun pentashih Anda.');
     }
   }
-  if (recapFile.mime_type && !['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'].some(m => recapFile.mime_type.includes(m) || recapFile.mime_type === m)) {
-    fail(400, 'Format berkas rekapan tidak didukung. Unggah berkas dokumen PDF/Word/ZIP.');
+  if (recapFile?.mime_type && !RECAP_MIME_TYPES.some(m => recapFile.mime_type.includes(m) || recapFile.mime_type === m)) {
+    fail(400, 'Format berkas rekapan tidak didukung. Unggah gambar (JPG/PNG/WEBP), PDF, Word, atau ZIP.');
   }
 
   // B-15: Penentuan lingkup rekap (recap_scope: TEAM vs SELF)
-  // Pentashih individu mandiri (tanpa team_id) terkunci mutlak ke SELF
-  const recapScope = assignment.team_id ? (data.recap_scope === 'TEAM' ? 'TEAM' : 'SELF') : 'SELF';
+  // Pentashih individu mandiri (tanpa team_id) terkunci mutlak ke SELF. Rekap TEAM yang menuntaskan anggota lain
+  // hanya berlaku bila berkas rekapnya diunggah; tanpa berkas, hasil telaah berlaku untuk pentashih ini saja.
+  const hasRecap = Boolean(recapFile || assignment.reviews[0]?.recap_file_id);
+  const recapScope = assignment.team_id && hasRecap ? (data.recap_scope === 'TEAM' ? 'TEAM' : 'SELF') : 'SELF';
 
   if (assignment.juz_items?.length) {
     if (data.juz_items && Array.isArray(data.juz_items) && data.juz_items.length && tx.assignmentJuz?.updateMany) {
@@ -917,26 +922,7 @@ export const assertDistributionReviewCompleteness = (assignments, { requireAllPa
     fail(409, 'Pengajuan belum dapat direkomendasikan untuk STT karena masih ada hasil sidang yang tidak lulus. Periksa catatan pentashih dan tindak lanjuti perbaikan naskah.');
   }
 
-  // Tahap 3: Verifikasi keberadaan berkas rekapan internal per unit pada penugasan aktif
-  for (const [, tAssignments] of activeTeamMap.entries()) {
-    if (!teamRecapCovers(tAssignments)) {
-      const missingRecap = tAssignments.some(a => !a.reviews?.some(r => r.recap_file_id));
-      if (missingRecap) {
-        fail(409, 'Keputusan distributor belum dapat disimpan karena dokumen rekap hasil telaah internal belum diunggah oleh pentashih. Minta pentashih melengkapi dokumen rekap.');
-      }
-    }
-  }
-
-  for (const indAssignment of activeIndividual) {
-    if (!indAssignment.reviews?.some(r => r.recap_file_id)) {
-      fail(409, 'Keputusan distributor belum dapat disimpan karena dokumen rekap hasil telaah internal belum diunggah oleh pentashih. Minta pentashih melengkapi dokumen rekap.');
-    }
-  }
-
-  const hasAnyRecap = activeAssignments.some(item => item.reviews?.some(r => r.recap_file_id));
-  if (!hasAnyRecap) {
-    fail(409, 'Keputusan distributor belum dapat disimpan karena dokumen rekap hasil telaah internal belum diunggah oleh pentashih. Minta pentashih melengkapi dokumen rekap.');
-  }
+  // Berkas rekap hasil telaah internal opsional: keputusan cukup bertumpu pada hasil telaah yang tersimpan.
 
   // Tahap 4: Validasi Integritas Cakupan Juz (Juz Coverage Gate)
   const coveredJuz = new Set();
@@ -949,7 +935,7 @@ export const assertDistributionReviewCompleteness = (assignments, { requireAllPa
       }
     } else {
       for (const a of tAssignments) {
-        if (a.status === 'COMPLETED' && a.reviews?.some(r => r.recap_file_id)) {
+        if (a.status === 'COMPLETED' && a.reviews?.length) {
           for (const j of (a.juz_items || [])) {
             coveredJuz.add(j.juz_number);
           }
@@ -959,7 +945,7 @@ export const assertDistributionReviewCompleteness = (assignments, { requireAllPa
   }
 
   for (const ind of activeIndividual) {
-    if (ind.status === 'COMPLETED' && ind.reviews?.some(r => r.recap_file_id)) {
+    if (ind.status === 'COMPLETED' && ind.reviews?.length) {
       for (const j of (ind.juz_items || [])) {
         coveredJuz.add(j.juz_number);
       }
