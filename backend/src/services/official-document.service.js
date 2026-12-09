@@ -12,7 +12,7 @@ import { fail, requireRole, registration, requireStatus, audit, move } from './w
 import { readStoredFile } from './storage.service.js';
 import { drawLetterQr } from './letter-link.service.js';
 import { renderPegonSttPdf } from './stt-pegon-pdf.service.js';
-import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParafs, pemarafGateActive, ACTIVE_PEMARAF, assertCanDispense, hasParafedPersonally } from './paraf.service.js';
+import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParafs, pemarafGateActive, ACTIVE_PEMARAF, assertCanDispense, hasParafedPersonally, findParaf } from './paraf.service.js';
 
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
@@ -27,6 +27,21 @@ export function formatIndonesianDate(d) {
   return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+// Dumi lolos dan keputusannya masih menunggu paraf/pengesahan: distributor boleh menyiapkan & mengajukan draf STT
+// lebih awal dan Pemaraf boleh memarafnya bersamaan. Pengesahan Kepala atas STT menunggu keputusan sidang disahkan.
+export const awaitingDumiPassDecision = async (tx, reg) => {
+  if (reg?.status !== 'TASHIH_IN_PROGRESS' || !tx.approvalParaf?.findUnique || !tx.assignment?.findFirst) return false;
+  const paraf = await findParaf(tx, 'DISTRIBUTOR_REVIEW', reg.id);
+  if (!paraf || paraf.head_approved_at || paraf.payload?.result !== 'PASSED') return false;
+  const last = await tx.assignment.findFirst({
+    where: { registration_id: reg.id, status: { not: 'REVOKED' } }, orderBy: { created_at: 'desc' }, select: { stage: true },
+  });
+  return last?.stage === 'DUMMY';
+};
+const requireSttDraftStatus = async (tx, reg) => {
+  if (!await awaitingDumiPassDecision(tx, reg)) requireStatus(reg, ['READY_FOR_STT', 'STT_ISSUED']);
+};
+
 export const createDocument = (id, data, user, req = null) => prisma.$transaction(async tx => {
   requireRole(user, ['ADMIN_INTERNAL', 'DISTRIBUTOR', 'DOKUMENTATOR', 'SUPERADMIN']);
   const reg = await registration(tx, id);
@@ -39,7 +54,7 @@ export const createDocument = (id, data, user, req = null) => prisma.$transactio
     // Super Admin / Admin hanya memantau prosesnya.
     requireRole(user, ['DISTRIBUTOR']);
     if (!data.stt_volumes?.length) fail(422, 'Isi tabel STT per volume terlebih dahulu.');
-    requireStatus(reg, ['READY_FOR_STT', 'STT_ISSUED']);
+    await requireSttDraftStatus(tx, reg);
     const verifiedPayment = await tx.paymentRecord.findFirst({
       where: { registration_id: id, status: 'VERIFIED' },
     });
@@ -703,7 +718,7 @@ export const submitToTu = (documentId, data, user, req) => prisma.$transaction(a
   });
   if (!doc) fail(404, 'Dokumen draf STT tidak ditemukan.');
   if (doc.status !== 'DRAFT') fail(409, 'Dokumen tidak dalam status draf.');
-  if (doc.registration?.status) requireStatus(doc.registration, ['READY_FOR_STT', 'STT_ISSUED']);
+  if (doc.registration?.status) await requireSttDraftStatus(tx, doc.registration);
 
   const snapshot = typeof doc.content_snapshot === 'string' ? JSON.parse(doc.content_snapshot) : (doc.content_snapshot || {});
   if (snapshot.tu_workflow?.submitted_at || sttParafsOf(snapshot.tu_workflow).length > 0) {
@@ -772,7 +787,8 @@ export const parafDocument = (documentId, data, user, req) => prisma.$transactio
   });
   if (!doc) fail(404, 'Dokumen STT tidak ditemukan.');
   if (doc.status !== 'DRAFT') fail(409, 'Dokumen tidak dalam status draf.');
-  if (doc.registration?.status) requireStatus(doc.registration, ['READY_FOR_STT', 'STT_ISSUED']);
+  // Paraf STT kartu terpisah dari paraf keputusan sidang, tetapi boleh dibubuhkan bersamaan (dumi lolos menunggu paraf).
+  if (doc.registration?.status) await requireSttDraftStatus(tx, doc.registration);
 
   const snapshot = typeof doc.content_snapshot === 'string' ? JSON.parse(doc.content_snapshot) : (doc.content_snapshot || {});
   if (!snapshot.tu_workflow?.submitted_at) fail(409, 'Draf STT belum diserahkan ke Pemaraf.');
@@ -979,6 +995,10 @@ export const signDocument = async (id, user, req) => {
     fail(409, 'Dokumen belum dapat ditetapkan karena format resmi dan alur penandatanganan masih menunggu keputusan stakeholder. Dokumen tetap berstatus draf; hubungi pengelola layanan untuk informasi tindak lanjut.');
   }
   if (doc.status === 'ISSUED') fail(409, 'Dokumen ini sudah resmi diterbitkan.');
+  // Draf STT boleh disiapkan saat keputusan dumi menunggu paraf, tetapi baru dapat disahkan setelah keputusan itu disahkan.
+  if (await awaitingDumiPassDecision(tx, doc.registration)) {
+    fail(409, 'STT belum dapat disahkan karena keputusan sidang dumi masih menunggu paraf/pengesahan. Sahkan keputusan distributor terlebih dahulu.');
+  }
 
   const snapshot = typeof doc.content_snapshot === 'string' ? JSON.parse(doc.content_snapshot) : (doc.content_snapshot || {});
   if (!(await sttParafStatus(tx, snapshot.tu_workflow)).complete) {

@@ -255,7 +255,9 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
 
   // Lolos telaah pada tahap awal/perbaikan = naskah dikirim kembali ke penerbit untuk dicetak sebagai dumi.
   const toDummy = decision === 'PASSED' && currentAssignments[0]?.stage !== 'DUMMY';
-  const sendsBack = decision === 'REVISION_REQUIRED' || toDummy;
+  // Dumi lolos: naskah fisik dumi tetap dikirim kembali ke penerbit, jadi label & resi keluar juga tersedia.
+  const passDummy = decision === 'PASSED' && currentAssignments[0]?.stage === 'DUMMY';
+  const sendsBack = decision === 'REVISION_REQUIRED' || toDummy || passDummy;
 
   // B-19b: penugasan yang dilepas (REVOKED) tidak lagi menjadi syarat kelengkapan sidang
   const activeAssignments = currentAssignments.filter((a) => a.status !== 'REVOKED');
@@ -464,10 +466,10 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                       <div className="mt-3.5 p-3.5 rounded-xl border border-civic-warningLine bg-civic-warningSoft/30 space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-ink">
-                            Ronde Pengembalian: <strong className="font-mono text-civic-warning">{toDummy ? 'Naskah Dumi' : `Perbaikan Ke-${(registration?.revision_round || 0) + 1}`}</strong>
+                            {passDummy ? 'Pengembalian' : 'Ronde Pengembalian'}: <strong className="font-mono text-civic-warning">{passDummy ? 'Naskah Dumi (Lulus)' : toDummy ? 'Naskah Dumi' : `Perbaikan Ke-${(registration?.revision_round || 0) + 1}`}</strong>
                           </span>
                           <span className="text-xs text-brand-800 font-semibold px-2 py-0.5 rounded bg-brand-50 border border-brand-200">
-                            Surat Hasil Tashih Otomatis Terbit
+                            {passDummy ? 'Surat Hasil Sidang Dumi Terbit Bersama STT' : 'Surat Hasil Tashih Otomatis Terbit'}
                           </span>
                         </div>
 

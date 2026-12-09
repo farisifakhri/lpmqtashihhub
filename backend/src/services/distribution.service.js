@@ -1124,6 +1124,19 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
     }
   }
 
+  // Dumi lolos: naskah fisik dumi dikirim kembali ke penerbit; resi keluar dicatat seperti pada naskah perbaikan.
+  if (status === 'READY_FOR_STT' && last.stage === 'DUMMY' && data.outgoing_tracking_no) {
+    await tx.registration.update({
+      where: { id },
+      data: {
+        outgoing_courier: data.outgoing_courier || null,
+        outgoing_tracking_no: data.outgoing_tracking_no,
+        outgoing_dispatch_date: data.outgoing_dispatch_date ? new Date(data.outgoing_dispatch_date) : new Date(),
+        outgoing_notes: data.outgoing_notes || null,
+      },
+    });
+  }
+
   // Dumi lolos: surat hasil sidang tashih dumi didraf, lalu terbit bersamaan dengan STT saat Kepala menandatangani.
   if (status === 'READY_FOR_STT' && last.stage === 'DUMMY' && tx.officialDocument?.create) {
     const existing = await tx.officialDocument.findFirst({
@@ -1308,6 +1321,17 @@ export const returnDistributionDecision = (id, { reason }, user, req) => prisma.
   }
   const reg = await registration(tx, id);
   await tx.approvalParaf.delete({ where: { id: paraf.id } });
+  // Draf STT yang diajukan lebih awal (dumi lolos) ikut gugur: paraf & pengajuannya direset, isian volume tetap.
+  const earlyStt = tx.officialDocument?.findMany
+    ? await tx.officialDocument.findMany({ where: { registration_id: id, document_type: 'SURAT_TANDA_TASHIH', status: 'DRAFT' } })
+    : [];
+  for (const doc of earlyStt) {
+    const snap = typeof doc.content_snapshot === 'string' ? JSON.parse(doc.content_snapshot) : (doc.content_snapshot || {});
+    if (!snap.tu_workflow) continue;
+    const { tu_workflow: _dropped, ...rest } = snap;
+    await tx.documentSignatory.deleteMany({ where: { official_document_id: doc.id } });
+    await tx.officialDocument.update({ where: { id: doc.id }, data: { content_snapshot: rest } });
+  }
   const actorLabel = user.isPemaraf ? 'Pemaraf' : 'Kepala LPMQ';
   const recipients = [...new Set([paraf.requested_by_id, reg.core_distributor_id].filter(userId => userId && userId !== user.id))];
   if (recipients.length) {
