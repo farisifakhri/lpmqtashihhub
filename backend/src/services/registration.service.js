@@ -2219,7 +2219,7 @@ export const listRegistrations = async ({
   const paging = queuePagination({ page, limit });
   const { skip, limit: take } = paging;
   // Riwayat dibaca dari yang terbaru; antrean kerja tetap FIFO.
-  const fifo = segment !== 'TASHIH_HISTORY' && (!user.roles.includes('PENERBIT') || user.roles.includes('SUPERADMIN'));
+  const fifo = !['TASHIH_HISTORY', 'DISTRIBUTION_ARCHIVE'].includes(segment) && (!user.roles.includes('PENERBIT') || user.roles.includes('SUPERADMIN'));
 
   const [total, items, counts, issuedSTT] = await Promise.all([
     prisma.registration.count({ where }),

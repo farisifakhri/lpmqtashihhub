@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Prisma } from '@prisma/client';
-import { queueItems, queuePagination, ACTIVE_REGISTRATION_STATUSES } from '../../src/services/queue-utils.js';
+import { queueItems, queuePagination, ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS } from '../../src/services/queue-utils.js';
 import { move } from '../../src/services/workflow-utils.js';
 import { assertIsolatedTestDatabase } from '../../src/utils/test-database.js';
 import { QUEUE_CONFIG } from '../../src/services/queue.config.js';
@@ -430,4 +430,10 @@ test('authentication rejects a queue request without a token', async () => {
   });
   assert.equal(statusCode, 401);
   assert.equal(body.success, false);
+});
+
+test('riwayat naskah selesai distributor hanya memuat tahap pengarsipan', () => {
+  assert.deepEqual(REGISTRATION_SEGMENTS.DISTRIBUTION_ARCHIVE, ['DOCUMENTATION_IN_PROGRESS', 'COMPLETED']);
+  // Distributor hanya melihat naskah yang ia tangani.
+  assert.deepEqual(buildRegistrationScopeWhere({ id: 'd1', roles: ['DISTRIBUTOR'] }), { core_distributor_id: 'd1' });
 });

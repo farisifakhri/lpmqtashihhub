@@ -57,6 +57,18 @@ describe('AssignmentHistoryPanel', () => {
     expect(screen.getByText('2 iterasi sidang')).toBeInTheDocument();
   });
 
+  it('memakai segment dan judul dari prop untuk halaman naskah selesai', async () => {
+    registrationApi.listRegistrations.mockResolvedValue({ data: [], pagination: { total: 0, page: 1, limit: 10, totalPages: 1 } });
+
+    render(<AssignmentHistoryPanel segment="DISTRIBUTION_ARCHIVE" title="Naskah Selesai" emptyText="Belum ada arsip." />);
+
+    expect(await screen.findByText('Belum ada arsip.')).toBeInTheDocument();
+    expect(screen.getByText('Naskah Selesai')).toBeInTheDocument();
+    expect(registrationApi.listRegistrations).toHaveBeenCalledWith(
+      expect.objectContaining({ segment: 'DISTRIBUTION_ARCHIVE', page: 1 })
+    );
+  });
+
   it('membuka akordion dan menampilkan iterasi terbaru lebih dulu', async () => {
     registrationApi.listRegistrations.mockResolvedValue({
       data: [regWithHistory],
