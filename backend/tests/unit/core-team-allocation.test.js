@@ -10,12 +10,12 @@ const roster = [
   { version: 1, team_number: 3, verifier_id: 'v3', distributor_id: 'd3', documenter_id: 'k3' },
 ];
 
-const fakeTx = ({ inactive = [], nextTeam = 1 } = {}) => {
+const fakeTx = ({ inactive = [], nextTeam = 1, enabled = true } = {}) => {
   const calls = { registrationUpdate: null, rotationUpdate: null, audits: [] };
   const tx = {
     $queryRaw: async () => [],
     coreTeamRotation: {
-      findUnique: async () => ({ id: 1, active_version: 1, next_team_number: nextTeam }),
+      findUnique: async () => ({ id: 1, active_version: 1, enabled, next_team_number: nextTeam }),
       update: async ({ data }) => { calls.rotationUpdate = data; return data; },
     },
     coreTeamRoster: {
@@ -90,4 +90,14 @@ test('naskah tanpa tim ditugaskan: pointer maju satu langkah urut, berputar sete
   const { tx: txLast, calls: callsLast } = fakeTx({ nextTeam: 3 });
   await consumeRotationTurn(txLast);
   assert.equal(callsLast.rotationUpdate.next_team_number, 1);
+});
+
+test('tim inti dinonaktifkan: pengajuan tidak diberi tim dan rotasi tidak bergeser', async () => {
+  const { tx, calls } = fakeTx({ enabled: false });
+  assert.equal(await allocateCoreTeam(tx, 'reg-1', actor), null);
+  assert.equal(calls.registrationUpdate, null);
+  assert.equal(calls.rotationUpdate, null);
+  assert.equal(calls.audits[0].action, 'ALLOCATE_CORE_TEAM_SKIPPED');
+  await consumeRotationTurn(tx);
+  assert.equal(calls.rotationUpdate, null);
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import apiClient from '@/api/client';
 import { userApi } from '@/api/user.api';
 
@@ -22,10 +22,14 @@ export function CoreTeamPage() {
   const [actionErrorPath, setActionErrorPath] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  // Tahun tim inti yang sedang dikelola (kartu terpilih); null = tahun yang aktif.
+  const yearRef = useRef(null);
+  const configPath = () => (yearRef.current ? `/core-teams?year=${yearRef.current}` : '/core-teams');
 
   const reload = async () => {
-    const response = await apiClient('/core-teams');
+    const response = await apiClient(configPath());
     setConfig(response.data);
+    yearRef.current = response.data.selected_year ?? null;
     if (response.data.rosters?.length) {
       setTeams(response.data.rosters.map(row => ({
         team_number: row.team_number,
@@ -39,22 +43,21 @@ export function CoreTeamPage() {
   // Antrean penugasan ikut berubah saat Admin menugaskan verifikator di tab lain. Hanya config yang disegarkan,
   // isian roster/nomor yang sedang diedit tidak ditimpa.
   useEffect(() => {
-    const refresh = () => apiClient('/core-teams').then(response => setConfig(response.data)).catch(() => {});
+    const refresh = () => apiClient(configPath()).then(response => setConfig(response.data)).catch(() => {});
     const timer = setInterval(refresh, 10000);
     window.addEventListener('focus', refresh);
     return () => { clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, []);
 
+  const loadUsers = () => Promise.all(fields.map(async ([, role]) => {
+    const result = await userApi.listUsers({ role, status: 'ACTIVE', limit: 100 });
+    // API mengurutkan akun dari yang terbaru dibuat; di sini diurutkan menurut nama agar mudah dicari.
+    const items = [...(result.data.items || [])].sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    return [role, items];
+  })).then(lists => setUsers(Object.fromEntries(lists)));
+
   useEffect(() => {
-    Promise.all([
-      reload(),
-      ...fields.map(async ([, role]) => {
-        const result = await userApi.listUsers({ role, status: 'ACTIVE', limit: 100 });
-        // API mengurutkan akun dari yang terbaru dibuat; di sini diurutkan menurut nama agar mudah dicari.
-        const items = [...(result.data.items || [])].sort((a, b) => a.name.localeCompare(b.name, 'id'));
-        return [role, items];
-      }),
-    ]).then(([, ...lists]) => setUsers(Object.fromEntries(lists)))
+    Promise.all([reload(), loadUsers()])
       .catch(err => setError(err.message || 'Gagal memuat pengaturan tim.'));
   }, []);
 
@@ -79,20 +82,41 @@ export function CoreTeamPage() {
   }]);
   const removeLastTeam = () => setTeams(current => current.length > 1 ? current.slice(0, -1) : current);
 
-  const save = async (path, body) => {
+  const save = async (path, body, { method = 'PUT', success = 'Perubahan tim inti berhasil disimpan dan diaudit.', refreshUsers = false } = {}) => {
     setBusy(true);
     setError('');
     setActionError('');
     setActionErrorPath(path);
     setMessage('');
     try {
-      await apiClient(path, { method: 'PUT', body });
+      await apiClient(path, { method, body });
       await reload();
-      setReason('');
-      setMessage('Perubahan tim inti berhasil disimpan dan diaudit.');
+      if (refreshUsers) await loadUsers();
+      if (path === '/core-teams/roster') setReason('');
+      setMessage(success);
     } catch (err) {
       setActionError(err.message || 'Gagal menyimpan perubahan.');
     } finally { setBusy(false); }
+  };
+
+  const periods = config?.periods || [];
+  const selectedYear = config?.selected_year ?? null;
+  const selectedPeriod = periods.find(period => period.year === selectedYear);
+  const isActivePeriod = Boolean(selectedPeriod?.is_active);
+  const newYear = Math.max(new Date().getFullYear(), ...periods.map(period => period.year)) + 1;
+  const openYear = (year) => { yearRef.current = year; setMessage(''); setActionError(''); reload().catch(err => setError(err.message)); };
+  // Status akun anggota yang tersimpan di roster tahun terpilih (untuk tombol cuti).
+  const savedStatus = new Map((config?.rosters || []).flatMap(row => [row.verifier, row.distributor, row.documenter])
+    .filter(Boolean).map(account => [account.id, account.status]));
+  const toggleLeave = (account, onLeave) => {
+    const question = onLeave
+      ? `Cutikan ${account.name}? Akunnya dinonaktifkan dan tugas baru posisinya dilanjutkan petugas posisi yang sama dari tim berikutnya.`
+      : `Aktifkan kembali ${account.name} dari cuti?`;
+    if (!window.confirm(question)) return;
+    save(`/core-teams/members/${account.id}/leave`, { on_leave: onLeave }, {
+      success: onLeave ? `${account.name} dicutikan. Tugas baru posisinya dilanjutkan tim berikutnya.` : `${account.name} aktif kembali.`,
+      refreshUsers: true,
+    });
   };
 
   return <main className="max-w-6xl mx-auto p-6 space-y-6">
@@ -120,7 +144,34 @@ export function CoreTeamPage() {
       </>}
     </section>
     <section className="border rounded-xl p-4 space-y-3">
-      <h2 className="font-semibold">Tim inti</h2>
+      <h2 className="font-semibold">Tim inti per tahun</h2>
+      <p className="text-sm text-ink-muted">Hanya satu tim inti yang aktif dipakai rotasi. Tim tahun baru disalin dari tim aktif, lalu disusun dan diaktifkan.</p>
+      {actionErrorPath.startsWith('/core-teams/periods') && actionError && <p role="alert" className="text-sm text-civic-danger">{actionError}</p>}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {periods.map(period => <div key={period.year} className={`rounded-xl border p-4 space-y-2 ${period.year === selectedYear ? 'border-brand-700 ring-1 ring-brand-700' : ''}`}>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-semibold">Tim Inti {period.year}</h3>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${period.is_active ? 'bg-brand-50 text-brand-800' : 'bg-surface-subtle text-ink-muted'}`}>{period.is_active ? 'Aktif' : 'Nonaktif'}</span>
+          </div>
+          <p className="text-xs text-ink-muted">{period.team_count} tim · versi roster {period.version}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy || period.year === selectedYear} onClick={() => openYear(period.year)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">{period.year === selectedYear ? 'Sedang dikelola' : 'Kelola'}</button>
+            {period.is_active
+              ? <button type="button" disabled={busy} onClick={() => window.confirm(`Nonaktifkan Tim Inti ${period.year}? Naskah baru tidak mendapat tim otomatis sampai ada tim inti yang diaktifkan.`) && save(`/core-teams/periods/${period.year}/deactivate`, undefined, { method: 'POST', success: `Tim Inti ${period.year} dinonaktifkan.` })} className="rounded border border-civic-danger px-3 py-1.5 text-sm text-civic-danger disabled:opacity-50">Nonaktifkan</button>
+              : <button type="button" disabled={busy} onClick={() => window.confirm(`Aktifkan Tim Inti ${period.year}? Naskah baru berikutnya memakai tim inti ini.`) && save(`/core-teams/periods/${period.year}/activate`, undefined, { method: 'POST', success: `Tim Inti ${period.year} aktif dipakai rotasi.` })} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
+          </div>
+        </div>)}
+        <div className="rounded-xl border border-dashed p-4 space-y-2 flex flex-col justify-between">
+          <div>
+            <h3 className="font-semibold">Tim Inti {newYear}</h3>
+            <p className="text-xs text-ink-muted">Belum dibuat. Dibuat dari salinan tim inti yang aktif.</p>
+          </div>
+          <button type="button" disabled={busy || !periods.length} onClick={() => save('/core-teams/periods', { year: newYear }, { method: 'POST', success: `Tim Inti ${newYear} dibuat. Pilih Kelola untuk menyusun timnya.` })} className="self-start rounded border px-3 py-1.5 text-sm disabled:opacity-50">Buat Tim Inti {newYear}</button>
+        </div>
+      </div>
+    </section>
+    <section className="border rounded-xl p-4 space-y-3">
+      <h2 className="font-semibold">Tim inti{selectedYear ? ` ${selectedYear}` : ''}{selectedPeriod && !isActivePeriod && <span className="ml-2 text-xs font-normal text-ink-muted">(nonaktif — menyimpan tidak mengubah rotasi yang berjalan)</span>}</h2>
       <p className="text-sm text-ink-muted">Cocokkan setiap posisi dengan akun aktif. Jumlah tim mengikuti roster yang disimpan.</p>
       <div className="flex gap-2">
         <button type="button" disabled={busy || teams.length >= 100} onClick={addTeam} className="rounded border px-3 py-2 disabled:opacity-50">Tambah tim</button>
@@ -140,13 +191,21 @@ export function CoreTeamPage() {
               <p className="mt-0.5 text-xs font-semibold text-civic-danger">
                 Akun nonaktif: tugas baru posisi ini dilanjutkan {label.toLowerCase()} tim berikutnya.
               </p>
-            )}</td>
+            )}
+            {/* Cuti hanya untuk anggota tim inti aktif yang sudah tersimpan di roster. */}
+            {isActivePeriod && savedStatus.has(team[field]) && (
+              <button type="button" disabled={busy} onClick={() => toggleLeave(accountById.get(team[field]) || { id: team[field], name: label }, savedStatus.get(team[field]) === 'ACTIVE')}
+                className="mt-1 rounded border px-2 py-0.5 text-xs disabled:opacity-50">
+                {savedStatus.get(team[field]) === 'ACTIVE' ? 'Cuti' : 'Aktifkan kembali'}
+              </button>
+            )}
+            {actionErrorPath === `/core-teams/members/${team[field]}/leave` && actionError && <p role="alert" className="mt-0.5 text-xs text-civic-danger">{actionError}</p>}</td>
         )}</tr>)}</tbody></table></div>
       <label className="block text-sm font-medium">Alasan perubahan
         <textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} className="block border rounded p-2 w-full mt-1" />
       </label>
       {actionErrorPath === '/core-teams/roster' && actionError && <p role="alert" className="text-sm text-civic-danger">{actionError}</p>}
-      <button type="button" disabled={busy || reason.trim().length < 5 || teams.some(team => fields.some(([field]) => !team[field]))} onClick={() => save('/core-teams/roster', { teams, reason: reason.trim() })} className="bg-brand-700 text-white rounded px-4 py-2 disabled:opacity-50">Simpan versi roster</button>
+      <button type="button" disabled={busy || reason.trim().length < 5 || teams.some(team => fields.some(([field]) => !team[field]))} onClick={() => save('/core-teams/roster', { teams, reason: reason.trim(), ...(selectedYear ? { year: selectedYear } : {}) })} className="bg-brand-700 text-white rounded px-4 py-2 disabled:opacity-50">Simpan versi roster</button>
     </section>
   </main>;
 }
