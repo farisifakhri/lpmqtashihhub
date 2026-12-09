@@ -49,7 +49,7 @@ async function main() {
       const roundNumber = snapshot.revision_round || doc.version || 1;
       const registrationId = doc.registration_id;
 
-      console.log(`[Target #${targetCount}] Dokumen ID: ${doc.id} | Reg No: ${doc.registration?.registration_no || registrationId} | Ronde: ${roundNumber}`);
+      console.log(`[Target #${targetCount}] Dokumen ID: ${doc.id} | Reg No: ${doc.registration?.registration_no || registrationId} | Iterasi: ${roundNumber}`);
       console.log(`  Catatan: "${notes.length > 60 ? notes.substring(0, 60) + '...' : notes}"`);
 
       if (!isDryRun) {

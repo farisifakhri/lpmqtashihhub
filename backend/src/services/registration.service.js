@@ -1617,9 +1617,9 @@ export const uploadPublisherRevisionRecap = async (id, data, user, req) => {
       fail(400, 'Pengunggahan rekapitulasi perbaikan hanya berlaku untuk naskah hasil revisi pentashihan.');
     }
 
-    // B-19a N1 Lock: Jika penugasan ronde ini sudah dibuat oleh Distributor, kunci unggahan
+    // B-19a N1 Lock: Jika penugasan iterasi ini sudah dibuat oleh Distributor, kunci unggahan
     if (roundInfo.hasAssignmentsForRound) {
-      fail(409, 'Penugasan pentashih untuk ronde ini telah dibuat; berkas rekapitulasi perbaikan terkunci.');
+      fail(409, 'Penugasan pentashih untuk iterasi ini telah dibuat; berkas rekapitulasi perbaikan terkunci.');
     }
 
     if (!data.recap_file_id) {
@@ -2905,7 +2905,7 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
   const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride, variant: detectedVariant, revisionRound, revisionKind });
   const safeRegNo = (reg.registration_no || id).replace(/[^a-zA-Z0-9_-]/g, '-');
   const variantPrefix = detectedVariant === 'dumi' ? 'Label-Pengiriman-Dumi' : (detectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
-  const roundSuffix = (detectedVariant === 'dumi' || detectedVariant === 'perbaikan') && revisionRound ? `-R${revisionRound}` : '';
+  const roundSuffix = (detectedVariant === 'dumi' || detectedVariant === 'perbaikan') && revisionRound ? `-Iterasi-${revisionRound}` : '';
   const filename = `${variantPrefix}-${safeRegNo}${roundSuffix}.pdf`;
 
   return { buffer, filename };

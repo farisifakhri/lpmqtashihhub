@@ -360,12 +360,12 @@ describe('Manual team assignment (B-05)', () => {
 
     // Bila diisi, catatan ikut terkirim
     const textarea = screen.getByPlaceholderText(/Tuliskan analisis perbandingan/i);
-    fireEvent.change(textarea, { target: { value: 'Naskah revisi ronde 1 telah dibandingkan dengan catatan sidang sebelumnya.' } });
+    fireEvent.change(textarea, { target: { value: 'Naskah revisi iterasi 1 telah dibandingkan dengan catatan sidang sebelumnya.' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Tetapkan penugasan' }));
     await waitFor(() => {
       expect(registrationApi.createAssignments).toHaveBeenCalledWith('r-rev', expect.objectContaining({
-        comparison_notes: 'Naskah revisi ronde 1 telah dibandingkan dengan catatan sidang sebelumnya.',
+        comparison_notes: 'Naskah revisi iterasi 1 telah dibandingkan dengan catatan sidang sebelumnya.',
       }));
     });
   });

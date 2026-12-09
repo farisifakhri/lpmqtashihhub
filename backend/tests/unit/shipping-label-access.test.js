@@ -42,16 +42,16 @@ test('distributor boleh mengunduh label pengiriman naskah perbaikan', async () =
   }, async () => {
     const { buffer, filename } = await generateShippingLabelPdf('reg-1', { roles: ['DISTRIBUTOR'], publisherId: null });
     assert.ok(buffer.length > 1000, 'PDF label harus terbentuk');
-    assert.match(filename, /^Label-Pengiriman-Perbaikan-REG-2026-0099-R2\.pdf$/);
+    assert.match(filename, /^Label-Pengiriman-Perbaikan-REG-2026-0099-Iterasi-2\.pdf$/);
   });
 });
 
-test('nama berkas menandai naskah dumi beserta nomor rondenya', async () => {
+test('nama berkas menandai naskah dumi beserta nomor iterasinya', async () => {
   await withPrisma({
     lastLetter: { content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 3 } },
   }, async () => {
     const { filename } = await generateShippingLabelPdf('reg-1', { roles: ['DISTRIBUTOR'], publisherId: null });
-    assert.match(filename, /^Label-Pengiriman-Dumi-REG-2026-0099-R3\.pdf$/);
+    assert.match(filename, /^Label-Pengiriman-Dumi-REG-2026-0099-Iterasi-3\.pdf$/);
   });
 });
 
