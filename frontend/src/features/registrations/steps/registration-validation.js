@@ -185,8 +185,25 @@ export const detectFileSignature = async (file) => {
   if (bytesStartWith(headBytes, [0x50, 0x4b, 0x03, 0x04])) {
     return 'application/vnd.android.package-archive';
   }
+  // Format gambar tambahan khusus cover (sama dengan deteksi backend).
+  const ascii = (from, to) => decodeLatin1(headBytes.subarray(from, to));
+  if (['GIF87a', 'GIF89a'].includes(ascii(0, 6))) return 'image/gif';
+  if (headBytes.length >= 26 && ascii(0, 2) === 'BM'
+    && new DataView(headBytes.buffer, headBytes.byteOffset).getUint32(2, true) === file.size) return 'image/bmp';
+  if (bytesStartWith(headBytes, [0x49, 0x49, 0x2a, 0x00]) || bytesStartWith(headBytes, [0x4d, 0x4d, 0x00, 0x2a])) return 'image/tiff';
+  if (ascii(4, 8) === 'ftyp') {
+    const brand = ascii(8, 12);
+    if (['avif', 'avis'].includes(brand)) return 'image/avif';
+    if (['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis'].includes(brand)) return 'image/heic';
+    if (['mif1', 'msf1'].includes(brand)) return 'image/heif';
+  }
   return null;
 };
+
+// Cover mushaf: semua format gambar umum (tanpa SVG, yang bisa memuat skrip), maksimal 5 MB.
+export const COVER_IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp', 'image/tiff', 'image/avif', 'image/heic', 'image/heif'];
+export const COVER_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.jfif', '.webp', '.gif', '.bmp', '.tif', '.tiff', '.avif', '.heic', '.heif'];
+export const COVER_MAX_BYTES = 5 * 1024 * 1024;
 
 export const validateSelectedFile = (file, { allowedExtensions, allowedMimes, maxBytes, fieldLabel }) => {
   if (!file) return null;
@@ -215,11 +232,12 @@ export const validateSelectedFile = (file, { allowedExtensions, allowedMimes, ma
 const EXPECTED_SIGS_BY_KIND = {
   pdf: ['application/pdf'],
   image: ['image/png', 'image/jpeg', 'image/webp'],
+  coverImage: ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp', 'image/tiff', 'image/avif', 'image/heic', 'image/heif'],
   apk: ['application/vnd.android.package-archive'],
   document: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'],
 };
 
-const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
+const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.jfif', '.webp', '.gif', '.bmp', '.tif', '.tiff', '.avif', '.heic', '.heif'];
 
 export const validateSelectedFileContent = async (file, options) => {
   const syncError = validateSelectedFile(file, options);
@@ -243,8 +261,8 @@ export const validateSelectedFileContent = async (file, options) => {
   if (lowerName.endsWith('.pdf') && detected !== 'application/pdf') {
     return `Berkas '${fieldLabel}' (${file.name}) berekstensi .pdf tetapi isi berkasnya bukan dokumen PDF asli.`;
   }
-  if (IMAGE_EXTENSIONS.some((ext) => lowerName.endsWith(ext)) && !EXPECTED_SIGS_BY_KIND.image.includes(detected)) {
-    return `Berkas '${fieldLabel}' (${file.name}) berekstensi gambar tetapi isi berkasnya bukan gambar PNG/JPEG/WEBP asli.`;
+  if (IMAGE_EXTENSIONS.some((ext) => lowerName.endsWith(ext)) && !EXPECTED_SIGS_BY_KIND.coverImage.includes(detected)) {
+    return `Berkas '${fieldLabel}' (${file.name}) berekstensi gambar tetapi isi berkasnya bukan gambar asli.`;
   }
   if (lowerName.endsWith('.apk') && detected !== 'application/vnd.android.package-archive') {
     return `Berkas '${fieldLabel}' (${file.name}) berekstensi .apk tetapi isi berkasnya bukan paket APK Android asli.`;

@@ -15,7 +15,16 @@ export const MAX_ZIP_ENTRIES = 10000;
 
 // Batas 2 MB khusus berkas pendaftaran awal (surat permohonan, cover, contoh halaman) — field label dikirim via header x-file-label
 export const REDUCED_MAX_BYTES = 2 * 1024 * 1024;
-export const REDUCED_LIMIT_FIELD_LABELS = new Set(['Surat Permohonan', 'Gambar Cover / Sampul Mushaf', 'Contoh Halaman Mushaf']);
+export const REDUCED_LIMIT_FIELD_LABELS = new Set(['Surat Permohonan', 'Contoh Halaman Mushaf']);
+// Cover mushaf: batas 5 MB dan boleh semua format gambar umum. Format tambahan hanya untuk cover agar berkas lain
+// (logo, surat) yang dipakai di PDF tetap PNG/JPEG. SVG tidak diterima karena bisa memuat skrip.
+export const COVER_FIELD_LABEL = 'Gambar Cover / Sampul Mushaf';
+export const COVER_MAX_BYTES = 5 * 1024 * 1024;
+export const COVER_ONLY_IMAGE_MIMES = ['image/gif', 'image/bmp', 'image/tiff', 'image/avif', 'image/heic', 'image/heif'];
+export const COVER_IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/webp', ...COVER_ONLY_IMAGE_MIMES];
+// Batas ukuran per label isian; null = batas umum per tipe berkas.
+export const fieldMaxBytes = (label) => label === COVER_FIELD_LABEL ? COVER_MAX_BYTES
+  : REDUCED_LIMIT_FIELD_LABELS.has(label) ? REDUCED_MAX_BYTES : null;
 
 export const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const MIME_DOC = 'application/msword';
@@ -66,10 +75,8 @@ const COMPATIBLE_CLIENT_MIMES = {
 
 const EXPECTED_MIMES_BY_EXTENSION = {
   '.pdf': ['application/pdf'],
-  '.png': ['image/png', 'image/jpeg', 'image/webp'],
-  '.jpg': ['image/png', 'image/jpeg', 'image/webp'],
-  '.jpeg': ['image/png', 'image/jpeg', 'image/webp'],
-  '.webp': ['image/png', 'image/jpeg', 'image/webp'],
+  ...Object.fromEntries(['.png', '.jpg', '.jpeg', '.jfif', '.webp', '.gif', '.bmp', '.tif', '.tiff', '.avif', '.heic', '.heif']
+    .map(ext => [ext, COVER_IMAGE_MIMES])),
   '.doc': [MIME_DOC],
   '.docx': [MIME_DOCX],
   '.apk': [MIME_APK],
@@ -79,7 +86,14 @@ const NORMALIZED_IMAGE_EXT = {
   'image/png': '.png',
   'image/jpeg': '.jpg',
   'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/bmp': '.bmp',
+  'image/tiff': '.tiff',
+  'image/avif': '.avif',
+  'image/heic': '.heic',
+  'image/heif': '.heif',
 };
+const IMAGE_FILE_EXTS = Object.keys(EXPECTED_MIMES_BY_EXTENSION).filter(ext => ext !== '.pdf' && !['.doc', '.docx', '.apk'].includes(ext));
 
 const PDF_FORBIDDEN_PREFIXES = ['<!doctype', '<html', '<script', '<?php', '<svg'];
 
@@ -112,11 +126,12 @@ function normalizeImageFileName(safeFileName, detectedMime) {
   const targetExt = NORMALIZED_IMAGE_EXT[detectedMime];
   if (!safeFileName || !targetExt) return safeFileName;
   const currentExt = path.extname(safeFileName).toLowerCase();
-  if (detectedMime === 'image/jpeg' && (currentExt === '.jpg' || currentExt === '.jpeg')) {
+  if (detectedMime === 'image/jpeg' && ['.jpg', '.jpeg', '.jfif'].includes(currentExt)) {
     return safeFileName;
   }
+  if (detectedMime === 'image/tiff' && currentExt === '.tif') return safeFileName;
   if (currentExt === targetExt) return safeFileName;
-  if (['.png', '.jpg', '.jpeg', '.webp'].includes(currentExt)) {
+  if (IMAGE_FILE_EXTS.includes(currentExt)) {
     return `${safeFileName.slice(0, -currentExt.length)}${targetExt}`;
   }
   return safeFileName;
@@ -170,6 +185,11 @@ export function detectMime(bytes, zipKind = null, context = {}) {
     if (bytes.length > MAX_DOC_BYTES) fail(400, `${subject} (WEBP) melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.`);
     return 'image/webp';
   }
+  const coverImage = detectCoverOnlyImage(bytes);
+  if (coverImage) {
+    if (bytes.length > MAX_DOC_BYTES) fail(400, `${subject} (gambar) melebihi batas ukuran 10 MB. Harap perkecil ukuran gambar, lalu unggah kembali.`);
+    return coverImage;
+  }
   // Word 97-2003 (.doc): kontainer OLE2 Compound File
   if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]))) {
     if (bytes.length > MAX_DOC_BYTES) fail(400, `${subject} (Word) melebihi batas ukuran 10 MB. Harap perkecil ukuran dokumen, lalu unggah kembali.`);
@@ -183,7 +203,23 @@ export function detectMime(bytes, zipKind = null, context = {}) {
     if (bytes.length > MAX_APK_BYTES) fail(400, `${subject} (APK Android) melebihi batas ukuran 10 MB. Harap kompres atau gunakan versi yang lebih kecil.`);
     return MIME_APK;
   }
-  fail(400, `${subject} tidak dikenali sebagai PDF, PNG, JPEG, WEBP, Word (.doc/.docx), atau APK Android yang didukung. Ekspor ulang ke salah satu format tersebut; mengganti nama atau ekstensi berkas saja tidak cukup.`);
+  fail(400, `${subject} tidak dikenali sebagai PDF, gambar (PNG, JPEG, WEBP; khusus cover juga GIF, BMP, TIFF, AVIF, HEIC), Word (.doc/.docx), atau APK Android yang didukung. Ekspor ulang ke salah satu format tersebut; mengganti nama atau ekstensi berkas saja tidak cukup.`);
+}
+
+// GIF, BMP, TIFF, AVIF, HEIC/HEIF dikenali dari tanda tangan biner, bukan dari nama/ekstensi berkas.
+export function detectCoverOnlyImage(bytes) {
+  const ascii = (from, to) => bytes.subarray(from, to).toString('latin1');
+  if (bytes.length >= 6 && ['GIF87a', 'GIF89a'].includes(ascii(0, 6))) return 'image/gif';
+  if (bytes.length >= 26 && ascii(0, 2) === 'BM' && bytes.readUInt32LE(2) === bytes.length) return 'image/bmp';
+  if (bytes.length >= 4 && (bytes.subarray(0, 4).equals(Buffer.from([0x49, 0x49, 0x2A, 0x00]))
+    || bytes.subarray(0, 4).equals(Buffer.from([0x4D, 0x4D, 0x00, 0x2A])))) return 'image/tiff';
+  if (bytes.length >= 12 && ascii(4, 8) === 'ftyp') {
+    const brand = ascii(8, 12);
+    if (['avif', 'avis'].includes(brand)) return 'image/avif';
+    if (['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis'].includes(brand)) return 'image/heic';
+    if (['mif1', 'msf1'].includes(brand)) return 'image/heif';
+  }
+  return null;
 }
 
 /**
@@ -335,10 +371,17 @@ export async function upload(bytesOrFile, mime, user, originalName = null, field
   }
 
   const detected = detectMime(bytes, zipKind, { fileName: rawFileName, fieldLabel: safeFieldLabel });
-  if (REDUCED_LIMIT_FIELD_LABELS.has(safeFieldLabel) && bytes.length > REDUCED_MAX_BYTES) {
-    fail(400, `${subject} melebihi batas ukuran 2 MB. Harap perkecil ukuran berkas, lalu unggah kembali.`);
+  const maxBytes = fieldMaxBytes(safeFieldLabel);
+  if (maxBytes && bytes.length > maxBytes) {
+    fail(400, `${subject} melebihi batas ukuran ${maxBytes / (1024 * 1024)} MB. Harap perkecil ukuran berkas, lalu unggah kembali.`);
   }
-  const compatibleMimes = COMPATIBLE_CLIENT_MIMES[detected] || [detected];
+  if (COVER_ONLY_IMAGE_MIMES.includes(detected) && safeFieldLabel !== COVER_FIELD_LABEL) {
+    fail(400, `${subject} berformat ${detected.replace('image/', '').toUpperCase()}. Format ini hanya diterima untuk gambar cover; gunakan PNG, JPEG, atau WEBP.`);
+  }
+  // Cover: semua jenis content-type gambar dari browser diterima selama isi berkasnya memang gambar.
+  const compatibleMimes = safeFieldLabel === COVER_FIELD_LABEL && COVER_IMAGE_MIMES.includes(detected)
+    ? [normalizedMime].filter(m => m.startsWith('image/') || m === 'application/octet-stream')
+    : COMPATIBLE_CLIENT_MIMES[detected] || [detected];
   const ext = rawFileName ? path.extname(rawFileName).toLowerCase() : '';
   const allowedByExt = EXPECTED_MIMES_BY_EXTENSION[ext];
   const extMatches = !allowedByExt || allowedByExt.includes(detected);

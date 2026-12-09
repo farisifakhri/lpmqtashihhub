@@ -39,6 +39,18 @@ describe('CoreTeamPage (rotasi tim inti)', () => {
     userApi.listUsers.mockImplementation(({ role }) => Promise.resolve({ data: { items: accounts[role] } }));
   });
 
+  it('menampilkan antrean berikutnya ditugaskan dan menyorot timnya di tabel', async () => {
+    apiClient.mockResolvedValue({ data: {
+      active_version: 3, next_team_number: 1,
+      rosters: [{ ...roster[0], verifier: { id: 'v1', name: 'Andi Verifikator', status: 'ACTIVE' } }, roster[1]],
+      pending_assignment: [{ registration_no: 'REG-4', team_number: 2, verifier_name: 'Jauhari' }],
+    } });
+    render(<CoreTeamPage />);
+    expect(await screen.findByText('Giliran naskah baru')).toBeInTheDocument();
+    expect(screen.getByText('Berikutnya ditugaskan (REG-4)')).toBeInTheDocument();
+    expect(screen.getAllByText('Jauhari').length).toBeGreaterThan(0);
+  });
+
   it('tidak menawarkan akun yang sudah dipakai tim lain, tetapi tetap menampilkan pilihan tim itu sendiri', async () => {
     render(<CoreTeamPage />);
     await screen.findByLabelText('Verifikator tim 1');

@@ -300,7 +300,7 @@ describe('AssignVerificationDialog Component', () => {
 
     await waitFor(() => expect(screen.getByText(/Urutan rotasi: Tim Inti 5/)).toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('v-2'));
-    expect(screen.getByText(/rotasi berikutnya dilanjutkan dari tim tersebut/)).toBeInTheDocument();
+    expect(screen.getByText(/Rotasi tim tetap berurutan, tidak melompat/)).toBeInTheDocument();
   });
 
   it('pengajuan yang sudah bertim tidak meminta usulan rotasi', async () => {

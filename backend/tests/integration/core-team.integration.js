@@ -88,7 +88,8 @@ try {
   assert.equal(overriddenReg.core_verifier_id, otherVerifierId);
   assert.equal(overriddenReg.core_distributor_id, teams[5].distributor_id);
   assert.equal(overriddenReg.core_documenter_id, teams[5].documenter_id);
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 7);
+  // Pilihan manual tidak menggeser pointer: rotasi tetap urut, naskah berikutnya tim 2.
+  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 2);
 
   const afterOverrideDraft = await prisma.registration.create({ data: {
     registration_no: `TEST-CORE-NEXT-${randomUUID()}`,
@@ -96,8 +97,8 @@ try {
     title: 'Uji rotasi setelah pilihan admin', status: 'DRAFT',
   } });
   const afterOverride = await submitRegistration(afterOverrideDraft.id, publisherActor);
-  assert.equal(afterOverride.core_team_number, 7);
-  assert.equal(afterOverride.core_verifier_id, teams[6].verifier_id);
+  assert.equal(afterOverride.core_team_number, 2);
+  assert.equal(afterOverride.core_verifier_id, teams[1].verifier_id);
 
   await prisma.physicalMasterIntake.create({ data: {
     registration_id: drafts[2].id, status: 'RECEIVED', receipt_no: `CORE-RECEIPT-${randomUUID()}`,
@@ -107,7 +108,7 @@ try {
     nota_no: `CORE-NOTA-${randomUUID()}`, verifier_id: lastTeamVerifierId,
   }, adminActor);
   assert.equal(lastTeamOverride.assignment.verifier_id, lastTeamVerifierId);
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 1);
+  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 3);
   assert.equal((await prisma.verificationAssignment.findUnique({ where: { id: assigned.assignment.id } })).verifier_id, teams[firstTeam - 1].verifier_id);
 
   await configureCoreTeams(teams.slice(0, 5), 'Uji pengurangan jumlah tim inti', adminActor);

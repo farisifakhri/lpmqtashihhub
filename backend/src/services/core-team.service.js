@@ -28,26 +28,13 @@ export async function lockRotation(tx) {
   return rotation;
 }
 
-export async function advanceRotationAfterManualVerifierSelection(tx, verifierId, user, req) {
+// Naskah lama tanpa tim yang ditugaskan memakai satu giliran: pointer maju +1 (urut), tidak ke tim yang dipilih.
+export async function consumeRotationTurn(tx) {
   const rotation = await lockRotation(tx);
-  const selectedTeam = await tx.coreTeamRoster.findFirst({
-    where: { version: rotation.active_version, verifier_id: verifierId },
-    select: { team_number: true },
-  });
-  if (!selectedTeam) return false;
-
-  const next = await nextTeamNumber(tx, rotation.active_version, selectedTeam.team_number);
-
   await tx.coreTeamRotation.update({
     where: { id: rotationId },
-    data: { next_team_number: next },
+    data: { next_team_number: await nextTeamNumber(tx, rotation.active_version, rotation.next_team_number) },
   });
-  await audit(tx, user, 'ADVANCE_CORE_TEAM_ROTATION', 'CoreTeamRotation', String(rotationId), {
-    selected_verifier_id: verifierId,
-    selected_team_number: selectedTeam.team_number,
-    next_team_number: next,
-  }, req, rotation);
-  return true;
 }
 
 export async function allocateCoreTeam(tx, registrationId, user, req) {
@@ -202,7 +189,32 @@ export async function getCoreTeamConfig(user) {
     },
     orderBy: { team_number: 'asc' },
   });
-  return { ...rotation, rosters };
+  return {
+    ...rotation, rosters,
+    pending_assignment: await pendingVerifierAssignment(),
+  };
+}
+
+// Naskah yang master fisiknya sudah diterima dan tinggal dipilihkan verifikator, urut tanggal diterima.
+// Tim/verifikatornya sudah melekat sejak naskah dikirim, jadi sistem sudah tahu siapa verifikatornya.
+export async function pendingVerifierAssignment(take = 10, db = prisma) {
+  const regs = await db.registration.findMany({
+    where: {
+      status: 'READY_FOR_VERIFICATION',
+      physical_master_intake: { is: { status: 'RECEIVED' } },
+      verification_assignments: { none: { status: { not: 'REVOKED' } } },
+    },
+    orderBy: { physical_master_intake: { received_at: 'asc' } },
+    take,
+    select: { registration_no: true, title: true, core_team_number: true, core_verifier_id: true, physical_master_intake: { select: { received_at: true } } },
+  });
+  const names = new Map((await db.user.findMany({
+    where: { id: { in: regs.map(r => r.core_verifier_id).filter(Boolean) } }, select: { id: true, name: true },
+  })).map(u => [u.id, u.name]));
+  return regs.map(r => ({
+    registration_no: r.registration_no, title: r.title, team_number: r.core_team_number,
+    verifier_name: names.get(r.core_verifier_id) || null, received_at: r.physical_master_intake?.received_at || null,
+  }));
 }
 
 export async function listLegacyCoreTeamCases(user, { page = 1, limit = 50 } = {}) {
