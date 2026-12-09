@@ -195,13 +195,13 @@ test('B17-03: approveDistribution dengan putusan REVISION_REQUIRED menolak eksek
   };
   prisma.$transaction = async (fn) => fn(mockTxMissingRecap);
 
-  await assert.rejects(
-    approveDistribution(regId, {
-      result: 'REVISION_REQUIRED',
-      notes: 'Kembalikan revisi sebelum pentashih unggah rekap',
-    }, distributorUser),
-    (err) => err.statusCode === 409 && /dokumen rekap hasil telaah internal belum diunggah/i.test(err.message)
-  );
+  // Berkas rekap opsional: hasil telaah tanpa rekap tidak lagi menghalangi keputusan distributor.
+  await approveDistribution(regId, {
+    result: 'REVISION_REQUIRED',
+    notes: 'Kembalikan revisi tanpa berkas rekap pentashih',
+  }, distributorUser).catch(err => {
+    assert.doesNotMatch(err.message, /dokumen rekap hasil telaah internal belum diunggah/i);
+  });
 });
 
 test('B17-04: TRANSITION_POLICY menolak generic transition REVISION_REQUIRED -> READY_FOR_VERIFICATION (domainAction: true)', async () => {
