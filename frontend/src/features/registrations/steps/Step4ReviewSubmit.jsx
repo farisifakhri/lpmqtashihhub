@@ -104,6 +104,9 @@ export const Step4ReviewSubmit = ({
   suratPernyataanFileId,
   buktiTashihFile,
   buktiTashihFileId,
+  sudahTashihInternal = false,
+  buktiTashihInternalFile,
+  buktiTashihInternalFileId,
   isDigital,
   isAudioVisual,
   // Actions
@@ -405,6 +408,30 @@ export const Step4ReviewSubmit = ({
                 )}
               </div>
             )}
+
+            {/* Tashih internal (opsional, semua kategori) */}
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg border bg-white border-line">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className={`w-4 h-4 shrink-0 ${buktiTashihInternalFile || buktiTashihInternalFileId ? 'text-brand-700' : 'text-ink-muted'}`} />
+                <div className="min-w-0">
+                  <div className="font-semibold truncate">Tashih Internal</div>
+                  <div className="text-xs text-ink-muted truncate">
+                    {!sudahTashihInternal ? 'Belum ditashih internal' : buktiTashihInternalFile ? buktiTashihInternalFile.name : (buktiTashihInternalFileId ? 'Berkas tersimpan' : 'Sudah, tanpa bukti')}
+                  </div>
+                </div>
+              </div>
+              {buktiTashihInternalFile && (
+                <button
+                  type="button"
+                  onClick={() => handlePreviewFile(buktiTashihInternalFile)}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-xs border border-brand-200 shrink-0 transition-colors"
+                  title="Tinjau berkas"
+                >
+                  <Eye className="w-3 h-3" />
+                  Tinjau
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

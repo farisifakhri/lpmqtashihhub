@@ -163,3 +163,46 @@ describe('Step3Berkas magic-bytes validation', () => {
     expect(screen.queryByText('Valid')).not.toBeInTheDocument();
   });
 });
+
+function TashihInternalHarness({ kategori }) {
+  const [sudah, setSudah] = useState(false);
+  const [file, setFile] = useState(null);
+  const [fileId, setFileId] = useState(null);
+  return (
+    <>
+      <Step3Berkas
+        kategoriPendaftaran={kategori}
+        isDigital={false}
+        sudahTashihInternal={sudah}
+        setSudahTashihInternal={setSudah}
+        buktiTashihInternalFile={file}
+        setBuktiTashihInternalFile={setFile}
+        buktiTashihInternalFileId={fileId}
+        setBuktiTashihInternalFileId={setFileId}
+        setFieldError={vi.fn()}
+        clearFieldError={vi.fn()}
+      />
+      <output data-testid="tashih-file">{file?.name || ''}</output>
+    </>
+  );
+}
+
+describe('Step3Berkas tashih internal (opsional, semua kategori)', () => {
+  it.each(['Mushaf Baru', 'Perpanjangan Tanda Tashih', 'Mushaf Luar Negeri'])('tampil untuk kategori %s; unggah PDF hanya muncul bila "Ya"', (kategori) => {
+    render(<TashihInternalHarness kategori={kategori} />);
+    expect(screen.getByText('Apakah naskah sudah ditashih internal?')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Bukti Tashih Internal/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Ya, sudah'));
+    expect(screen.getByLabelText(/Bukti Tashih Internal/)).toBeInTheDocument();
+  });
+
+  it('menerima PDF, dan memilih "Belum" menghapus bukti yang sudah dipilih', async () => {
+    render(<TashihInternalHarness kategori="Mushaf Baru" />);
+    fireEvent.click(screen.getByLabelText('Ya, sudah'));
+    fireEvent.change(screen.getByLabelText(/Bukti Tashih Internal/), { target: { files: [makePdfFile('tashih-internal.pdf')] } });
+    await waitFor(() => expect(screen.getByTestId('tashih-file')).toHaveTextContent('tashih-internal.pdf'));
+    fireEvent.click(screen.getByLabelText('Belum'));
+    expect(screen.getByTestId('tashih-file')).toHaveTextContent('');
+    expect(screen.queryByLabelText(/Bukti Tashih Internal/)).not.toBeInTheDocument();
+  });
+});

@@ -62,6 +62,8 @@ test('T-F07: Security Configuration - Header Helmet, Cache Control & CORS di app
 
   // Frontend mengirim X-Active-Role untuk pengguna multi-role; tanpanya preflight ditolak browser
   assert.ok(appFile.includes("'X-Active-Role'"), 'CORS allowedHeaders wajib memuat X-Active-Role');
+  // Upload berkas mengirim X-File-Name dan X-File-Label; tanpanya preflight ditolak dan browser hanya melihat "Failed to fetch"
+  assert.ok(appFile.includes("'X-File-Name'") && appFile.includes("'X-File-Label'"), 'CORS allowedHeaders wajib memuat X-File-Name dan X-File-Label');
 });
 
 test('T-F07: JWT Protection - Mencegah penggunaan kunci rahasia lemah di non-development', async () => {

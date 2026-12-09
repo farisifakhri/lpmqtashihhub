@@ -42,6 +42,20 @@ export const stepIndex = (status) => PUBLISHER_STEPS.findIndex((step) => step.ke
 
 export const MASTER_LETTER_DOC_TYPE = 'SURAT_PERSETUJUAN_MASTER';
 
+// Kelompok master pada formulir; sama dengan MASTER_CATALOG_CATEGORIES di
+// backend/src/validators/master-catalog.validator.js — ubah keduanya bersamaan.
+export const MASTER_CATEGORIES = [
+  { id: 'MUSHAF', label: "Mushaf Al-Qur'an" },
+  { id: 'ISYARAT', label: 'Isyarat (Tunarungu)' },
+  { id: 'BRAILLE', label: 'Braille (Tunanetra)' },
+  { id: 'LAINNYA', label: 'Lainnya' },
+];
+
+/** Kategori yang tidak dikenal diperlakukan sebagai "Lainnya". */
+export const masterCategoryOf = (value) => (MASTER_CATEGORIES.some((c) => c.id === value) ? value : 'LAINNYA');
+
+export const masterCategoryLabel = (value) => MASTER_CATEGORIES.find((c) => c.id === masterCategoryOf(value)).label;
+
 export const DEFAULT_LETTER_SUBJECT = "Persetujuan Permohonan Master Mushaf Al-Qur'an";
 
 export const formatDateTime = (value) => (value

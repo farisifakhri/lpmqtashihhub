@@ -9,7 +9,7 @@ import {
 } from './queue-filters.js';
 import { calculateDueAt } from './sla.service.js';
 import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
-import { advanceRotationAfterManualVerifierSelection, teamSnapshotForVerifier } from './core-team.service.js';
+import { consumeRotationTurn, teamSnapshotForVerifier } from './core-team.service.js';
 
 const transactionOptions = { isolationLevel: 'ReadCommitted' };
 
@@ -249,7 +249,8 @@ export const createVerificationAssignment = async (id, data, user, req) => {
           where: { id },
           data: team || { core_verifier_id: targetVerifierId },
         });
-        await advanceRotationAfterManualVerifierSelection(tx, targetVerifierId, user, req);
+        // Pilihan manual tidak menggeser pointer ke tim terpilih, agar urutan tim tetap 1..N.
+        if (!reg.core_team_number) await consumeRotationTurn(tx);
       }
       const assignedAt = new Date();
       const notaNo = await getNextDispositionNumber(tx, assignedAt);

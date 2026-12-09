@@ -14,6 +14,7 @@ import {
   X,
   ArrowRight,
   PlusCircle,
+  Library,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -57,6 +58,7 @@ export const CommandSearchDialog = ({ isOpen, onClose }) => {
               { label: 'Intake Master Fisik', desc: 'Pencocokan print-out master A4 di Penerimaan Naskah LPMQ', path: '/internal/master-intake', icon: PackageCheck, category: 'Penerimaan Naskah', keywords: ['fisik', 'a4', 'loket'] },
               { label: 'Pendaftaran Akun Penerbit', desc: 'Verifikasi pendaftaran akun penerbit baru', path: '/internal/publishers', icon: Users, category: 'Helper Admin', keywords: ['penerbit', 'akun'] },
               { label: 'Permohonan Master Mushaf', desc: 'Kelola permohonan master mushaf dan surat pengantar', path: '/internal/master-requests', icon: FileText, category: 'Helper Admin', keywords: ['master'] },
+              { label: 'Kelola Master Mushaf', desc: 'Nama master di formulir permohonan dan tautan unduhnya', path: '/internal/master-requests?tab=kelola', icon: Library, category: 'Helper Admin', keywords: ['master', 'katalog', 'tautan', 'unduh', 'link'] },
               { label: 'Pengelolaan Informasi & Regulasi', desc: 'Kelola regulasi, FAQ, panduan, dan slide beranda', path: '/internal/landing-page', icon: Settings, category: 'Helper Admin', keywords: ['faq', 'panduan', 'regulasi', 'pengaduan'] },
             ]
           : []),

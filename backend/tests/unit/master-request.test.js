@@ -10,6 +10,7 @@ import {
   computeLetterHash,
   createMasterRequest,
   generateRequestCode,
+  getAdminMasterRequestDetail,
   getPublisherLetterPdf,
   getPublisherMasterRequest,
   listAdminMasterRequests,
@@ -20,12 +21,11 @@ import {
   submitLetterForSignature,
   validateMasterRequestFiles,
 } from '../../src/services/master-request.service.js';
-import { renderMasterLetterPdf, wrapText } from '../../src/services/master-letter-pdf.service.js';
+import { renderMasterLetterPdf, wrapText, wrapUrl } from '../../src/services/master-letter-pdf.service.js';
 import { listDistricts, listProvinces, listRegencies, resolveRegion } from '../../src/services/region.service.js';
 import {
   createMasterRequestSchema,
   listMasterRequestsSchema,
-  MASTER_MUSHAF_TYPES,
   masterLetterSchema,
   rejectMasterRequestSchema,
 } from '../../src/validators/master-request.validator.js';
@@ -66,16 +66,25 @@ const penerbit = {
   publisher: { id: 'pub-1', verification_status: 'VERIFIED' },
 };
 
+const YASIN_URL = 'https://drive.google.com/file/d/yasin/view';
+
+/** Katalog master tiruan: findMany menyaring kode & status tampil seperti Prisma. */
+function fakeCatalog(rows = [
+  { code: 'YASIN_TAHLIL', name: 'Yasin dan Tahlil', download_url: YASIN_URL, is_active: true },
+  { code: 'PEDOMAN_BRAILLE', name: "Pedoman Membaca dan Menulis Al-Qur'an Braille", download_url: null, is_active: false },
+]) {
+  return {
+    findMany: async ({ where = {} } = {}) => rows.filter((row) =>
+      (!where.code?.in || where.code.in.includes(row.code))
+      && (where.is_active === undefined || row.is_active === where.is_active)),
+  };
+}
+
 async function samplePdf() {
   const doc = await PDFDocument.create();
   doc.addPage([200, 200]);
   return Buffer.from(await doc.save());
 }
-
-test('daftar jenis mushaf berisi 13 pilihan dengan kode unik', () => {
-  assert.equal(MASTER_MUSHAF_TYPES.length, 13);
-  assert.equal(new Set(MASTER_MUSHAF_TYPES.map((t) => t.kode)).size, 13);
-});
 
 test('skema permohonan menerima isian lengkap dan menormalkan email', () => {
   const parsed = createMasterRequestSchema.body.parse(validBody);
@@ -84,11 +93,13 @@ test('skema permohonan menerima isian lengkap dan menormalkan email', () => {
   assert.deepEqual(parsed.jenis_mushaf, ['YASIN_TAHLIL']);
 });
 
-test('skema permohonan menerima beberapa jenis mushaf, membuang duplikat, menolak kode asing', () => {
+test('skema permohonan menerima beberapa jenis mushaf, membuang duplikat, menolak kode berformat salah', () => {
   const parse = (jenis_mushaf) => createMasterRequestSchema.body.safeParse({ ...validBody, jenis_mushaf });
   assert.deepEqual(parse(['YASIN_TAHLIL', 'PEDOMAN_BRAILLE', 'YASIN_TAHLIL']).data.jenis_mushaf, ['YASIN_TAHLIL', 'PEDOMAN_BRAILLE']);
   assert.equal(parse([]).success, false);
-  assert.equal(parse(['YASIN_TAHLIL', 'LAINNYA']).success, false);
+  // Koma akan merusak kolom mushaf_type yang dipisah koma; keberadaan kode dicek ke katalog oleh service.
+  assert.equal(parse(['YASIN_TAHLIL', 'A,B']).success, false);
+  assert.equal(parse(['yasin tahlil']).success, false);
 });
 
 test('skema permohonan menolak isian kosong, kode pos/telepon salah, dan pernyataan tidak dicentang', () => {
@@ -100,7 +111,7 @@ test('skema permohonan menolak isian kosong, kode pos/telepon salah, dan pernyat
   }
   assert.equal(createMasterRequestSchema.body.safeParse({ ...validBody, kode_pos: '4011' }).success, false);
   assert.equal(createMasterRequestSchema.body.safeParse({ ...validBody, telepon: '12345' }).success, false);
-  assert.equal(createMasterRequestSchema.body.safeParse({ ...validBody, jenis_mushaf: 'LAINNYA' }).success, false);
+  assert.equal(createMasterRequestSchema.body.safeParse({ ...validBody, jenis_mushaf: 'bukan kode' }).success, false);
   assert.equal(createMasterRequestSchema.body.safeParse({ ...validBody, pernyataan: 'false' }).success, false);
 });
 
@@ -158,6 +169,7 @@ test('permohonan valid tersimpan beserta dua dokumen PDF dan salinan nama wilaya
     };
     let captured;
     const result = await withDelegates({
+      masterMushafCatalogItem: fakeCatalog(),
       masterMushafRequest: {
         create: async ({ data }) => {
           captured = data;
@@ -174,6 +186,8 @@ test('permohonan valid tersimpan beserta dua dokumen PDF dan salinan nama wilaya
 
     assert.match(result.kode_permohonan, /^PMQ-/);
     assert.equal(result.jenis_mushaf, 'Yasin dan Tahlil');
+    assert.equal(captured.mushaf_type, 'YASIN_TAHLIL');
+    assert.equal(captured.mushaf_type_label, 'Yasin dan Tahlil');
     assert.equal(captured.province_name, 'Jawa Barat');
     assert.equal(captured.regency_name, 'Kota Bandung');
     assert.equal(captured.email, 'budi@example.com');
@@ -197,8 +211,37 @@ test('berkas yang terlanjur tersimpan dihapus bila penyimpanan database gagal', 
     const pdf = await samplePdf();
     const files = { surat_permohonan: [{ buffer: pdf }], profil_pemohon: [{ buffer: pdf }] };
     await withDelegates({
+      masterMushafCatalogItem: fakeCatalog(),
       masterMushafRequest: { create: async () => { throw new Error('DB mati'); } },
     }, () => assert.rejects(createMasterRequest(validBody, files, penerbit), /DB mati/));
+    assert.equal((await readdir(dir)).length, 0);
+  } finally {
+    if (previousDir === undefined) delete process.env.MASTER_REQUEST_DOCS_DIR;
+    else process.env.MASTER_REQUEST_DOCS_DIR = previousDir;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('master yang tidak dikenal atau disembunyikan admin ditolak sebelum berkas disimpan', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'lpmq-master-req-'));
+  const previousDir = process.env.MASTER_REQUEST_DOCS_DIR;
+  process.env.MASTER_REQUEST_DOCS_DIR = dir;
+  try {
+    const pdf = await samplePdf();
+    const files = { surat_permohonan: [{ buffer: pdf }], profil_pemohon: [{ buffer: pdf }] };
+    let created = false;
+    await withDelegates({
+      masterMushafCatalogItem: fakeCatalog(),
+      masterMushafRequest: { create: async () => { created = true; } },
+    }, async () => {
+      for (const jenis_mushaf of [['YASIN_TAHLIL', 'PEDOMAN_BRAILLE'], ['MASTER_LAIN']]) {
+        await assert.rejects(
+          createMasterRequest({ ...validBody, jenis_mushaf }, files, penerbit),
+          (err) => err.statusCode === 400 && err.errors[0].field === 'jenis_mushaf',
+        );
+      }
+    });
+    assert.equal(created, false);
     assert.equal((await readdir(dir)).length, 0);
   } finally {
     if (previousDir === undefined) delete process.env.MASTER_REQUEST_DOCS_DIR;
@@ -213,16 +256,18 @@ test('berkas bukan PDF atau lebih dari 500 KB ditolak', async () => {
   process.env.MASTER_REQUEST_DOCS_DIR = dir;
   try {
   const pdf = await samplePdf();
-  await assert.rejects(
-    createMasterRequest(validBody, { surat_permohonan: [{ buffer: Buffer.from('bukan pdf') }], profil_pemohon: [{ buffer: pdf }] }, penerbit),
-    (err) => err.statusCode >= 400 && err.statusCode < 500 && /Surat Permohonan/.test(err.message),
-  );
-  // Sisipkan spasi setelah header agar struktur %PDF ... %%EOF tetap utuh
-  const big = Buffer.concat([pdf.subarray(0, 9), Buffer.alloc(501 * 1024, 0x20), pdf.subarray(9)]);
-  await assert.rejects(
-    createMasterRequest(validBody, { surat_permohonan: [{ buffer: pdf }], profil_pemohon: [{ buffer: big }] }, penerbit),
-    (err) => err.statusCode === 413,
-  );
+  await withDelegates({ masterMushafCatalogItem: fakeCatalog() }, async () => {
+    await assert.rejects(
+      createMasterRequest(validBody, { surat_permohonan: [{ buffer: Buffer.from('bukan pdf') }], profil_pemohon: [{ buffer: pdf }] }, penerbit),
+      (err) => err.statusCode >= 400 && err.statusCode < 500 && /Surat Permohonan/.test(err.message),
+    );
+    // Sisipkan spasi setelah header agar struktur %PDF ... %%EOF tetap utuh
+    const big = Buffer.concat([pdf.subarray(0, 9), Buffer.alloc(501 * 1024, 0x20), pdf.subarray(9)]);
+    await assert.rejects(
+      createMasterRequest(validBody, { surat_permohonan: [{ buffer: pdf }], profil_pemohon: [{ buffer: big }] }, penerbit),
+      (err) => err.statusCode === 413,
+    );
+  });
   assert.equal((await readdir(dir)).length, 0, 'berkas pertama yang lolos harus ikut dihapus');
   } finally {
     if (previousDir === undefined) delete process.env.MASTER_REQUEST_DOCS_DIR;
@@ -299,9 +344,15 @@ function fakeStore(initial) {
       return { count: 1 };
     },
   };
-  const tx = { masterMushafRequest: delegate, auditLog: { create: async ({ data }) => state.audits.push(data) } };
+  const catalog = fakeCatalog();
+  const tx = {
+    masterMushafRequest: delegate,
+    masterMushafCatalogItem: catalog,
+    auditLog: { create: async ({ data }) => state.audits.push(data) },
+  };
   const delegates = {
     masterMushafRequest: delegate,
+    masterMushafCatalogItem: catalog,
     notification: { create: async ({ data }) => state.notifications.push(data) },
     documentNumberSequence: { upsert: async () => ({ last_number: 7 }) },
     verificationDocument: { findFirst: async () => null, count: async () => 0 },
@@ -335,6 +386,12 @@ test('alur lengkap: admin ajukan surat -> Kepala TTE -> admin kirim ke penerbit'
     assert.equal(state.row.status, 'MENUNGGU_TTE');
     assert.match(state.row.letter_number, /^B-0007\/LPMQ\.01\/HM\.01\//);
     assert.deepEqual(afterSubmit.allowed_actions, ['PERBARUI_SURAT']);
+    // Nama & tautan unduh dari katalog disalin ke surat, lalu ditampilkan admin sebagai isi surat
+    const expectedItems = [{ code: 'YASIN_TAHLIL', name: 'Yasin dan Tahlil', download_url: YASIN_URL }];
+    assert.deepEqual(state.row.letter_items, expectedItems);
+    assert.deepEqual(afterSubmit.master_items, expectedItems);
+    assert.equal(afterSubmit.master_items_source, 'SURAT');
+    assert.deepEqual(state.audits[0].after_json.letter_items, expectedItems);
 
     // Admin belum boleh mengirim sebelum ditandatangani
     await assert.rejects(sendLetterToPublisher('req-1', admin), (err) => err.statusCode === 409);
@@ -354,6 +411,15 @@ test('alur lengkap: admin ajukan surat -> Kepala TTE -> admin kirim ke penerbit'
   ]);
 });
 
+test('surat bertanda tangan sebelum ada katalog tidak menampilkan tautan yang tidak tercantum di surat', async () => {
+  const { delegates } = fakeStore({ ...pending, status: 'DIKIRIM', letter_number: 'B-1', letter_items: null });
+  await withDelegates(delegates, async () => {
+    const detail = await getAdminMasterRequestDetail('req-1');
+    assert.deepEqual(detail.master_items, []);
+    assert.equal(detail.master_items_source, 'SURAT');
+  });
+});
+
 test('penyusun surat tidak boleh menandatangani suratnya sendiri', async () => {
   const { delegates } = fakeStore({ ...pending, status: 'MENUNGGU_TTE', letter_drafted_by_id: 'kepala-1' });
   await withDelegates(delegates, () => assert.rejects(signMasterLetter('req-1', kepala), (err) => err.statusCode === 403));
@@ -367,8 +433,11 @@ test('surat tidak dapat ditandatangani dua kali', async () => {
 test('penolakan hanya untuk permohonan DIAJUKAN dan memberi tahu penerbit', async () => {
   const { state, delegates } = fakeStore(pending);
   await withDelegates(delegates, async () => {
-    await rejectMasterRequest('req-1', { alasan: 'Profil lembaga tidak sesuai' }, admin);
+    const rejected = await rejectMasterRequest('req-1', { alasan: 'Profil lembaga tidak sesuai' }, admin);
     assert.equal(state.row.status, 'DITOLAK');
+    // Tanpa surat, detail admin menampilkan master dari katalog terbaru
+    assert.equal(rejected.master_items_source, 'KATALOG');
+    assert.equal(rejected.master_items[0].download_url, YASIN_URL);
     assert.equal(state.notifications[0].type, 'MASTER_REQUEST_DITOLAK');
     await assert.rejects(rejectMasterRequest('req-1', { alasan: 'Lagi' }, admin), (err) => err.statusCode === 409);
   });
@@ -387,6 +456,12 @@ test('hash TTE berubah bila isi surat diubah', () => {
   const base = { ...pending, letter_number: 'B-1', letter_subject: 'Hal', letter_body: 'Isi' };
   assert.equal(computeLetterHash(base, 'k', at), computeLetterHash({ ...base }, 'k', at));
   assert.notEqual(computeLetterHash(base, 'k', at), computeLetterHash({ ...base, letter_body: 'Isi diubah' }, 'k', at));
+  // Tautan unduh yang dicetak di surat termasuk isi yang ditandatangani
+  const items = [{ code: 'YASIN_TAHLIL', name: 'Yasin dan Tahlil', download_url: YASIN_URL }];
+  assert.notEqual(
+    computeLetterHash({ ...base, letter_items: items }, 'k', at),
+    computeLetterHash({ ...base, letter_items: [{ ...items[0], download_url: 'https://contoh.id/lain' }] }, 'k', at),
+  );
 });
 
 test('PDF surat: draf belum bertanda tangan dan versi final bertanda tangan elektronik', async () => {
@@ -407,6 +482,39 @@ test('PDF surat: draf belum bertanda tangan dan versi final bertanda tangan elek
   });
   assert.equal(signed.subarray(0, 5).toString(), '%PDF-');
   assert.notEqual(draft.length, signed.length);
+});
+
+test('PDF surat mencantumkan setiap master yang dimohon beserta tautan unduh yang dapat diklik', async () => {
+  const { PDFDocument, PDFName } = await import('pdf-lib');
+  const longUrl = `https://drive.google.com/drive/folders/${'a1B2c3'.repeat(20)}?usp=sharing`;
+  const letter = {
+    ...pending,
+    created_at: new Date('2026-11-10T02:00:00Z'),
+    regency_name: 'Kota Bandung',
+    letter_number: 'B-0007/LPMQ.01/HM.01/XI/2026',
+    letter_drafted_at: new Date('2026-11-10T03:00:00Z'),
+    publisher: { legal_name: 'PT Penerbit' },
+    letter_items: [
+      { code: 'YASIN_TAHLIL', name: 'Yasin dan Tahlil', download_url: longUrl },
+      { code: 'PEDOMAN_BRAILLE', name: "Pedoman Membaca dan Menulis Al-Qur'an Braille", download_url: null },
+    ],
+  };
+  const doc = await PDFDocument.load(await renderMasterLetterPdf(letter));
+  const annots = doc.getPage(0).node.lookup(PDFName.of('Annots'));
+  // URL panjang dipecah beberapa baris; setiap baris membuka tautan yang sama, master tanpa tautan tidak punya anotasi
+  const uris = annots.asArray().map((ref) => doc.context.lookup(ref).lookup(PDFName.of('A')).lookup(PDFName.of('URI')).decodeText());
+  assert.ok(uris.length >= 2);
+  assert.ok(uris.every((uri) => uri === longUrl));
+});
+
+test('pembungkus URL memecah per karakter tanpa melewati lebar', async () => {
+  const { PDFDocument, StandardFonts } = await import('pdf-lib');
+  const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+  const url = `https://contoh.id/${'x'.repeat(300)}`;
+  const lines = wrapUrl(url, font, 10, 200);
+  assert.ok(lines.length > 1);
+  assert.equal(lines.join(''), url);
+  assert.ok(lines.every((line) => font.widthOfTextAtSize(line, 10) <= 200));
 });
 
 test('pembungkus teks PDF memecah baris panjang dan mengganti karakter non-ASCII', async () => {

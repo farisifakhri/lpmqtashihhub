@@ -244,6 +244,10 @@ export const NewRegistrationPage = () => {
   const [suratPernyataanFileId, setSuratPernyataanFileId] = useState(null);
   const [buktiTashihFile, setBuktiTashihFile] = useState(null);
   const [buktiTashihFileId, setBuktiTashihFileId] = useState(null);
+  // Tashih internal penerbit: opsional untuk semua kategori; bukti PDF boleh dikirim bila sudah.
+  const [sudahTashihInternal, setSudahTashihInternal] = useState(false);
+  const [buktiTashihInternalFile, setBuktiTashihInternalFile] = useState(null);
+  const [buktiTashihInternalFileId, setBuktiTashihInternalFileId] = useState(null);
   const [storedFiles, setStoredFiles] = useState({});
 
   // Validation & Feedback States
@@ -316,6 +320,8 @@ export const NewRegistrationPage = () => {
       setApkUrl(reg.apk_url || meta.apk_url || '');
       setSuratPernyataanFileId(attached.SURAT_PERNYATAAN || meta.surat_pernyataan_file_id || meta.surat_pernyataan_perubahan_file_id || null);
       setBuktiTashihFileId(attached.FOREIGN_TASHIH_CERTIFICATE || meta.bukti_tashih_file_id || null);
+      setBuktiTashihInternalFileId(attached.INTERNAL_TASHIH_PROOF || meta.bukti_tashih_internal_file_id || null);
+      setSudahTashihInternal(Boolean(meta.sudah_tashih_internal || attached.INTERNAL_TASHIH_PROOF || meta.bukti_tashih_internal_file_id));
       setStoredFiles({
         ...attachedInfo,
         SURAT_PERMOHONAN: infoFor('SURAT_PERMOHONAN', 'surat_permohonan_file_id'),
@@ -324,6 +330,7 @@ export const NewRegistrationPage = () => {
         APK: infoFor('APK', 'apk_file_id'),
         SURAT_PERNYATAAN: infoFor('SURAT_PERNYATAAN', 'surat_pernyataan_file_id') || reg.uploaded_files?.[meta.surat_pernyataan_perubahan_file_id],
         FOREIGN_TASHIH_CERTIFICATE: infoFor('FOREIGN_TASHIH_CERTIFICATE', 'bukti_tashih_file_id'),
+        INTERNAL_TASHIH_PROOF: infoFor('INTERNAL_TASHIH_PROOF', 'bukti_tashih_internal_file_id'),
       });
       setCreatedReceipt({ id: reg.id, registration_no: reg.registration_no });
     }).catch(err => { if (active) setError(err.message || 'Draft gagal dimuat.'); })
@@ -417,6 +424,7 @@ export const NewRegistrationPage = () => {
       if (data.penerbitAsalMushaf) setPenerbitAsalMushaf(data.penerbitAsalMushaf);
       if (data.lembagaPentashihAsal) setLembagaPentashihAsal(data.lembagaPentashihAsal);
       if (data.apkUrl) setApkUrl(data.apkUrl);
+      if (typeof data.sudahTashihInternal === 'boolean') setSudahTashihInternal(data.sudahTashihInternal);
       if (data.currentStep) setCurrentStep(data.currentStep);
       setHasAutosaveDraft(false);
       setSuccessMsg('Draf dari sesi sebelumnya berhasil dipulihkan.');
@@ -465,6 +473,7 @@ export const NewRegistrationPage = () => {
             penerbitAsalMushaf,
             lembagaPentashihAsal,
             apkUrl,
+            sudahTashihInternal,
             currentStep,
             savedAt: new Date().toISOString(),
           };
@@ -493,6 +502,7 @@ export const NewRegistrationPage = () => {
     penerbitAsalMushaf,
     lembagaPentashihAsal,
     apkUrl,
+    sudahTashihInternal,
     currentStep,
     suratPermohonanFile,
     coverFile,
@@ -706,6 +716,7 @@ export const NewRegistrationPage = () => {
       apk: !isDigital || (!apkFile && !apkFileId) ? 'apk-download-url' : 'file-apk',
       suratPernyataan: 'file-surat-pernyataan',
       buktiTashih: 'file-bukti-tashih',
+      buktiTashihInternal: 'file-bukti-tashih-internal',
     };
 
     for (const key of Object.keys(errors)) {
@@ -1003,6 +1014,12 @@ export const NewRegistrationPage = () => {
         setBuktiTashihFileId(uploadedBuktiTashihId);
       }
 
+      let uploadedTashihInternalId = sudahTashihInternal ? buktiTashihInternalFileId : null;
+      if (sudahTashihInternal && buktiTashihInternalFile && !uploadedTashihInternalId) {
+        uploadedTashihInternalId = await uploadSingleFile(buktiTashihInternalFile, 'Bukti Tashih Internal', 'buktiTashihInternal');
+        setBuktiTashihInternalFileId(uploadedTashihInternalId);
+      }
+
       setUploadingFiles(false);
 
       let regType = 'NEW';
@@ -1032,6 +1049,8 @@ export const NewRegistrationPage = () => {
         materi_tambahan: selectedMateriTambahan,
         penanggung_jawab_materi_tambahan: penanggungJawabMateri.trim(),
         apk_url: apkUrl.trim() || undefined,
+        sudah_tashih_internal: sudahTashihInternal,
+        bukti_tashih_internal_file_id: uploadedTashihInternalId,
         ...(kategoriPendaftaran === 'Perpanjangan Tanda Tashih'
           ? {
               nomor_pendaftaran_lama: noPendaftaranLama.trim(),
@@ -1121,6 +1140,7 @@ export const NewRegistrationPage = () => {
         apk_file_id: uploadedApkId,
         apk_url: apkUrl.trim() || undefined,
         bukti_tashih_file_id: uploadedBuktiTashihId,
+        bukti_tashih_internal_file_id: uploadedTashihInternalId,
       };
 
       let created = createdReceipt;
@@ -1397,6 +1417,12 @@ export const NewRegistrationPage = () => {
             setBuktiTashihFile={setBuktiTashihFile}
             buktiTashihFileId={buktiTashihFileId}
             setBuktiTashihFileId={setBuktiTashihFileId}
+            sudahTashihInternal={sudahTashihInternal}
+            setSudahTashihInternal={setSudahTashihInternal}
+            buktiTashihInternalFile={buktiTashihInternalFile}
+            setBuktiTashihInternalFile={setBuktiTashihInternalFile}
+            buktiTashihInternalFileId={buktiTashihInternalFileId}
+            setBuktiTashihInternalFileId={setBuktiTashihInternalFileId}
             isDigital={isDigital}
             isAudioVisual={isAudioVisual}
             fieldErrors={fieldErrors}
@@ -1407,6 +1433,13 @@ export const NewRegistrationPage = () => {
             sizes={sizes}
             namaPercetakan={namaPercetakan}
             currentUser={currentUser}
+            selectedJenisNaskah={selectedJenisNaskah}
+            jenisStandarMushaf={jenisStandarMushaf}
+            noPendaftaranLama={noPendaftaranLama}
+            nomorKodeUkuranLama={nomorKodeUkuranLama}
+            negaraAsalMushaf={negaraAsalMushaf}
+            penerbitAsalMushaf={penerbitAsalMushaf}
+            lembagaPentashihAsal={lembagaPentashihAsal}
           />
 
           <div className="flex items-center justify-between gap-3 pt-2">
@@ -1461,6 +1494,9 @@ export const NewRegistrationPage = () => {
             suratPernyataanFileId={suratPernyataanFileId}
             buktiTashihFile={buktiTashihFile}
             buktiTashihFileId={buktiTashihFileId}
+            sudahTashihInternal={sudahTashihInternal}
+            buktiTashihInternalFile={buktiTashihInternalFile}
+            buktiTashihInternalFileId={buktiTashihInternalFileId}
             isDigital={isDigital}
             isAudioVisual={isAudioVisual}
             isPerpanjangan={isPerpanjangan}

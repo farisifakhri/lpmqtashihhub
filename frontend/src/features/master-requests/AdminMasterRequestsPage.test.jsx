@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { AdminMasterRequestsPage } from './AdminMasterRequestsPage';
 import { masterRequestApi } from '@/api/master-request.api';
 
@@ -18,6 +18,10 @@ vi.mock('@/api/master-request.api', () => ({
     sendToPublisher: vi.fn(),
     openDocument: vi.fn(),
     openAdminLetter: vi.fn(),
+    listCatalog: vi.fn(),
+    createCatalogItem: vi.fn(),
+    updateCatalogItem: vi.fn(),
+    deleteCatalogItem: vi.fn(),
   },
 }));
 
@@ -49,7 +53,14 @@ const detail = (overrides = {}) => ({
   ...overrides,
 });
 
-const renderPage = () => render(<MemoryRouter><AdminMasterRequestsPage /></MemoryRouter>);
+const LocationProbe = () => <output data-testid="location">{useLocation().search}</output>;
+
+const renderPage = (initialEntry = '/internal/master-requests') => render(
+  <MemoryRouter initialEntries={[initialEntry]}>
+    <AdminMasterRequestsPage />
+    <LocationProbe />
+  </MemoryRouter>,
+);
 
 async function openDetail() {
   renderPage();
@@ -68,6 +79,69 @@ describe('AdminMasterRequestsPage', () => {
       pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
     });
     masterRequestApi.getAdminDetail.mockResolvedValue({ data: detail() });
+    masterRequestApi.listCatalog.mockResolvedValue({
+      data: [{ id: 'c1', code: 'YASIN_TAHLIL', name: 'Yasin dan Tahlil', category: 'MUSHAF', download_url: null, display_order: 0, is_active: true }],
+    });
+  });
+
+  it('memiliki dua tab utama: permohonan masuk dan kelola master (tersimpan di URL)', async () => {
+    renderPage();
+    const inbox = screen.getByRole('tab', { name: 'Permohonan Masuk' });
+    expect(inbox).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('PMQ-20261110-ABC234')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Kelola Master' }));
+    expect(await screen.findByText('Daftar Master Mushaf')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Kelola Master' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('location')).toHaveTextContent('?tab=kelola');
+    expect(screen.queryByText('PMQ-20261110-ABC234')).not.toBeInTheDocument();
+    expect(masterRequestApi.listCatalog).toHaveBeenCalledTimes(1);
+
+    // Panah kiri kembali ke tab pertama dan parameter URL dibersihkan
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Kelola Master' }), { key: 'ArrowLeft' });
+    expect(await screen.findByText('PMQ-20261110-ABC234')).toBeInTheDocument();
+    expect(screen.getByTestId('location').textContent).toBe('');
+  });
+
+  it('tautan ?tab=kelola langsung membuka tab Kelola Master', async () => {
+    renderPage('/internal/master-requests?tab=kelola');
+    expect(await screen.findByText('Yasin dan Tahlil')).toBeInTheDocument();
+    expect(masterRequestApi.listAdmin).not.toHaveBeenCalled();
+  });
+
+  it('detail menampilkan setiap master yang dimohon beserta tautan unduh dan mengingatkan tautan yang kosong', async () => {
+    masterRequestApi.getAdminDetail.mockResolvedValue({
+      data: detail({
+        mushaf_type_label: 'Yasin dan Tahlil, Pedoman Braille',
+        master_items_source: 'KATALOG',
+        master_items: [
+          { code: 'YASIN_TAHLIL', name: 'Yasin dan Tahlil', download_url: 'https://drive.google.com/yasin' },
+          { code: 'PEDOMAN_BRAILLE', name: 'Pedoman Braille', download_url: null },
+        ],
+      }),
+    });
+    const dialog = await openDetail();
+    const list = within(dialog).getByRole('list', { name: 'Master yang dimohon' });
+    expect(within(list).getByText('1. Yasin dan Tahlil')).toBeInTheDocument();
+    expect(within(list).getByRole('link', { name: /drive\.google\.com\/yasin/ })).toHaveAttribute('href', 'https://drive.google.com/yasin');
+    expect(within(list).getByText('Tautan unduh belum diisi')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Lengkapi tautan unduh di tab Kelola Master/)).toBeInTheDocument();
+  });
+
+  it('setelah surat disusun, detail menandai daftar master sebagai isi surat', async () => {
+    masterRequestApi.getAdminDetail.mockResolvedValue({
+      data: detail({
+        status: 'MENUNGGU_TTE',
+        letter_number: 'B-0007/LPMQ.01/HM.01/XI/2026',
+        allowed_actions: ['PERBARUI_SURAT'],
+        master_items_source: 'SURAT',
+        master_items: [{ code: 'YASIN_TAHLIL', name: 'Yasin dan Tahlil', download_url: null }],
+      }),
+    });
+    const dialog = await openDetail();
+    expect(within(dialog).getByText(/tercantum pada surat/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/simpan perbaikan surat agar surat memakai tautan terbaru/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Lengkapi tautan unduh di tab Kelola Master/)).not.toBeInTheDocument();
   });
 
   it('menampilkan daftar dan filter status alur TTE', async () => {
