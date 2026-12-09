@@ -17,6 +17,7 @@ export const DOCUMENT_TYPE_LABELS = {
   BERITA_ACARA_TASHIH: 'Berita Acara Pentashihan',
   SURAT_TANDA_TASHIH: 'Surat Tanda Tashih (STT)',
   REVISION_RETURN_LETTER: 'Surat Pengembalian Naskah Perbaikan',
+  DUMMY_RESULT_LETTER: 'Surat Hasil Sidang Tashih Dumi',
   DECREE_OF_ASSIGNMENT: 'Surat Penugasan Tim Pentashih',
   SURAT_TUGAS: 'Surat Tugas Verifikasi',
   TANDA_TERIMA_FISIK: 'Tanda Terima Master Fisik',

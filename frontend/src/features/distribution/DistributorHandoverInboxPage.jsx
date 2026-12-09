@@ -549,6 +549,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
           distLoading={distLoading}
           readyRegistrations={readyForSttRegistrations}
           fetchDistributionData={fetchDistributionData}
+          canAct={isDistributor}
         />
       )}
 

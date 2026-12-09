@@ -14,7 +14,7 @@ const openSendPath = () => {
   fireEvent.click(screen.getAllByRole('button', { name: SEND }).find((b) => b.hasAttribute('aria-pressed')));
 };
 
-const detailWith = (id, result, publisher = { legal_name: 'PT Menara Kudus', address: 'Jl. Menara No. 25, Kudus' }) => ({
+const detailWith = (id, result, publisher = { legal_name: 'PT Menara Kudus', address: 'Jl. Menara No. 25, Kudus' }, stage = 'INITIAL') => ({
   success: true,
   data: {
     id,
@@ -25,7 +25,7 @@ const detailWith = (id, result, publisher = { legal_name: 'PT Menara Kudus', add
       {
         id: 'asg-1',
         iteration: 1,
-        stage: 'INITIAL',
+        stage,
         status: 'COMPLETED',
         assignee: { name: 'Pentashih 1' },
         reviews: [{ id: 'rev-1', result, recap_file_id: 'recap-1', notes: 'Catatan sidang' }],
@@ -99,15 +99,28 @@ describe('DistributorReviewDialog — label pengiriman', () => {
     expect(screen.queryByLabelText(/Alamat Tujuan Penerbit/i)).not.toBeInTheDocument();
   });
 
-  it('tidak menampilkan unduh label bila sidang dinyatakan lolos', async () => {
-    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue(detailWith('reg-lolos', 'PASSED'));
+  it('menyediakan label dumi saat naskah lolos telaah dan dialihkan ke tahap dumi', async () => {
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue(detailWith('reg-dumi', 'PASSED'));
+    const labelSpy = vi.spyOn(registrationApi, 'downloadShippingLabelPdf').mockResolvedValue(undefined);
+
+    render(<DistributorReviewDialog registrationId="reg-dumi" onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+    await screen.findByText(/Reviu Hasil Sidang Pentashihan/i);
+    openSendPath();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Unduh Label Pengiriman/i }));
+    await waitFor(() => expect(labelSpy).toHaveBeenCalledWith('reg-dumi', 'Label-Pengiriman-Dumi.pdf', 'dumi', undefined));
+  });
+
+  it('tidak menampilkan unduh label bila dumi dinyatakan lolos (lanjut STT)', async () => {
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue(detailWith('reg-lolos', 'PASSED', undefined, 'DUMMY'));
 
     render(<DistributorReviewDialog registrationId="reg-lolos" onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     await screen.findByText(/Reviu Hasil Sidang Pentashihan/i);
     openSendPath();
 
-    // Label hanya untuk pengiriman balik ke penerbit, yang tidak terjadi pada naskah lolos.
+    // Dumi lolos lanjut ke STT: tidak ada pengiriman balik ke penerbit.
     expect(screen.queryByRole('button', { name: /Unduh Label Pengiriman/i })).toBeNull();
   });
 });

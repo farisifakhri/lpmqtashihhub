@@ -89,3 +89,12 @@ test('STT Pegon: satu halaman per volume dengan huruf Arab tersematkan', async (
   assert.equal(text.match(/\/Type \/Page\b/g)?.length, 3);
   assert.match(text, /\/FontFile2/); // font Arab (Amiri atau STT_PEGON_FONT) tersemat sebagai TrueType
 });
+
+test('renderDraft: Surat Hasil Sidang Tashih Dumi terbit menjadi PDF valid', async () => {
+  const bytes = await renderDraft({
+    id: 'dumi-1', document_type: 'DUMMY_RESULT_LETTER', document_no: 'SHD-REG-1', status: 'ISSUED',
+    created_at: new Date('2026-12-01T00:00:00Z'), issued_at: new Date('2026-12-02T00:00:00Z'),
+    content_snapshot: { title: 'Mushaf Uji', registration_no: 'REG-1', publisher: 'PT Uji', notes: 'Baris 1\nBaris 2', distributor_name: 'Distributor', stt_no: 'STT/LPMQ/2026/0001' },
+  });
+  assert.ok(Buffer.from(bytes).subarray(0, 4).toString() === '%PDF');
+});

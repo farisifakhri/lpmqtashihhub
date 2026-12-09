@@ -149,7 +149,9 @@ const SUPERADMIN = { id: 'u-sa', name: 'Super Admin', roles: ['SUPERADMIN'] };
 test('STT: dispensasi (override) pada [A,B] tetap memungkinkan Kepala mengesahkan, dan paraf susulan ditolak', async () => {
   const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
   await withTx(fakeTx({ snapshot, signatories: [KEPALA_SIG] }), async (state) => {
-    await overrideSttParaf('doc-1', { reason: 'Dispensasi darurat: Pemaraf berhalangan' }, SUPERADMIN);
+    // Super Admin hanya memantau alur STT: dispensasi ditolak, hanya Kepala LPMQ.
+    await assert.rejects(overrideSttParaf('doc-1', { reason: 'Dispensasi darurat: Pemaraf berhalangan' }, SUPERADMIN), (e) => e.statusCode === 403);
+    await overrideSttParaf('doc-1', { reason: 'Dispensasi darurat: Pemaraf berhalangan' }, KEPALA);
     assert.equal(state.snapshot.tu_workflow.status, 'PARAF_COMPLETED');
     await assert.rejects(parafDocument('doc-1', {}, PEMARAF_A), (e) => e.statusCode === 409);
     await signDocument('doc-1', KEPALA);
@@ -171,7 +173,7 @@ test('STT: semua Pemaraf ditunjuk nonaktif + dispensasi -> Kepala tetap dapat me
   const snapshot = { tu_workflow: { submitted_at: '2026-11-18T00:00:00Z', status: 'SUBMITTED_TO_PEMARAF', parafs: [], paraf_required: 2, pemaraf_ids: [PEMARAF_A.id, PEMARAF_B.id] } };
   await withTx(fakeTx({ snapshot, signatories: [KEPALA_SIG], pemaraf: [] }), async (state) => {
     await assert.rejects(signDocument('doc-1', KEPALA), (e) => e.statusCode === 409);
-    await overrideSttParaf('doc-1', { reason: 'Dispensasi darurat: seluruh Pemaraf nonaktif' }, SUPERADMIN);
+    await overrideSttParaf('doc-1', { reason: 'Dispensasi darurat: seluruh Pemaraf nonaktif' }, KEPALA);
     await signDocument('doc-1', KEPALA);
     assert.ok(state.docUpdates.some((data) => data.status === 'ISSUED'));
   });

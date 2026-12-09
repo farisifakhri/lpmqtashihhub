@@ -20,6 +20,7 @@ const labels = {
   BERITA_ACARA_TASHIH: 'Berita Acara Tashih',
   SURAT_TANDA_TASHIH: 'Surat Tanda Tashih',
   REVISION_RETURN_LETTER: 'Surat Pengembalian dan Catatan Hasil Tashih',
+  DUMMY_RESULT_LETTER: 'Surat Hasil Sidang Tashih Dumi',
 };
 
 const statusBadgeClasses = {
@@ -73,10 +74,11 @@ export function DocumentArchive({ registrationId }) {
   const isStt = (item) => item?.source === 'OFFICIAL' && item?.document_type === 'SURAT_TANDA_TASHIH';
   const sttLocked = isPublisher && (!surveysChecked || surveysPending.length > 0);
   const lockedStt = sttLocked ? allDocuments.find((item) => isStt(item) && item.status === 'ISSUED') : null;
-  const documents = sttLocked ? allDocuments.filter((item) => !isStt(item)) : allDocuments;
+  const isDumiLetter = (item) => item?.source === 'OFFICIAL' && item?.document_type === 'DUMMY_RESULT_LETTER';
+  const documents = sttLocked ? allDocuments.filter((item) => !isStt(item) && !isDumiLetter(item)) : allDocuments;
 
   const needsSurvey = (document) => isPublisher && surveysPending.length > 0
-    && document?.source === 'OFFICIAL' && document?.document_type === 'SURAT_TANDA_TASHIH';
+    && (isStt(document) || isDumiLetter(document));
 
   // Jalankan aksinya, atau tahan dulu dengan pop-up survei bila STT belum boleh dibuka.
   const guarded = (document, action) => () => {
@@ -489,12 +491,10 @@ export function DocumentArchive({ registrationId }) {
         registrationId={registrationId}
         isOpen={!!surveyAction}
         onClose={() => setSurveyAction(null)}
-        onCompleted={() => {
-          const lanjutkan = surveyAction;
-          setSurveyAction(null);
-          setSurveysPending([]);
-          lanjutkan?.();
-        }}
+        stt={allDocuments.find((item) => isStt(item) && item.status === 'ISSUED')}
+        dumiLetter={allDocuments.find((item) => isDumiLetter(item) && item.status === 'ISSUED')}
+        // Dialog tetap terbuka dan menampilkan bagian Dokumen Tanda Tashih; tidak langsung mengunduh.
+        onCompleted={() => setSurveysPending([])}
       />
     </section>
   );

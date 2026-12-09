@@ -26,6 +26,8 @@ export const SttWorkflowPanel = ({
   distLoading,
   readyRegistrations,
   fetchDistributionData,
+  // Hanya distributor yang menyusun dan mengajukan STT; Admin / Super Admin / Kepala hanya memantau di sini.
+  canAct = true,
 }) => {
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [sttSubmitTarget, setSttSubmitTarget] = useState(null);
@@ -138,7 +140,7 @@ export const SttWorkflowPanel = ({
                   {/* Action Buttons for Distributor */}
                   <div className="flex flex-wrap items-center gap-2">
                     {/* 1. Distributor menyusun draf STT di halaman Pengesahan & Dokumen Tashih */}
-                    {!sttDoc && reg.status === 'READY_FOR_STT' && (
+                    {canAct && !sttDoc && reg.status === 'READY_FOR_STT' && (
                       <Link
                         to={`/internal/documents?id=${encodeURIComponent(reg.id)}`}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-fill hover:bg-brand-fill-hover text-white font-bold text-xs shadow-xs"
@@ -149,7 +151,7 @@ export const SttWorkflowPanel = ({
                     )}
 
                     {/* 2. Submit to TU */}
-                    {sttDoc && sttDoc.status === 'DRAFT' && !isSubmittedToTu && (
+                    {canAct && sttDoc && sttDoc.status === 'DRAFT' && !isSubmittedToTu && (
                       <Button
                         variant="primary"
                         size="sm"

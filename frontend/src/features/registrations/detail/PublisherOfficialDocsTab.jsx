@@ -322,7 +322,9 @@ export function PublisherOfficialDocsTab({
         registrationId={data.id}
         isOpen={surveyOpen}
         onClose={() => setSurveyOpen(false)}
-        onCompleted={() => { setSurveyOpen(false); setSurveyLocked(false); downloadStt(); }}
+        stt={issuedStt}
+        dumiLetter={data.official_documents?.find((d) => d.document_type === 'DUMMY_RESULT_LETTER' && d.status === 'ISSUED')}
+        onCompleted={() => setSurveyLocked(false)}
       />
     </div>
   );

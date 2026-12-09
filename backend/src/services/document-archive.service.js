@@ -66,7 +66,7 @@ export async function listDocumentArchive(registrationId, user, db = prisma) {
   const isPublisherOnly = user.roles?.includes('PENERBIT')
     && !user.roles.some(role => ['ADMIN_INTERNAL', 'SUPERADMIN', 'DOKUMENTATOR'].includes(role));
   const visibleOfficial = isPublisherOnly
-    ? official.filter(item => item.document_type !== 'SURAT_TANDA_TASHIH' || item.status === 'ISSUED')
+    ? official.filter(item => !['SURAT_TANDA_TASHIH', 'DUMMY_RESULT_LETTER'].includes(item.document_type) || item.status === 'ISSUED')
     : official;
 
   return [

@@ -10,6 +10,7 @@ import { prisma } from '../config/database.js';
 import { ENV } from '../config/env.js';
 import { fail, requireRole, registration, requireStatus, audit, move } from './workflow-utils.js';
 import { readStoredFile } from './storage.service.js';
+import { drawLetterQr } from './letter-link.service.js';
 import { renderPegonSttPdf } from './stt-pegon-pdf.service.js';
 import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParafs, pemarafGateActive, ACTIVE_PEMARAF, assertCanDispense, hasParafedPersonally } from './paraf.service.js';
 
@@ -35,7 +36,8 @@ export const createDocument = (id, data, user, req = null) => prisma.$transactio
   }
   if (data.document_type === 'SURAT_TANDA_TASHIH') {
     // Draf STT disusun langsung oleh distributor (tanpa perantara Admin) lewat tabel isian per volume.
-    requireRole(user, ['DISTRIBUTOR', 'SUPERADMIN']);
+    // Super Admin / Admin hanya memantau prosesnya.
+    requireRole(user, ['DISTRIBUTOR']);
     if (!data.stt_volumes?.length) fail(422, 'Isi tabel STT per volume terlebih dahulu.');
     requireStatus(reg, ['READY_FOR_STT', 'STT_ISSUED']);
     const verifiedPayment = await tx.paymentRecord.findFirst({
@@ -406,7 +408,9 @@ export async function renderDraft(document) {
     } else {
       y = 780;
     }
-    page.drawText('DRAF - BELUM DITETAPKAN / BELUM DITANDATANGANI', { x: 45, y: y + 8, font: bold, size: 8.5, color: rgb(0.75, 0.1, 0.1) });
+    if (document.status !== 'ISSUED') {
+      page.drawText('DRAF - BELUM DITETAPKAN / BELUM DITANDATANGANI', { x: 45, y: y + 8, font: bold, size: 8.5, color: rgb(0.75, 0.1, 0.1) });
+    }
     y -= 10;
   };
 
@@ -470,7 +474,8 @@ export async function renderDraft(document) {
   };
 
   const isRevisionLetter = document.document_type === 'REVISION_RETURN_LETTER';
-  const docTitle = document.document_type === 'SURAT_TANDA_TASHIH'
+  const isDumiLetter = document.document_type === 'DUMMY_RESULT_LETTER';
+  const docTitle = isDumiLetter ? 'SURAT HASIL SIDANG TASHIH DUMI' : document.document_type === 'SURAT_TANDA_TASHIH'
     ? 'SURAT TANDA TASHIH (DRAF)'
     : (document.document_type === 'BERITA_ACARA_TASHIH'
       ? 'BERITA ACARA SIDANG PENTASHIHAN (DRAF)'
@@ -487,6 +492,35 @@ export async function renderDraft(document) {
   printLine(`Nomor Registrasi   : ${snap.registration_no || '-'}`, false, 9, 52);
   printLine(`Penerbit Pemohon   : ${snap.publisher || '-'}`, false, 9, 52);
   y -= 8;
+
+  // Bentuk mengikuti surat pengembalian (SRV); terbit bersamaan dengan STT. Tanggal diambil dari data
+  // (bukan "hari ini") karena surat dirender ulang saat dibuka lewat QR.
+  if (isDumiLetter) {
+    printLine('STATUS SIDANG TASHIH DUMI', true, 10);
+    printLine('Jenis Naskah       : Naskah Dumi (Pemeriksaan Cetak Akhir)', false, 9, 52);
+    printLine('Hasil Sidang       : LULUS - direkomendasikan penetapan Surat Tanda Tashih', false, 9, 52);
+    printLine(`Petugas Distributor: ${snap.distributor_name || 'Koordinator Distribusi LPMQ'}`, false, 9, 52);
+    if (snap.stt_no) printLine(`Surat Tanda Tashih : ${snap.stt_no}`, false, 9, 52);
+    if (document.issued_at) printLine(`Tanggal Terbit     : ${formatIndonesianDate(document.issued_at)}`, false, 9, 52);
+    y -= 8;
+
+    printLine('CATATAN HASIL SIDANG', true, 10);
+    const dumiNotes = String(snap.notes || '-').split(/\r\n|\r|\n/);
+    for (const nl of dumiNotes) {
+      if (nl.trim()) printLine(nl.replace(/\t/g, ' ').trim(), false, 8.5, 52);
+    }
+    y -= 8;
+
+    printLine('CATATAN PERSURATAN RESMI', true, 10);
+    printLine('1. Naskah dumi telah diperiksa dalam sidang tashih dan dinyatakan lulus.', false, 8.5, 52);
+    printLine('2. Surat ini terbit bersamaan dengan Surat Tanda Tashih dan menjadi bagian yang tidak terpisahkan darinya.', false, 8.5, 52);
+    if (document.status === 'ISSUED') {
+      const qrY = Math.max(y - 70, 40);
+      await drawLetterQr(pdf, pdf.getPages().at(-1), 'hasil-dumi', document.id, { x: 45, y: qrY, size: 60 });
+      pdf.getPages().at(-1).drawText('Pindai untuk membuka surat asli di sistem LPMQ.', { x: 112, y: qrY + 26, font, size: 8, color: rgb(0.3, 0.3, 0.3) });
+    }
+    return Buffer.from(await pdf.save());
+  }
 
   if (isRevisionLetter) {
     printLine('STATUS SIDANG DAN TAHAP PERBAIKAN', true, 10);
@@ -541,7 +575,7 @@ export async function documentPdf(document, user = null, { forDownload = false }
 
   // Penerbit baru dapat meninjau maupun mengunduh STT setelah Survei Kepuasan Masyarakat terisi
   // (Pedoman Menteri PANRB 9/2024).
-  if (isPublisher && document.document_type === 'SURAT_TANDA_TASHIH') {
+  if (isPublisher && ['SURAT_TANDA_TASHIH', 'DUMMY_RESULT_LETTER'].includes(document.document_type)) {
     const belum = await pendingSurveysForRegistration(document.registration_id);
     if (belum.length) {
       const error = new Error(`Isi survei kepuasan layanan terlebih dahulu sebelum ${forDownload ? 'mengunduh' : 'membuka'} STT: ${belum.join(', ')}.`);
@@ -551,7 +585,10 @@ export async function documentPdf(document, user = null, { forDownload = false }
     }
   }
 
-  if (document.document_type === 'REVISION_RETURN_LETTER' && !document.file_id) {
+  if (['REVISION_RETURN_LETTER', 'DUMMY_RESULT_LETTER'].includes(document.document_type) && !document.file_id) {
+    if (isPublisher && document.document_type === 'DUMMY_RESULT_LETTER' && document.status !== 'ISSUED') {
+      fail(409, 'Surat hasil sidang tashih dumi terbit bersamaan dengan Surat Tanda Tashih.');
+    }
     return renderDraft(document);
   }
 
@@ -658,7 +695,8 @@ export const reconcileParafsForUser = async (tx, userId) => {
 const isKepalaSignatory = (sig) => sig.name_position_snapshot?.endsWith(`(${STT_KEPALA_TITLE})`);
 
 export const submitToTu = (documentId, data, user, req) => prisma.$transaction(async tx => {
-  requireRole(user, ['DISTRIBUTOR', 'DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN']);
+  // Distributor menunjuk Pemaraf dan mengajukan langsung ke Kepala; Admin / Super Admin hanya memantau.
+  requireRole(user, ['DISTRIBUTOR', 'DOKUMENTATOR']);
   const doc = await tx.officialDocument.findUnique({
     where: { id: documentId },
     include: { registration: true, signatories: true },
@@ -796,7 +834,7 @@ export const parafDocument = (documentId, data, user, req) => prisma.$transactio
 
 // Penunjukan ulang Pemaraf untuk draf STT bila ada Pemaraf berhalangan (paraf yang sudah masuk dipertahankan)
 export const reassignSttPemaraf = (documentId, data, user, req) => prisma.$transaction(async tx => {
-  requireRole(user, ['DISTRIBUTOR', 'DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN']);
+  requireRole(user, ['DISTRIBUTOR', 'DOKUMENTATOR']);
   const doc = await tx.officialDocument.findUnique({
     where: { id: documentId },
     include: { registration: true },
@@ -860,6 +898,8 @@ export const reassignSttPemaraf = (documentId, data, user, req) => prisma.$trans
 // Penimpaan (override) darurat paraf STT oleh Kepala LPMQ (pengesah utama) atau Super Admin
 export const overrideSttParaf = (documentId, data, user, req) => prisma.$transaction(async tx => {
   assertCanDispense(user);
+  // Alur STT: Super Admin hanya memantau, dispensasi paraf hanya oleh Kepala LPMQ.
+  requireRole(user, ['KEPALA_LPMQ']);
   if (!data?.reason || data.reason.trim().length < 10) {
     fail(400, 'Alasan penimpaan paraf darurat wajib diisi (minimal 10 karakter).');
   }
@@ -1021,6 +1061,18 @@ export const signDocument = async (id, user, req) => {
     updatedDoc.file_id = fileId;
   } catch (pdfErr) {
     console.warn(`[STT Official PDF] Berkas fisik tidak disimpan saat ini: ${pdfErr.message}. Dokumen tetap resmi diterbitkan.`);
+  }
+
+  // Surat hasil sidang tashih dumi terbit bersamaan dengan STT.
+  const dumiLetters = !tx.officialDocument.findMany ? [] : await tx.officialDocument.findMany({
+    where: { registration_id: doc.registration_id, document_type: 'DUMMY_RESULT_LETTER', status: { not: 'ISSUED' } },
+  });
+  for (const letter of dumiLetters) {
+    const letterSnap = typeof letter.content_snapshot === 'string' ? JSON.parse(letter.content_snapshot) : (letter.content_snapshot || {});
+    await tx.officialDocument.update({
+      where: { id: letter.id },
+      data: { status: 'ISSUED', issued_at: now, content_snapshot: { ...letterSnap, stt_no: officialDocNo } },
+    });
   }
 
   const reg = await registration(tx, doc.registration_id);
