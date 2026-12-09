@@ -1,4 +1,5 @@
 import * as masterRequestService from '../services/master-request.service.js';
+import * as masterCatalogService from '../services/master-catalog.service.js';
 import * as regionService from '../services/region.service.js';
 
 const cachePublic = (res) => res.set('Cache-Control', 'public, max-age=86400');
@@ -29,7 +30,8 @@ export const listDistricts = handle((req, res) => {
   cachePublic(res);
   return res.json({ success: true, data });
 });
-export const listMushafTypes = handle((req, res) => res.json({ success: true, data: masterRequestService.listMushafTypes() }));
+export const listMushafTypes = handle(async (req, res) =>
+  res.json({ success: true, data: await masterRequestService.listMushafTypes() }));
 
 // ---- Penerbit ----
 export const createRequest = handle(async (req, res) => {
@@ -75,6 +77,24 @@ export const sendToPublisher = handle(async (req, res) => res.json({
 }));
 export const getInternalLetter = handle(async (req, res) =>
   sendPdf(res, await masterRequestService.getInternalLetterPdf(req.params.id)));
+
+// ---- Admin: katalog master (tab "Kelola Master") ----
+export const listCatalog = handle(async (req, res) =>
+  res.json({ success: true, data: await masterCatalogService.listCatalogItems() }));
+export const createCatalogItem = handle(async (req, res) => res.status(201).json({
+  success: true,
+  message: 'Master berhasil ditambahkan.',
+  data: await masterCatalogService.createCatalogItem({ data: req.body, user: req.user, req }),
+}));
+export const updateCatalogItem = handle(async (req, res) => res.json({
+  success: true,
+  message: 'Master berhasil diperbarui.',
+  data: await masterCatalogService.updateCatalogItem({ id: req.params.id, data: req.body, user: req.user, req }),
+}));
+export const deleteCatalogItem = handle(async (req, res) => {
+  await masterCatalogService.deleteCatalogItem({ id: req.params.id, user: req.user, req });
+  return res.json({ success: true, message: 'Master berhasil dihapus.' });
+});
 
 // ---- Kepala LPMQ (Pusat Tanda Tangan) ----
 export const listForSignature = handle(async (req, res) =>
