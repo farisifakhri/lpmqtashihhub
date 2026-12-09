@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { masterRequestApi } from '@/api/master-request.api';
+import { MASTER_CATEGORIES, masterCategoryOf } from './master-request.constants';
 
 export const MAX_FILE_BYTES = 500 * 1024;
 
@@ -44,27 +45,9 @@ const FILE_FIELDS = [
   },
 ];
 
-// Pengelompokan jenis master agar mudah dipindai; kode yang belum dikenal masuk "Lainnya".
-const MUSHAF_GROUPS = [
-  {
-    id: 'umum',
-    title: "Mushaf Al-Qur'an",
-    icon: BookOpen,
-    codes: ['MUSHAF_30_JUZ_USMAN_TOHA', 'MUSHAF_30_JUZ_ISEP_MISBAH', 'MUSHAF_30_JUZ_ISEP_MISBAH_TAJWID', 'MUSHAF_TERJEMAH_ISEP_MISBAH', 'YASIN_TAHLIL'],
-  },
-  {
-    id: 'isyarat',
-    title: 'Isyarat (Tunarungu)',
-    icon: Hand,
-    codes: ['MUSHAF_ISYARAT_30_JUZ_KITABAH', 'MUSHAF_ISYARAT_30_JUZ_TILAWAH', 'JUZ_AMMA_ISYARAT_KITABAH', 'JUZ_AMMA_ISYARAT_TILAWAH', 'PANDUAN_BELAJAR_ISYARAT', 'PEDOMAN_ISYARAT_PDSRW'],
-  },
-  {
-    id: 'braille',
-    title: 'Braille (Tunanetra)',
-    icon: ScrollText,
-    codes: ['MUSHAF_BRAILLE_TERJEMAH', 'PEDOMAN_BRAILLE'],
-  },
-];
+// Daftar master dikelola admin (tab "Kelola Master") lengkap dengan kategorinya; formulir
+// mengelompokkan per kategori agar mudah dipindai, urutan di dalam kelompok mengikuti katalog.
+const CATEGORY_ICONS = { MUSHAF: BookOpen, ISYARAT: Hand, BRAILLE: ScrollText, LAINNYA: BookOpen };
 
 /** Validasi sisi klien; aturan yang sama ditegakkan ulang oleh backend. */
 export function validateMasterRequestForm(form, files) {
@@ -157,6 +140,7 @@ export const MasterRequestForm = ({ defaults = {}, onSubmitted }) => {
   const [fileInputKey, setFileInputKey] = useState(0);
 
   const [mushafTypes, setMushafTypes] = useState([]);
+  const [typesLoaded, setTypesLoaded] = useState(false);
   const [provinces, setProvinces] = useState([]);
   const [regencies, setRegencies] = useState([]);
   const [districts, setDistricts] = useState([]);
@@ -168,6 +152,7 @@ export const MasterRequestForm = ({ defaults = {}, onSubmitted }) => {
       .then(([types, provs]) => {
         if (!active) return;
         setMushafTypes(types?.data || []);
+        setTypesLoaded(true);
         setProvinces(provs?.data || []);
       })
       .catch(() => active && setLoadError('Data pilihan formulir belum dapat dimuat. Muat ulang halaman ini.'));
@@ -194,16 +179,14 @@ export const MasterRequestForm = ({ defaults = {}, onSubmitted }) => {
     return () => { active = false; };
   }, [form.kabupaten_kode]);
 
-  const groupedTypes = useMemo(() => {
-    const known = new Set(MUSHAF_GROUPS.flatMap((g) => g.codes));
-    const groups = MUSHAF_GROUPS.map((group) => ({
-      ...group,
-      items: group.codes.map((code) => mushafTypes.find((t) => t.kode === code)).filter(Boolean),
-    }));
-    const others = mushafTypes.filter((t) => !known.has(t.kode));
-    if (others.length) groups.push({ id: 'lainnya', title: 'Lainnya', icon: BookOpen, items: others });
-    return groups.filter((g) => g.items.length > 0);
-  }, [mushafTypes]);
+  const groupedTypes = useMemo(() => MASTER_CATEGORIES
+    .map((category) => ({
+      id: category.id,
+      title: category.label,
+      icon: CATEGORY_ICONS[category.id] || BookOpen,
+      items: mushafTypes.filter((type) => masterCategoryOf(type.kategori) === category.id),
+    }))
+    .filter((group) => group.items.length > 0), [mushafTypes]);
 
   // Status kelengkapan tiap bagian untuk panel kemajuan
   const progress = useMemo(() => {
@@ -448,6 +431,11 @@ export const MasterRequestForm = ({ defaults = {}, onSubmitted }) => {
                 {form.jenis_mushaf.length} dipilih
               </span>
             </div>
+            {typesLoaded && groupedTypes.length === 0 && (
+              <p role="status" className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-muted">
+                Belum ada master mushaf yang dapat dimohon saat ini. Silakan hubungi LPMQ.
+              </p>
+            )}
             <div className="space-y-6">
               {groupedTypes.map((group) => {
                 const Icon = group.icon;

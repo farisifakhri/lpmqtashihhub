@@ -1,11 +1,20 @@
 import React, { useState } from 'react';
 import { X, Copy, Check, Download, FileText, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { downloadWordDoc, escapeHtml, letterFileSlug, todayLetterDate } from './letter-template-utils';
+
+export { downloadWordDoc };
 
 const DOTS = '........................................';
 const MATERI_HINT = '(cantumkan seluruh materi dalam mushaf. Contoh: terjemah dan terjemah perkata, transliterasi, kode tajwid, tajwid warna, hadis, asbabunnuzul, tafsir, pelajaran tajwid, dzikir, doa khotmil qur’an, asmaul husna, dll)';
 const filled = (value, fallback = DOTS) => (typeof value === 'string' ? value.trim() : value) || fallback;
-const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+const suratPermohonanHal = (kategori = 'Mushaf Baru') => (String(kategori).startsWith('Perpanjangan')
+  ? 'Permohonan Perpanjangan Tanda Tashih'
+  : kategori === 'Mushaf Luar Negeri' ? 'Permohonan Tanda Tashih Mushaf Luar Negeri' : 'Permohonan Tanda Tashih');
+
+/** Nama berkas unduhan, mengikuti hal surat (kategori) dan nama mushaf. */
+export const suratPermohonanFilename = (namaMushaf, kategori) => `Format-Surat-${suratPermohonanHal(kategori).replace(/\s+/g, '-')}-${letterFileSlug(namaMushaf, 'Mushaf')}.doc`;
 
 // Satu sumber isi surat untuk teks (salin) dan .doc (unduh), mengikuti pilihan penerbit di formulir.
 export function buildSuratPermohonanContent({
@@ -33,7 +42,7 @@ export function buildSuratPermohonanContent({
   const isLuarNegeri = kategori === 'Mushaf Luar Negeri';
   const penerbit = filled(namaPenerbit);
   const mushaf = filled(namaMushaf);
-  const date = tanggalSurat || new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+  const date = filled(tanggalSurat, todayLetterDate());
 
   const sizeLines = Array.isArray(sizes) && sizes.some((s) => s?.ukuran || s?.oplah || (s?.panjang_cm && s?.lebar_cm))
     ? sizes.filter((s) => s?.ukuran || s?.oplah || (s?.panjang_cm && s?.lebar_cm)).map((s, idx) => {
@@ -43,7 +52,7 @@ export function buildSuratPermohonanContent({
       })
     : ['1. Ukuran: .................... | Oplah: .................... eksemplar'];
 
-  const hal = isPerpanjangan ? 'Permohonan Perpanjangan Tanda Tashih' : isLuarNegeri ? 'Permohonan Tanda Tashih Mushaf Luar Negeri' : 'Permohonan Tanda Tashih';
+  const hal = suratPermohonanHal(kategori);
   const lampiran = isPerpanjangan
     ? 'Surat pernyataan tidak ada perubahan pada master mushaf dan bukti registrasi'
     : isLuarNegeri
@@ -131,7 +140,7 @@ export function buildSuratPermohonanDocHtml(data = {}) {
     <tr>
       <td style="width: 30%;">${e(label)}</td>
       <td style="width: 3%;">:</td>
-      <td style="width: 67%;">${Array.isArray(value) ? value.map((line) => `<p style="margin: 0 0 2pt 0;">${e(line)}</p>`).join('') : e(value)}</td>
+      <td style="width: 67%;">${Array.isArray(value) ? value.map((line) => `<p style="margin: 0 0 2pt 0;">${e(line).replace(' | ', ' &nbsp;|&nbsp; ')}</p>`).join('') : e(value)}</td>
     </tr>`).join('');
 
   return `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
@@ -238,20 +247,6 @@ export function buildSuratPermohonanDocHtml(data = {}) {
 </html>`;
 }
 
-export function downloadWordDoc(filename, htmlContent) {
-  const blob = new Blob(['\ufeff', htmlContent], {
-    type: 'application/msword;charset=utf-8',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename.endsWith('.doc') ? filename : `${filename}.doc`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function SuratPermohonanTemplateModal({
   isOpen,
   onClose,
@@ -282,7 +277,7 @@ export function SuratPermohonanTemplateModal({
   };
 
   const handleDownloadDoc = () => {
-    const filename = `Format-Surat-${buildSuratPermohonanContent(data).hal.replace(/\s+/g, '-')}-${(data.namaMushaf || 'Mushaf').replace(/[^a-zA-Z0-9_-]/g, '_')}.doc`;
+    const filename = suratPermohonanFilename(data.namaMushaf, data.kategori);
     downloadWordDoc(filename, letterDocHtml);
   };
 

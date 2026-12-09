@@ -117,6 +117,21 @@ try {
   assert.equal(await prisma.userRole.count({ where: { user_id: reviewed.id } }), 2);
   assert.equal((await migrateReviewedAdmins({ ...options, execute: true })).changed, 0);
   assert.equal(await prisma.auditLog.count({ where: { action: 'MIGRATE_KETUA_PENTASHIH_TO_ADMIN', subject_id: reviewed.id } }), 1);
+
+  // Katalog master (tab "Kelola Master"): dikelola Admin/Super Admin; formulir penerbit tidak menerima tautan unduh.
+  await call('/admin/master-catalog', tokens.PENERBIT, 'GET', undefined, 403);
+  await call('/admin/master-catalog', tokens.PENERBIT, 'POST', { name: 'Master dari Penerbit' }, 403);
+  assert.ok((await call('/admin/master-catalog', tokens.ADMIN_INTERNAL)).data.length >= 13);
+  await call('/admin/master-catalog', tokens.SUPERADMIN, 'POST', { name: 'Master RBAC', download_url: 'javascript:alert(1)' }, 400);
+  const masterItem = (await call('/admin/master-catalog', tokens.SUPERADMIN, 'POST',
+    { name: 'Master RBAC', category: 'LAINNYA', download_url: 'https://contoh.id/rbac' }, 201)).data;
+  assert.equal(masterItem.code, 'MASTER_RBAC');
+  await call(`/admin/master-catalog/${masterItem.id}`, tokens.ADMIN_INTERNAL, 'PATCH', { is_active: false });
+  const choices = (await call('/master-requests/mushaf-types')).data;
+  assert.ok(choices.length >= 13 && choices.every(choice => !('download_url' in choice)));
+  assert.ok(!choices.some(choice => choice.kode === 'MASTER_RBAC'), 'master yang disembunyikan tidak tampil di formulir');
+  await call(`/admin/master-catalog/${masterItem.id}`, tokens.PENERBIT, 'DELETE', undefined, 403);
+  await call(`/admin/master-catalog/${masterItem.id}`, tokens.SUPERADMIN, 'DELETE');
   console.log(`ADMIN_INTERNAL RBAC integration passed: ${assertions} HTTP checks plus state, audit, concurrency and migration assertions.`);
 } finally {
   await new Promise(resolve => server.close(resolve));
