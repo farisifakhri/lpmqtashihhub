@@ -25,6 +25,8 @@ export const DEFAULT_JENIS_NASKAH_OPTIONS = [
 
 // Nilai pilihan = label terbaca ("1. Nama Item" dari Data Induk), bukan UUID, agar tinjauan, tanda terima, dan kalkulasi tarif konsisten.
 export const jenisNaskahLabel = (item) => `${item.group_number}. ${item.name}`;
+// Label bagian 1 (jenis naskah: Data Induk kelompok 1) diawali "1. ".
+export const isJenisNaskahUtama = (value) => typeof value === 'string' && value.startsWith('1. ');
 
 export const DEFAULT_MATERI_TAMBAHAN_OPTIONS = [
   'Asbabun Nuzul',
@@ -84,7 +86,7 @@ export const Step2JenisMateri = ({
               Jenis Naskah Mushaf <span className="text-civic-danger">*</span>
             </h2>
             <p className="text-xs sm:text-sm text-ink-muted">
-              Pilih klasifikasi jenis naskah mushaf yang akan Anda terbitkan. Pilihan boleh lebih dari satu.
+              Pilih satu jenis naskah mushaf pada bagian 1. Fitur tambahan dan media penerbitan boleh lebih dari satu.
             </p>
           </div>
         </div>

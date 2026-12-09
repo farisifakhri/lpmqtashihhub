@@ -12,7 +12,7 @@ import {
   REGISTRATION_STEPS,
 } from './steps/RegistrationStepper';
 import { Step1MushafData } from './steps/Step1MushafData';
-import { Step2JenisMateri, jenisNaskahLabel } from './steps/Step2JenisMateri';
+import { Step2JenisMateri, jenisNaskahLabel, isJenisNaskahUtama } from './steps/Step2JenisMateri';
 import { Step3Berkas } from './steps/Step3Berkas';
 import { Step4ReviewSubmit } from './steps/Step4ReviewSubmit';
 import { normalizeLegacyToItemCodes } from '@/lib/item-calculator';
@@ -641,18 +641,19 @@ export const NewRegistrationPage = () => {
   };
 
 
-  // Toggle Checkbox Jenis Naskah
+  // Toggle Checkbox Jenis Naskah. Bagian 1 (jenis naskah) hanya satu pilihan karena menentukan tarif & SLA;
+  // fitur tambahan dan media penerbitan boleh lebih dari satu.
   const toggleJenisNaskah = (item) => {
     clearFieldError('jenisNaskah');
     setSelectedJenisNaskah((prev) => {
       const willInclude = !prev.includes(item);
-      const next = willInclude ? [...prev, item] : prev.filter((i) => i !== item);
-      if (item === "1. Mushaf Al-Qur'an Luar Negeri") {
-        if (willInclude) {
-          setKategoriPendaftaran('Mushaf Luar Negeri');
-        } else if (kategoriPendaftaran === 'Mushaf Luar Negeri') {
-          setKategoriPendaftaran('Mushaf Baru');
-        }
+      const kept = willInclude && isJenisNaskahUtama(item) ? prev.filter((i) => !isJenisNaskahUtama(i)) : prev;
+      const next = willInclude ? [...kept, item] : prev.filter((i) => i !== item);
+      const luarNegeri = "1. Mushaf Al-Qur'an Luar Negeri";
+      if (next.includes(luarNegeri)) {
+        setKategoriPendaftaran('Mushaf Luar Negeri');
+      } else if (prev.includes(luarNegeri) && kategoriPendaftaran === 'Mushaf Luar Negeri') {
+        setKategoriPendaftaran('Mushaf Baru');
       }
       return next;
     });
@@ -793,6 +794,8 @@ export const NewRegistrationPage = () => {
     const errors = {};
     if (!selectedJenisNaskah || selectedJenisNaskah.length === 0) {
       errors.jenisNaskah = 'Pilih minimal satu jenis naskah mushaf yang didaftarkan.';
+    } else if (!selectedJenisNaskah.some(isJenisNaskahUtama)) {
+      errors.jenisNaskah = "Pilih satu jenis naskah pada bagian 1. Mushaf Al-Qur'an dan Bacaan Lainnya.";
     }
     setFieldErrors((prev) => ({ ...prev, ...errors }));
     lastValidationErrorsRef.current = errors;

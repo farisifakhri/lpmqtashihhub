@@ -970,6 +970,20 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           error.statusCode = 400;
           throw error;
         }
+
+        // Tepat satu jenis naskah (Data Induk kelompok 1) per naskah: itulah yang menentukan tarif & SLA.
+        // Media (kelompok 2) juga berperan DASAR tetapi tidak bertarif, jadi tidak dihitung di sini.
+        const jenisNaskah = itemRecords.filter((it) => it.role === 'DASAR' && it.group_number !== MEDIA_GROUP);
+        if (jenisNaskah.length === 0) {
+          const error = new Error(`Naskah "${mTitle}" wajib memilih satu jenis naskah pada bagian Mushaf Al-Qur'an dan Bacaan Lainnya.`);
+          error.statusCode = 400;
+          throw error;
+        }
+        if (jenisNaskah.length > 1) {
+          const error = new Error(`Naskah "${mTitle}" hanya boleh memiliki satu jenis naskah (dipilih: ${jenisNaskah.map((it) => it.name).join(', ')}).`);
+          error.statusCode = 400;
+          throw error;
+        }
       } else {
         itemRecords = await resolveLegacyItemsForManuscript(mTitle, data, serviceType);
       }

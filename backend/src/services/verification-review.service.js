@@ -6,7 +6,7 @@ import { assertAttachmentFileOwnership } from './resource-policy.service.js';
 import { computeDocumentHash, signVerificationDocument, assertDocumentFullySigned } from './verification-signing.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
 import { calculateDueAt, countWorkingDays, determineVerificationSlaOutcome } from './sla.service.js';
-import { ITEM_DASAR_MAP, MEDIA_GROUP, calculateItemTarifAndSla, calculateRegistrationSummary, normalizeVariants } from '../utils/item-calculator.js';
+import { ITEM_DASAR_MAP, ITEM_TAMBAHAN_MAP, MEDIA_GROUP, calculateItemTarifAndSla, calculateRegistrationSummary, normalizeVariants } from '../utils/item-calculator.js';
 import { archiveVerificationPdf, cleanupGeneratedFiles, readVerifiedPdf, renderVerificationPdf } from './verification-document-pdf.service.js';
 import { getNextDispositionNumber, getNextDocumentNumber } from './document-number.service.js';
 import { forbidPemaraf } from '../utils/pemaraf.js';
@@ -208,16 +208,26 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
     ? await tx.jenisNaskahItem.findMany({ where: { code: { in: allCodes } } })
     : [];
   const masterByCode = new Map(masterItems.map(item => [item.code, item]));
-  const groupOf = code => masterByCode.get(code)?.group_number ?? ITEM_DASAR_MAP[code]?.group_number ?? null;
+  const groupOf = code => masterByCode.get(code)?.group_number
+    ?? ITEM_DASAR_MAP[code]?.group_number
+    ?? (ITEM_TAMBAHAN_MAP[code] ? 3 : null);
   const itemName = code => masterByCode.get(code)?.name || ITEM_DASAR_MAP[code]?.name || code;
-  // Jenis naskah (kelompok 1) menentukan tarif; media (kelompok 2) dipilih terpisah dan tidak boleh menggantikannya.
+  // Setiap kode harus dikenal Data Induk dan berada di kelompoknya, supaya pilihan selalu sama dengan tarif yang keluar:
+  // jenis naskah (kelompok 1) menentukan tarif, fitur (kelompok 3) menambah, media (kelompok 2) tidak bertarif.
   data.manuscripts.forEach((m, idx) => {
     const label = m.title || `Naskah ${idx + 1}`;
     if (groupOf(m.dasar) === MEDIA_GROUP) {
       fail(400, `Item dasar "${label}" harus jenis naskah (kelompok 1); media dipilih terpisah.`);
     }
+    if (groupOf(m.dasar) !== 1) {
+      fail(400, `Jenis naskah "${m.dasar}" pada "${label}" tidak dikenal di Data Induk.`);
+    }
     if (m.media && groupOf(m.media) !== MEDIA_GROUP) {
-      fail(400, `Media "${label}" harus item kelompok 2 (Media Digital & Audio Visual).`);
+      fail(400, `Media "${label}" harus item Media Penerbitan.`);
+    }
+    const unknownTambahan = (m.tambahan || []).filter(code => groupOf(code) !== 3);
+    if (unknownTambahan.length > 0) {
+      fail(400, `Fitur tambahan "${unknownTambahan.join(', ')}" pada "${label}" tidak dikenal di Data Induk.`);
     }
   });
   const manuscriptResults = data.manuscripts.map((m, idx) => {

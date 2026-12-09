@@ -31,6 +31,10 @@ const MASTER_ITEMS = [
   masterRecord({ code: 'AUDIO', name: 'Audio', group_number: 2, role: 'DASAR', fee: 0, sla_initial: 1, sla_revision: 0, sla_dummy: 0 }, { service_kind: 'AUDIO_VISUAL' }),
   ...Object.values(ITEM_TAMBAHAN_MAP).filter((item) => !item.legacy).map((item) => masterRecord(item)),
 ];
+const ADMIN_ITEMS = [
+  { id: 'id-SAKU', code: 'MUSHAF_SAKU', name: 'Mushaf Saku', group_number: 1, role: 'DASAR', status: 'ACTIVE', fee_per_unit: 750000, unit_fee_rate: 1, duration_initial: 10, duration_revision: 5, duration_dummy: 2 },
+  { id: 'id-ASB', code: 'ASBABUN_NUZUL', name: 'Asbabun Nuzul', group_number: 3, role: 'TAMBAHAN', status: 'ACTIVE', fee_per_unit: 400000, unit_fee_rate: 1, duration_initial: 6, duration_revision: 3, duration_dummy: 2 },
+];
 const pressed = (name, index = 0) => screen.getAllByRole('button', { name })[index].getAttribute('aria-pressed');
 
 describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
@@ -719,5 +723,29 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Surah Yasin dan Bacaan Tahlil' }));
       expect(pressed('Surah Yasin dan Bacaan Tahlil')).toBe('true');
     });
+  });
+
+  it('item yang ditambahkan admin di Data Induk terbaca dari pendaftaran dan dihitung dengan parameternya', async () => {
+    masterApi.getJenisNaskahItems.mockResolvedValue({ data: [...MASTER_ITEMS, ...ADMIN_ITEMS] });
+    const registration = {
+      manuscripts: [{
+        id: 'm-saku',
+        title: 'Mushaf Saku',
+        items: [
+          { role: 'DASAR', item: ADMIN_ITEMS[0] },
+          { role: 'TAMBAHAN', item: ADMIN_ITEMS[1] },
+          { role: 'DASAR', item: MASTER_ITEMS.find((i) => i.code === 'CETAK') },
+        ],
+      }],
+    };
+    render(<VerificationCalculatorTab registration={registration} />);
+
+    await screen.findByRole('button', { name: 'Mushaf Saku' });
+    expect(pressed('Mushaf Saku')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: 'Asbabun Nuzul' })).toBeChecked();
+    expect(pressed('Cetak')).toBe('true');
+    // 750.000 + 400.000; 10 + 6 HK (bukan tarif 30 Juz)
+    await waitFor(() => expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/1\.150\.000/));
+    expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('16');
   });
 });

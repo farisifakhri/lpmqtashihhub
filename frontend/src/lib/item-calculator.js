@@ -291,6 +291,26 @@ export function applyMasterItem(base, rec) {
  */
 export const MEDIA_GROUP = 2;
 
+// Item yang ditambahkan admin di Data Induk (kodenya tidak ada di tabel bawaan) dihitung langsung dari parameternya.
+function itemFromMaster(rec) {
+  const num = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  return {
+    code: rec.code,
+    name: rec.name,
+    group_number: rec.group_number,
+    role: rec.role,
+    fee: num(rec.fee_per_unit) * (num(rec.unit_fee_rate) || 1),
+    sla_initial: num(rec.duration_initial),
+    sla_revision: num(rec.duration_revision),
+    sla_dummy: num(rec.duration_dummy),
+    delta_initial: num(rec.duration_initial),
+    delta_revision: num(rec.duration_revision),
+    delta_dummy: num(rec.duration_dummy),
+    service_kind: rec.service_kind,
+    covers_item_code: rec.covers_item_code || null,
+  };
+}
+
 export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) {
   const list = Array.isArray(itemCodesOrObjects) ? itemCodesOrObjects : [];
   const codes = list
@@ -322,6 +342,13 @@ export function calculateItemTarifAndSla(itemCodesOrObjects = [], options = {}) 
       }
     } else if (ITEM_TAMBAHAN_MAP[code]) {
       tambahanItems.push(applyMasterItem(ITEM_TAMBAHAN_MAP[code], master.get(code)));
+    } else if (master.get(code)) {
+      const masterItem = itemFromMaster(master.get(code));
+      if (masterItem.role === 'DASAR') {
+        if (!dasarItem) dasarItem = masterItem;
+      } else {
+        tambahanItems.push(masterItem);
+      }
     }
   }
 
@@ -501,7 +528,8 @@ export function normalizeLegacyToItemCodes(jenisNaskahList = [], metadata = {}) 
 
   const itemCodes = new Set();
   const masterItems = metadata?.masterItems || [];
-  let hasMasterDasar = false;
+  // Jenis naskah (kelompok 1) dari Data Induk; media (kelompok 2) juga berperan DASAR tapi tidak menentukan tarif.
+  const masterJenisCodes = [];
 
   for (const raw of list) {
     if (typeof raw !== 'string') continue;
@@ -511,14 +539,17 @@ export function normalizeLegacyToItemCodes(jenisNaskahList = [], metadata = {}) 
       || masterItems.find((item) => item.name && raw.toLowerCase().includes(item.name.trim().toLowerCase()));
     if (matched?.code) {
       itemCodes.add(matched.code);
-      if (matched.role === 'DASAR') hasMasterDasar = true;
+      const group = matched.group_number ?? (matched.role === 'DASAR' ? 1 : null);
+      if (Number(group) === 1) masterJenisCodes.push(matched.code);
     }
   }
 
-  // 1. Tentukan Item Dasar secara deterministik (Kelompok 1 & 2); Data Induk menang bila sudah ada item DASAR.
-  if (hasMasterDasar && !jenisMushaf.includes('braille')) {
+  // 1. Tentukan satu Item Dasar secara deterministik; Data Induk menang bila jenis naskah sudah dipilih.
+  //    Mushaf Braille selalu memakai item BRAILLE (menggantikan jenis naskah lain agar hanya satu yang dihitung).
+  if (masterJenisCodes.length > 0 && !jenisMushaf.includes('braille')) {
     // item dasar sudah dari Data Induk
   } else if (jenisMushaf.includes('braille') || textJoined.includes('braille')) {
+    masterJenisCodes.forEach((code) => itemCodes.delete(code));
     itemCodes.add('BRAILLE');
   } else if (textJoined.includes('audio/visual') || textJoined.includes('audio visual') || textJoined.includes('rekaman')) {
     itemCodes.add('AV');

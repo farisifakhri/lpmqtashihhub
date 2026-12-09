@@ -57,24 +57,34 @@ const extractRegistrationVariants = (registration, manuscript, idx = 0) => {
 const extractItemCodes = (items = []) =>
   (Array.isArray(items) ? items : []).map((it) => it?.item?.code || it?.code).filter(Boolean);
 
-// Kode item -> nomor kelompok. Urutan sumber: Data Induk, item pada pendaftaran, tabel bawaan.
-// Media seperti "Cetak" atau "Audio" hanya ada di Data Induk, jadi kelompoknya baru pasti setelah Data Induk termuat.
+// Kode item -> nomor kelompok Data Induk (1 jenis naskah, 2 media, 3 fitur tambahan).
+// Urutan sumber: Data Induk, item pada pendaftaran, item pada snapshot, tabel bawaan. Item yang ditambahkan
+// admin (kodenya tidak ada di tabel bawaan) dikenali dari Data Induk atau dari item pendaftaran/snapshot.
+const TAMBAHAN_GROUP = 3;
+const groupFromRecord = (rec) => {
+  const group = rec?.item?.group_number ?? rec?.group_number;
+  if (group !== null && group !== undefined) return Number(group);
+  return (rec?.item?.role ?? rec?.role) === 'TAMBAHAN' ? TAMBAHAN_GROUP : null;
+};
 const buildItemGroups = (registration, masterItems = []) => {
   const groups = new Map();
   const put = (code, group) => {
     if (code && group !== null && group !== undefined && !groups.has(code)) groups.set(code, Number(group));
   };
+  const putRecords = (items) => (Array.isArray(items) ? items : []).forEach((it) => put(it?.item?.code || it?.code, groupFromRecord(it)));
   masterItems.forEach((item) => put(item?.code, item?.group_number));
-  (registration?.manuscripts || []).forEach((ms) =>
-    (ms?.items || []).forEach((it) => put(it?.item?.code || it?.code, it?.item?.group_number ?? it?.group_number))
-  );
+  (registration?.manuscripts || []).forEach((ms) => putRecords(ms?.items));
+  (registration?.fee_sla_snapshot?.manuscripts || []).forEach((ms) => putRecords(ms?.items));
+  putRecords(registration?.fee_sla_snapshot?.items);
   Object.values(ITEM_DASAR_MAP).forEach((item) => put(item.code, item.group_number));
+  Object.values(ITEM_TAMBAHAN_MAP).forEach((item) => put(item.code, TAMBAHAN_GROUP));
   return groups;
 };
 
 // Kelompok 1 (jenis naskah) menentukan tarif & SLA; kelompok 2 (media) dipilih terpisah dan tidak bertarif.
 const isMediaCode = (code, groups) => Boolean(code) && groups.get(code) === MEDIA_GROUP;
-const isJenisNaskahCode = (code, groups) => Boolean(ITEM_DASAR_MAP[code]) && !isMediaCode(code, groups);
+const isJenisNaskahCode = (code, groups) => Boolean(code) && groups.get(code) === 1;
+const isTambahanCode = (code, groups) => Boolean(code) && groups.get(code) === TAMBAHAN_GROUP;
 
 const findSnapshotManuscript = (registration, manuscriptId, idx) => {
   const list = registration?.fee_sla_snapshot?.manuscripts;
@@ -103,15 +113,19 @@ const separateMedia = (manuscript, idx, registration, groups) => {
   };
 };
 
-const resolveSnapshotItemOverrides = (snapMs) => {
+const resolveSnapshotItemOverrides = (snapMs, groups) => {
   if (!snapMs) return { dasar: null, media: undefined, tambahan: null };
   const snapCodes = extractItemCodes(snapMs.items);
-  // Kode dasar yang belum dikenal tabel bawaan tetap dibawa: bisa jadi media dari Data Induk (lihat separateMedia).
-  const dasar = snapMs.dasar || snapCodes.find((c) => ITEM_DASAR_MAP[c]) || null;
+  // Kode dasar yang belum dikenal tetap dibawa: bisa jadi media dari Data Induk (lihat separateMedia).
+  const dasar = snapMs.dasar
+    || snapCodes.find((c) => isJenisNaskahCode(c, groups))
+    || (snapMs.items || []).find((it) => it?.role === 'DASAR')?.code
+    || null;
+  // Fitur tersimpan dipertahankan walau belum dikenal tabel bawaan (item baru dari admin); yang jelas bukan fitur dibuang.
   const tambahan = Array.isArray(snapMs.tambahan)
-    ? snapMs.tambahan.filter((c) => ITEM_TAMBAHAN_MAP[c])
+    ? snapMs.tambahan.filter((c) => c && !isJenisNaskahCode(c, groups) && !isMediaCode(c, groups))
     : snapCodes.length > 0
-      ? snapCodes.filter((c) => ITEM_TAMBAHAN_MAP[c])
+      ? snapCodes.filter((c) => isTambahanCode(c, groups))
       : null;
   // undefined = snapshot lama yang belum menyimpan media; null = verifikator tidak memilih media.
   const media = Object.prototype.hasOwnProperty.call(snapMs, 'media') ? snapMs.media || null : undefined;
@@ -136,7 +150,7 @@ const collectManuscripts = (registration, { useSavedOverrides = true } = {}, gro
       const itemCodes = extractItemCodes(m.items);
       const dasarCode = itemCodes.find((c) => isJenisNaskahCode(c, groups)) || 'JUZ30';
       const mediaCode = itemCodes.find((c) => isMediaCode(c, groups)) || null;
-      const tambahanCodes = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
+      const tambahanCodes = itemCodes.filter((c) => isTambahanCode(c, groups));
       const variants = extractRegistrationVariants(registration, m, idx);
       return {
         id: m.id || `m-${idx + 1}`,
@@ -154,10 +168,10 @@ const collectManuscripts = (registration, { useSavedOverrides = true } = {}, gro
     return registration.manuscripts.map((m, idx) => {
       const itemCodes = extractItemCodes(m.items);
       const snapMs = snapManuscripts.find((sm) => sm.manuscript_id && sm.manuscript_id === m.id) || snapManuscripts[idx];
-      const { dasar: snapDasar, media: snapMedia, tambahan: snapTambahan } = resolveSnapshotItemOverrides(snapMs);
+      const { dasar: snapDasar, media: snapMedia, tambahan: snapTambahan } = resolveSnapshotItemOverrides(snapMs, groups);
       const dasarFromItems = itemCodes.find((c) => isJenisNaskahCode(c, groups));
       const mediaFromItems = itemCodes.find((c) => isMediaCode(c, groups)) || null;
-      const tambahanFromItems = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
+      const tambahanFromItems = itemCodes.filter((c) => isTambahanCode(c, groups));
 
       const variants = extractRegistrationVariants(registration, m, idx);
       const savedCount = Number(snapMs?.variant_count);
@@ -179,7 +193,7 @@ const collectManuscripts = (registration, { useSavedOverrides = true } = {}, gro
 
   if (snapManuscripts.length > 0) {
     return snapManuscripts.map((sm, idx) => {
-      const { dasar: snapDasar, media: snapMedia, tambahan: snapTambahan } = resolveSnapshotItemOverrides(sm);
+      const { dasar: snapDasar, media: snapMedia, tambahan: snapTambahan } = resolveSnapshotItemOverrides(sm, groups);
       const variants = normalizeVariants(
         sm.variants?.length
           ? sm.variants

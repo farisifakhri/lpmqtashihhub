@@ -305,7 +305,7 @@ export async function runVerificationDispatchTests({
           {
             seq_number: 1,
             title: 'Mushaf AV Tafsir 3 Ukuran',
-            items: ['AV', 'TAFSIR'],
+            items: ['JUZ30', 'AV', 'TAFSIR'],
             variants: threeSizes,
           },
         ],
