@@ -16,6 +16,7 @@ import {
     SuratPermohonanTemplateModal,
     buildSuratPermohonanDocHtml,
     downloadWordDoc,
+    suratPermohonanFilename,
 } from "../components/SuratPermohonanTemplateModal";
 
 const FILE_TYPES = {
@@ -64,8 +65,7 @@ export function PublisherDigitalFilesTab({
             parsedMeta?.nama_penerbit ||
             "........................................",
         idPenerbit:
-            data?.publisher?.nip ||
-            data?.publisher_id?.slice(0, 8) ||
+            data?.publisher?.nomor_induk_penerbit ||
             "....................",
         namaMushaf:
             data?.title ||
@@ -87,7 +87,7 @@ export function PublisherDigitalFilesTab({
 
     const handleDownloadTemplate = () => {
         const docHtml = buildSuratPermohonanDocHtml(templateData);
-        const filename = `Format-Surat-Permohonan-Tanda-Tashih-${(data?.title || "Mushaf").replace(/[^a-zA-Z0-9_-]/g, "_")}.doc`;
+        const filename = suratPermohonanFilename(data?.title);
         downloadWordDoc(filename, docHtml);
     };
 
@@ -488,7 +488,7 @@ export function PublisherDigitalFilesTab({
                 <SuratPermohonanTemplateModal
                     isOpen={showTemplateModal}
                     onClose={() => setShowTemplateModal(false)}
-                    templateData={templateData}
+                    data={templateData}
                 />
             )}
         </div>

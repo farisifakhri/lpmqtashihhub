@@ -1,32 +1,53 @@
 import React, { useState } from 'react';
 import { X, Copy, Check, Download, FileText, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import {
+  downloadWordDoc,
+  escapeHtml,
+  escapeLetterData,
+  letterFileSlug,
+  normalizeLetterData,
+  todayLetterDate,
+} from './letter-template-utils';
 
-export function buildSuratPermohonanText({
-  namaPenerbit = '........................................',
-  idPenerbit = '....................',
-  namaMushaf = '........................................',
-  penanggungJawab = '........................................',
-  materi = '',
-  sizes = [],
-  namaPercetakan = '........................................',
-  alamatPercetakan = '........................................',
-  rencanaPencetakan = '........................................',
-  nomorSurat = '......................',
-  tanggalSurat = null,
-} = {}) {
-  const dateStr = tanggalSurat || new Date().toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  });
+export { downloadWordDoc };
+
+/** Nama berkas unduhan format surat permohonan, berdasarkan nama mushaf. */
+export const suratPermohonanFilename = (namaMushaf) => `Format-Surat-Permohonan-Tanda-Tashih-${letterFileSlug(namaMushaf, 'Mushaf')}.doc`;
+
+const LONG_BLANK = '........................................';
+const MATERI_HINT = '(cantumkan seluruh materi dalam mushaf. Contoh: terjemah dan terjemah perkata, transliterasi, kode tajwid, tajwid warna, hadis, asbabunnuzul, tafsir, pelajaran tajwid, dzikir, doa khotmil qur’an, asmaul husna, dll)';
+
+const PERMOHONAN_PLACEHOLDERS = {
+  namaPenerbit: LONG_BLANK,
+  idPenerbit: '....................',
+  namaMushaf: LONG_BLANK,
+  penanggungJawab: LONG_BLANK,
+  materi: MATERI_HINT,
+  namaPercetakan: LONG_BLANK,
+  alamatPercetakan: LONG_BLANK,
+  rencanaPencetakan: LONG_BLANK,
+  nomorSurat: '......................',
+};
+
+const normalizePermohonan = (data = {}) => ({
+  ...normalizeLetterData(data, PERMOHONAN_PLACEHOLDERS),
+  sizes: Array.isArray(data?.sizes) ? data.sizes : [],
+  dateStr: normalizeLetterData(data, { tanggalSurat: todayLetterDate() }).tanggalSurat,
+});
+
+const formatSize = (size) => (size?.panjang_cm && size?.lebar_cm ? `${size.panjang_cm} x ${size.lebar_cm} cm` : '....................');
+const formatOplah = (size) => (size?.oplah ? Number(size.oplah).toLocaleString('id-ID') : '....................');
+
+export function buildSuratPermohonanText(data = {}) {
+  const {
+    namaPenerbit, idPenerbit, namaMushaf, penanggungJawab, materi: materiText, sizes,
+    namaPercetakan, alamatPercetakan, rencanaPencetakan, nomorSurat, dateStr,
+  } = normalizePermohonan(data);
 
   const sizesFormatted = Array.isArray(sizes) && sizes.length > 0
-    ? sizes.map((s, idx) => `   ${idx + 1}. Ukuran: ${s.panjang_cm && s.lebar_cm ? `${s.panjang_cm} x ${s.lebar_cm} cm` : '....................'} | Oplah: ${s.oplah ? Number(s.oplah).toLocaleString('id-ID') : '....................'} eksemplar`).join('\n')
+    ? sizes.map((s, idx) => `   ${idx + 1}. Ukuran: ${formatSize(s)} | Oplah: ${formatOplah(s)} eksemplar`).join('\n')
     : `   1. Ukuran: 21 x 29,7 cm     oplah : 10.000 eksemplar\n   2. Ukuran: .................... oplah : ....................\n   3. Ukuran: .................... oplah : ....................`;
-
-  const materiText = materi || '(cantumkan seluruh materi dalam mushaf. Contoh: terjemah dan terjemah perkata, transliterasi, kode tajwid, tajwid warna, hadis, asbabunnuzul, tafsir, pelajaran tajwid, dzikir, doa khotmil qur’an, asmaul husna, dll)';
 
   return `KOP SURAT RESMI PENERBIT
 ================================================================================
@@ -70,30 +91,16 @@ PETUNJUK KELENGKAPAN PENDAFTARAN TASHIH:
 ================================================================================`;
 }
 
-export function buildSuratPermohonanDocHtml({
-  namaPenerbit = '........................................',
-  idPenerbit = '....................',
-  namaMushaf = '........................................',
-  penanggungJawab = '........................................',
-  materi = '',
-  sizes = [],
-  namaPercetakan = '........................................',
-  alamatPercetakan = '........................................',
-  rencanaPencetakan = '........................................',
-  nomorSurat = '......................',
-  tanggalSurat = null,
-} = {}) {
-  const dateStr = tanggalSurat || new Date().toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  });
+export function buildSuratPermohonanDocHtml(data = {}) {
+  const normalized = normalizePermohonan(data);
+  const {
+    namaPenerbit, idPenerbit, namaMushaf, penanggungJawab, materi: materiText,
+    namaPercetakan, alamatPercetakan, rencanaPencetakan, nomorSurat, dateStr,
+  } = escapeLetterData(normalized);
+  const { sizes } = normalized;
 
-  const materiText = materi || '(cantumkan seluruh materi dalam mushaf. Contoh: terjemah dan terjemah perkata, transliterasi, kode tajwid, tajwid warna, hadis, asbabunnuzul, tafsir, pelajaran tajwid, dzikir, doa khotmil qur’an, asmaul husna, dll)';
-
-  const ukuranRows = Array.isArray(sizes) && sizes.length > 0
-    ? sizes.map((s, idx) => `<p style="margin: 0 0 2pt 0;">${idx + 1}. Ukuran: ${s.panjang_cm && s.lebar_cm ? `${s.panjang_cm} x ${s.lebar_cm} cm` : '....................'} &nbsp;|&nbsp; Oplah: ${s.oplah ? Number(s.oplah).toLocaleString('id-ID') : '....................'} eksemplar</p>`).join('')
+  const ukuranRows = sizes.length > 0
+    ? sizes.map((s, idx) => `<p style="margin: 0 0 2pt 0;">${idx + 1}. Ukuran: ${escapeHtml(formatSize(s))} &nbsp;|&nbsp; Oplah: ${escapeHtml(formatOplah(s))} eksemplar</p>`).join('')
     : `<p style="margin: 0 0 2pt 0;">1. 21 x 29,7 cm &nbsp;&nbsp;&nbsp;&nbsp; Oplah: 10.000 eksemplar</p><p style="margin: 0 0 2pt 0;">2. .................... &nbsp;&nbsp;&nbsp;&nbsp; Oplah: ....................</p><p style="margin: 0 0 2pt 0;">3. .................... &nbsp;&nbsp;&nbsp;&nbsp; Oplah: ....................</p>`;
 
   return `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
@@ -237,20 +244,6 @@ export function buildSuratPermohonanDocHtml({
 </html>`;
 }
 
-export function downloadWordDoc(filename, htmlContent) {
-  const blob = new Blob(['\ufeff', htmlContent], {
-    type: 'application/msword;charset=utf-8',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename.endsWith('.doc') ? filename : `${filename}.doc`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function SuratPermohonanTemplateModal({
   isOpen,
   onClose,
@@ -281,7 +274,7 @@ export function SuratPermohonanTemplateModal({
   };
 
   const handleDownloadDoc = () => {
-    const filename = `Format-Surat-Permohonan-Tanda-Tashih-${(data.namaMushaf || 'Mushaf').replace(/[^a-zA-Z0-9_-]/g, '_')}.doc`;
+    const filename = suratPermohonanFilename(data.namaMushaf);
     downloadWordDoc(filename, letterDocHtml);
   };
 

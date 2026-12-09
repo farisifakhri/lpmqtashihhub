@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { UploadCloud, FileText, Image, Smartphone, CheckCircle2, Trash2, AlertCircle, Link as LinkIcon, Eye, Download } from 'lucide-react';
 import { formatFileSize, validateSelectedFile, validateSelectedFileContent } from './registration-validation';
 import { fileApi } from '@/api/file.api';
-import { SuratPermohonanTemplateModal, buildSuratPermohonanText, buildSuratPermohonanDocHtml, downloadWordDoc } from '../components/SuratPermohonanTemplateModal';
+import { SuratPermohonanTemplateModal, buildSuratPermohonanText, buildSuratPermohonanDocHtml, downloadWordDoc, suratPermohonanFilename } from '../components/SuratPermohonanTemplateModal';
 
 function StoredAttachment({ fileId, info, inputId, label, onRemove }) {
   const [error, setError] = useState('');
@@ -86,7 +86,7 @@ export const Step3Berkas = ({
 
   const templateData = {
     namaPenerbit: currentUser?.publisherName || currentUser?.name || '........................................',
-    idPenerbit: currentUser?.publisherId ? currentUser.publisherId.slice(0, 8) : '....................',
+    idPenerbit: currentUser?.publisher?.nomor_induk_penerbit || '....................',
     namaMushaf: namaMushaf || '........................................',
     penanggungJawab: penanggungJawabProduk || '........................................',
     materi: Array.isArray(selectedMateriTambahan) && selectedMateriTambahan.length > 0 ? selectedMateriTambahan.join(', ') : '',
@@ -96,7 +96,7 @@ export const Step3Berkas = ({
 
   const handleDownloadTemplate = () => {
     const docHtml = buildSuratPermohonanDocHtml(templateData);
-    const filename = `Format-Surat-Permohonan-Tanda-Tashih-${(namaMushaf || 'Mushaf').replace(/[^a-zA-Z0-9_-]/g, '_')}.doc`;
+    const filename = suratPermohonanFilename(namaMushaf);
     downloadWordDoc(filename, docHtml);
   };
   const isLuarNegeri = kategoriPendaftaran === 'Mushaf Luar Negeri';

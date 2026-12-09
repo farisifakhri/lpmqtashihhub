@@ -85,7 +85,7 @@ router.get('/official-documents/:id/pdf', authenticate, authorize('PENERBIT', 'A
   try {
     const document = await documents.getDocument(req.params.id, req.user);
     const bytes = await documents.documentPdf(document, req.user, { forDownload: req.query.download === '1' });
-    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${document.document_no || document.document_type}.pdf"`, 'Cache-Control': 'private, no-store' });
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${String(document.document_no || document.document_type || 'dokumen').replace(/[^A-Za-z0-9._-]/g, '-')}.pdf"`, 'Cache-Control': 'private, no-store' });
     res.send(bytes);
   } catch (error) { next(error); }
 });
