@@ -33,7 +33,7 @@ Tujuan utama dokumen ini adalah memastikan konsistensi istilah di seluruh antarm
 | **Surat Hasil Verifikasi** | `SURAT_HASIL_VERIFIKASI` | Surat kedinasan resmi berkode `TL.01` yang diterbitkan LPMQ kepada penerbit, memuat putusan lolos verifikasi berkas (disertai lampiran billing SIMPONI) atau naskah tidak lolos. |
 | **Berita Acara Serah Terima Fisik (BAST)** | `BAST_HANDOVER` | Bukti serah-terima master fisik mushaf dari Verifikator ke Koordinator Distribusi setelah pembayaran PNBP tervalidasi lunas. |
 | **Surat Penugasan Tim Pentashih** | `DECREE_OF_ASSIGNMENT` | Surat penetapan pembagian tugas sidang pentashihan mushaf Al-Qur'an kepada anggota kelompok pentashih berdasarkan rentang juz. |
-| **Surat Pengembalian Naskah Perbaikan** | `REVISION_RETURN_LETTER` | Surat resmi yang memuat catatan koreksi sidang pentashihan dan memerintahkan penerbit melakukan perbaikan naskah (*Ronde Revisi*). |
+| **Surat Pengembalian Naskah Perbaikan** | `REVISION_RETURN_LETTER` | Surat resmi yang memuat catatan koreksi sidang pentashihan dan memerintahkan penerbit melakukan perbaikan naskah (*Iterasi Revisi*). |
 | **Berita Acara Pentashihan (BAT)** | `BERITA_ACARA_TASHIH` | Berita acara paripurna sidang pentashihan mushaf Al-Qur'an yang menjadi dasar hukum penerbitan Surat Tanda Tashih (STT). |
 | **Kode Billing SIMPONI** | `SIMPONI_BILLING` | Kode tagihan Penerimaan Negara Bukan Pajak (PNBP) resmi dari Kementerian Keuangan RI yang memiliki masa berlaku 7 hari kalender. |
 
@@ -58,7 +58,7 @@ Sistem mengadopsi 8 fase alur proses manusiawi yang terhubung dari awal permohon
 4. **Fase 4: Serah-Terima Fisik (*Handover*)**
    Verifikator menyerahkan master cetak fisik kepada Koordinator Distribusi melalui Berita Acara Serah Terima (BAST).
 5. **Fase 5: Sidang Pentashihan (*Tashih*)**
-   Distributor menetapkan penugasan pentashih rentang juz. Pentashih meneliti keabsahan lafazh, harakat, dan waqaf. Jika ditemukan kesalahan, naskah dikembalikan ke penerbit untuk siklus perbaikan (*Ronde Revisi*) hingga naskah bersih dan mencapai tahap Dumi (*pra-cetak*).
+   Distributor menetapkan penugasan pentashih rentang juz. Pentashih meneliti keabsahan lafazh, harakat, dan waqaf. Jika ditemukan kesalahan, naskah dikembalikan ke penerbit untuk siklus perbaikan (*Iterasi Revisi*) hingga naskah bersih dan mencapai tahap Dumi (*pra-cetak*).
 6. **Fase 6: Penerbitan STT (*STT Issuance*)**
    Setelah naskah dumi dinyatakan bersih tanpa koreksi, Kepala LPMQ mengesahkan dan menandatangani Surat Tanda Tashih (STT) digital ber-QR.
 7. **Fase 7: Dokumentasi & Deposit Eksemplar (*Documentation*)**

@@ -252,7 +252,7 @@ describe('DistributorHandoverInboxPage Component', () => {
     vi.spyOn(RegistrationApiModule.registrationApi, 'listRegistrations').mockResolvedValue({ data: { items: [{ id: 'reg-1', registration_no: 'REG-2026-001', title: 'Mushaf Uji', status: 'WAITING_DISTRIBUTION' }], pagination: { total: 1 } } });
     vi.spyOn(RegistrationApiModule.registrationApi, 'getDetail').mockResolvedValue({ data: { id: 'reg-1', status: 'WAITING_DISTRIBUTION', payment_records: [{ status: 'VERIFIED' }] } });
     vi.spyOn(MasterApiModule.masterApi, 'getDistributionTeams').mockResolvedValue({ data: [] });
-    // Server: ronde dumi, naskah dumi sudah diterima -> hanya Dumi terbuka
+    // Server: iterasi dumi, naskah dumi sudah diterima -> hanya Dumi terbuka
     vi.spyOn(RegistrationApiModule.registrationApi, 'getAssignmentStages').mockResolvedValue({ data: [
       { key: 'INITIAL', allowed: false, reason: 'Hanya untuk sidang pertama; naskah ini sudah pernah disidangkan.' },
       { key: 'REVISION', allowed: false, reason: 'Keputusan terakhir mengalihkan naskah ke tahap dumi, bukan perbaikan.' },

@@ -63,7 +63,7 @@ Berdasarkan kesepakatan operasional sidang pentashihan LPMQ:
    - Sistem mengelompokkan penugasan ke dalam **Unit Penugasan**:
      - Tiap kelompok (`team_id`) dianggap sah jika minimal ada 1 rekap berlingkup `TEAM`, ATAU seluruh anggota kelompok tersebut telah mengunggah rekap berlingkup `SELF`.
      - Tiap individu mandiri wajib memiliki rekap berlingkup `SELF`.
-   - **Agregasi Putusan Sidang:** Jika terdapat minimal 1 putusan `REVISION_REQUIRED` di antara seluruh unit penugasan, maka keputusan agregat naskah pada ronde tersebut wajib menjadi `REVISION_REQUIRED`.
+   - **Agregasi Putusan Sidang:** Jika terdapat minimal 1 putusan `REVISION_REQUIRED` di antara seluruh unit penugasan, maka keputusan agregat naskah pada iterasi tersebut wajib menjadi `REVISION_REQUIRED`.
 
 ### 2.3. Eliminasi Checklist Per Juz & Simplifikasi UI (Solusi A4)
 1. **Pembersihan Antarmuka Pentashih (`PentashihWorkspacePage.jsx` & `ReviewForm.jsx`):**

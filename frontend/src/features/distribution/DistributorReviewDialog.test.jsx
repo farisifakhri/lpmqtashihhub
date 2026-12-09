@@ -37,7 +37,7 @@ describe('DistributorReviewDialog Component (B-17)', () => {
     });
   });
 
-  it('merender dialog reviu dan tidak mewajibkan comparison_notes pada ronde awal', async () => {
+  it('merender dialog reviu dan tidak mewajibkan comparison_notes pada iterasi awal', async () => {
     vi.spyOn(registrationApi, 'getDetail').mockResolvedValue({
       success: true,
       data: {
@@ -67,7 +67,7 @@ describe('DistributorReviewDialog Component (B-17)', () => {
       expect(screen.getByText(/Reviu Hasil Sidang Pentashihan/i)).toBeInTheDocument();
     });
 
-    // Pada ronde awal, textarea catatan pembanding tidak ditampilkan
+    // Pada iterasi awal, textarea catatan pembanding tidak ditampilkan
     expect(screen.queryByText(/Catatan Telaah Pembanding Distributor/i)).not.toBeInTheDocument();
 
     finishAndSend();
@@ -81,7 +81,7 @@ describe('DistributorReviewDialog Component (B-17)', () => {
     });
   });
 
-  it('menyimpan keputusan distributor pada ronde revisi tanpa menyertakan comparison_notes (B-19a)', async () => {
+  it('menyimpan keputusan distributor pada iterasi revisi tanpa menyertakan comparison_notes (B-19a)', async () => {
     vi.spyOn(registrationApi, 'getDetail').mockResolvedValue({
       success: true,
       data: {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { RotateCcw, UserX, History, ChevronDown, ChevronUp } from 'lucide-react';
 import { clsx } from 'clsx';
+import { groupAssignmentsByPeriod } from '../distribution-view-model';
 
 const STAGE_LABELS = {
   INITIAL: 'Pentashihan Awal',
@@ -64,6 +65,11 @@ export const AssignmentHistoryAccordion = ({ history, isExpanded, onToggle }) =>
                 )}
               </div>
               <div className="mt-1.5 text-xs text-ink-muted">
+                {/* Pekan rotasi tim inti, sama dengan kartu Anggota Sidang */}
+                <span className="font-semibold text-ink">
+                  {groupAssignmentsByPeriod(entry.items).map((p) => p.label).join(', ')}
+                </span>
+                <span className="mx-1">•</span>
                 Ditugaskan: {formatDateTime(entry.startedAt)}
                 {entry.finishedAt && (
                   <>

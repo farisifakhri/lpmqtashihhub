@@ -119,7 +119,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
   const team = teams.find(item => item.id === teamId);
 
   // Pool pentashih yang tersedia: jika kelompok dipilih, ambil dari kelompok itu; jika mode individu, ambil seluruh kandidat
-  // Penugasan aktif pada ronde & tahap yang sedang berjalan; REVOKED/COMPLETED tidak termasuk.
+  // Penugasan aktif pada iterasi & tahap yang sedang berjalan; REVOKED/COMPLETED tidak termasuk.
   const alreadyAssignedIds = useMemo(() => {
     if (registration?.status !== 'TASHIH_IN_PROGRESS') return new Set();
     const list = registration.assignments || [];
@@ -354,6 +354,8 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
         ...(isInitialRoundAssignment && comparisonNotes.trim() ? { comparison_notes: comparisonNotes.trim() } : {}),
         ...(dueAt ? { due_at: dueAt } : {}),
         ...(dueOverrideReason?.trim() ? { due_override_reason: dueOverrideReason.trim() } : {}),
+        // Pekan yang sedang dibuka distributor ("YYYY-M-W"), untuk menampilkan anggota sidang per pekan.
+        ...(openPeriod ? { period: openPeriod } : {}),
       };
 
       await registrationApi.createAssignments(id, payload);
@@ -1020,7 +1022,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
               {registration?.publisher_revision_recaps?.[0] ? (
                 <span className="text-brand-900 font-medium flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                  <span>Tersedia (Ronde #{registration.publisher_revision_recaps[0].round_number})</span>
+                  <span>Tersedia (Iterasi #{registration.publisher_revision_recaps[0].round_number})</span>
                 </span>
               ) : (
                 <span className="text-civic-warning font-medium italic">
@@ -1035,7 +1037,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                 value={comparisonNotes}
                 maxLength={5000}
                 onChange={(e) => setComparisonNotes(e.target.value)}
-                placeholder="Tuliskan analisis perbandingan antara catatan koreksi ronde sebelumnya dengan perbaikan naskah yang baru diserahkan oleh penerbit..."
+                placeholder="Tuliskan analisis perbandingan antara catatan koreksi iterasi sebelumnya dengan perbaikan naskah yang baru diserahkan oleh penerbit..."
                 className="w-full p-3 text-xs bg-white border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 transition-all font-mono leading-relaxed"
               />
               <div className="flex items-center justify-between text-[11px] text-ink-muted mt-1">

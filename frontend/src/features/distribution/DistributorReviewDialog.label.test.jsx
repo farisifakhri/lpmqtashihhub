@@ -86,17 +86,49 @@ describe('DistributorReviewDialog — label pengiriman', () => {
     ));
   });
 
-  it('tidak meminta alamat lagi bila profil penerbit sudah lengkap', async () => {
+  it('mengisi alamat tujuan otomatis dari profil penerbit, tinggal buat & unduh', async () => {
     vi.spyOn(registrationApi, 'getDetail').mockResolvedValue(detailWith('reg-alamat-ada', 'REVISION_REQUIRED'));
-    vi.spyOn(registrationApi, 'downloadShippingLabelPdf').mockResolvedValue(undefined);
+    const labelSpy = vi.spyOn(registrationApi, 'downloadShippingLabelPdf').mockResolvedValue(undefined);
 
     render(<DistributorReviewDialog registrationId="reg-alamat-ada" onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     await screen.findByText(/Reviu Hasil Sidang Pentashihan/i);
     openSendPath();
 
-    expect(await screen.findByRole('button', { name: /^Unduh Label Pengiriman$/i })).toBeEnabled();
-    expect(screen.queryByLabelText(/Alamat Tujuan Penerbit/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Alamat Tujuan Penerbit/i)).toHaveValue('Jl. Menara No. 25, Kudus');
+    expect(screen.getByText(/otomatis dari profil penerbit/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Buat & Unduh Label Pengiriman/i }));
+    // Alamat otomatis tidak dikirim ulang; server mengambil dari data penerbit yang sama.
+    await waitFor(() => expect(labelSpy).toHaveBeenCalledWith('reg-alamat-ada', 'Label-Pengiriman-Perbaikan.pdf', 'perbaikan', undefined));
+  });
+
+  it('memakai alamat dari formulir pendaftaran penerbit bila profil kosong, dan bisa disesuaikan', async () => {
+    const detail = detailWith('reg-pendaftaran', 'REVISION_REQUIRED', { legal_name: 'PT Menara Kudus', address: null });
+    detail.data.publisher_shipping_address = {
+      address: 'Jl. Medan Merdeka Barat No. 7, Jakarta',
+      source: 'PENDAFTARAN_PENERBIT',
+      source_label: 'Formulir pendaftaran penerbit',
+    };
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue(detail);
+    const labelSpy = vi.spyOn(registrationApi, 'downloadShippingLabelPdf').mockResolvedValue(undefined);
+
+    render(<DistributorReviewDialog registrationId="reg-pendaftaran" onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+    await screen.findByText(/Reviu Hasil Sidang Pentashihan/i);
+    openSendPath();
+
+    const alamat = screen.getByLabelText(/Alamat Tujuan Penerbit/i);
+    expect(alamat).toHaveValue('Jl. Medan Merdeka Barat No. 7, Jakarta');
+    expect(screen.getByText(/otomatis dari formulir pendaftaran penerbit/i)).toBeInTheDocument();
+
+    fireEvent.change(alamat, { target: { value: 'Jl. Medan Merdeka Barat No. 7, Gambir, Jakarta Pusat 10110' } });
+    fireEvent.click(screen.getByRole('button', { name: /Buat & Unduh Label Pengiriman/i }));
+    await waitFor(() => expect(labelSpy).toHaveBeenCalledWith(
+      'reg-pendaftaran',
+      'Label-Pengiriman-Perbaikan.pdf',
+      'perbaikan',
+      'Jl. Medan Merdeka Barat No. 7, Gambir, Jakarta Pusat 10110',
+    ));
   });
 
   it('tidak menampilkan unduh label bila sidang dinyatakan lolos', async () => {

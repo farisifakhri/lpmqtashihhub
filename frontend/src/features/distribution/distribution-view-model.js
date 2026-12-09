@@ -92,3 +92,40 @@ export function getAssignmentStage(registration) {
     : 'INITIAL';
   return { stage };
 }
+
+const MONTH_LABELS = Array.from({ length: 12 }, (_, index) => new Date(2000, index, 1).toLocaleDateString('id-ID', { month: 'long' }));
+
+// Pekan sidang sebuah penugasan: pilihan distributor ("YYYY-M-W"); penugasan lama tanpa pilihan itu
+// memakai tanggal penugasannya (WIB): Pekan 1 = tanggal 1-7, Pekan 2 = 8-14, dst.
+export function assignmentPeriodInfo(assignment = {}) {
+  let year;
+  let month;
+  let week;
+  const match = /^(\d{4})-(\d{1,2})-([1-5])$/.exec(assignment.period || '');
+  if (match) {
+    [year, month, week] = match.slice(1).map(Number);
+  } else if (assignment.created_at) {
+    const wib = new Date(new Date(assignment.created_at).getTime() + 7 * 3600000);
+    year = wib.getUTCFullYear();
+    month = wib.getUTCMonth() + 1;
+    week = Math.min(5, Math.ceil(wib.getUTCDate() / 7));
+  } else {
+    return { key: 'tanpa-pekan', label: 'Pekan belum tercatat', sort: Number.MAX_SAFE_INTEGER };
+  }
+  return {
+    key: `${year}-${month}-${week}`,
+    label: `Pekan ${week} · ${MONTH_LABELS[month - 1]} ${year}`,
+    sort: year * 1000 + month * 10 + week,
+  };
+}
+
+// Kelompokkan anggota sidang per pekan, urut dari pekan terawal.
+export function groupAssignmentsByPeriod(assignments = []) {
+  const groups = new Map();
+  for (const assignment of assignments) {
+    const info = assignmentPeriodInfo(assignment);
+    if (!groups.has(info.key)) groups.set(info.key, { ...info, assignments: [] });
+    groups.get(info.key).assignments.push(assignment);
+  }
+  return [...groups.values()].sort((a, b) => a.sort - b.sort);
+}
