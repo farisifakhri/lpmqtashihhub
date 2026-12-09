@@ -515,7 +515,7 @@ test('B-01 T8: Penolakan item tanpa peran DASAR dan penerimaan draf cetak tanpa 
       ),
       (err) => {
         assert.equal(err.statusCode, 400);
-        assert.ok(err.message.includes('peran DASAR'), `Pesan harus menyebut peran DASAR: ${err.message}`);
+        assert.ok(err.message.includes('wajib memilih satu jenis naskah'), `Pesan harus meminta satu jenis naskah: ${err.message}`);
         return true;
       }
     );

@@ -121,6 +121,8 @@ export const feeCalculationSchema = {
       id: z.string().optional(),
       title: z.string().trim().max(255).optional(),
       dasar: z.string().trim().min(1, 'Item dasar wajib dipilih.'),
+      // Media (kelompok 2) dipilih terpisah dari jenis naskah (kelompok 1) dan tidak bertarif.
+      media: z.string().trim().min(1).nullable().optional(),
       tambahan: z.array(z.string().trim()).default([]),
       variants: z.array(z.object({
         ukuran: z.string().trim().max(100).optional(),

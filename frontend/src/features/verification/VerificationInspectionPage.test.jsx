@@ -653,6 +653,11 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
 
     const parafButton = await screen.findByRole('button', { name: /Bubuhkan Paraf Surat Hasil/i });
     expect(screen.getByText(/Menunggu Paraf Pemaraf \(Draf Hasil Verifikasi\)/i)).toBeInTheDocument();
+    // Tab Kalkulator Tarif & SLA hanya untuk dilihat oleh Pemaraf
+    expect(screen.getByText(/Mode lihat saja: kalkulasi hanya dapat diubah/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Surah Yasin dan Bacaan Tahlil' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'Tafsir' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Tambah Naskah/i })).not.toBeInTheDocument();
     fireEvent.click(parafButton);
 
     expect(await screen.findByRole('heading', { name: 'Bubuhkan Paraf Dokumen Verifikasi' })).toBeInTheDocument();

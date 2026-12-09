@@ -305,7 +305,7 @@ export async function runVerificationDispatchTests({
           {
             seq_number: 1,
             title: 'Mushaf AV Tafsir 3 Ukuran',
-            items: ['AV', 'TAFSIR'],
+            items: ['JUZ30', 'AV', 'TAFSIR'],
             variants: threeSizes,
           },
         ],
@@ -370,7 +370,8 @@ export async function runVerificationDispatchTests({
           {
             id: detailMulti.registration.manuscripts[0].id,
             title: 'Mushaf AV Tafsir 3 Ukuran',
-            dasar: 'AV',
+            dasar: 'JUZ30',
+            media: 'AV',
             tambahan: ['TAFSIR'],
             variants: threeSizes,
             variant_count: 3,
@@ -383,6 +384,8 @@ export async function runVerificationDispatchTests({
     assert.equal(savedFee.snapshot.addons_fee, 0);
     assert.equal(savedFee.snapshot.sla_initial_days, 45);
     assert.equal(savedFee.snapshot.working_days, 45);
+    assert.equal(savedFee.snapshot.base_service_code, 'JUZ30');
+    assert.equal(savedFee.snapshot.manuscripts[0].media, 'AV');
 
     // Ajukan draf lolos & sahkan -> billing harus tepat Rp 6.000.000
     const uploadRes = await fetch(`${base}/uploads`, {
