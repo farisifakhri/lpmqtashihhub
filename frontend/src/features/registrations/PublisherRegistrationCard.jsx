@@ -15,6 +15,7 @@ import { publisherAction, dateLabel } from './publisher-status';
 import { SlaBreakdown } from '@/components/ui/SlaBreakdown';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { VerificationSlaPanel } from './VerificationSlaPanel';
+import { TashihSlaPanel } from './TashihSlaPanel';
 
 // Tahap yang dihitung SLA verifikasi (2 HK sejak verifikator ditugaskan).
 const VERIFICATION_SLA_STATUSES = ['VERIFICATION_ASSIGNED', 'IN_VERIFICATION', 'WAITING_VERIFICATION_APPROVAL'];
@@ -94,7 +95,9 @@ export function PublisherRegistrationCard({ registration }) {
   const verificationSla = registration.verification_sla && registration.verification_sla.status !== 'NOT_STARTED'
     ? registration.verification_sla
     : null;
-  const showVerificationSla = !verificationSla && (status === 'REVISION_REQUIRED' || (VERIFICATION_SLA_STATUSES.includes(status) && verificationDueAt));
+  // Saat sidang tashih berjalan, kartu menampilkan SLA Pentashihan (batas maksimal layanan) menggantikan SLA verifikasi.
+  const tashihSla = registration.tashih_sla || null;
+  const showVerificationSla = !tashihSla && !verificationSla && (status === 'REVISION_REQUIRED' || (VERIFICATION_SLA_STATUSES.includes(status) && verificationDueAt));
 
   return (
     <article className="rounded-2xl border border-line bg-surface p-5 shadow-2xs hover:border-brand-700/40 hover:shadow-xs transition-all flex flex-col justify-between space-y-4">
@@ -123,7 +126,7 @@ export function PublisherRegistrationCard({ registration }) {
                 {registration.foreign_metadata.nama_mushaf}
               </span>
             )}
-            {isPhase2Active && !showVerificationSla && !verificationSla && (
+            {isPhase2Active && !showVerificationSla && !verificationSla && !tashihSla && (
               <SlaBreakdown
                 snapshot={registration.fee_sla_snapshot}
                 status={registration.status}
@@ -146,7 +149,7 @@ export function PublisherRegistrationCard({ registration }) {
           </div>
         )}
 
-        {verificationSla && <VerificationSlaPanel sla={verificationSla} />}
+        {tashihSla ? <TashihSlaPanel sla={tashihSla} /> : verificationSla && <VerificationSlaPanel sla={verificationSla} />}
       </div>
 
       {/* 3-Phase Stepper Tracker */}

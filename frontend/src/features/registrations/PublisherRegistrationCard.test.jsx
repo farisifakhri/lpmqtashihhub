@@ -21,6 +21,36 @@ describe('PublisherRegistrationCard SLA verifikasi', () => {
     expect(screen.queryByText('2. Verifikasi Fisik')).not.toBeInTheDocument();
     expect(screen.queryByText('3. STT')).not.toBeInTheDocument();
   });
+  it('saat sidang tashih, kartu menampilkan SLA Pentashihan (batas maksimal) menggantikan SLA verifikasi', () => {
+    card({
+      status: 'TASHIH_IN_PROGRESS',
+      verification_sla: { status: 'ON_TIME', status_label: 'Tepat Waktu', summary: 'Selesai dalam 2/2 hari kerja (Tepat Waktu).', locked: true, progress: { steps: [] } },
+      tashih_sla: {
+        stage: 'INITIAL', stage_label: 'Sidang Perdana', revision_round: null, target_working_days: 29,
+        due_at: '2027-01-20T09:00:00Z', started_at: '2026-12-08T02:00:00Z',
+        status: 'IN_PROGRESS', status_label: 'Dalam Batas Waktu', summary: 'Berjalan 1/29 hari kerja, sisa 28 hari kerja.',
+      },
+    });
+    expect(screen.getByRole('region', { name: 'SLA Pentashihan' })).toBeInTheDocument();
+    expect(screen.getByText('SLA Pentashihan (Sidang Perdana)')).toBeInTheDocument();
+    expect(screen.getByText('Berjalan 1/29 hari kerja, sisa 28 hari kerja.')).toBeInTheDocument();
+    expect(screen.getByText(/\(29 hari kerja\)/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'SLA Verifikasi' })).not.toBeInTheDocument();
+  });
+
+  it('iterasi dumi yang terlambat ditandai dengan iterasinya', () => {
+    card({
+      status: 'TASHIH_IN_PROGRESS',
+      tashih_sla: {
+        stage: 'DUMMY', stage_label: 'Sidang Dumi', revision_round: 2, target_working_days: 3,
+        due_at: '2026-12-01T09:00:00Z', started_at: '2026-11-26T02:00:00Z',
+        status: 'OVERDUE', status_label: 'Terlambat', summary: 'Berjalan 9/3 hari kerja, terlambat 6 hari kerja.',
+      },
+    });
+    expect(screen.getByText('SLA Pentashihan (Sidang Dumi · Iterasi #2)')).toBeInTheDocument();
+    expect(screen.getByTestId('tashih-sla-badge')).toHaveTextContent('Terlambat');
+  });
+
   it('menampilkan sisa waktu SLA saat verifikator sudah ditugaskan', () => {
     card({ verification_assignments: [{ due_at: inHours(30) }] });
     expect(screen.getByText('SLA Verifikasi')).toBeInTheDocument();

@@ -34,6 +34,7 @@ import { PublisherTimelineTab } from "./detail/PublisherTimelineTab";
 import { PublisherOfficialDocsTab } from "./detail/PublisherOfficialDocsTab";
 import { PublisherDetailModals } from "./detail/PublisherDetailModals";
 import { VerificationSlaPanel } from "./VerificationSlaPanel";
+import { TashihSlaPanel } from "./TashihSlaPanel";
 import { latestManuscriptFiles } from "@/lib/manuscript-files";
 
 export function PublisherRegistrationDetailPage() {
@@ -441,6 +442,9 @@ export function PublisherRegistrationDetailPage() {
 
                         {/* SLA verifikasi (terkunci saat pengesahan Kepala LPMQ) + posisi berkas sampai distributor */}
                         <VerificationSlaPanel sla={data.verification_sla} />
+
+                        {/* SLA sidang pentashihan: batas maksimal layanan pada iterasi berjalan */}
+                        <TashihSlaPanel sla={data.tashih_sla} />
 
                         {/* 3. Structured Tab Navigation: 2 Tab Utama */}
                         <div className="border-b border-line pt-2">

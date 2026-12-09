@@ -13,6 +13,7 @@ import { sendWhatsAppNotification } from './whatsapp-provider.service.js';
 import { renderRegistrationReceiptPdf, renderShippingLabelPdf } from './registration-receipt-pdf.service.js';
 import { computeRegistrationSla } from './sla.service.js';
 import { attachVerificationSla } from './verification-sla.service.js';
+import { attachTashihSla } from './tashih-sla.service.js';
 import { allocateCoreTeam } from './core-team.service.js';
 export {
   SLA_INITIAL_CAP_DAYS,
@@ -2331,6 +2332,7 @@ export const listRegistrations = async ({
 
   // Portal Penerbit: SLA verifikasi (terkunci saat TTD Kepala LPMQ) + progres sampai serah terima distributor.
   const verificationSlaById = publisherScope ? await attachVerificationSla(prisma, items) : new Map();
+  const tashihSlaById = publisherScope ? await attachTashihSla(prisma, items) : new Map();
 
   const enrichedItems = await Promise.all(items.map(async item => {
     const assignedVerifier = item.verification_assignments?.[0]?.verifier || teamUserMap.get(item.core_verifier_id) || null;
@@ -2363,7 +2365,7 @@ export const listRegistrations = async ({
       assigned_distributor: assignedDistributor,
       distributor: assignedDistributor,
       sla: slaInfo,
-      ...(publisherScope ? { verification_sla: verificationSlaById.get(item.id) || null } : {}),
+      ...(publisherScope ? { verification_sla: verificationSlaById.get(item.id) || null, tashih_sla: tashihSlaById.get(item.id) || null } : {}),
       elapsed_working_days: slaInfo.elapsed_working_days,
       target_working_days: slaInfo.target_working_days,
       due_at: slaInfo.due_at,
@@ -2524,6 +2526,8 @@ export const getDetail = async (id, user) => {
   reg.sla_status = detailSla.sla_status;
   reg.sla_status_label = detailSla.status_label;
   reg.verification_sla = (await attachVerificationSla(prisma, [reg])).get(reg.id) || null;
+  // SLA sidang tashih yang dilihat penerbit: batas maksimal layanan, bukan tanggal target pentashih.
+  reg.tashih_sla = (await attachTashihSla(prisma, [reg])).get(reg.id) || null;
 
   let canReadManuscriptFiles = true;
   try { await assertManuscriptAccess(reg, user); }

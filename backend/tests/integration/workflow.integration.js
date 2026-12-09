@@ -246,7 +246,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     assert.deepEqual(submitted.fee_sla_snapshot, before.fee_sla_snapshot);
 
     // Penerbit mengirim fisik naskah, Admin Internal menerima, Distributor konfirmasi serah-terima
-    const sendPhysicalRound = async (trackingNo) => {
+    const sendPhysicalRound = async (trackingNo, tashihStage) => {
       // Lewat kurir tanpa nomor resi ditolak
       await expect(`/registrations/${reg.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'JNE', recap_file_id: file.id }, 400);
       await expect(`/registrations/${reg.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'JNE', tracking_no: trackingNo, recap_file_id: file.id });
@@ -262,6 +262,14 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
       assert.ok(pending);
       await expect(`/physical-master/handovers/${pending.id}/receive`, distributor, 'POST', { condition: 'BAIK' });
       assert.equal((await prisma.registration.findUnique({ where: { id: reg.id } })).status, 'WAITING_DISTRIBUTION');
+      // Penerbit melihat SLA Pentashihan iterasi ini: batas maksimal = tenggat yang ditetapkan saat distributor menerima fisik.
+      const received = (await expect(`/registrations/${reg.id}/physical-master/handovers`, distributor)).find(h => h.id === pending.id);
+      const publisherView = await expect(`/registrations/${reg.id}`, publisherToken);
+      assert.equal(publisherView.tashih_sla?.stage, tashihStage);
+      assert.equal(publisherView.tashih_sla.due_at, new Date(received.tashih_due_at).toISOString());
+      assert.equal(publisherView.tashih_sla.target_working_days, Number(publisherView.fee_sla_snapshot[`sla_${tashihStage.toLowerCase()}_days`]));
+      const listed = await expect(`/registrations?search=${encodeURIComponent(publisherView.registration_no)}`, publisherToken);
+      assert.equal((listed.items || listed).find(item => item.id === reg.id)?.tashih_sla?.stage, tashihStage);
     };
     const assign = (stage, status = 201) => expect(`/registrations/${reg.id}/assignments`, distributor, 'POST', { team_id: team.id, assignee_ids: [assignee.id], stage }, status);
     const openStages = async () => (await expect(`/registrations/${reg.id}/assignment-stages`, distributor)).filter(o => o.allowed).map(o => o.key);
@@ -272,7 +280,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     };
 
     // Ronde perbaikan #1: hanya Penugasan Perbaikan yang terbuka setelah naskah perbaikan diterima
-    await sendPhysicalRound('REVISE123');
+    await sendPhysicalRound('REVISE123', 'REVISION');
     assert.deepEqual(await openStages(), ['REVISION']);
     await assign('INITIAL', 409);
     await assign('DUMMY', 409);
@@ -286,7 +294,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     await review(next[0].id, 'REVISION_REQUIRED', 'Masih ada kesalahan harakat');
     await expect(`/registrations/${reg.id}/distribution-review`, distributor, 'POST', { result: 'REVISION_REQUIRED', notes: 'Perbaiki lagi' });
     assert.deepEqual(await openStages(), [], 'sebelum naskah perbaikan #2 dikirim, semua penugasan terkunci');
-    await sendPhysicalRound('REVISE456');
+    await sendPhysicalRound('REVISE456', 'REVISION');
     assert.deepEqual(await openStages(), ['REVISION']);
     await assign('DUMMY', 409);
     const round2 = await assign('REVISION');
@@ -298,7 +306,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     assert.deepEqual(await openStages(), [], 'sebelum naskah dumi dikirim, Dumi masih terkunci');
 
     // Ronde dumi: hanya Penugasan Dumi yang terbuka setelah naskah dumi diterima
-    await sendPhysicalRound('DUMMY123');
+    await sendPhysicalRound('DUMMY123', 'DUMMY');
     assert.deepEqual(await openStages(), ['DUMMY']);
     await assign('REVISION', 409);
     const dummy = await assign('DUMMY');
@@ -307,7 +315,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     await review(dummy[0].id, 'REVISION_REQUIRED', 'Dumi masih ada salah cetak');
     await expect(`/registrations/${reg.id}/distribution-review`, distributor, 'POST', { result: 'PASSED', notes: 'Coba luluskan STT padahal dumi ada perbaikan' }, 409);
     await expect(`/registrations/${reg.id}/distribution-review`, distributor, 'POST', { result: 'REVISION_REQUIRED', notes: 'Cetak ulang dumi' });
-    await sendPhysicalRound('DUMMY456');
+    await sendPhysicalRound('DUMMY456', 'DUMMY');
     assert.deepEqual(await openStages(), ['DUMMY']);
     const dummy2 = await assign('DUMMY');
     await review(dummy2[0].id, 'PASSED', 'Dumi sesuai');
