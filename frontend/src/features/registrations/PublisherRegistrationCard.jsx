@@ -15,6 +15,7 @@ import { SlaBreakdown } from '@/components/ui/SlaBreakdown';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { VerificationSlaPanel } from './VerificationSlaPanel';
 import { TashihSlaPanel } from './TashihSlaPanel';
+import { registrationNoLabel } from '@/lib/registration-number';
 
 // Tahap yang dihitung SLA verifikasi (2 HK sejak verifikator ditugaskan).
 const VERIFICATION_SLA_STATUSES = ['VERIFICATION_ASSIGNED', 'IN_VERIFICATION', 'WAITING_VERIFICATION_APPROVAL'];
@@ -49,7 +50,7 @@ export function PublisherRegistrationCard({ registration }) {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-xs font-bold text-brand-900 bg-brand-50 border border-brand-200/80 px-2.5 py-0.5 rounded-lg">
-              {registration.registration_no}
+              {registrationNoLabel(registration)}
             </span>
             <StatusBadge registration={registration} status="DRAFT" />
           </div>
@@ -119,7 +120,7 @@ export function PublisherRegistrationCard({ registration }) {
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-xs font-bold text-brand-900 bg-brand-50 border border-brand-200/80 px-2.5 py-0.5 rounded-lg">
-            {registration.registration_no}
+            {registrationNoLabel(registration)}
           </span>
           <StatusBadge registration={registration} status={registration.status} />
         </div>

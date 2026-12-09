@@ -17,6 +17,7 @@ import { registrationApi } from '@/api/registration.api';
 import { tashihApi } from '@/api/tashih.api';
 import { Button } from '@/components/ui/Button';
 import { formatRegistrationStatus } from '@/lib/glossary';
+import { registrationNoLabel } from '@/lib/registration-number';
 
 // Koreksi resi keluar setelah tercatat: nomor resi kerap salah ketik atau diganti kurir,
 // dan tetap dapat diperbaiki meski tahapannya sudah selesai.
@@ -219,7 +220,7 @@ export function PublisherPhysicalMasterTab({
             <ul className="list-disc list-inside space-y-1 text-ink-muted leading-relaxed text-xs">
               <li>Dicetak pada kertas ukuran <strong>A4</strong> dengan resolusi tinggi dan jelas.</li>
               <li>Naskah wajib dijilid rapi <strong>per juz</strong> (total 30 jilid).</li>
-              <li>Mencantumkan lembar tanda terima/nomor registrasi: <strong className="font-mono text-ink">{data.registration_no}</strong>.</li>
+              <li>Mencantumkan lembar tanda terima/nomor registrasi: <strong className="font-mono text-ink">{data.registration_no || 'terbit setelah permohonan dikirim'}</strong>.</li>
               <li>Pastikan kondisi fisik rapi, tidak ada halaman hilang atau tinta buram.</li>
             </ul>
           </div>

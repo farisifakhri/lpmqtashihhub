@@ -442,6 +442,7 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
       findFirst: async () => null,
       create: async ({ data }) => {
         createdSnapshot = data.fee_sla_snapshot;
+        createdRegNo = data.registration_no;
         return { id: 'reg-new-3', ...data };
       },
       findUnique: async () => ({
@@ -470,8 +471,11 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
         registration_type: 'NEW',
         core_team_number: 1,
       }),
+      // Nomor registrasi diberikan saat submit: nomor urut terakhir tahun berjalan + 1.
+      findMany: async () => [{ registration_no: `REG-${new Date().getFullYear()}01-0007` }, { registration_no: 'REG-DEMO-07-HANDOVER' }],
       updateMany: async ({ data }) => {
         submittedSnapshot = data.fee_sla_snapshot;
+        submittedRegNo = data.registration_no;
         return { count: 1 };
       },
     },
@@ -479,6 +483,8 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     auditLog: { create: async () => ({ id: 'aud-2' }) },
   };
 
+  let createdRegNo;
+  let submittedRegNo;
   let txMode = 'DRAFT';
   prisma.$transaction = async (fn) => fn(txMode === 'DRAFT' ? draftTx : submitTx);
 
@@ -539,6 +545,7 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     assert.equal(createdSnapshot.total_variant_count, 3);
     assert.equal(createdSnapshot.sla_initial_days, 45); // media AV tanpa SLA: JUZ30 15 + TAFSIR 30
     assert.equal(createdSnapshot.working_days, 45);
+    assert.equal(createdRegNo, null, 'draf belum bernomor registrasi');
 
     txMode = 'SUBMIT';
     await submitRegistration('reg-new-3', { id: 'usr-pub', publisherId: 'pub-1', roles: ['PENERBIT'] });
@@ -551,6 +558,7 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     assert.equal(submittedSnapshot.working_days, 45);
     assert.equal(submittedSnapshot.manuscripts[0].variant_count, 3);
     assert.equal(submittedSnapshot.manuscripts[0].fee, 6000000);
+    assert.match(submittedRegNo, /^REG-\d{6}-0008$/, 'nomor registrasi terbit saat submit, melanjutkan urutan tahun berjalan');
   } finally {
     prisma.serviceType.findUnique = origServiceFindUnique;
     prisma.serviceAddon.findMany = origServiceAddonFindMany;

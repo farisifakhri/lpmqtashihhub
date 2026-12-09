@@ -328,32 +328,32 @@ export const TRANSITION_POLICY = {
   CANCELLED: {},
 };
 
-/**
- * Pembuatan nomor registrasi berurutan per bulan secara deterministik (REG-YYYYMM-XXXX)
- */
-const generateRegistrationNo = async (tx) => {
-  const dateStr = new Date().toISOString().slice(0, 7).replace('-', '');
-  const prefix = `REG-${dateStr}-`;
+// Tahun & bulan menurut WIB: pengajuan 1 Januari 00.30 WIB sudah masuk tahun baru.
+const wibYearMonth = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit' }).formatToParts(date);
+  const get = type => parts.find(p => p.type === type).value;
+  return { year: get('year'), month: get('month') };
+};
 
-  const lastReg = await tx.registration.findFirst({
-    where: { registration_no: { startsWith: prefix } },
-    orderBy: { registration_no: 'desc' },
+const REG_NO_PATTERN = /^REG-(\d{4})(\d{2})-(\d+)$/;
+
+/**
+ * Nomor registrasi REG-YYYYMM-NNNN diberikan saat pengajuan pertama kali dikirim (bukan saat draf dibuat),
+ * sehingga urutannya sama dengan urutan masuk tugas dan tidak ada nomor bolong dari draf yang dihapus.
+ * Nomor urut berlanjut sepanjang tahun dan kembali ke 0001 setiap 1 Januari (WIB). Dua pengiriman yang
+ * bersamaan dicegah memakai nomor sama oleh indeks unik; pemanggil mengulang transaksinya (P2002).
+ */
+export const generateRegistrationNo = async (tx, now = new Date()) => {
+  const { year, month } = wibYearMonth(now);
+  const sameYear = await tx.registration.findMany({
+    where: { registration_no: { startsWith: `REG-${year}` } },
     select: { registration_no: true },
   });
-
-  let nextSequence = 1;
-  if (lastReg && lastReg.registration_no) {
-    const parts = lastReg.registration_no.split('-');
-    if (parts.length >= 3) {
-      const lastNum = parseInt(parts[2], 10);
-      if (!isNaN(lastNum)) {
-        nextSequence = lastNum + 1;
-      }
-    }
-  }
-
-  const sequenceStr = String(nextSequence).padStart(4, '0');
-  return `${prefix}${sequenceStr}`;
+  const lastSequence = sameYear.reduce((max, { registration_no: no }) => {
+    const match = REG_NO_PATTERN.exec(no || '');
+    return match && match[1] === year ? Math.max(max, Number(match[3])) : max;
+  }, 0);
+  return `REG-${year}${month}-${String(lastSequence + 1).padStart(4, '0')}`;
 };
 
 
@@ -1164,7 +1164,8 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           if (!user.roles.includes('SUPERADMIN') && lockedDraft.publisher_id !== user.publisherId) fail(403, 'Akses ditolak. Draft ini bukan milik penerbit Anda.');
         }
 
-        const regNo = existingDraft?.registration_no || await generateRegistrationNo(tx);
+        // Draf belum bernomor; nomor registrasi diberikan saat pengajuan dikirim (submitRegistration).
+        const regNo = existingDraft?.registration_no ?? null;
 
         const combinedMetadata = {
           ...sanitizeManuscriptMetadata(data.foreign_metadata || {}),
@@ -1862,8 +1863,9 @@ export const submitRegistration = async (id, user, req) => {
     submitStatus = intake?.status === 'RECEIVED' ? 'WAITING_DISTRIBUTOR_RECEIPT' : 'REVISION_REQUIRED';
   }
 
-  // Lock registration; a failed submit rolls the status change back.
-  const updated = await prisma.$transaction(async (tx) => {
+  // Lock registration; a failed submit rolls the status change back. Pengiriman pertama memberi nomor
+  // registrasi; bila dua pengiriman bersamaan mendapat nomor yang sama (P2002), transaksi diulang.
+  const runSubmit = () => prisma.$transaction(async (tx) => {
     const current = await lockRegistration(tx, id);
     if (current.status !== reg.status) fail(409, 'Status pengajuan telah berubah. Muat ulang dan coba kembali.');
     if (current.status === 'REVISION_REQUIRED' && !current.core_team_number) {
@@ -1878,6 +1880,7 @@ export const submitRegistration = async (id, user, req) => {
         status: submitStatus,
         stage_entered_at: new Date(),
         fee_sla_snapshot: hasVerifiedPayment ? (reg.fee_sla_snapshot || feeSlaSnapshot) : feeSlaSnapshot,
+        ...(current.registration_no ? {} : { registration_no: await generateRegistrationNo(tx) }),
       },
     });
 
@@ -1915,6 +1918,17 @@ export const submitRegistration = async (id, user, req) => {
     });
   }, { isolationLevel: 'ReadCommitted' });
 
+  let updated;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      updated = await runSubmit();
+      break;
+    } catch (err) {
+      if (!['P2002', 'P2034'].includes(err.code) || attempt >= 5) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 25 * attempt));
+    }
+  }
+
   await logAudit({
     actorId: user.id,
     action: 'SUBMIT_REGISTRATION',
@@ -1927,6 +1941,8 @@ export const submitRegistration = async (id, user, req) => {
 
   // Kirim notifikasi konfirmasi pendaftaran melalui email dan WhatsApp
   sendSubmissionNotifications(updated, user, req).catch(() => {});
+  // Nomor registrasi baru terbit saat pengiriman pertama; draf tidak disinkronkan ke website existing.
+  if (!reg.registration_no) syncRegistrationToExistingWebsite(id).catch(() => {});
 
   return updated;
 };
@@ -2343,7 +2359,7 @@ export const listRegistrations = async ({
     const coreDocumenter = teamUserMap.get(item.core_documenter_id) || null;
 
     const handoverDistributor = item.physical_handovers?.find(
-      h => ['VERIFICATION_TO_DISTRIBUTION', 'ADMIN_TO_DISTRIBUTOR'].includes(h.stage) && h.to_user
+      h => h.stage === 'VERIFICATION_TO_DISTRIBUTION' && h.to_user
     )?.to_user || item.physical_handovers?.[0]?.to_user || null;
 
     const resolvedDistributor = coreDistributor || handoverDistributor || null;
@@ -2510,7 +2526,7 @@ export const getDetail = async (id, user) => {
   reg.core_distributor = reg.core_team?.distributor || null;
 
   const handoverDist = reg.physical_handovers?.find(
-    h => ['VERIFICATION_TO_DISTRIBUTION', 'ADMIN_TO_DISTRIBUTOR'].includes(h.stage) && h.to_user
+    h => h.stage === 'VERIFICATION_TO_DISTRIBUTION' && h.to_user
   )?.to_user || reg.physical_handovers?.[0]?.to_user || null;
   const resolvedDist = reg.core_distributor || handoverDist || null;
   reg.assigned_distributor = {

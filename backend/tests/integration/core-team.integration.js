@@ -45,9 +45,9 @@ try {
   await assert.rejects(updateUser(verifiers[0], { status: 'INACTIVE' }, adminActor), error => error.statusCode === 409);
   await assert.rejects(updateUser(verifiers[0], { roles: [] }, adminActor), error => error.statusCode === 409);
 
+  // Draf tanpa nomor registrasi: nomor terbit saat dikirim, termasuk saat dua pengiriman bersamaan.
   const drafts = await Promise.all(Array.from({ length: 7 }, (_, index) => prisma.registration.create({
     data: {
-      registration_no: `TEST-CORE-${index}-${randomUUID()}`,
       publisher_id: publisher.id, service_type_id: serviceType.id,
       title: `Uji rotasi ${index}`, status: 'DRAFT',
     },
@@ -57,6 +57,11 @@ try {
   const rest = [];
   for (const draft of drafts.slice(2)) rest.push(await submitRegistration(draft.id, publisherActor));
   assert.deepEqual(rest.map(item => item.core_team_number), [6, 7, 8, 9, 1]);
+  const seq = item => Number(/^REG-\d{6}-(\d{4,})$/.exec(item.registration_no)?.[1]);
+  const pairSeqs = firstTwo.map(seq).sort((a, b) => a - b);
+  assert.ok(pairSeqs.every(Number.isInteger), 'pengiriman bersamaan tetap mendapat nomor REG-YYYYMM-NNNN');
+  assert.equal(pairSeqs[1], pairSeqs[0] + 1, 'dua pengiriman bersamaan mendapat nomor berbeda yang berurutan');
+  assert.deepEqual(rest.map(seq), rest.map((_, i) => pairSeqs[1] + 1 + i), 'nomor mengikuti urutan pengiriman tanpa bolong');
   assert.ok([...firstTwo, ...rest].every(item => {
     const team = teams[item.core_team_number - 1];
     return item.core_verifier_id === team.verifier_id && item.core_distributor_id === team.distributor_id && item.core_documenter_id === team.documenter_id;

@@ -51,6 +51,17 @@ describe('PublisherRegistrationCard SLA verifikasi', () => {
     expect(screen.getByTestId('tashih-sla-badge')).toHaveTextContent('Terlambat');
   });
 
+  it('draf belum bernomor registrasi; nomor tampil setelah dikirim', () => {
+    card({ status: 'DRAFT', registration_no: null, updated_at: '2026-11-25T00:00:00Z' });
+    expect(screen.getByText('Belum bernomor (draf)')).toBeInTheDocument();
+  });
+
+  it('menampilkan nomor registrasi setelah pengajuan dikirim', () => {
+    card({ registration_no: 'REG-202612-0041' });
+    expect(screen.getByText('REG-202612-0041')).toBeInTheDocument();
+    expect(screen.queryByText('Belum bernomor (draf)')).not.toBeInTheDocument();
+  });
+
   it('menampilkan sisa waktu SLA saat verifikator sudah ditugaskan', () => {
     card({ verification_assignments: [{ due_at: inHours(30) }] });
     expect(screen.getByText('SLA Verifikasi')).toBeInTheDocument();

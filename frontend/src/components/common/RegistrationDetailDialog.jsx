@@ -15,6 +15,7 @@ import { WorkflowPhaseStatus } from './WorkflowPhaseStatus';
 import { DocumentArchive } from './DocumentArchive';
 import { formatRegistrationStatus } from '@/lib/glossary';
 import { accessRoles } from '@/lib/roles';
+import { registrationNoLabel } from '@/lib/registration-number';
 
 export function RegistrationDetailDialog({ id, onClose }) {
   const authContext = useOptionalAuth();
@@ -95,7 +96,7 @@ export function RegistrationDetailDialog({ id, onClose }) {
         </div>
         <div className="p-5 sm:p-6 space-y-5">
           {error ? <p role="alert" className="flex gap-2 text-sm text-civic-danger"><AlertCircle className="h-5 w-5 shrink-0" />{error}</p> : !data ? <p role="status" className="text-sm text-ink-muted">Memuat detail naskah…</p> : <>
-            <div><p className="font-mono text-xs text-brand-fg">{data.registration_no}</p><h3 className="text-xl font-bold text-ink mt-1">{data.title}</h3><p className="text-sm text-ink-muted mt-1">{data.publisher?.legal_name}</p></div>
+            <div><p className="font-mono text-xs text-brand-fg">{registrationNoLabel(data)}</p><h3 className="text-xl font-bold text-ink mt-1">{data.title}</h3><p className="text-sm text-ink-muted mt-1">{data.publisher?.legal_name}</p></div>
 
             {/* Penanggung Jawab Naskah (Internal & Super Admin Context) */}
             {(isAdmin || isHead || isVerifier || userRoles.length > 0) && (
