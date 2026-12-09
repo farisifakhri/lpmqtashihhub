@@ -2291,6 +2291,7 @@ export const listRegistrations = async ({
             status: true,
             due_at: true,
             due_meta: true,
+            period: true,
             created_at: true,
             revoked_at: true,
             revocation_reason: true,
