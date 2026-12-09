@@ -316,7 +316,8 @@ model MasterMushafRequest {
   phone               String                    @db.VarChar(30)
   email               String                    @db.VarChar(255)
   institution         String                    @db.VarChar(255)
-  mushaf_type         String                    @db.VarChar(600)
+  // Kode katalog (MasterMushafCatalogItem.code) dipisah koma; jumlah pilihan mengikuti katalog
+  mushaf_type         String                    @db.Text
   mushaf_type_label   String                    @db.Text
   intended_use        String                    @db.Text
   statement_agreed_at DateTime
@@ -346,6 +347,10 @@ model MasterMushafRequest {
   sent_at              DateTime?
   sent_by_id           String?
   sent_by              User?     @relation("MasterLetterSentBy", fields: [sent_by_id], references: [id], onDelete: SetNull)
+  // Master yang dicantumkan di surat beserta tautan unduhnya: [{ code, name, download_url }].
+  // Disalin dari katalog saat surat disusun/diperbarui, lalu ikut di-hash saat TTE
+  // agar perubahan katalog sesudahnya tidak mengubah isi surat bertanda tangan.
+  letter_items         Json?
 
   documents MasterMushafRequestDocument[]
 
@@ -372,6 +377,26 @@ model MasterMushafRequestDocument {
 
   @@index([request_id, document_type], map: "master_req_docs_req_type_idx")
   @@map("master_mushaf_request_documents")
+}
+
+// Katalog master mushaf yang dapat dimohon penerbit, dikelola admin (tab "Kelola Master").
+// `code` tidak berubah setelah dibuat karena disimpan pada permohonan (mushaf_type);
+// nama, kategori, tautan unduh, urutan, dan status tampil boleh diubah kapan saja.
+model MasterMushafCatalogItem {
+  id            String   @id @default(uuid())
+  code          String   @unique(map: "master_catalog_code_key") @db.VarChar(60)
+  name          String   @db.VarChar(255)
+  // MUSHAF | ISYARAT | BRAILLE | LAINNYA — pengelompokan pada formulir permohonan
+  category      String   @default("LAINNYA") @db.VarChar(20)
+  download_url  String?  @db.VarChar(1000)
+  display_order Int      @default(0)
+  // false = disembunyikan dari formulir; permohonan lama yang memilihnya tetap terbaca
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@index([is_active, display_order], map: "master_catalog_active_order_idx")
+  @@map("master_mushaf_catalog_items")
 }
 
 // ---------------------------------------------------------------------------

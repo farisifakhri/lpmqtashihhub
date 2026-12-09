@@ -19,9 +19,9 @@ import {
   readSecurePublisherDocument,
 } from './secure-document.service.js';
 import { requireParaf, recordParaf, clearParaf, parafProgress, ACTIVE_PEMARAF, resolveDesignatedPemaraf, openParafRequest } from './paraf.service.js';
+import { letterItemsFor, listFormChoices, resolveFormSelection } from './master-catalog.service.js';
 import {
   createMasterRequestSchema,
-  MASTER_MUSHAF_TYPES,
   MASTER_REQUEST_MAX_FILE_BYTES,
   MASTER_REQUEST_STATUSES,
 } from '../validators/master-request.validator.js';
@@ -79,6 +79,7 @@ export function computeLetterHash(request, signerId, signedAt) {
     publisher_id: request.publisher_id,
     applicant_name: request.applicant_name,
     mushaf_type: request.mushaf_type,
+    letter_items: request.letter_items ?? null,
     signer_id: signerId,
     signed_at: new Date(signedAt).toISOString(),
   });
@@ -144,8 +145,9 @@ const withPublisher = { publisher: { select: { id: true, legal_name: true } } };
 // Data referensi (publik, tanpa data pribadi)
 // ---------------------------------------------------------------------------
 
+/** Master yang ditampilkan di formulir (dikelola admin di tab "Kelola Master"). */
 export function listMushafTypes() {
-  return MASTER_MUSHAF_TYPES;
+  return listFormChoices();
 }
 
 // ---------------------------------------------------------------------------
@@ -157,8 +159,9 @@ export async function createMasterRequest(body, files = {}, user) {
   const data = createMasterRequestSchema.body.parse(body);
   validateMasterRequestFiles(files);
   const region = resolveRegion(data.provinsi_kode, data.kabupaten_kode, data.kecamatan_kode);
-  // Beberapa jenis master disimpan sebagai satu baris: kode dipisah koma, label dipisah ", " agar surat/email tetap terbaca.
-  const mushafs = data.jenis_mushaf.map((kode) => MASTER_MUSHAF_TYPES.find((type) => type.kode === kode));
+  // Dicek sebelum berkas disimpan: master harus ada di katalog dan masih ditampilkan di formulir.
+  // Beberapa jenis master disimpan sebagai satu baris: kode dipisah koma, nama dipisah ", " agar surat/email tetap terbaca.
+  const mushafs = await resolveFormSelection(data.jenis_mushaf);
 
   // Validasi & simpan berkas lebih dulu (magic bytes PDF, maks. 500 KB, pemindaian konten aktif)
   const saved = [];
@@ -197,8 +200,8 @@ export async function createMasterRequest(body, files = {}, user) {
             phone: data.telepon,
             email: data.email,
             institution: data.lembaga,
-            mushaf_type: mushafs.map((type) => type.kode).join(','),
-            mushaf_type_label: mushafs.map((type) => type.label).join(', '),
+            mushaf_type: mushafs.map((type) => type.code).join(','),
+            mushaf_type_label: mushafs.map((type) => type.name).join(', '),
             intended_use: data.penggunaan,
             statement_agreed_at: new Date(),
             documents: {
@@ -377,7 +380,19 @@ export async function getAdminMasterRequestDetail(id) {
     },
   });
   if (!request) fail(404, 'Permohonan master mushaf tidak ditemukan.');
-  return { ...request, allowed_actions: adminActionsFor(request.status) };
+  // Setelah surat disusun, tampilkan salinan yang tercantum di surat; sebelumnya, data katalog terbaru.
+  // Surat yang ditandatangani sebelum katalog ada tidak memuat tautan, jadi daftarnya tidak ditampilkan.
+  const frozen = Array.isArray(request.letter_items) && request.letter_items.length > 0;
+  const signedWithoutItems = !frozen && ['DITANDATANGANI', 'DIKIRIM'].includes(request.status);
+  let masterItems = [];
+  if (frozen) masterItems = request.letter_items;
+  else if (!signedWithoutItems) masterItems = await letterItemsFor(request);
+  return {
+    ...request,
+    master_items: masterItems,
+    master_items_source: frozen || signedWithoutItems ? 'SURAT' : 'KATALOG',
+    allowed_actions: adminActionsFor(request.status),
+  };
 }
 
 export async function getAdminMasterRequestDocument(id, documentId, user, req) {
@@ -443,11 +458,14 @@ export async function submitLetterForSignature(id, { perihal, isi, pemaraf_ids }
   }
   await prisma.$transaction(async (tx) => {
     const letterNumber = current.letter_number || await getNextDocumentNumber(tx, MASTER_LETTER_DOCUMENT_TYPE);
+    // Nama & tautan unduh terbaru dari katalog disalin ke surat; menyusun ulang surat memperbaruinya.
+    const letterItems = await letterItemsFor(current, tx);
     await transition(tx, id, current.status, {
       status: 'MENUNGGU_TTE',
       letter_number: letterNumber,
       letter_subject: perihal,
       letter_body: isi,
+      letter_items: letterItems,
       letter_drafted_at: new Date(),
       letter_drafted_by_id: user.id,
       processed_at: new Date(),
@@ -463,7 +481,7 @@ export async function submitLetterForSignature(id, { perihal, isi, pemaraf_ids }
       });
     }
     await audit(tx, user, current.status === 'DIAJUKAN' ? 'MASTER_LETTER_SUBMITTED_FOR_TTE' : 'MASTER_LETTER_REVISED',
-      'MasterMushafRequest', id, { letter_number: letterNumber, perihal }, req, { status: current.status });
+      'MasterMushafRequest', id, { letter_number: letterNumber, perihal, letter_items: letterItems }, req, { status: current.status });
   });
   return getAdminMasterRequestDetail(id);
 }

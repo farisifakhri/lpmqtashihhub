@@ -1,22 +1,9 @@
 import { z } from 'zod';
+import { MASTER_CODE_PATTERN } from './master-catalog.validator.js';
 
-// Daftar master mushaf Al-Qur'an LPMQ yang dapat dimohon masyarakat.
-// `kode` disimpan pada data permohonan; `label` ikut disalin agar riwayat tetap terbaca bila daftar berubah.
-export const MASTER_MUSHAF_TYPES = [
-  { kode: 'YASIN_TAHLIL', label: 'Yasin dan Tahlil' },
-  { kode: 'PANDUAN_BELAJAR_ISYARAT', label: "Panduan Belajar Membaca Mushaf Al-Qur'an Isyarat" },
-  { kode: 'JUZ_AMMA_ISYARAT_KITABAH', label: 'Juz Amma Isyarat Metode Kitabah' },
-  { kode: 'MUSHAF_30_JUZ_USMAN_TOHA', label: 'Mushaf 30 Juz Khat Usman Toha' },
-  { kode: 'MUSHAF_30_JUZ_ISEP_MISBAH_TAJWID', label: 'Mushaf 30 Juz Khat Isep Misbah Tajwid Warna' },
-  { kode: 'MUSHAF_TERJEMAH_ISEP_MISBAH', label: 'Mushaf Terjemah Khat Isep Misbah' },
-  { kode: 'MUSHAF_30_JUZ_ISEP_MISBAH', label: 'Mushaf 30 Juz Khat Isep Misbah' },
-  { kode: 'MUSHAF_BRAILLE_TERJEMAH', label: "Mushaf Al-Qur'an dalam Huruf Arab Braille dan Terjemahnya" },
-  { kode: 'JUZ_AMMA_ISYARAT_TILAWAH', label: 'Juz Amma Isyarat Metode Tilawah' },
-  { kode: 'PEDOMAN_ISYARAT_PDSRW', label: "Pedoman Membaca Mushaf Al-Qur'an Isyarat bagi PDSRW" },
-  { kode: 'MUSHAF_ISYARAT_30_JUZ_KITABAH', label: "Mushaf Al-Qur'an Isyarat 30 Juz Metode Kitabah" },
-  { kode: 'PEDOMAN_BRAILLE', label: "Pedoman Membaca dan Menulis Al-Qur'an Braille" },
-  { kode: 'MUSHAF_ISYARAT_30_JUZ_TILAWAH', label: "Mushaf Al-Qur'an Isyarat 30 Juz Metode Tilawah" },
-];
+// Daftar master yang dapat dimohon kini dikelola admin (katalog MasterMushafCatalogItem).
+// Skema ini hanya memeriksa format kode; keberadaan & status tampilnya dicek service ke katalog.
+export const MASTER_REQUEST_MAX_TYPES = 100;
 
 // Alur: DIAJUKAN (penerbit) -> MENUNGGU_TTE (admin mengajukan surat ke Kepala) -> DITANDATANGANI (Kepala, TTE)
 // -> DIKIRIM (admin mengirim surat ke penerbit). Admin dapat menolak selama masih DIAJUKAN.
@@ -49,8 +36,9 @@ export const createMasterRequestSchema = {
     // Boleh lebih dari satu: multipart mengirim satu nilai (string) atau beberapa (array) untuk kunci yang sama.
     jenis_mushaf: z.preprocess(
       (value) => (value == null || value === '' ? [] : [...new Set([].concat(value))]),
-      z.array(z.string().refine((value) => MASTER_MUSHAF_TYPES.some((type) => type.kode === value), "Jenis mushaf Al-Qur'an tidak dikenal."))
-        .min(1, "Jenis mushaf Al-Qur'an wajib dipilih."),
+      z.array(z.string().regex(MASTER_CODE_PATTERN, "Jenis mushaf Al-Qur'an tidak dikenal."))
+        .min(1, "Jenis mushaf Al-Qur'an wajib dipilih.")
+        .max(MASTER_REQUEST_MAX_TYPES, `Pilih paling banyak ${MASTER_REQUEST_MAX_TYPES} jenis master dalam satu permohonan.`),
     ),
     penggunaan: text("Penggunaan master mushaf Al-Qur'an", 10, 2000),
     pernyataan: z.union([z.literal('true'), z.literal(true)], { error: 'Anda wajib menyetujui pernyataan sebelum mengirim permohonan.' }).transform(() => true),

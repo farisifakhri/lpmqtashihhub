@@ -4,7 +4,7 @@
 import './pdf-text-guard.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { PDFDocument, StandardFonts, rgb, degrees } from 'pdf-lib';
+import { PDFDocument, PDFString, StandardFonts, rgb, degrees } from 'pdf-lib';
 import { drawLetterQr } from './letter-link.service.js';
 
 const logoPath = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
@@ -46,6 +46,26 @@ export function wrapText(text, font, size, maxWidth) {
   return lines;
 }
 
+/** Pecah URL (tanpa spasi) per karakter agar tiap baris muat pada lebar tertentu. */
+export function wrapUrl(url, font, size, maxWidth) {
+  const lines = [];
+  let line = '';
+  for (const char of printable(url)) {
+    if (line && font.widthOfTextAtSize(line + char, size) > maxWidth) {
+      lines.push(line);
+      line = char;
+    } else {
+      line += char;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** Master yang tercantum di surat (salinan katalog saat surat disusun); kosong untuk surat lama. */
+export const letterItems = (request) =>
+  (Array.isArray(request.letter_items) ? request.letter_items : []).filter((item) => item?.name);
+
 /**
  * @param {object} request MasterMushafRequest beserta relasi publisher & signed_by
  * @param {object} options { draft: boolean }
@@ -68,6 +88,7 @@ export async function renderMasterLetterPdf(request, { draft = !request.signed_a
   const black = rgb(0.08, 0.08, 0.08);
   const gray = rgb(0.35, 0.35, 0.35);
   const green = rgb(0.05, 0.32, 0.22);
+  const blue = rgb(0.05, 0.25, 0.6);
   const size = 11.5;
   const leading = 16;
 
@@ -113,6 +134,50 @@ export async function renderMasterLetterPdf(request, { draft = !request.signed_a
     y -= gap;
   };
 
+  // Daftar bernomor dengan indentasi gantung: "1.  Nama master" (baris lanjutan sejajar teks).
+  const listIndent = 30;
+  const listItem = (number, text, f = font) => {
+    wrapText(text, f, size, width - listIndent).forEach((line, index) => {
+      ensure(leading);
+      if (index === 0) page.drawText(number, { x: margin + 14, y, font, size, color: black });
+      page.drawText(line, { x: margin + listIndent, y, font: f, size, color: black });
+      y -= leading;
+    });
+  };
+
+  // Area yang dapat diklik di atas teks URL (anotasi PDF /Link ke alamat tersebut).
+  const addLink = (url, x, baseline, linkWidth, linkSize) => {
+    const annotation = pdf.context.register(pdf.context.obj({
+      Type: 'Annot',
+      Subtype: 'Link',
+      Rect: [x, baseline - 2, x + linkWidth, baseline + linkSize],
+      Border: [0, 0, 0],
+      A: { Type: 'Action', S: 'URI', URI: PDFString.of(url) },
+    }));
+    page.node.addAnnot(annotation);
+  };
+
+  const downloadLine = (url) => {
+    const linkSize = size - 1.5;
+    const prefix = 'Tautan unduh: ';
+    const x = margin + listIndent;
+    ensure(leading);
+    page.drawText(prefix, { x, y, font: sans, size: linkSize, color: gray });
+    if (!url) {
+      page.drawText('akan disampaikan terpisah oleh LPMQ', { x: x + sans.widthOfTextAtSize(prefix, linkSize), y, font: italic, size: linkSize, color: gray });
+      y -= leading;
+      return;
+    }
+    const urlX = x + sans.widthOfTextAtSize(prefix, linkSize);
+    wrapUrl(url, sans, linkSize, width - listIndent - (urlX - x)).forEach((line, index) => {
+      if (index > 0) ensure(leading);
+      page.drawText(line, { x: urlX, y, font: sans, size: linkSize, color: blue });
+      addLink(url, urlX, y, sans.widthOfTextAtSize(line, linkSize), linkSize);
+      y -= leading - 2;
+    });
+    y -= 2;
+  };
+
   newPage();
 
   // Nomor, lampiran, hal (kiri) dan tanggal (kanan)
@@ -140,11 +205,21 @@ export async function renderMasterLetterPdf(request, { draft = !request.signed_a
   paragraph(`di ${request.regency_name}`, { gap: leading });
 
   paragraph("Assalamu'alaikum warahmatullahi wabarakatuh,");
-  paragraph(
-    `Menindaklanjuti permohonan master mushaf Al-Qur'an yang Saudara ajukan melalui Layanan Tashih Online dengan kode ` +
-    `${request.request_code} tanggal ${longDate(request.created_at)}, dengan ini Lajnah Pentashihan Mushaf Al-Qur'an ` +
-    `menyetujui pemberian master mushaf "${request.mushaf_type_label}" kepada ${publisherName}.`,
-  );
+  const opening = `Menindaklanjuti permohonan master mushaf Al-Qur'an yang Saudara ajukan melalui Layanan Tashih Online dengan kode ` +
+    `${request.request_code} tanggal ${longDate(request.created_at)}, dengan ini Lajnah Pentashihan Mushaf Al-Qur'an `;
+  const items = letterItems(request);
+  if (items.length > 0) {
+    // Setiap master yang dimohon dicantumkan beserta tautan unduhnya (salinan katalog saat surat disusun).
+    paragraph(`${opening}menyetujui pemberian master mushaf Al-Qur'an berikut kepada ${publisherName}:`, { gap: 4 });
+    items.forEach((item, index) => {
+      listItem(`${index + 1}.`, item.name, bold);
+      downloadLine(item.download_url);
+    });
+    y -= 6;
+  } else {
+    // Surat yang disusun sebelum katalog master ada: tetap dirender sama seperti saat ditandatangani.
+    paragraph(`${opening}menyetujui pemberian master mushaf "${request.mushaf_type_label}" kepada ${publisherName}.`);
+  }
   if (request.letter_body) paragraph(request.letter_body);
   paragraph('Pemanfaatan master tersebut wajib memenuhi ketentuan berikut:', { gap: 2 });
   paragraph("1. Master mushaf Al-Qur'an dari LPMQ tidak diperjualbelikan.", { indent: 14, gap: 2 });

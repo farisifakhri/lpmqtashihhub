@@ -47,8 +47,8 @@ describe('MasterRequestForm (formulir permohonan master penerbit)', () => {
     window.scrollTo = vi.fn();
     masterRequestApi.getMushafTypes.mockResolvedValue({
       data: [
-        { kode: 'YASIN_TAHLIL', label: 'Yasin dan Tahlil' },
-        { kode: 'PEDOMAN_BRAILLE', label: "Pedoman Membaca dan Menulis Al-Qur'an Braille" },
+        { kode: 'YASIN_TAHLIL', label: 'Yasin dan Tahlil', kategori: 'MUSHAF' },
+        { kode: 'PEDOMAN_BRAILLE', label: "Pedoman Membaca dan Menulis Al-Qur'an Braille", kategori: 'BRAILLE' },
       ],
     });
     masterRequestApi.getProvinces.mockResolvedValue({ data: [{ kode: '32', nama: 'Jawa Barat' }] });
@@ -122,6 +122,26 @@ describe('MasterRequestForm (formulir permohonan master penerbit)', () => {
     fireEvent.click(yasin);
     expect(yasin).not.toBeChecked();
     expect(screen.getByText('1 dipilih')).toBeInTheDocument();
+  });
+
+  it('mengelompokkan master per kategori dari katalog admin; kategori asing masuk Lainnya', async () => {
+    masterRequestApi.getMushafTypes.mockResolvedValue({
+      data: [
+        { kode: 'MUSHAF_BARU', label: 'Mushaf Baru dari Admin', kategori: 'MUSHAF' },
+        { kode: 'KOMIK_ISLAMI', label: 'Komik Islami', kategori: 'TIDAK_DIKENAL' },
+      ],
+    });
+    renderPage();
+    const baru = await screen.findByRole('checkbox', { name: 'Mushaf Baru dari Admin' });
+    expect(baru.closest('div.grid').previousSibling).toHaveTextContent("Mushaf Al-Qur'an");
+    expect(screen.getByRole('checkbox', { name: 'Komik Islami' }).closest('div.grid').previousSibling).toHaveTextContent('Lainnya');
+    expect(screen.queryByText('Braille (Tunanetra)')).not.toBeInTheDocument();
+  });
+
+  it('memberi tahu bila belum ada master yang dapat dimohon', async () => {
+    masterRequestApi.getMushafTypes.mockResolvedValue({ data: [] });
+    renderPage();
+    expect(await screen.findByText(/Belum ada master mushaf yang dapat dimohon/)).toBeInTheDocument();
   });
 
   it('menolak berkas lebih dari 500 KB', async () => {
