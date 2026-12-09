@@ -71,7 +71,7 @@ function atJakartaStartOfDay(dateString) {
   return new Date(`${dateString}T08:00:00+07:00`);
 }
 
-test('B23-T1: Dasar tanggal ronde REVISION memakai waktu serah-terima/stage_entered_at, bukan tanggal bayar', async () => {
+test('B23-T1: Dasar tanggal iterasi REVISION memakai waktu serah-terima/stage_entered_at, bukan tanggal bayar', async () => {
   const mockCalendar = createMockCalendar('2026-11-01', 60);
   const tx = createMockTx(mockCalendar);
 
@@ -240,7 +240,7 @@ test('B23-T6: Snapshot pengajuan tanpa kunci durasi tahap ditolak 409 (tanpa fal
   );
 });
 
-test('B23-T7: Penugasan pentashih saat TASHIH_IN_PROGRESS mewarisi due_at dan due_meta ronde berjalan', async () => {
+test('B23-T7: Penugasan pentashih saat TASHIH_IN_PROGRESS mewarisi due_at dan due_meta iterasi berjalan', async () => {
   const tx = createMockTx();
   const reg = {
     id: 'reg-in-progress',

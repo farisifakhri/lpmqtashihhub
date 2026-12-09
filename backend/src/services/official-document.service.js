@@ -539,7 +539,7 @@ export async function renderDraft(document) {
 
   if (isRevisionLetter) {
     printLine('STATUS SIDANG DAN TAHAP PERBAIKAN', true, 10);
-    printLine(`Ronde Perbaikan    : Ke-${snap.revision_round || document.version || 1}`, false, 9, 52);
+    printLine(`Iterasi Perbaikan  : Ke-${snap.revision_round || document.version || 1}`, false, 9, 52);
     printLine(`Jenis Naskah       : ${snap.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi (Pemeriksaan Cetak Akhir)' : 'Naskah Perbaikan (Koreksi Teks/Rasm)'}`, false, 9, 52);
     printLine(`Petugas Distributor: ${snap.distributor_name || 'Koordinator Distribusi LPMQ'}`, false, 9, 52);
     y -= 8;

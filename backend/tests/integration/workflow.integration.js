@@ -271,7 +271,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
       await expect(`/assignments/${assignmentId}/review`, pentashih, 'POST', { result, notes, recap_file_id: recap.id }, 201);
     };
 
-    // Ronde perbaikan #1: hanya Penugasan Perbaikan yang terbuka setelah naskah perbaikan diterima
+    // Iterasi perbaikan #1: hanya Penugasan Perbaikan yang terbuka setelah naskah perbaikan diterima
     await sendPhysicalRound('REVISE123');
     assert.deepEqual(await openStages(), ['REVISION']);
     await assign('INITIAL', 409);
@@ -282,7 +282,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     assert.equal(await prisma.paymentRecord.count({ where: { registration_id: reg.id } }), 1);
     assert.equal(await prisma.tashihReview.count({ where: { assignment_id: assignments[0].id } }), 1);
 
-    // Masih ada kesalahan: distributor mengembalikan naskah -> Perbaikan lagi (ronde #2)
+    // Masih ada kesalahan: distributor mengembalikan naskah -> Perbaikan lagi (iterasi #2)
     await review(next[0].id, 'REVISION_REQUIRED', 'Masih ada kesalahan harakat');
     await expect(`/registrations/${reg.id}/distribution-review`, distributor, 'POST', { result: 'REVISION_REQUIRED', notes: 'Perbaiki lagi' });
     assert.deepEqual(await openStages(), [], 'sebelum naskah perbaikan #2 dikirim, semua penugasan terkunci');
@@ -297,7 +297,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     await expect(`/registrations/${reg.id}/distribution-review`, distributor, 'POST', { result: 'PASSED', notes: 'Telaah teks lulus' });
     assert.deepEqual(await openStages(), [], 'sebelum naskah dumi dikirim, Dumi masih terkunci');
 
-    // Ronde dumi: hanya Penugasan Dumi yang terbuka setelah naskah dumi diterima
+    // Iterasi dumi: hanya Penugasan Dumi yang terbuka setelah naskah dumi diterima
     await sendPhysicalRound('DUMMY123');
     assert.deepEqual(await openStages(), ['DUMMY']);
     await assign('REVISION', 409);

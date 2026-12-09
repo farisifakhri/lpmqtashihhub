@@ -175,7 +175,7 @@ const reports = {
       column('registration_no', 'Kode registrasi'),
       column('publisher_name', 'Nama penerbit'),
       column('pentashih_name', 'Nama pentashih'),
-      column('revision_round', 'Ronde', 'number'),
+      column('revision_round', 'Iterasi', 'number'),
       column('revision_kind', 'Jenis perbaikan', 'status'),
       column('revision_requested_at', 'Permintaan perbaikan', 'date'),
       column('resubmitted_at', 'Pengiriman ulang', 'date'),

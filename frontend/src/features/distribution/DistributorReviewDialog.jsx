@@ -466,7 +466,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                       <div className="mt-3.5 p-3.5 rounded-xl border border-civic-warningLine bg-civic-warningSoft/30 space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-ink">
-                            {passDummy ? 'Pengembalian' : 'Ronde Pengembalian'}: <strong className="font-mono text-civic-warning">{passDummy ? 'Naskah Dumi (Lulus)' : toDummy ? 'Naskah Dumi' : `Perbaikan Ke-${(registration?.revision_round || 0) + 1}`}</strong>
+                            {passDummy ? 'Pengembalian' : 'Iterasi Pengembalian'}: <strong className="font-mono text-civic-warning">{passDummy ? 'Naskah Dumi (Lulus)' : toDummy ? 'Naskah Dumi' : `Perbaikan Ke-${(registration?.revision_round || 0) + 1}`}</strong>
                           </span>
                           <span className="text-xs text-brand-800 font-semibold px-2 py-0.5 rounded bg-brand-50 border border-brand-200">
                             {passDummy ? 'Surat Hasil Sidang Dumi Terbit Bersama STT' : 'Surat Hasil Tashih Otomatis Terbit'}
@@ -782,7 +782,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                       return (
                         <div key={doc.id} className="p-3 bg-white rounded-lg border border-civic-warningLine text-xs space-y-2">
                           <div className="flex items-center justify-between font-semibold text-ink border-b border-line pb-1.5">
-                            <span>Ronde #{roundNum} • {doc.content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'}</span>
+                            <span>Iterasi #{roundNum} • {doc.content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'}</span>
                             <span className="text-[11px] text-ink-muted">{doc.content_snapshot?.distributor_name || 'Distributor'}</span>
                           </div>
                           <div>
@@ -796,14 +796,14 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                             {pubRecap?.recap_file_id ? (
                               <button
                                 type="button"
-                                onClick={() => downloadFile(pubRecap.recap_file_id, `Rekap-Revisi-Penerbit-Ronde-${roundNum}.pdf`)}
+                                onClick={() => downloadFile(pubRecap.recap_file_id, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}.pdf`)}
                                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs cursor-pointer"
                               >
                                 <FileText className="w-3.5 h-3.5 text-brand-700" />
-                                <span>Unduh Rekap Revisi Penerbit (Ronde #{roundNum})</span>
+                                <span>Unduh Rekap Revisi Penerbit (Iterasi #{roundNum})</span>
                               </button>
                             ) : (
-                              <span className="text-xs text-civic-warning italic">Penerbit belum mengunggah berkas rekapitulasi untuk ronde ini</span>
+                              <span className="text-xs text-civic-warning italic">Penerbit belum mengunggah berkas rekapitulasi untuk iterasi ini</span>
                             )}
                           </div>
                         </div>

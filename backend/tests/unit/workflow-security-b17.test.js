@@ -324,7 +324,7 @@ test('B17-06 (Updated B-19a): approveDistribution tidak lagi menyimpan compariso
       updateMany: async () => ({ count: 1 }),
     },
     officialDocument: {
-      count: async () => 1, // Ronde sebelumnya sudah pernah ada surat pengembalian
+      count: async () => 1, // Iterasi sebelumnya sudah pernah ada surat pengembalian
       create: async ({ data }) => {
         createdRevLetterSnapshot = data.content_snapshot;
         return { id: 'doc-srv-2', ...data };

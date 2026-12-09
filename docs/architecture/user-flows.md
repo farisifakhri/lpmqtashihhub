@@ -29,7 +29,7 @@ Diagram visual lintas-role: [`docs/diagrams/user-flow.mermaid`](../diagrams/user
 | 4a | *(Jika perlu perbaikan verifikasi)* Perbaiki berkas/sampel & ajukan ulang | Email/surat meminta revisi | Naskah masuk kembali ke `READY_FOR_VERIFICATION` |
 | 4b | *(Jika lolos)* Bayar PNBP via kode billing & konfirmasi bukti bayar | Maks. 7 hari sejak surat diterima | Verifikator memvalidasi pembayaran sah |
 | 4c | *(Jika naskah fisik cacat saat serah-terima distributor)* Serahkan perbaikan jilid fisik | Naskah `PHYSICAL_HANDOVER_CORRECTION_REQUIRED` | Fisik diperbaiki; pembayaran tetap sah tanpa bayar ulang |
-| 5 | *(Loop revisi sidang pentashihan, bila diminta)* Terima Surat Pengembalian Naskah Perbaikan resmi (`REVISION_RETURN_LETTER`) per ronde perbaikan (`RF-DIST-09`, `RF-DIST-17`) → perbaiki naskah → kirim kembali | Distributor memutuskan revisi diperlukan | Naskah revisi dikirim ulang |
+| 5 | *(Loop revisi sidang pentashihan, bila diminta)* Terima Surat Pengembalian Naskah Perbaikan resmi (`REVISION_RETURN_LETTER`) per iterasi perbaikan (`RF-DIST-09`, `RF-DIST-17`) → perbaiki naskah → kirim kembali | Distributor memutuskan revisi diperlukan | Naskah revisi dikirim ulang |
 | 6 | *(Hanya untuk naskah cetak fisik)* Cetak massal setelah Surat Tanda Tashih terbit | Surat Tanda Tashih resmi terbit | Mushaf hasil cetak |
 | 7 | *(Hanya untuk naskah cetak fisik)* Kirim s.d. 5 eksemplar mushaf hasil cetak ke LPMQ | Diminta Dokumentator | Surat tanda terima dokumentasi |
 
@@ -84,7 +84,7 @@ Akses arsip dokumen hasil verifikasi dapat diakses sewaktu-waktu melalui menu na
 | 2 | Tetapkan pentashih dan rentang juz naskah (`RF-DIST-05`) pada 6 Kelompok Utama (SK 2025) | Penugasan tim terbit | Pentashih menerima rentang juz (mis. Juz 1–5, 6–10) tanpa tumpang tindih |
 | 3 | Periksa dan rekap berkas rekapan internal yang diunggah para Pentashih (`RF-DIST-18`, `RF-DIST-19`) | Seluruh pentashih submit rekomendasi & berkas rekapan | Berkas rekapan diverifikasi Distributor |
 | 4a | *(Jika belum tuntas/perlu dibaca ulang)* Distribusikan kembali ke Pentashih | Kualitas belum final | Loop sidang lanjutan |
-| 4b | *(Jika ada kesalahan teks/tanda baca)* Kembalikan untuk revisi ke Penerbit (`POST /registrations/:id/distribution-review`) | Memerlukan perbaikan | Pilih jenis: `NASKAH_PERBAIKAN` atau `NASKAH_DUMI` (`RF-DIST-08`). Ronde otomatis bertambah (`RF-DIST-17`) & menerbitkan Surat Pengembalian Naskah Resmi `REVISION_RETURN_LETTER` (`RF-DIST-09`) |
+| 4b | *(Jika ada kesalahan teks/tanda baca)* Kembalikan untuk revisi ke Penerbit (`POST /registrations/:id/distribution-review`) | Memerlukan perbaikan | Pilih jenis: `NASKAH_PERBAIKAN` atau `NASKAH_DUMI` (`RF-DIST-08`). Iterasi otomatis bertambah (`RF-DIST-17`) & menerbitkan Surat Pengembalian Naskah Resmi `REVISION_RETURN_LETTER` (`RF-DIST-09`) |
 | 4c | *(Jika seluruh telaah lulus)* Teruskan untuk penetapan Surat Tanda Tashih | Naskah bersih tuntas | Status beralih ke `READY_FOR_STT` |
 
 **Klarifikasi SRS v3.1 & Notulensi 8 Oktober 2026**:

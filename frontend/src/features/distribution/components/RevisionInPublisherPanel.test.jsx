@@ -49,7 +49,7 @@ describe('RevisionInPublisherPanel', () => {
 
     expect(await screen.findByText('REG-2026-12-0001')).toBeInTheDocument();
     expect(screen.getByText('Masih di penerbit')).toBeInTheDocument();
-    expect(screen.getByText(/Naskah Perbaikan · Ronde #2/)).toBeInTheDocument();
+    expect(screen.getByText(/Naskah Perbaikan · Iterasi #2/)).toBeInTheDocument();
     await waitFor(() => expect(registrationApi.listRegistrations).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'REVISION_REQUIRED' })
     ));

@@ -84,7 +84,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
     setError(null);
     try {
       const safeRegNo = (registration.registration_no || registration.id).replace(/[^a-zA-Z0-9_-]/g, '-');
-      const roundSuffix = (selectedVariant === 'dumi' || selectedVariant === 'perbaikan') && registration.revision_round ? `-R${registration.revision_round}` : '';
+      const roundSuffix = (selectedVariant === 'dumi' || selectedVariant === 'perbaikan') && registration.revision_round ? `-Iterasi-${registration.revision_round}` : '';
       const prefix = selectedVariant === 'dumi'
         ? 'Label-Pengiriman-Dumi'
         : (selectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
@@ -254,7 +254,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
                     {selectedVariant === 'dumi'
                       ? 'Pengiriman Naskah Fisik Dumi (Mock-up Cetak Akhir)'
                       : (selectedVariant === 'perbaikan'
-                        ? `Pengiriman Naskah Fisik Perbaikan (Ronde #${registration?.revision_round || 1})`
+                        ? `Pengiriman Naskah Fisik Perbaikan (Iterasi #${registration?.revision_round || 1})`
                         : 'Label Pengiriman Master Fisik Naskah A4')}
                   </span>
                 </div>
@@ -306,7 +306,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
                       No. Pendaftaran: <strong className="font-mono text-brand-800">{regNo}</strong>
                       {selectedVariant !== 'perdana' && (
                         <span className="ml-2 font-sans font-bold text-brand-900">
-                          • Ronde Ke-{registration?.revision_round || 1}
+                          • Iterasi Ke-{registration?.revision_round || 1}
                         </span>
                       )}
                     </p>
