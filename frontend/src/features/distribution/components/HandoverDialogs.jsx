@@ -1,6 +1,12 @@
 import React from 'react';
 import { CheckCircle2, X, AlertCircle, AlertTriangle, FileText, PackageCheck, Clock, Calendar, Building2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { handoverKindInfo } from './HandoverPanel';
+
+const kindText = (handover) => {
+  const kind = handoverKindInfo(handover);
+  return kind ? `${kind.label} — ${kind.sidang}` : null;
+};
 
 export const HandoverDialogs = ({
   receiveModalOpen, selectedHandover, setReceiveModalOpen, receiveModalError,
@@ -32,6 +38,9 @@ export const HandoverDialogs = ({
               <p className="font-bold">Naskah: {selectedHandover.registration?.title}</p>
               <p>Nomor Registrasi: {selectedHandover.registration?.registration_no}</p>
               <p>No. BAST: {selectedHandover.receipt_no}</p>
+              {kindText(selectedHandover) && (
+                <p>Jenis Naskah: <span className="font-bold">{kindText(selectedHandover)}</span></p>
+              )}
             </div>
 
             <form onSubmit={handleReceiveSubmit} className="space-y-4 text-xs">
@@ -222,6 +231,12 @@ export const HandoverDialogs = ({
                   <span className="text-ink-muted block font-medium">Judul Naskah:</span>
                   <span className="font-bold text-ink">{detailHandover.registration?.title}</span>
                 </div>
+                {kindText(detailHandover) && (
+                  <div>
+                    <span className="text-ink-muted block font-medium">Jenis Naskah:</span>
+                    <span className="font-bold text-ink">{kindText(detailHandover)}</span>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

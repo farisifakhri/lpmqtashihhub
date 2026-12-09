@@ -2339,7 +2339,7 @@ export const listRegistrations = async ({
     const coreDocumenter = teamUserMap.get(item.core_documenter_id) || null;
 
     const handoverDistributor = item.physical_handovers?.find(
-      h => ['VERIFICATION_TO_DISTRIBUTION', 'ADMIN_TO_DISTRIBUTOR'].includes(h.stage) && h.to_user
+      h => h.stage === 'VERIFICATION_TO_DISTRIBUTION' && h.to_user
     )?.to_user || item.physical_handovers?.[0]?.to_user || null;
 
     const resolvedDistributor = coreDistributor || handoverDistributor || null;
@@ -2506,7 +2506,7 @@ export const getDetail = async (id, user) => {
   reg.core_distributor = reg.core_team?.distributor || null;
 
   const handoverDist = reg.physical_handovers?.find(
-    h => ['VERIFICATION_TO_DISTRIBUTION', 'ADMIN_TO_DISTRIBUTOR'].includes(h.stage) && h.to_user
+    h => h.stage === 'VERIFICATION_TO_DISTRIBUTION' && h.to_user
   )?.to_user || reg.physical_handovers?.[0]?.to_user || null;
   const resolvedDist = reg.core_distributor || handoverDist || null;
   reg.assigned_distributor = {
