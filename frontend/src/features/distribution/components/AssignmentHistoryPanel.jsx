@@ -10,7 +10,14 @@ const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
 
 // Riwayat penugasan sidang: naskah yang sudah pernah ditugaskan, terbaru di atas.
 // Cakupan disaring backend per peran — distributor hanya melihat naskah yang ia tangani.
-export const AssignmentHistoryPanel = ({ externalRefreshToken = 0, onLoadingChange } = {}) => {
+export const AssignmentHistoryPanel = ({
+  externalRefreshToken = 0,
+  onLoadingChange,
+  segment = 'TASHIH_HISTORY',
+  title = 'Riwayat Penugasan Sidang',
+  description = 'Rekam jejak setiap naskah yang pernah ditugaskan: iterasi sidang, anggota pentashih, dan hasilnya.',
+  emptyText = 'Riwayat muncul di sini setelah penugasan pentashih dilakukan.',
+} = {}) => {
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(EMPTY_PAGINATION);
   const [page, setPage] = useState(1);
@@ -29,7 +36,7 @@ export const AssignmentHistoryPanel = ({ externalRefreshToken = 0, onLoadingChan
       setError(null);
       try {
         const res = await registrationApi.listRegistrations({
-          segment: 'TASHIH_HISTORY',
+          segment,
           page,
           limit: 10,
           ...(submittedSearch ? { search: submittedSearch } : {}),
@@ -48,7 +55,7 @@ export const AssignmentHistoryPanel = ({ externalRefreshToken = 0, onLoadingChan
     };
     load();
     return () => { active = false; };
-  }, [page, submittedSearch, refreshToken, externalRefreshToken]);
+  }, [page, submittedSearch, refreshToken, externalRefreshToken, segment]);
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
@@ -64,11 +71,9 @@ export const AssignmentHistoryPanel = ({ externalRefreshToken = 0, onLoadingChan
         <div>
           <h3 className="text-base font-bold text-ink flex items-center gap-2">
             <History className="w-5 h-5 text-brand-700" />
-            Riwayat Penugasan Sidang
+            {title}
           </h3>
-          <p className="text-xs text-ink-muted mt-0.5">
-            Rekam jejak setiap naskah yang pernah ditugaskan: iterasi sidang, anggota pentashih, dan hasilnya.
-          </p>
+          <p className="text-xs text-ink-muted mt-0.5">{description}</p>
         </div>
         <div className="flex w-full sm:w-auto items-center gap-2">
           <form onSubmit={handleSearchSubmit} className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
@@ -118,7 +123,7 @@ export const AssignmentHistoryPanel = ({ externalRefreshToken = 0, onLoadingChan
           <p className="text-xs text-ink-muted mt-1">
             {submittedSearch
               ? 'Coba kata kunci nomor registrasi, judul, atau penerbit lainnya.'
-              : 'Riwayat muncul di sini setelah penugasan pentashih dilakukan.'}
+              : emptyText}
           </p>
         </div>
       ) : (
