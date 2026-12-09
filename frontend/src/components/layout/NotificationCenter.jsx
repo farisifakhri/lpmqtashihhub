@@ -157,9 +157,11 @@ export const NotificationCenter = () => {
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-civicGold-500 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-civicGold-500" />
+          <span className="absolute -top-1.5 -right-1.5 flex" aria-hidden="true">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-civic-danger opacity-60 motion-reduce:hidden" />
+            <span className="relative inline-flex min-w-[1.125rem] h-[1.125rem] items-center justify-center rounded-full bg-civic-danger px-1 text-[10px] font-bold leading-none text-white ring-2 ring-surface">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
           </span>
         )}
       </button>

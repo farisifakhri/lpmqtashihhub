@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CommandSearchDialog } from './CommandSearchDialog';
 import { NotificationCenter } from './NotificationCenter';
@@ -142,6 +142,8 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
 
     const bellBtn = screen.getByRole('button', { name: /Pemberitahuan/i });
     expect(bellBtn).toBeInTheDocument();
+    // Lonceng menampilkan jumlah notifikasi belum dibaca sebagai angka, bukan titik.
+    await waitFor(() => expect(within(bellBtn).getByText('1')).toBeInTheDocument());
 
     fireEvent.click(bellBtn);
 
