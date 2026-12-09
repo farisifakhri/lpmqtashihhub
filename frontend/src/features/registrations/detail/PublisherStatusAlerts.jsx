@@ -10,6 +10,8 @@ import {
   CreditCard,
   BookOpen,
   Truck,
+  Download,
+  ArrowDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { fileApi } from '@/api/file.api';
@@ -19,6 +21,18 @@ import { showToast } from '@/components/ui/toast';
 const latestReturnLetter = (documents = []) => documents
   .filter((d) => d.document_type === 'REVISION_RETURN_LETTER')
   .sort((a, b) => (b.version || 0) - (a.version || 0) || new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
+
+const tanggal = (value) => (value
+  ? new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
+  : '-');
+
+// Tanda tangan Kepala LPMQ pada surat pengembalian (dari penandatangan, atau status surat bila datanya lama).
+const letterSignature = (letter) => {
+  const signed = (letter.signatories || []).find((s) => s.signing_status === 'SIGNED');
+  if (signed) return { signed: true, by: signed.name_position_snapshot || signed.signer?.name || 'Kepala LPMQ', at: signed.signed_at || letter.issued_at };
+  if (['SIGNED', 'ISSUED'].includes(letter.status)) return { signed: true, by: 'Kepala LPMQ', at: letter.issued_at };
+  return { signed: false };
+};
 
 export function PublisherStatusAlerts({
   data,
@@ -31,6 +45,20 @@ export function PublisherStatusAlerts({
   showPhysicalReceipt,
   handleTabChange,
 }) {
+  const returnLetter = latestReturnLetter(data.official_documents);
+  const returnLetterSignature = returnLetter ? letterSignature(returnLetter) : null;
+  const goToDispatchForm = () => {
+    handleTabChange('dokumen', 'physical');
+    setTimeout(() => {
+      const el = document.getElementById('form-kirim-naskah') || document.getElementById('section-physical-master');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+  const downloadReturnLetter = () => {
+    fileApi.downloadDocument(returnLetter.id, `${returnLetter.document_no || 'Surat-Pengembalian'}.pdf`)
+      .catch((err) => showToast(err.message || 'Surat tidak dapat diunduh.', 'danger'));
+  };
+
   return (
     <>
       {/* 1. Hero Next Action Card (Langkah Anda Saat Ini - DRAFT) */}
@@ -253,6 +281,68 @@ export function PublisherStatusAlerts({
         </section>
       )}
 
+      {/* 6a. Surat Pengembalian Naskah dari Kepala LPMQ: kotak tersendiri */}
+      {['REVISION_REQUIRED', 'WAITING_PUBLISHER_REVISION'].includes(data.status) && returnLetter && (
+        <section
+          aria-label="Surat Pengembalian Naskah"
+          className="rounded-xl border border-brand-200 bg-white p-5 space-y-3 shadow-2xs"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3">
+            <div className="flex items-start gap-2.5">
+              <FileText className="w-5 h-5 text-brand-800 shrink-0 mt-0.5" />
+              <div>
+                <h2 className="font-bold text-ink text-sm">Surat Pengembalian Naskah dari Kepala LPMQ</h2>
+                <p className="text-xs text-ink-muted">
+                  Surat resmi berisi catatan hasil sidang pentashihan yang harus diperbaiki penerbit.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={downloadReturnLetter}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-800 hover:bg-brand-900 text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Unduh Surat Pengembalian
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabChange('dokumen')}
+                className="text-brand-800 hover:underline font-bold text-xs cursor-pointer"
+              >
+                Lihat di tab Dokumen &rarr;
+              </button>
+            </div>
+          </div>
+          <dl className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+            <div>
+              <dt className="text-ink-muted">Nomor surat</dt>
+              <dd className="font-mono font-semibold text-ink break-all">{returnLetter.document_no || '-'}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">Perbaikan</dt>
+              <dd className="font-semibold text-ink">
+                Ke-{returnLetter.content_snapshot?.revision_round || returnLetter.version || 1} ·{' '}
+                {returnLetter.content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">Tanggal surat</dt>
+              <dd className="font-semibold text-ink">{tanggal(returnLetter.issued_at || returnLetter.created_at)}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">Tanda tangan</dt>
+              <dd className={`font-semibold ${returnLetterSignature.signed ? 'text-civic-success' : 'text-civic-warning'}`}>
+                {returnLetterSignature.signed
+                  ? `Ditandatangani ${returnLetterSignature.by}${returnLetterSignature.at ? ` · ${tanggal(returnLetterSignature.at)}` : ''}`
+                  : 'Menunggu tanda tangan Kepala LPMQ'}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
+
       {/* 6b. Revision Required from Tashih (R-08, BR-24) */}
       {['REVISION_REQUIRED', 'WAITING_PUBLISHER_REVISION'].includes(data.status) && (
         <section className="rounded-xl border border-civic-warningLine bg-civic-warningSoft/70 p-5 space-y-3 shadow-2xs">
@@ -264,21 +354,18 @@ export function PublisherStatusAlerts({
                   Pengembalian Naskah: Perbaikan Ke-{data.revision_round || 1} ({data.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'})
                 </h2>
                 <p className="text-xs text-ink-muted">
-                  Distributor telah menerbitkan Surat Pengembalian dan Catatan Hasil Tashih. Silakan lakukan perbaikan naskah sesuai catatan resmi.
+                  LPMQ telah menerbitkan Surat Pengembalian dan Catatan Hasil Tashih. Silakan lakukan perbaikan naskah sesuai catatan pada surat tersebut.
                 </p>
               </div>
             </div>
+            {/* Langsung ke formulir pengiriman di bawah: unduh label, unggah rekap, konfirmasi kirim */}
             <button
               type="button"
-              onClick={() => {
-                const letter = latestReturnLetter(data.official_documents);
-                if (!letter) { handleTabChange('dokumen'); return; }
-                fileApi.downloadDocument(letter.id, `${letter.document_no || 'Surat-Pengembalian'}.pdf`)
-                  .catch((err) => showToast(err.message || 'Surat tidak dapat diunduh.', 'danger'));
-              }}
+              onClick={goToDispatchForm}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-civic-warning hover:bg-civic-warning/90 text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer"
             >
-              Unduh Surat Hasil Tashih
+              <ArrowDown className="w-3.5 h-3.5" />
+              Unduh Label & Kirim Naskah
             </button>
           </div>
           {data.outgoing_tracking_no && (

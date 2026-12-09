@@ -34,7 +34,7 @@ const publisher = await asUser(reg.publisher.user_id);
 // 1. Penerbit: unggah rekap perbaikan lalu kirim naskah perbaikan via kurir.
 const doc = await PDFDocument.create();
 const font = await doc.embedFont(StandardFonts.Helvetica);
-doc.addPage([595, 842]).drawText(`Rekap Perbaikan Ronde #${round.roundNumber}: ${REG_NO}`, { x: 50, y: 780, size: 14, font });
+doc.addPage([595, 842]).drawText(`Rekap Perbaikan Iterasi #${round.roundNumber}: ${REG_NO}`, { x: 50, y: 780, size: 14, font });
 const recap = await upload(Buffer.from(await doc.save()), 'application/pdf', publisher);
 const trackingNo = `JNE-PERBAIKAN-${Date.now()}`;
 await dispatchPhysical(reg.id, { courier: 'JNE', tracking_no: trackingNo, recap_file_id: recap.id }, publisher, req);
@@ -48,6 +48,6 @@ if (!handover) throw new Error('BAST Admin -> Distributor tidak terbentuk.');
 await receiveHandover(handover.id, { condition: 'BAIK', volume_count: 30 }, await asUser(reg.core_distributor_id), req);
 
 const after = await prisma.registration.findUnique({ where: { id: reg.id }, select: { status: true } });
-console.log(`Siap diuji: ${REG_NO} -> ${after.status} (Perbaikan Ronde #${round.roundNumber}, resi ${trackingNo})`);
+console.log(`Siap diuji: ${REG_NO} -> ${after.status} (Perbaikan Iterasi #${round.roundNumber}, resi ${trackingNo})`);
 console.log('Buka sebagai distributor: /internal/distributions/assignment -> tab 2 -> "Mulai Penugasan" (tahap Perbaikan)');
 await prisma.$disconnect();

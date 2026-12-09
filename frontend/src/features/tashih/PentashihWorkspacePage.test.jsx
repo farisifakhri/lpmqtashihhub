@@ -192,6 +192,37 @@ describe('PentashihWorkspacePage Component', () => {
     window.removeEventListener(queueCountsInvalidatedEvent, invalidationSpy);
   });
 
+  it('berkas rekapan opsional: hasil telaah bisa langsung dikirim tanpa unggah berkas', async () => {
+    render(
+      <MemoryRouter>
+        <PentashihWorkspacePage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Buka Lembar Telaah')[1]).toBeInTheDocument();
+    });
+    // Penugasan kedua belum memiliki berkas rekap sama sekali.
+    fireEvent.click(screen.getAllByText('Buka Lembar Telaah')[1]);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Belum ada berkas rekapan \(opsional, hasil telaah tetap bisa dikirim\)/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Wajib Diunggah')).not.toBeInTheDocument();
+    expect(screen.getByText(/Gambar \(JPG\/PNG\)/)).toBeInTheDocument();
+
+    const submitBtn = screen.getByRole('button', { name: /Kirim Hasil Telaah/ });
+    expect(submitBtn).not.toBeDisabled();
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(TashihApiModule.tashihApi.recordReview).toHaveBeenCalledWith(
+        'assign-juz',
+        expect.objectContaining({ result: 'PASSED', recap_file_id: undefined })
+      );
+    });
+  });
+
   it('dapat beralih ke tab riwayat selesai', async () => {
     render(
       <MemoryRouter>

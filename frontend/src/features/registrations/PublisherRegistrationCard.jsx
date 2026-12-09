@@ -7,7 +7,6 @@ import {
   Clock,
   AlertCircle,
   FileCheck,
-  CreditCard,
   Award,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -19,6 +18,26 @@ import { registrationNoLabel } from '@/lib/registration-number';
 
 // Tahap yang dihitung SLA verifikasi (2 HK sejak verifikator ditugaskan).
 const VERIFICATION_SLA_STATUSES = ['VERIFICATION_ASSIGNED', 'IN_VERIFICATION', 'WAITING_VERIFICATION_APPROVAL'];
+
+// Tahap 3 (pentashihan) dimulai setelah verifikasi lolos: pembayaran PNBP, serah terima naskah, lalu sidang.
+const TASHIH_PHASE_TEXT = {
+  AWAITING_PAYMENT: 'Menunggu Bayar',
+  PAYMENT_VERIFICATION: 'Validasi Bayar',
+  WAITING_DISTRIBUTOR_RECEIPT: 'Serah Terima Naskah',
+  PHYSICAL_HANDOVER_CORRECTION_REQUIRED: 'Serah Terima Naskah',
+  WAITING_DISTRIBUTION: 'Menunggu Sidang',
+  TASHIH_IN_PROGRESS: 'Sidang Tashih',
+};
+const TASHIH_PHASE_STATUSES = Object.keys(TASHIH_PHASE_TEXT);
+const STT_DONE_STATUSES = ['STT_ISSUED', 'DOCUMENTATION', 'DOCUMENTATION_IN_PROGRESS', 'COMPLETED'];
+
+// Revisi dari sidang tashih (naskah dikembalikan ke penerbit), bukan revisi berkas verifikasi.
+export function isTashihRevision(registration) {
+  if (registration.status !== 'REVISION_REQUIRED') return false;
+  if (registration.revision_source === 'TASHIH_REVISION') return true;
+  if (registration.revision_source === 'PHYSICAL_MASTER' || registration.physical_master_intake?.status === 'RETURNED') return false;
+  return Array.isArray(registration.assignments) && registration.assignments.length > 0;
+}
 
 export function PublisherRegistrationCard({ registration }) {
   const action = publisherAction(registration);
@@ -54,41 +73,36 @@ export function PublisherRegistrationCard({ registration }) {
     );
   }
 
-  // 3-Phase Tracking Computation
-  // Phase 1: Permohonan (DRAFT or SUBMITTED)
+  // Pelacak 4 tahap: Permohonan -> Verifikasi Fisik -> Pentashihan Naskah -> STT.
+  const tashihRevision = isTashihRevision(registration);
+  const verificationRevision = status === 'REVISION_REQUIRED' && !tashihRevision;
+
+  // Tahap 1: Permohonan
   const isPhase1Done = status !== 'DRAFT';
-  
-  // Phase 2: Verifikasi & Penerimaan Naskah
-  const isPhase2Done = [
-    'AWAITING_PAYMENT',
-    'PAYMENT_VERIFICATION',
-    'WAITING_DISTRIBUTOR_RECEIPT',
-    'WAITING_DISTRIBUTION',
-    'TASHIH_IN_PROGRESS',
-    'READY_FOR_STT',
-    'STT_ISSUED',
-    'COMPLETED',
-  ].includes(status);
-  
+
+  // Tahap 2: Verifikasi & penerimaan naskah fisik
+  const isPhase2Done = [...TASHIH_PHASE_STATUSES, ...STT_DONE_STATUSES, 'READY_FOR_STT'].includes(status) || tashihRevision;
   const isPhase2Active = [
     'READY_FOR_VERIFICATION',
     'VERIFICATION_ASSIGNED',
     'IN_VERIFICATION',
     'WAITING_VERIFICATION_APPROVAL',
     'VERIFICATION_APPROVED',
-    'REVISION_REQUIRED',
-  ].includes(status);
+  ].includes(status) || verificationRevision;
 
-  // Phase 3: Pembayaran & STT
-  const isPhase3Done = ['STT_ISSUED', 'COMPLETED'].includes(status);
-  const isPhase3Active = [
-    'AWAITING_PAYMENT',
-    'PAYMENT_VERIFICATION',
-    'WAITING_DISTRIBUTOR_RECEIPT',
-    'WAITING_DISTRIBUTION',
-    'TASHIH_IN_PROGRESS',
-    'READY_FOR_STT',
-  ].includes(status);
+  // Tahap 3: Proses pentashihan naskah; berganti nama selama naskah dikembalikan ke penerbit
+  const isPhase3Done = ['READY_FOR_STT', ...STT_DONE_STATUSES].includes(status);
+  const isPhase3Active = TASHIH_PHASE_STATUSES.includes(status) || tashihRevision;
+  const phase3Title = tashihRevision ? '3. Pengembalian Naskah' : '3. Proses Pentashihan Naskah';
+  const phase3Text = isPhase3Done
+    ? 'Selesai'
+    : tashihRevision
+    ? 'Perlu Perbaikan'
+    : TASHIH_PHASE_TEXT[status] || 'Belum Aktif';
+
+  // Tahap 4: STT
+  const isPhase4Done = STT_DONE_STATUSES.includes(status);
+  const isPhase4Active = status === 'READY_FOR_STT';
 
   const verificationDueAt = registration.verification_assignments?.[0]?.due_at;
   // Data SLA dari server (terkunci saat TTD Kepala LPMQ) diutamakan; indikator lama hanya cadangan.
@@ -150,16 +164,16 @@ export function PublisherRegistrationCard({ registration }) {
         {verificationSla && <VerificationSlaPanel sla={verificationSla} />}
       </div>
 
-      {/* 3-Phase Stepper Tracker */}
+      {/* Pelacak 4 tahap */}
       <div className="pt-2 border-t border-line/60">
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-xs">
-          {/* Phase 1 */}
-          <div className={`p-2 rounded-lg border flex flex-col justify-between ${
+        <ol aria-label="Tahap permohonan" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 text-xs">
+          {/* Tahap 1 */}
+          <li className={`p-2 rounded-lg border flex flex-col justify-between ${
             isPhase1Done
               ? 'bg-brand-50/70 border-brand-200 text-brand-900'
               : 'bg-surface-subtle border-line text-ink-muted'
           }`}>
-            <div className="flex items-center justify-between">
+            <div className="flex items-start justify-between gap-1">
               <span className="font-bold">1. Permohonan Terdaftar</span>
               {isPhase1Done ? (
                 <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
@@ -170,17 +184,17 @@ export function PublisherRegistrationCard({ registration }) {
             <span className="text-xs text-ink-muted mt-0.5 truncate">
               {isPhase1Done ? 'Terdaftar' : 'Draf'}
             </span>
-          </div>
+          </li>
 
-          {/* Phase 2 */}
-          <div className={`p-2 rounded-lg border flex flex-col justify-between ${
+          {/* Tahap 2 */}
+          <li className={`p-2 rounded-lg border flex flex-col justify-between ${
             isPhase2Done
               ? 'bg-brand-50/70 border-brand-200 text-brand-900'
               : isPhase2Active
               ? 'bg-civic-warningSoft/70 border-civic-warningLine text-civic-warning font-semibold'
               : 'bg-surface-subtle border-line text-ink-muted'
           }`}>
-            <div className="flex items-center justify-between">
+            <div className="flex items-start justify-between gap-1">
               <span className="font-bold">2. Verifikasi Fisik</span>
               {isPhase2Done ? (
                 <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
@@ -193,43 +207,62 @@ export function PublisherRegistrationCard({ registration }) {
             <span className="text-xs mt-0.5 truncate">
               {isPhase2Done
                 ? 'Lolos'
-                : status === 'REVISION_REQUIRED'
+                : verificationRevision
                 ? 'Perlu Revisi'
                 : registration.physical_master_intake?.status === 'RECEIVED'
                 ? 'Pemeriksaan'
                 : 'Menunggu Fisik'}
             </span>
-          </div>
+          </li>
 
-          {/* Phase 3 */}
-          <div className={`p-2 rounded-lg border flex flex-col justify-between ${
+          {/* Tahap 3 */}
+          <li className={`p-2 rounded-lg border flex flex-col justify-between ${
             isPhase3Done
               ? 'bg-brand-50/70 border-brand-200 text-brand-900'
+              : tashihRevision
+              ? 'bg-civic-warningSoft/70 border-civic-warningLine text-civic-warning font-semibold'
               : isPhase3Active
               ? 'bg-civic-infoSoft/70 border-civic-infoLine text-civic-info font-semibold'
               : 'bg-surface-subtle border-line text-ink-muted'
           }`}>
-            <div className="flex items-center justify-between">
-              <span className="font-bold">3. STT</span>
+            <div className="flex items-start justify-between gap-1">
+              <span className="font-bold">{phase3Title}</span>
               {isPhase3Done ? (
-                <Award className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+              ) : tashihRevision ? (
+                <AlertCircle className="w-3.5 h-3.5 text-civic-warning shrink-0" />
               ) : isPhase3Active ? (
-                <CreditCard className="w-3.5 h-3.5 text-civic-info shrink-0" />
+                <FileCheck className="w-3.5 h-3.5 text-civic-info shrink-0" />
+              ) : (
+                <span className="w-3.5 h-3.5 rounded-full border border-line shrink-0" />
+              )}
+            </div>
+            <span className="text-xs mt-0.5 truncate">{phase3Text}</span>
+          </li>
+
+          {/* Tahap 4 */}
+          <li className={`p-2 rounded-lg border flex flex-col justify-between ${
+            isPhase4Done
+              ? 'bg-brand-50/70 border-brand-200 text-brand-900'
+              : isPhase4Active
+              ? 'bg-civic-infoSoft/70 border-civic-infoLine text-civic-info font-semibold'
+              : 'bg-surface-subtle border-line text-ink-muted'
+          }`}>
+            <div className="flex items-start justify-between gap-1">
+              <span className="font-bold">4. STT</span>
+              {isPhase4Done ? (
+                <Award className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+              ) : isPhase4Active ? (
+                <Clock className="w-3.5 h-3.5 text-civic-info shrink-0" />
               ) : (
                 <span className="w-3.5 h-3.5 rounded-full border border-line shrink-0" />
               )}
             </div>
             <span className="text-xs mt-0.5 truncate">
-              {isPhase3Done
-                ? 'Terbit'
-                : status === 'AWAITING_PAYMENT'
-                ? 'Menunggu Bayar'
-                : isPhase3Active
-                ? 'Proses Tashih'
-                : 'Belum Aktif'}
+              {isPhase4Done ? 'Terbit' : isPhase4Active ? 'Penerbitan STT' : 'Belum Aktif'}
             </span>
-          </div>
-        </div>
+          </li>
+        </ol>
       </div>
 
       {/* Footer: Date & Actions */}

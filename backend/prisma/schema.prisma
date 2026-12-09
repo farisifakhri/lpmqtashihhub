@@ -1109,6 +1109,7 @@ model Assignment {
   iteration         Int              @default(1)
   due_at            DateTime?
   due_meta          Json?
+  period            String?          @db.VarChar(10) // Periode sidang pilihan distributor: "YYYY-M-W" (Pekan W bulan M)
   status            AssignmentStatus @default(ASSIGNED) // ASSIGNED, IN_PROGRESS, COMPLETED, OVERDUE, REVOKED
   revocation_reason String?          @db.Text
   revoked_at        DateTime?

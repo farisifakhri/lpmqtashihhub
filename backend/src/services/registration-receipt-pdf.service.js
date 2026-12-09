@@ -432,10 +432,10 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   let h3 = "Pengiriman Berkas Pendaftaran Mushaf Al-Qur'an";
   let h3Color = rgb(0.08, 0.38, 0.28);
   if (isDummy) {
-    h3 = `Pengiriman Naskah Dumi (Pemeriksaan Cetak Akhir) - Ronde #${revisionRound}`;
+    h3 = `Pengiriman Naskah Dumi (Pemeriksaan Cetak Akhir) - Iterasi #${revisionRound}`;
     h3Color = rgb(0.08, 0.22, 0.55);
   } else if (isRevision) {
-    h3 = `Pengiriman Naskah Perbaikan (Koreksi Sidang) - Ronde #${revisionRound}`;
+    h3 = `Pengiriman Naskah Perbaikan (Koreksi Sidang) - Iterasi #${revisionRound}`;
     h3Color = rgb(0.65, 0.25, 0.05);
   }
 
@@ -603,7 +603,7 @@ export async function renderShippingLabelPdf(reg, options = {}) {
 
   if (isDummy) {
     itemTitle = "Naskah Dumi Cetak Akhir (Model / Mock-up Mushaf)";
-    itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Tahap: Dumi Final (Ronde #${revisionRound})`;
+    itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Tahap: Dumi Final (Iterasi #${revisionRound})`;
     volumeDesc = `Jumlah: ${volumeCount || 1} Eksemplar Dumi Lengkap (Sesuai Ketentuan Sidang Tashih)`;
     footerNotice = '* Tempelkan label ini pada paket naskah dumi yang dikembalikan LPMQ kepada penerbit.';
   } else if (isRevision) {

@@ -19,7 +19,7 @@ describe('PublisherRegistrationCard SLA verifikasi', () => {
     expect(screen.getByRole('link', { name: /Lanjutkan Draft/ })).toHaveAttribute('href', '/publisher/new-registration?draftId=r1');
     expect(screen.getByText(/Diperbarui/)).toBeInTheDocument();
     expect(screen.queryByText('2. Verifikasi Fisik')).not.toBeInTheDocument();
-    expect(screen.queryByText('3. STT')).not.toBeInTheDocument();
+    expect(screen.queryByText('4. STT')).not.toBeInTheDocument();
   });
   it('draf belum bernomor registrasi; nomor tampil setelah dikirim', () => {
     card({ status: 'DRAFT', registration_no: null, updated_at: '2026-11-25T00:00:00Z' });
@@ -123,5 +123,45 @@ describe('PublisherRegistrationCard SLA verifikasi dari server (terkunci saat TT
     expect(screen.getByTestId('verification-sla-badge')).toHaveTextContent('Terlambat');
     expect(screen.getByText(/terlambat 3 hari kerja/)).toBeInTheDocument();
     expect(screen.getByText('Menunggu pembayaran PNBP')).toBeInTheDocument();
+  });
+});
+
+describe('PublisherRegistrationCard pelacak 4 tahap', () => {
+  const tahap = () => screen.getAllByRole('listitem').map((li) => li.textContent);
+
+  it('menampilkan empat tahap dengan STT sebagai tahap ke-4', () => {
+    card({ status: 'TASHIH_IN_PROGRESS' });
+    expect(tahap()).toEqual([
+      '1. Permohonan TerdaftarTerdaftar',
+      '2. Verifikasi FisikLolos',
+      '3. Proses Pentashihan NaskahSidang Tashih',
+      '4. STTBelum Aktif',
+    ]);
+  });
+
+  it('tahap ke-3 menjadi Pengembalian Naskah saat naskah dikembalikan dari sidang', () => {
+    card({ status: 'REVISION_REQUIRED', revision_source: 'TASHIH_REVISION' });
+    expect(screen.getByText('3. Pengembalian Naskah')).toBeInTheDocument();
+    expect(screen.getByText('Perlu Perbaikan')).toBeInTheDocument();
+    // Verifikasi fisik sudah lolos; revisi ini berasal dari sidang tashih.
+    expect(screen.getByText('Lolos')).toBeInTheDocument();
+    expect(screen.queryByText('Perlu Revisi')).toBeNull();
+  });
+
+  it('revisi berkas verifikasi tetap di tahap ke-2', () => {
+    card({ status: 'REVISION_REQUIRED' });
+    expect(screen.getByText('Perlu Revisi')).toBeInTheDocument();
+    expect(screen.getByText('3. Proses Pentashihan Naskah')).toBeInTheDocument();
+  });
+
+  it('pembayaran PNBP berada di tahap pentashihan', () => {
+    card({ status: 'AWAITING_PAYMENT' });
+    expect(tahap()[2]).toBe('3. Proses Pentashihan NaskahMenunggu Bayar');
+  });
+
+  it('STT aktif saat siap terbit, pentashihan selesai', () => {
+    card({ status: 'READY_FOR_STT' });
+    expect(tahap()[2]).toBe('3. Proses Pentashihan NaskahSelesai');
+    expect(tahap()[3]).toBe('4. STTPenerbitan STT');
   });
 });

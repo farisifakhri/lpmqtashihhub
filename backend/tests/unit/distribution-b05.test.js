@@ -36,6 +36,20 @@ test('B-05: assignmentSchema allows optional team_id and validates juz assignmen
   assert.equal(duplicateJuz.success, false, 'Harus menolak duplikasi juz lintas pentashih jika allow_overlap tidak diaktifkan');
 });
 
+test('B-05: assignmentSchema menerima pekan rotasi "YYYY-M-W" dan menolak format lain', () => {
+  const base = {
+    stage: 'INITIAL',
+    juz_assignments: [{ assignee_id: 'a0000000-0000-4000-8000-000000000001', juz_numbers: [1] }],
+  };
+  for (const period of ['2026-12-2', '2027-1-5']) {
+    assert.ok(assignmentSchema.body.safeParse({ ...base, period }).success, `${period} harus diterima`);
+  }
+  for (const period of ['2026-13-1', '2026-12-6', '2026-01-1', 'pekan-2']) {
+    assert.equal(assignmentSchema.body.safeParse({ ...base, period }).success, false, `${period} harus ditolak`);
+  }
+  assert.ok(assignmentSchema.body.safeParse(base).success, 'period tetap opsional');
+});
+
 test('B-05: createAssignments enforces complete 30-juz coverage for 30 Juz manuscripts', async () => {
   const originalTx = prisma.$transaction;
 
@@ -174,6 +188,7 @@ test('B-05: createAssignments succeeds with flexible combination covering 1..30 
       'reg-30',
       {
         stage: 'INITIAL',
+        period: '2026-12-2',
         juz_assignments: [
           {
             assignee_id: 'a0000000-0000-4000-8000-000000000001',
@@ -192,6 +207,8 @@ test('B-05: createAssignments succeeds with flexible combination covering 1..30 
     assert.equal(createdAssignments.length, 2);
     assert.equal(createdAssignments[0].assignee_id, 'a0000000-0000-4000-8000-000000000001');
     assert.equal(createdAssignments[1].assignee_id, 'a0000000-0000-4000-8000-000000000002');
+    // Pekan rotasi tim inti yang dipilih distributor ikut tersimpan per penugasan.
+    assert.deepEqual(createdAssignments.map((row) => row.period), ['2026-12-2', '2026-12-2']);
     assert.ok(moveCalled);
   } finally {
     prisma.$transaction = originalTx;
