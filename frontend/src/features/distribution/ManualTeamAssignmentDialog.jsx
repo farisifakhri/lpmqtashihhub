@@ -354,6 +354,8 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
         ...(isInitialRoundAssignment && comparisonNotes.trim() ? { comparison_notes: comparisonNotes.trim() } : {}),
         ...(dueAt ? { due_at: dueAt } : {}),
         ...(dueOverrideReason?.trim() ? { due_override_reason: dueOverrideReason.trim() } : {}),
+        // Pekan yang sedang dibuka distributor ("YYYY-M-W"), untuk menampilkan anggota sidang per pekan.
+        ...(openPeriod ? { period: openPeriod } : {}),
       };
 
       await registrationApi.createAssignments(id, payload);

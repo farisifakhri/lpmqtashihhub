@@ -22,6 +22,8 @@ export const assignmentSchema = { params, body: z.object({
   comparison_notes: z.string().trim().max(5000).optional(),
   due_at: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
   due_override_reason: z.string().trim().min(10, 'Alasan perpanjangan tenggat waktu minimal 10 karakter.').max(500).optional(),
+  // Pekan sidang yang dipilih distributor (tahun-bulan-pekan), mis. "2026-12-2" = Pekan 2 Desember 2026.
+  period: z.string().regex(/^\d{4}-(?:[1-9]|1[0-2])-[1-5]$/, 'Periode pekan penugasan tidak valid.').optional(),
 }).strict().superRefine((data, ctx) => {
   if (!data.assignee_ids && !data.juz_assignments) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Daftar pentashih atau penugasan juz wajib diisi.' });

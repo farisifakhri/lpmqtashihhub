@@ -515,6 +515,7 @@ export const createAssignments = (id, data, user) => prisma.$transaction(async t
       iteration,
       due_at,
       due_meta,
+      period: data.period || null,
       ...(juz_numbers && juz_numbers.length ? { juz_items: { create: juz_numbers.map(juz_number => ({ juz_number })) } } : {}),
     } });
     assignments.push(assignment);
