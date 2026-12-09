@@ -115,19 +115,19 @@ export const ReviewForm = ({
 
             {/* Modal Body Form */}
             <form onSubmit={handleReviewSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
-              {/* Catatan Sidang Ronde Sebelumnya & Dokumen Rekap Revisi Penerbit (B-07 & B-16) */}
+              {/* Catatan Sidang Iterasi Sebelumnya & Dokumen Rekap Revisi Penerbit (B-07 & B-16) */}
               {previousRevLetters.length > 0 && (
                 <div className="p-3.5 rounded-xl border border-civic-warningLine bg-civic-warningSoft space-y-2.5 text-xs">
                   <div className="flex items-center justify-between font-bold text-ink">
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4 text-civic-warning shrink-0" />
-                      <span>Catatan Sidang Ronde Sebelumnya ({previousRevLetters[0].content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'})</span>
+                      <span>Catatan Sidang Iterasi Sebelumnya ({previousRevLetters[0].content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'})</span>
                     </div>
                     <span className="text-[11px] text-civic-warning font-semibold">Bahan Komparasi Sidang</span>
                   </div>
                   <div className="bg-white p-3 rounded-lg border border-civic-warningLine text-ink leading-relaxed space-y-2">
                     <p className="font-semibold text-ink-muted text-[11px]">
-                      Ronde #{previousRevLetters[0].content_snapshot?.revision_round || previousRevLetters[0].version || 1} • Oleh: {previousRevLetters[0].content_snapshot?.distributor_name || 'Distributor'}
+                      Iterasi #{previousRevLetters[0].content_snapshot?.revision_round || previousRevLetters[0].version || 1} • Oleh: {previousRevLetters[0].content_snapshot?.distributor_name || 'Distributor'}
                     </p>
                     <p className="whitespace-pre-line text-xs font-mono bg-canvas p-2 rounded border border-line">
                       {previousRevLetters[0].content_snapshot?.notes || '-'}
@@ -142,12 +142,12 @@ export const ReviewForm = ({
                             <span className="text-[11px] text-ink-muted font-semibold">Tindak Lanjut Butir Perbaikan Penerbit:</span>
                             <button
                               type="button"
-                              onClick={() => fileApi.downloadPrivateFile(pubRecap.recap_file_id, `Rekap-Revisi-Penerbit-Ronde-${roundNum}.pdf`)
+                              onClick={() => fileApi.downloadPrivateFile(pubRecap.recap_file_id, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}.pdf`)
                                 .catch((err) => showToast(err.message || 'Gagal mengunduh berkas.', 'error'))}
                               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs cursor-pointer"
                             >
                               <FileText className="w-3.5 h-3.5 text-brand-700" />
-                              <span>Unduh Rekap Revisi Penerbit (Ronde #{roundNum})</span>
+                              <span>Unduh Rekap Revisi Penerbit (Iterasi #{roundNum})</span>
                             </button>
                           </div>
                         );
@@ -268,7 +268,7 @@ export const ReviewForm = ({
                       <div>
                         <div className="font-bold text-xs text-ink">Hanya Rekapan Saya</div>
                         <div className="text-[11px] text-ink-muted mt-0.5 leading-snug">
-                          Hanya bagian juz saya. Anggota kelompok lain tetap wajib mengunggah rekap mandiri.
+                          Hanya bagian juz saya. Anggota kelompok lain tetap mengirim hasil telaah masing-masing.
                         </div>
                       </div>
                     </label>
@@ -288,11 +288,11 @@ export const ReviewForm = ({
                     <label className="block text-xs font-bold text-ink uppercase tracking-wider">
                       Berkas Rekapan Hasil Telaah Internal
                     </label>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-900 border border-brand-200">
-                      Wajib Diunggah
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-subtle text-ink-muted border border-line">
+                      Opsional
                     </span>
                   </div>
-                  <span className="text-xs text-ink-muted">Gambar / PDF / Word (maks. 10 MB)</span>
+                  <span className="text-xs text-ink-muted">Gambar (JPG/PNG) / PDF / Word (maks. 10 MB)</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line-strong bg-white hover:bg-surface-subtle cursor-pointer text-xs font-semibold text-ink shadow-2xs">
@@ -302,7 +302,7 @@ export const ReviewForm = ({
                       type="file"
                       onChange={handleFileUpload}
                       disabled={uploadingRecap}
-                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only"
+                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,image/*" className="sr-only"
                     />
                   </label>
                   {recapFileName ? (
@@ -316,7 +316,7 @@ export const ReviewForm = ({
                       Berkas rekapan sidang kelompok telah tersedia
                     </span>
                   ) : (
-                    <span className="text-xs text-ink-muted italic">Belum ada berkas rekapan terpilih (wajib diunggah)</span>
+                    <span className="text-xs text-ink-muted italic">Belum ada berkas rekapan (opsional, hasil telaah tetap bisa dikirim)</span>
                   )}
                 </div>
                 {uploadError && <p className="text-xs text-civic-danger">{uploadError}</p>}
@@ -507,7 +507,7 @@ export const ReviewForm = ({
                   type="submit"
                   variant="primary"
                   size="sm"
-                  disabled={submitting || !recapFileId || (selectedAssignment.status === 'COMPLETED' && selectedAssignment.reviews?.length > 0 && selectedAssignment.registration?.status !== 'REVISION_REQUIRED')}
+                  disabled={submitting || uploadingRecap || (selectedAssignment.status === 'COMPLETED' && selectedAssignment.reviews?.length > 0 && selectedAssignment.registration?.status !== 'REVISION_REQUIRED')}
                   className="bg-brand-700 hover:bg-brand-800 text-white font-bold"
                   icon={<Send className="w-3.5 h-3.5" />}
                 >

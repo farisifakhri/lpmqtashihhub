@@ -40,7 +40,7 @@ const lastRevisionLetter = (reg) =>
 
 /**
  * Status kiriman naskah perbaikan dari penerbit, memakai tanda yang sama dengan
- * syarat penugasan ronde baru: diterima loket, atau resi kurir sudah diisi.
+ * syarat penugasan iterasi baru: diterima loket, atau resi kurir sudah diisi.
  */
 export const resolveDispatchState = (reg) => {
   if (reg.physical_master_intake?.status === 'RECEIVED') {
@@ -83,7 +83,7 @@ const TONE_ICON = {
 /**
  * Naskah yang sudah dikembalikan ke penerbit (REVISION_REQUIRED): apakah naskah
  * perbaikannya masih di penerbit atau sudah dikirim, agar distributor dan admin
- * tahu kapan sidang ronde berikutnya bisa dijadwalkan.
+ * tahu kapan sidang iterasi berikutnya bisa dijadwalkan.
  */
 export const RevisionInPublisherPanel = () => {
   const [items, setItems] = useState([]);
@@ -241,7 +241,7 @@ export const RevisionInPublisherPanel = () => {
                     </span>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-civic-infoSoft text-civic-info border border-civic-infoLine">
                       <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                      {isDummy ? 'Naskah Dumi' : 'Naskah Perbaikan'} · Ronde #{round}
+                      {isDummy ? 'Naskah Dumi' : 'Naskah Perbaikan'} · Iterasi #{round}
                     </span>
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${TONE_CLASS[dispatch.tone]}`}>
                       <ToneIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

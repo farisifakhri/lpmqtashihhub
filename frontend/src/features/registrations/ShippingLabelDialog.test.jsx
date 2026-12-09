@@ -138,7 +138,7 @@ describe('ShippingLabelDialog', () => {
     fireEvent.click(perbaikanTab);
 
     expect(screen.getByText(/Naskah Fisik Perbaikan \(Koreksi Lafazh, Rasm & Tanda Baca\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Ronde Ke-2/i)).toBeInTheDocument();
+    expect(screen.getByText(/Iterasi Ke-2/i)).toBeInTheDocument();
 
     const downloadBtn = screen.getAllByRole('button', { name: /Unduh Label PDF/i })[0];
     fireEvent.click(downloadBtn);
@@ -146,7 +146,7 @@ describe('ShippingLabelDialog', () => {
     await waitFor(() => {
       expect(registrationApi.downloadShippingLabelPdf).toHaveBeenCalledWith(
         'reg-123',
-        'Label-Pengiriman-Perbaikan-REG-2026-0099-R2.pdf',
+        'Label-Pengiriman-Perbaikan-REG-2026-0099-Iterasi-2.pdf',
         'perbaikan',
         undefined,
       );
@@ -163,7 +163,7 @@ describe('ShippingLabelDialog', () => {
     await waitFor(() => {
       expect(registrationApi.downloadShippingLabelPdf).toHaveBeenCalledWith(
         'reg-123',
-        'Label-Pengiriman-Dumi-REG-2026-0099-R1.pdf',
+        'Label-Pengiriman-Dumi-REG-2026-0099-Iterasi-1.pdf',
         'dumi',
         undefined,
       );

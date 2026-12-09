@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ReviewProgressPanel } from './ReviewProgressPanel';
 
 describe('ReviewProgressPanel Component', () => {
@@ -79,7 +79,7 @@ describe('ReviewProgressPanel Component', () => {
     expect(screen.getByRole('button', { name: /Reviu Hasil Sidang/i })).toBeInTheDocument();
   });
 
-  it('mengendalikan accordion Anggota Sidang (default tertutup, membuka saat diklik)', () => {
+  it('menampilkan Anggota Sidang langsung tanpa dropdown', () => {
     render(
       <ReviewProgressPanel
         distLoading={false}
@@ -93,25 +93,72 @@ describe('ReviewProgressPanel Component', () => {
       />
     );
 
-    // Default collapsed: pentashih names are not visible
-    expect(screen.queryByText('H. Mustopa, M.Si')).not.toBeInTheDocument();
-    expect(screen.queryByText('Alvita Eka Rahmah, S.Ag')).not.toBeInTheDocument();
-
-    // Click accordion header to expand
-    const accordionBtn = screen.getByRole('button', { name: /Anggota Sidang/i });
-    fireEvent.click(accordionBtn);
-
-    // Now expanded: names and status indicators are shown
+    // Tidak ada tombol buka/tutup; nama pentashih langsung terlihat.
+    expect(screen.queryByRole('button', { name: /Anggota Sidang/i })).toBeNull();
+    expect(screen.getByText('Anggota Sidang')).toBeInTheDocument();
     expect(screen.getByText('H. Mustopa, M.Si')).toBeInTheDocument();
     expect(screen.getByText('Alvita Eka Rahmah, S.Ag')).toBeInTheDocument();
     expect(screen.getByText(/Bagas Aji Handriyan, S.Ag \(Dicabut\)/i)).toBeInTheDocument();
-
-    // Click again to collapse
-    fireEvent.click(accordionBtn);
-    expect(screen.queryByText('H. Mustopa, M.Si')).not.toBeInTheDocument();
   });
 
-  it('menambah anggota di tengah sidang: tombol muncul di dalam accordion bagi yang berwenang', () => {
+  it('iterasi sebelumnya tetap tampil, per iterasi seperti Riwayat Penugasan (terbaru di atas)', () => {
+    const reg = {
+      ...dummyInProgressReg,
+      assignments: [
+        { id: 'p1a', status: 'COMPLETED', iteration: 1, stage: 'INITIAL', period: '2026-12-1', created_at: '2026-12-01T03:00:00Z', assignee: { name: 'Pentashih Iterasi Satu A' }, reviews: [{ result: 'REVISION_REQUIRED', completed_at: '2026-12-04T03:00:00Z' }] },
+        { id: 'p1b', status: 'COMPLETED', iteration: 1, stage: 'INITIAL', period: '2026-12-1', created_at: '2026-12-01T03:00:00Z', assignee: { name: 'Pentashih Iterasi Satu B' }, reviews: [{ result: 'PASSED', completed_at: '2026-12-05T03:00:00Z' }] },
+        { id: 'p2', status: 'IN_PROGRESS', iteration: 2, stage: 'REVISION', period: '2026-12-2', created_at: '2026-12-09T03:00:00Z', assignee: { name: 'Pentashih Iterasi Dua' }, reviews: [] },
+      ],
+    };
+    render(<ReviewProgressPanel inProgressRegistrations={[reg]} fetchDistributionData={vi.fn()} setReviewDialogRegId={vi.fn()} />);
+
+    const iterasi2 = screen.getByRole('listitem', { name: 'Iterasi #2' });
+    const iterasi1 = screen.getByRole('listitem', { name: 'Iterasi #1' });
+    // Iterasi terbaru lebih dulu, iterasi #1 tidak hilang.
+    expect(iterasi2.compareDocumentPosition(iterasi1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    expect(within(iterasi2).getByText('Revisi Naskah')).toBeInTheDocument();
+    expect(within(iterasi2).getByText('0/1 pentashih selesai')).toBeInTheDocument();
+    expect(within(iterasi2).getByText('Pekan 2 · Desember 2026')).toBeInTheDocument();
+    expect(within(iterasi2).getByText('Pentashih Iterasi Dua')).toBeInTheDocument();
+    expect(within(iterasi2).queryByText(/Selesai:/)).toBeNull();
+
+    expect(within(iterasi1).getByText('Pentashihan Awal')).toBeInTheDocument();
+    expect(within(iterasi1).getByText('2/2 pentashih selesai')).toBeInTheDocument();
+    expect(within(iterasi1).getByText('Pekan 1 · Desember 2026')).toBeInTheDocument();
+    expect(within(iterasi1).getByText(/Ditugaskan: 1 Des 2026/)).toBeInTheDocument();
+    expect(within(iterasi1).getByText(/Selesai: 5 Des 2026/)).toBeInTheDocument();
+    expect(within(iterasi1).getByText('Pentashih Iterasi Satu A')).toBeInTheDocument();
+    expect(within(iterasi1).getByText('Pentashih Iterasi Satu B')).toBeInTheDocument();
+  });
+
+  it('tombol Cabut hanya untuk pentashih pada iterasi sidang berjalan', () => {
+    const reg = {
+      ...dummyInProgressReg,
+      assignments: [
+        { id: 'lama', status: 'IN_PROGRESS', iteration: 1, period: '2026-12-1', assignee: { name: 'Pentashih Iterasi Lama' }, reviews: [] },
+        { id: 'baru', status: 'IN_PROGRESS', iteration: 2, period: '2026-12-2', assignee: { name: 'Pentashih Iterasi Baru' }, reviews: [] },
+      ],
+    };
+    render(<ReviewProgressPanel inProgressRegistrations={[reg]} fetchDistributionData={vi.fn()} setReviewDialogRegId={vi.fn()} onRevokePentashih={vi.fn()} canRevoke={() => true} />);
+    expect(screen.getByText('Pentashih Iterasi Lama')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cabut penugasan Pentashih Iterasi Lama' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cabut penugasan Pentashih Iterasi Baru' })).toBeInTheDocument();
+  });
+
+  it('memakai tanggal penugasan (WIB) bila pekan tidak tersimpan', () => {
+    const reg = {
+      ...dummyInProgressReg,
+      // 14 Des 2026 19:00 UTC = 15 Des 2026 WIB -> Pekan 3.
+      assignments: [{ id: 'old', status: 'IN_PROGRESS', iteration: 1, created_at: '2026-12-14T19:00:00.000Z', assignee: { name: 'Pentashih Lama' }, reviews: [] }],
+    };
+    render(<ReviewProgressPanel inProgressRegistrations={[reg]} fetchDistributionData={vi.fn()} setReviewDialogRegId={vi.fn()} />);
+    const iterasi = screen.getByRole('listitem', { name: 'Iterasi #1' });
+    expect(within(iterasi).getByText('Pekan 3 · Desember 2026')).toBeInTheDocument();
+    expect(within(iterasi).getByText('Pentashih Lama')).toBeInTheDocument();
+  });
+
+  it('menambah anggota di tengah sidang: tombol langsung tampil bagi yang berwenang', () => {
     const onAddMember = vi.fn();
     render(
       <ReviewProgressPanel
@@ -122,10 +169,6 @@ describe('ReviewProgressPanel Component', () => {
         onAddMember={onAddMember}
       />
     );
-
-    // Tombol berada di dalam accordion, jadi belum terlihat sebelum dibuka.
-    expect(screen.queryByRole('button', { name: /Tambah Anggota/i })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Anggota Sidang/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Tambah Anggota/i }));
     expect(onAddMember).toHaveBeenCalledWith(dummyInProgressReg);
@@ -141,7 +184,7 @@ describe('ReviewProgressPanel Component', () => {
         onAddMember={vi.fn()}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /Anggota Sidang/i }));
+    expect(screen.getByText('H. Mustopa, M.Si')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Tambah Anggota/i })).toBeNull();
   });
 
@@ -189,7 +232,6 @@ describe('ReviewProgressPanel pencabutan pentashih', () => {
   };
   const panel = (props) => {
     render(<ReviewProgressPanel inProgressRegistrations={[reg]} fetchDistributionData={() => {}} setReviewDialogRegId={() => {}} {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: /Anggota Sidang/i }));
   };
 
   it('distributor berwenang melihat tombol Cabut hanya pada pentashih yang belum selesai', () => {

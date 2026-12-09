@@ -1,4 +1,4 @@
-# B-16: Kewajiban Rekap Revisi Penerbit (Per Ronde) dan Penegakan Siklus Wajib Dumi
+# B-16: Kewajiban Rekap Revisi Penerbit (Per Iterasi) dan Penegakan Siklus Wajib Dumi
 
 - **ID Paket:** B-16
 - **Branch:** `feat/b16-rekap-revisi-penerbit-dan-siklus-dumi`
@@ -28,10 +28,10 @@ Sesuai SOP Pentashihan Mushaf Al-Qur'an Kementerian Agama RI dan hasil konfirmas
 
 ## 2. Rincian Solusi & Perubahan Teknis
 
-### 2.1. Kewajiban Rekap Revisi Penerbit Per Ronde (Solusi A3)
+### 2.1. Kewajiban Rekap Revisi Penerbit Per Iterasi (Solusi A3)
 
 1. **Penambahan Model Database (`backend/prisma/schema.prisma`):**
-   - Tambahkan tabel pencatat dokumen rekap revisi penerbit per iterasi/ronde:
+   - Tambahkan tabel pencatat dokumen rekap revisi penerbit per iterasi/iterasi:
      ```prisma
      model PublisherRevisionRecap {
        id              String       @id @default(uuid())
@@ -60,13 +60,13 @@ Sesuai SOP Pentashihan Mushaf Al-Qur'an Kementerian Agama RI dan hasil konfirmas
        `[Badge: Berkas Rekap Revisi Penerbit Terlampir]` beserta tombol pratinjau.
      - Penerimaan fisik tidak diblokir agar naskah fisik yang telah tiba di kantor tidak menggantung statusnya, namun indikator ketiadaan berkas akan menjadi peringatan visual bagi admin.
    - **Titik (c) - Sisi Koordinator Distributor & Backend (Pagar Terakhir):**
-     - Pada saat Koordinator Distributor akan membagikan kembali naskah ronde perbaikan ke pentashih (`createAssignmentsBatch`), backend memeriksa keberadaan `publisher_revision_recaps` untuk ronde berjalan.
-     - Jika berkas belum ada, penugasan ditolak dengan error `409 Conflict: Naskah revisi belum dapat ditugaskan karena Penerbit belum mengunggah dokumen rekapitulasi perbaikan untuk ronde ini.`
+     - Pada saat Koordinator Distributor akan membagikan kembali naskah iterasi perbaikan ke pentashih (`createAssignmentsBatch`), backend memeriksa keberadaan `publisher_revision_recaps` untuk iterasi berjalan.
+     - Jika berkas belum ada, penugasan ditolak dengan error `409 Conflict: Naskah revisi belum dapat ditugaskan karena Penerbit belum mengunggah dokumen rekapitulasi perbaikan untuk iterasi ini.`
 
 3. **Antarmuka Pembandingan Berkas untuk Pentashih & Distributor:**
    - Pada modal kerja Pentashih (`PentashihWorkspacePage.jsx`) dan dialog reviu Distributor (`DistributorReviewDialog.jsx`), tampilkan panel perbandingan berdampingan:
-     1. Tombol `[📄 Unduh Catatan/Rekap Sidang LPMQ Ronde Lalu]`
-     2. Tombol `[📥 Unduh Rekap Hasil Perbaikan Penerbit Ronde Ini]`
+     1. Tombol `[📄 Unduh Catatan/Rekap Sidang LPMQ Iterasi Lalu]`
+     2. Tombol `[📥 Unduh Rekap Hasil Perbaikan Penerbit Iterasi Ini]`
    - Pentashih dapat mencocokkan setiap butir koreksi yang telah diperbaiki penerbit sebelum memberikan putusan akhir.
 
 ---
@@ -137,7 +137,7 @@ Sesuai SOP Pentashihan Mushaf Al-Qur'an Kementerian Agama RI dan hasil konfirmas
 
 - [x] Model `publisher_revision_recaps` tersimpan rapi via migrasi Prisma.
 - [x] Tombol kirim revisi penerbit mengunci kewajiban unggah dokumen rekap revisi (PDF/DOCX).
-- [x] Distributor tidak dapat membagikan naskah ronde revisi jika rekap revisi penerbit untuk ronde tersebut belum tersedia.
+- [x] Distributor tidak dapat membagikan naskah iterasi revisi jika rekap revisi penerbit untuk iterasi tersebut belum tersedia.
 - [x] Seluruh transisi menuju `READY_FOR_STT` wajib melewati kelulusan tahap Dumi (`DUMMY`). Tidak ada jalan pintas dari tashih awal langsung ke STT.
 - [x] Seluruh pengujian unit backend dan frontend lulus 100%.
 

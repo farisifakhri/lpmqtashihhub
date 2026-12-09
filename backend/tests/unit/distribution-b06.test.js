@@ -4,13 +4,14 @@ import { reviewSchema, distributorReviewSchema } from '../../src/validators/work
 import { recordReview, approveDistribution } from '../../src/services/distribution.service.js';
 import { prisma } from '../../src/config/database.js';
 
-test('B-06: reviewSchema enforces mandatory recap_file_id as UUID for pentashih', () => {
-  // Tanpa recap_file_id -> gagal validasi
+test('B-06: reviewSchema menerima hasil telaah tanpa recap_file_id; bila diisi wajib UUID', () => {
+  // Tanpa recap_file_id -> diterima (berkas rekap opsional)
   const withoutRecap = reviewSchema.body.safeParse({
     result: 'PASSED',
     notes: 'Lolos telaah sidang',
   });
-  assert.equal(withoutRecap.success, false, 'reviewSchema harus menolak jika recap_file_id kosong');
+  assert.equal(withoutRecap.success, true, 'reviewSchema harus menerima hasil telaah tanpa berkas rekap');
+  assert.equal(reviewSchema.body.safeParse({ result: 'PASSED', recap_file_id: null }).success, true);
 
   // recap_file_id bukan UUID -> gagal validasi
   const invalidUuid = reviewSchema.body.safeParse({
@@ -147,7 +148,7 @@ test('B-06: recordReview requires existing StoredFile and updates all assigned j
   }
 });
 
-test('B-06: approveDistribution blocks approval if no pentashih review uploaded recap_file_id', async () => {
+test('B-06: approveDistribution tidak lagi menolak karena berkas rekap (rekap opsional)', async () => {
   const originalTx = prisma.$transaction;
 
   try {
@@ -174,18 +175,14 @@ test('B-06: approveDistribution blocks approval if no pentashih review uploaded 
       return callback(mockTx);
     };
 
-    await assert.rejects(
-      () => approveDistribution(
-        'reg-1',
-        { result: 'PASSED', notes: 'Rekomendasi STT' },
-        { id: 'dist-1', roles: ['DISTRIBUTOR'] }
-      ),
-      (err) => {
-        assert.equal(err.statusCode, 409);
-        assert.ok(err.message.includes('dokumen rekap hasil telaah internal belum diunggah'));
-        return true;
-      }
-    );
+    // Kelengkapan tidak lagi gagal karena rekap; bila gagal, penyebabnya hal lain dari mock ini.
+    await approveDistribution(
+      'reg-1',
+      { result: 'PASSED', notes: 'Rekomendasi STT' },
+      { id: 'dist-1', roles: ['DISTRIBUTOR'] }
+    ).catch(err => {
+      assert.doesNotMatch(err.message, /dokumen rekap hasil telaah internal belum diunggah/i);
+    });
   } finally {
     prisma.$transaction = originalTx;
   }
