@@ -13,6 +13,7 @@ import {
   Coins,
   Save,
   Ruler,
+  Eye,
 } from 'lucide-react';
 import {
   ITEM_DASAR_MAP,
@@ -321,6 +322,8 @@ export const VerificationCalculatorTab = ({
         !(p.status === 'UNPAID' && registration?.status === 'IN_VERIFICATION')
     );
   }, [registration]);
+  // Selain verifikator yang ditugaskan hanya melihat; setelah tagihan PNBP terbit kalkulasi juga tidak bisa diubah.
+  const isLocked = isReadOnly || isPaymentLocked;
 
   const itemGroups = useMemo(() => buildItemGroups(registration, masterItems), [registration, masterItems]);
   const itemName = (code) =>
@@ -368,12 +371,14 @@ export const VerificationCalculatorTab = ({
 
   // Reset to registration actual data (membaca data asli pendaftaran termasuk ukuran & oplah)
   const handleResetToRegistration = () => {
+    if (isLocked) return;
     setSimulatedManuscripts(buildManuscriptsFromRegistration(registration, { useSavedOverrides: false, groups: itemGroups }));
     setIsExtension(registration?.registration_type === 'EXTENSION' || false);
   };
 
   // Add a new manuscript simulation row (up to 20)
   const handleAddManuscript = () => {
+    if (isLocked) return;
     if (simulatedManuscripts.length >= 20) return;
     const nextIdx = simulatedManuscripts.length + 1;
     setSimulatedManuscripts([
@@ -392,12 +397,14 @@ export const VerificationCalculatorTab = ({
 
   // Remove a manuscript simulation row
   const handleRemoveManuscript = (index) => {
+    if (isLocked) return;
     if (simulatedManuscripts.length <= 1) return;
     setSimulatedManuscripts(simulatedManuscripts.filter((_, idx) => idx !== index));
   };
 
   // Update item dasar
   const handleUpdateDasar = (index, dasarCode) => {
+    if (isLocked) return;
     const next = [...simulatedManuscripts];
     next[index] = { ...next[index], dasar: dasarCode };
     setSimulatedManuscripts(next);
@@ -405,6 +412,7 @@ export const VerificationCalculatorTab = ({
 
   // Pilih media (kelompok 2); klik media yang sama untuk membatalkannya.
   const handleSelectMedia = (index, mediaCode) => {
+    if (isLocked) return;
     const next = [...simulatedManuscripts];
     next[index] = { ...next[index], media: next[index].media === mediaCode ? null : mediaCode };
     setSimulatedManuscripts(next);
@@ -412,6 +420,7 @@ export const VerificationCalculatorTab = ({
 
   // Toggle item tambahan
   const handleToggleTambahan = (index, itemCode) => {
+    if (isLocked) return;
     const next = [...simulatedManuscripts];
     const currentList = next[index].tambahan || [];
     const exists = currentList.includes(itemCode);
@@ -422,6 +431,7 @@ export const VerificationCalculatorTab = ({
 
   // Update variant/size multiplier count
   const handleUpdateVariantCount = (index, rawValue) => {
+    if (isLocked) return;
     const parsed = Math.max(1, Math.min(100, Math.trunc(Number(rawValue)) || 1));
     const next = [...simulatedManuscripts];
     next[index] = { ...next[index], variantCount: parsed };
@@ -573,6 +583,44 @@ export const VerificationCalculatorTab = ({
   const formatRupiah = (val) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
 
+  // Satu pilihan per kelompok. Media hanya menampilkan nama karena tidak ikut dihitung.
+  const renderChoiceGroup = ({ label, hint, options, selected, onSelect, isMedia = false }) => options.length > 0 && (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="block text-xs font-bold text-ink">{label}</span>
+        {hint && <span className="text-[11px] text-ink-muted">{hint}</span>}
+      </div>
+      <div role="group" aria-label={label} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            aria-label={option.name}
+            aria-pressed={selected === option.code}
+            disabled={isLocked}
+            onClick={() => onSelect(option.code)}
+            className={`text-left p-2.5 rounded-xl border text-xs transition-all ${isLocked ? 'cursor-default' : 'cursor-pointer'} ${selected === option.code
+              ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
+              : `border-line bg-white/70 text-ink ${isLocked ? '' : 'hover:bg-white'}`
+              }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-semibold">{option.name}</span>
+              {selected === option.code && (
+                <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+              )}
+            </div>
+            {!isMedia && (
+              <div className="text-[11px] text-ink-muted mt-1">
+                {formatRupiah(option.fee)} • {option.sla_initial} HK
+              </div>
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div className="bg-white rounded-2xl border border-line p-5 sm:p-7 shadow-xs space-y-6 animate-fadeIn">
       {/* Header Bar */}
@@ -625,7 +673,7 @@ export const VerificationCalculatorTab = ({
             </button>
           )}
 
-          {registration && (
+          {registration && !isLocked && (
             <button
               type="button"
               onClick={handleResetToRegistration}
@@ -641,9 +689,11 @@ export const VerificationCalculatorTab = ({
             <button
               type="button"
               onClick={() => setIsExtension(false)}
-              className={`px-2.5 py-1 rounded-md transition-all ${!isExtension
+              disabled={isLocked}
+              aria-pressed={!isExtension}
+              className={`px-2.5 py-1 rounded-md transition-all disabled:cursor-default ${!isExtension
                 ? 'bg-white text-brand-900 shadow-2xs font-bold border border-line'
-                : 'text-ink-muted hover:text-ink'
+                : 'text-ink-muted enabled:hover:text-ink'
                 }`}
             >
               Perdana
@@ -651,9 +701,11 @@ export const VerificationCalculatorTab = ({
             <button
               type="button"
               onClick={() => setIsExtension(true)}
-              className={`px-2.5 py-1 rounded-md transition-all ${isExtension
+              disabled={isLocked}
+              aria-pressed={isExtension}
+              className={`px-2.5 py-1 rounded-md transition-all disabled:cursor-default ${isExtension
                 ? 'bg-white text-brand-900 shadow-2xs font-bold border border-line'
-                : 'text-ink-muted hover:text-ink'
+                : 'text-ink-muted enabled:hover:text-ink'
                 }`}
             >
               Perpanjangan / Tambah Oplah
@@ -676,6 +728,13 @@ export const VerificationCalculatorTab = ({
       {saveError && (
         <div className="p-3 bg-civic-dangerSoft border border-civic-dangerLine rounded-xl text-xs text-civic-danger">
           {saveError}
+        </div>
+      )}
+
+      {isReadOnly && (
+        <div role="note" className="flex items-center gap-2 p-3 bg-canvas border border-line rounded-xl text-xs text-ink-muted font-medium">
+          <Eye className="w-4 h-4 shrink-0" />
+          <span>Mode lihat saja: kalkulasi hanya dapat diubah oleh verifikator yang ditugaskan.</span>
         </div>
       )}
 
@@ -831,7 +890,7 @@ export const VerificationCalculatorTab = ({
             <Layers className="w-4 h-4 text-brand-700" />
             <span>Daftar Naskah Simulasi ({simulatedManuscripts.length}/20)</span>
           </h3>
-          {simulatedManuscripts.length < 20 && (
+          {!isLocked && simulatedManuscripts.length < 20 && (
             <button
               type="button"
               onClick={handleAddManuscript}
@@ -867,7 +926,8 @@ export const VerificationCalculatorTab = ({
                       setSimulatedManuscripts(next);
                     }}
                     aria-label={`Nama naskah ${idx + 1}`}
-                    className="w-full sm:max-w-md text-xs sm:text-sm font-bold text-ink bg-white px-2.5 py-1 rounded-md border border-line focus:outline-none focus:ring-1 focus:ring-brand-700"
+                    disabled={isLocked}
+                    className="w-full sm:max-w-md text-xs sm:text-sm font-bold text-ink bg-white px-2.5 py-1 rounded-md border border-line focus:outline-none focus:ring-1 focus:ring-brand-700 disabled:bg-transparent disabled:border-transparent disabled:px-0"
                     placeholder={`Nama Naskah ${idx + 1}`}
                   />
                 </div>
@@ -877,7 +937,7 @@ export const VerificationCalculatorTab = ({
                     {formatRupiah(calc.fee)} • {calc.effectiveSlaInitial} HK ({isExtension ? 'Perpanjangan' : 'Perdana'})
                   </span>
 
-                  {simulatedManuscripts.length > 1 && (
+                  {!isLocked && simulatedManuscripts.length > 1 && (
                     <button
                       type="button"
                       onClick={() => handleRemoveManuscript(idx)}
@@ -890,61 +950,19 @@ export const VerificationCalculatorTab = ({
                 </div>
               </div>
 
-              {/* Kelompok 1 (jenis naskah, bertarif) dan kelompok 2 (media, tanpa tarif) dipilih terpisah */}
-              {[
-                {
-                  label: "1. Mushaf Al-Qur'an dan Bacaan Lainnya",
-                  options: kelompok1Options,
-                  selected: m.dasar,
-                  onSelect: (code) => handleUpdateDasar(idx, code),
-                },
-                {
-                  label: '2. Media Digital & Audio Visual',
-                  hint: 'Opsional, tidak memengaruhi tarif & SLA. Klik lagi untuk membatalkan.',
-                  options: kelompok2Options,
-                  selected: m.media,
-                  onSelect: (code) => handleSelectMedia(idx, code),
-                  isMedia: true,
-                },
-              ].map(({ label, hint, options, selected, onSelect, isMedia }) => options.length > 0 && (
-                <div key={label} className="space-y-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                    <span className="block text-xs font-bold text-ink">{label}</span>
-                    {hint && <span className="text-[11px] text-ink-muted">{hint}</span>}
-                  </div>
-                  <div role="group" aria-label={label} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                    {options.map((option) => (
-                      <button
-                        key={option.id}
-                        type="button"
-                        aria-label={option.name}
-                        aria-pressed={selected === option.code}
-                        onClick={() => onSelect(option.code)}
-                        className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${selected === option.code
-                          ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
-                          : 'border-line bg-white/70 hover:bg-white text-ink'
-                          }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold">{option.name}</span>
-                          {selected === option.code && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                          )}
-                        </div>
-                        <div className="text-[11px] text-ink-muted mt-1">
-                          {isMedia ? 'Tanpa tarif & SLA' : `${formatRupiah(option.fee)} • ${option.sla_initial} HK`}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
+              {/* 1. Jenis naskah (Data Induk kelompok 1): menentukan tarif & SLA */}
+              {renderChoiceGroup({
+                label: "1. Mushaf Al-Qur'an dan Bacaan Lainnya",
+                options: kelompok1Options,
+                selected: m.dasar,
+                onSelect: (code) => handleUpdateDasar(idx, code),
+              })}
 
-              {/* Item Tambahan Selector (Kelompok 3) */}
+              {/* 2. Fitur / konten tambahan (Data Induk kelompok 3) */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-bold text-ink">
-                    3. Fitur / Konten Tambahan Naskah:
+                    2. Fitur / Konten Tambahan Naskah:
                   </label>
                   {hasAbsorbedTerjemah && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-900 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-md">
@@ -964,9 +982,9 @@ export const VerificationCalculatorTab = ({
                     return (
                       <label
                         key={tamb.code}
-                        className={`flex items-start gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${isSelected
+                        className={`flex items-start gap-2 p-2.5 rounded-xl border text-xs transition-all ${isLocked ? 'cursor-default' : 'cursor-pointer'} ${isSelected
                           ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs'
-                          : 'border-line bg-white/70 hover:bg-white text-ink'
+                          : `border-line bg-white/70 text-ink ${isLocked ? '' : 'hover:bg-white'}`
                           }`}
                       >
                         <input
@@ -974,7 +992,8 @@ export const VerificationCalculatorTab = ({
                           aria-label={tamb.name}
                           checked={isSelected}
                           onChange={() => handleToggleTambahan(idx, tamb.code)}
-                          className="mt-0.5 rounded border-line text-brand-700 focus:ring-brand-700 cursor-pointer"
+                          disabled={isLocked}
+                          className="mt-0.5 rounded border-line text-brand-700 focus:ring-brand-700 cursor-pointer disabled:cursor-default"
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1">
@@ -995,7 +1014,19 @@ export const VerificationCalculatorTab = ({
                 </div>
               </div>
 
-              {/* 3. Pengali Ukuran (cm) & Oplah */}
+              {/* 3. Media penerbitan (Data Induk kelompok 2): tidak memengaruhi tarif & SLA */}
+              {renderChoiceGroup({
+                label: '3. Media Penerbitan',
+                hint: isLocked
+                  ? 'Tidak memengaruhi tarif PNBP & SLA.'
+                  : 'Tidak memengaruhi tarif PNBP & SLA. Opsional; klik lagi untuk membatalkan.',
+                options: kelompok2Options,
+                selected: m.media,
+                onSelect: (code) => handleSelectMedia(idx, code),
+                isMedia: true,
+              })}
+
+              {/* 4. Pengali Ukuran (cm) & Oplah */}
               <div className="rounded-xl border border-line bg-white p-3.5 space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="space-y-0.5">
@@ -1003,7 +1034,7 @@ export const VerificationCalculatorTab = ({
                       htmlFor={`variant-count-${idx}`}
                       className="block text-xs font-bold text-ink"
                     >
-                      3. Pengali Ukuran (cm) &amp; Oplah:
+                      4. Pengali Ukuran (cm) &amp; Oplah:
                     </label>
                     <p className="text-[11px] text-ink-muted">
                       {m.variants?.length > 0
@@ -1017,7 +1048,7 @@ export const VerificationCalculatorTab = ({
                       <button
                         type="button"
                         onClick={() => handleUpdateVariantCount(idx, m.variantCount - 1)}
-                        disabled={m.variantCount <= 1}
+                        disabled={isLocked || m.variantCount <= 1}
                         aria-label={`Kurangi jumlah ukuran naskah ${idx + 1}`}
                         className="p-1.5 rounded-md text-ink hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
@@ -1030,13 +1061,14 @@ export const VerificationCalculatorTab = ({
                         max={100}
                         value={m.variantCount}
                         onChange={(e) => handleUpdateVariantCount(idx, e.target.value)}
+                        disabled={isLocked}
                         aria-label={`Jumlah ukuran naskah ${idx + 1}`}
                         className="w-12 text-center text-xs font-mono font-bold text-ink bg-transparent focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => handleUpdateVariantCount(idx, m.variantCount + 1)}
-                        disabled={m.variantCount >= 100}
+                        disabled={isLocked || m.variantCount >= 100}
                         aria-label={`Tambah jumlah ukuran naskah ${idx + 1}`}
                         className="p-1.5 rounded-md text-ink hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
@@ -1044,7 +1076,7 @@ export const VerificationCalculatorTab = ({
                       </button>
                     </div>
 
-                    {m.variants?.length > 0 && m.variantCount !== m.variants.length && (
+                    {!isLocked && m.variants?.length > 0 && m.variantCount !== m.variants.length && (
                       <button
                         type="button"
                         onClick={() => handleUpdateVariantCount(idx, m.variants.length)}

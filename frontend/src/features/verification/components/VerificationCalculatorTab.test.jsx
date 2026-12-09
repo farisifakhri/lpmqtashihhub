@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { VerificationCalculatorTab } from './VerificationCalculatorTab';
 import { verificationApi } from '@/api/verification.api';
 import { masterApi } from '@/api/master.api';
@@ -566,17 +566,19 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
       expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/500\.000/);
     });
 
-    it('media dari Data Induk ditandai tanpa tarif dan ikut tersimpan di payload', async () => {
+    it('media dari Data Induk tampil tanpa tarif/HK, tidak masuk rincian PNBP, dan ikut tersimpan di payload', async () => {
       masterApi.getJenisNaskahItems.mockResolvedValue({ data: MASTER_ITEMS });
       verificationApi.saveFeeCalculation.mockResolvedValue({ data: {} });
       render(<VerificationCalculatorTab assignmentId="a-media" />);
 
       const cetak = await screen.findByRole('button', { name: 'Cetak' });
-      expect(cetak).toHaveTextContent('Tanpa tarif & SLA');
+      expect(screen.getByRole('group', { name: '3. Media Penerbitan' })).not.toHaveTextContent(/Rp|HK/);
       fireEvent.click(cetak);
       expect(pressed("Al-Qur'an 30 Juz")).toBe('true');
       expect(pressed('Cetak')).toBe('true');
-      expect(screen.getByTestId('pnbp-breakdown')).toHaveTextContent('Media: Cetak');
+      expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/1\.000\.000/);
+      expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('15');
+      expect(screen.getByTestId('pnbp-breakdown')).not.toHaveTextContent('Cetak');
 
       fireEvent.click(screen.getByRole('button', { name: /Terapkan ke Pengajuan/i }));
       await waitFor(() => expect(verificationApi.saveFeeCalculation).toHaveBeenCalled());
@@ -633,6 +635,89 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
       expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
       await new Promise((resolve) => setTimeout(resolve, 900)); // melewati jeda simpan otomatis (700 ms)
       expect(verificationApi.saveFeeCalculation).not.toHaveBeenCalled();
+    });
+  });
+
+  it('urutan bagian: 1 Mushaf, 2 Fitur, 3 Media Penerbitan, 4 Pengali Ukuran', () => {
+    render(<VerificationCalculatorTab />);
+    const headings = [
+      "1. Mushaf Al-Qur'an dan Bacaan Lainnya",
+      '2. Fitur / Konten Tambahan Naskah:',
+      '3. Media Penerbitan',
+      '4. Pengali Ukuran (cm) & Oplah:',
+    ].map((text) => screen.getByText(text));
+    headings.slice(1).forEach((heading, i) => {
+      expect(headings[i].compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    expect(screen.queryByText(/Media Digital & Audio Visual/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Tidak memengaruhi tarif PNBP & SLA/)).toBeInTheDocument();
+  });
+
+  describe('mode lihat saja', () => {
+    const registration = {
+      registration_type: 'NEW',
+      manuscripts: [{
+        id: 'm-ro',
+        title: 'Naskah Pemaraf',
+        items: [{ item: { code: 'JUZ30' } }, { item: { code: 'TERJEMAH' } }],
+        variants: [{ ukuran: '21 x 29', oplah: 1000 }, { ukuran: '15 x 20', oplah: 1000 }],
+      }],
+    };
+    const expectAllControlsLocked = () => {
+      const card = screen.getByRole('group', { name: "1. Mushaf Al-Qur'an dan Bacaan Lainnya" });
+      within(card).getAllByRole('button').forEach((button) => expect(button).toBeDisabled());
+      within(screen.getByRole('group', { name: '3. Media Penerbitan' })).getAllByRole('button')
+        .forEach((button) => expect(button).toBeDisabled());
+      screen.getAllByRole('checkbox').forEach((checkbox) => expect(checkbox).toBeDisabled());
+      expect(screen.getByLabelText('Nama naskah 1')).toBeDisabled();
+      expect(screen.getByLabelText('Jumlah ukuran naskah 1')).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Kurangi jumlah ukuran naskah 1' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Tambah jumlah ukuran naskah 1' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Perdana' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Perpanjangan / Tambah Oplah' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: /Tambah Naskah/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Muat Data Pengajuan/i })).not.toBeInTheDocument();
+    };
+
+    it('pemaraf/Kepala (isReadOnly) hanya melihat: semua kontrol terkunci dan tidak ada penyimpanan', async () => {
+      render(<VerificationCalculatorTab registration={registration} assignmentId="a-ro" isReadOnly />);
+
+      expect(screen.getByRole('note')).toHaveTextContent(/Mode lihat saja: kalkulasi hanya dapat diubah oleh verifikator yang ditugaskan/);
+      expectAllControlsLocked();
+      expect(screen.queryByRole('button', { name: /Terapkan ke Pengajuan/i })).not.toBeInTheDocument();
+
+      // Klik pada kontrol terkunci tidak mengubah hasil
+      fireEvent.click(screen.getByRole('button', { name: 'Surah Yasin dan Bacaan Tahlil' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Tafsir' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Perpanjangan / Tambah Oplah' }));
+      expect(pressed("Al-Qur'an 30 Juz")).toBe('true');
+      expect(pressed('Perdana')).toBe('true');
+      // Total tetap 30 Juz + Terjemah (Tafsir tidak ikut dihitung; jsdom tetap mencentang checkbox nonaktif di DOM)
+      expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/3\.000\.000/);
+      expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('22');
+
+      await new Promise((resolve) => setTimeout(resolve, 900)); // melewati jeda simpan otomatis (700 ms)
+      expect(verificationApi.saveFeeCalculation).not.toHaveBeenCalled();
+    });
+
+    it('setelah tagihan PNBP terbit, kalkulator juga terkunci untuk verifikator', () => {
+      render(
+        <VerificationCalculatorTab
+          registration={{ ...registration, status: 'WAITING_PAYMENT', payment_records: [{ id: 'p1', status: 'UNPAID' }] }}
+          assignmentId="a-locked"
+        />
+      );
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+      expect(screen.getByText(/Kalkulasi tarif terkunci karena tagihan PNBP resmi telah diterbitkan/)).toBeInTheDocument();
+      expectAllControlsLocked();
+    });
+
+    it('verifikator yang ditugaskan tetap dapat mengubah kalkulasi', () => {
+      render(<VerificationCalculatorTab registration={registration} assignmentId="a-edit" />);
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Tambah Naskah/i })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Surah Yasin dan Bacaan Tahlil' }));
+      expect(pressed('Surah Yasin dan Bacaan Tahlil')).toBe('true');
     });
   });
 });

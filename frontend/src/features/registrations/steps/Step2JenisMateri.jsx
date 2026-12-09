@@ -158,10 +158,10 @@ export const Step2JenisMateri = ({
             </div>
           </div>
 
-          {/* Tampil ke-3: Data Induk kelompok 2 (Media Digital & Audio Visual) */}
+          {/* Tampil ke-3: Data Induk kelompok 2 (Media Penerbitan) */}
           <div className="space-y-3 pt-2 border-t border-line">
             <h3 className="text-xs font-bold text-brand-900 uppercase tracking-wider">
-              3. Media Digital & Audio Visual
+              3. Media Penerbitan
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
               {getGroupOptions(2).map((opt) => (
