@@ -15,20 +15,20 @@ test('Perpanjangan tanpa sidang sebelumnya langsung ke Dumi', () => {
   assert.deepEqual(allowed({ ...base, registrationType: 'EXTENSION' }), ['DUMMY']);
 });
 
-test('Ronde perbaikan: Perbaikan terkunci sampai naskah perbaikan terkirim, Awal & Dumi selalu terkunci', () => {
+test('Iterasi perbaikan: Perbaikan terkunci sampai naskah perbaikan terkirim, Awal & Dumi selalu terkunci', () => {
   const round = { ...base, isTashihRevision: true, previousStage: 'INITIAL' };
   assert.deepEqual(allowed(round), []);
   assert.match(assignmentStageOptions(round).find(o => o.key === 'REVISION').reason, /Menunggu penerbit mengirim naskah perbaikan/);
   assert.deepEqual(allowed({ ...round, hasDispatchProof: true }), ['REVISION']);
 });
 
-test('Ronde dumi: Dumi terkunci sampai naskah dumi terkirim', () => {
+test('Iterasi dumi: Dumi terkunci sampai naskah dumi terkirim', () => {
   const round = { ...base, isTashihRevision: true, revisionKind: 'DUMMY', previousStage: 'REVISION' };
   assert.deepEqual(allowed(round), []);
   assert.match(assignmentStageOptions(round).find(o => o.key === 'DUMMY').reason, /naskah dumi/);
   assert.deepEqual(allowed({ ...round, hasDispatchProof: true }), ['DUMMY']);
 });
 
-test('Ronde yang sudah berjalan tetap memakai tahap penugasan terakhir', () => {
+test('Iterasi yang sudah berjalan tetap memakai tahap penugasan terakhir', () => {
   assert.deepEqual(allowed({ ...base, isTashihRevision: true, hasAssignmentsForRound: true, previousStage: 'REVISION' }), ['REVISION']);
 });

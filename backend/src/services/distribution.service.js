@@ -7,7 +7,7 @@ import { buildMyAssignmentsWhere } from './queue-filters.js';
 
 const STAGE_LABELS = { INITIAL: 'Penugasan Awal', REVISION: 'Penugasan Perbaikan', DUMMY: 'Penugasan Dumi' };
 
-// Jenis penugasan ronde baru dikunci sesuai tahap: Awal hanya sidang pertama; Perbaikan/Dumi hanya setelah
+// Jenis penugasan iterasi baru dikunci sesuai tahap: Awal hanya sidang pertama; Perbaikan/Dumi hanya setelah
 // keputusan reviu yang sesuai DAN penerbit sudah mengirim naskahnya (resi kurir atau diterima di loket).
 export function assignmentStageOptions({ isTashihRevision, revisionKind, hasAssignmentsForRound, previousStage, registrationType, hasDispatchProof }) {
   const newRevisionRound = isTashihRevision && !hasAssignmentsForRound;
@@ -33,7 +33,7 @@ export function assignmentStageOptions({ isTashihRevision, revisionKind, hasAssi
   });
 }
 
-// Bukti pengiriman naskah ronde perbaikan/dumi: diterima Admin Internal di loket, dan bila dikirim lewat
+// Bukti pengiriman naskah iterasi perbaikan/dumi: diterima Admin Internal di loket, dan bila dikirim lewat
 // kurir (bukan antar langsung) wajib ada nomor resi. Penerimaan loket sudah mencatat petugas, waktu, dan BAST.
 async function hasDispatchProof(tx, reg) {
   const intake = await tx.physicalMasterIntake?.findUnique({ where: { registration_id: reg.id } });
@@ -62,7 +62,7 @@ export const getAssignmentStages = async (id) => {
 
 export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = null, user = null, dueOverrideReason = null, currentActiveAssignment = null) {
   // Bila penugasan dilakukan saat tahap sudah TASHIH_IN_PROGRESS (tambah/ganti pentashih) dan tidak ada requestedDueAt eksplisit,
-  // penugasan baru mewarisi due_at dan due_meta ronde yang sedang berjalan
+  // penugasan baru mewarisi due_at dan due_meta iterasi yang sedang berjalan
   if (currentActiveAssignment?.due_at && !requestedDueAt) {
     return {
       due_at: currentActiveAssignment.due_at,
@@ -93,7 +93,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
     // REVISION / DUMMY:
     // Tidak boleh merujuk ke verifiedPayment.verified_at!
     // Gunakan tanggal serah-terima fisik naskah revisi/dumi yang diterima loket,
-    // atau stage_entered_at dari ronde tersebut, atau waktu penugasan sekarang (now).
+    // atau stage_entered_at dari iterasi tersebut, atau waktu penugasan sekarang (now).
     const roundInfo = await resolveTashihRound(tx, reg);
     const handoverWhere = { registration_id: reg.id, status: 'RECEIVED' };
     if (roundInfo.lastRevLetter) {
@@ -336,10 +336,10 @@ export const createAssignments = (id, data, user) => prisma.$transaction(async t
       },
     });
     if (!recap) {
-      fail(409, 'Naskah revisi belum dapat ditugaskan karena Penerbit belum mengunggah dokumen rekapitulasi perbaikan untuk ronde ini.');
+      fail(409, 'Naskah revisi belum dapat ditugaskan karena Penerbit belum mengunggah dokumen rekapitulasi perbaikan untuk iterasi ini.');
     }
 
-    // B-19a N4: Telaah pembanding distributor pada penugasan awal ronde naskah masuk bersifat opsional; disimpan hanya bila diisi
+    // B-19a N4: Telaah pembanding distributor pada penugasan awal iterasi naskah masuk bersifat opsional; disimpan hanya bila diisi
     const isInitialRoundAssignment = reg.status === 'WAITING_DISTRIBUTION' || !roundInfo.hasAssignmentsForRound;
     if (isInitialRoundAssignment && data.comparison_notes?.trim()) {
       if (tx.distributorComparison?.upsert) {
@@ -373,7 +373,7 @@ export const createAssignments = (id, data, user) => prisma.$transaction(async t
     : reg.registration_type === 'EXTENSION'
     ? 'DUMMY'
     : 'INITIAL';
-  // Jenis penugasan ronde baru (Awal / Perbaikan / Dumi) dipilih distributor di pop-up "Mulai Penugasan";
+  // Jenis penugasan iterasi baru (Awal / Perbaikan / Dumi) dipilih distributor di pop-up "Mulai Penugasan";
   // expectedStage hanya menjadi nilai bawaan bila klien tidak mengirim stage. Pilihan yang terkunci ditolak.
   if (reg.status === 'WAITING_DISTRIBUTION') {
     const chosenStage = data.stage || expectedStage;
@@ -1096,7 +1096,7 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
         received_at: null,
         condition: null,
         receipt_no: null,
-        notes: `Menunggu pengiriman naskah fisik ${revisionKind === 'NASKAH_DUMI' ? 'dumi' : 'perbaikan'} (Ronde #${revisionRound})`,
+        notes: `Menunggu pengiriman naskah fisik ${revisionKind === 'NASKAH_DUMI' ? 'dumi' : 'perbaikan'} (Iterasi #${revisionRound})`,
       },
     });
 
@@ -1142,7 +1142,7 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
           user_id: publisher.user_id,
           registration_id: id,
           type: 'REVISION_REQUIRED',
-          title: `Hasil Sidang Pentashihan: Memerlukan ${typeLabel} (Ronde #${revisionRound})`,
+          title: `Hasil Sidang Pentashihan: Memerlukan ${typeLabel} (Iterasi #${revisionRound})`,
           payload: { link: `/publisher/registrations/${id}`, notes: data.notes, revision_round: revisionRound, revision_kind: revisionKind },
         },
       });
@@ -1440,7 +1440,7 @@ export const sendPublisherReminder = async (registrationId, user, req) => {
           user_id: reg.publisher.user_id,
           registration_id: registrationId,
           type: 'REVISION_REMINDER',
-          title: `Pengingat: Segera Kirimkan ${kindLabel} (Ronde #${revisionRound})`,
+          title: `Pengingat: Segera Kirimkan ${kindLabel} (Iterasi #${revisionRound})`,
           payload: {
             waiting_days: waitingDays,
             revision_round: revisionRound,

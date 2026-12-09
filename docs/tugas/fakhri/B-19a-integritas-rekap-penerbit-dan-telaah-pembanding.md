@@ -20,7 +20,7 @@ Setelah integrasi B-17 dan B-18 di-merge ke `main`, reviu mendalam menemukan sej
    - Pada status tersebut, endpoint rekap menolak unggahan penerbit, sementara Distributor terblokir membuat penugasan karena berkas rekap belum tercatat.
 2. **Rekapitulasi Penerbit Rentan Tertrigger Keliru Saat Revisi Verifikasi (N3):**
    - `uploadPublisherRevisionRecap` belum memeriksa apakah naskah berada dalam siklus revisi tashih.
-   - Jika dipanggil saat status `REVISION_REQUIRED` akibat revisi verifikasi berkas administrasi awal, berkas tercatat sebagai ronde 1 sehingga syarat rekap ronde tashih pertama terisi secara keliru.
+   - Jika dipanggil saat status `REVISION_REQUIRED` akibat revisi verifikasi berkas administrasi awal, berkas tercatat sebagai iterasi 1 sehingga syarat rekap iterasi tashih pertama terisi secara keliru.
    - Demikian pula di `dispatchPhysical`, pengiriman fisik revisi administrasi mewajibkan rekap tashih padahal belum ada sidang tashih.
 3. **Pemeriksaan Kepemilikan Berkas Rekap (N5):**
    - Validasi kepemilikan sebelumnya membandingkan `recapFile.owner_id` dengan `reg.publisher_id` (User ID vs Publisher ID).
@@ -41,7 +41,7 @@ Dibuat di `backend/src/services/workflow-utils.js` untuk dipakai bersama oleh `r
 - Mendeteksi `lastRevLetter` (`REVISION_RETURN_LETTER` terbaru).
 - Menghitung `roundNumber` kanonikal (`lastRevLetter.content_snapshot.revision_round || lastRevLetter.version || 1`).
 - Menentukan `isTashihRevision` (`!!lastRevLetter`).
-- Menentukan apakah penugasan untuk ronde ini sudah dibuat (`hasAssignmentsForRound`: ada penugasan dengan `created_at > lastRevLetter.created_at`).
+- Menentukan apakah penugasan untuk iterasi ini sudah dibuat (`hasAssignmentsForRound`: ada penugasan dengan `created_at > lastRevLetter.created_at`).
 
 ### 2.2. Perluasan & Penguncian `uploadPublisherRevisionRecap`
 - Status yang diizinkan: `['REVISION_REQUIRED', 'WAITING_DISTRIBUTOR_RECEIPT', 'WAITING_DISTRIBUTION']`.
@@ -74,8 +74,8 @@ model DistributorComparison {
 ### 2.4. Pemindahan Telaah Pembanding ke `createAssignments`
 - Di `createAssignments`:
   - Jika `roundInfo.isTashihRevision === true`:
-    - Wajibkan dokumen rekapitulasi penerbit untuk ronde tersebut.
-    - Pada penugasan awal ronde masuk (`WAITING_DISTRIBUTION` atau belum ada penugasan setelah surat pengembalian): wajibkan `comparison_notes` (minimal 20 karakter).
+    - Wajibkan dokumen rekapitulasi penerbit untuk iterasi tersebut.
+    - Pada penugasan awal iterasi masuk (`WAITING_DISTRIBUTION` atau belum ada penugasan setelah surat pengembalian): wajibkan `comparison_notes` (minimal 20 karakter).
     - Simpan ke `DistributorComparison`.
 - Di `approveDistribution`:
   - Hapus validasi dan penyimpanan `comparison_notes`.
@@ -101,7 +101,7 @@ model DistributorComparison {
 
 1. **Unit & Security Tests (`backend/tests/unit/workflow-security-b19a.test.js`)**:
    - `B19A-01`: Upload rekap sukses pada status `WAITING_DISTRIBUTOR_RECEIPT` dan `WAITING_DISTRIBUTION`.
-   - `B19A-02`: Upload rekap ditolak (409) jika penugasan ronde telah dibuat.
+   - `B19A-02`: Upload rekap ditolak (409) jika penugasan iterasi telah dibuat.
    - `B19A-03`: Upload rekap ditolak (400) jika naskah dalam revisi administrasi verifikator (bukan revisi tashih).
    - `B19A-04`: Upload rekap ditolak (403) jika `owner_id !== user.id`.
    - `B19A-05`: `recordReview` menolak berkas rekap jika bukan milik pentashih bersangkutan (`owner_id !== user.id`).
@@ -118,7 +118,7 @@ model DistributorComparison {
 
 - [x] Helper `resolveTashihRound` aktif dan digunakan secara konsisten.
 - [x] Penerbit dapat mengunggah rekapitulasi perbaikan saat naskah berstatus `REVISION_REQUIRED`, `WAITING_DISTRIBUTOR_RECEIPT`, atau `WAITING_DISTRIBUTION`.
-- [x] Unggahan rekap terkunci (409) begitu Distributor menerbitkan penugasan ronde tersebut.
+- [x] Unggahan rekap terkunci (409) begitu Distributor menerbitkan penugasan iterasi tersebut.
 - [x] Pengunggahan rekap ditolak (400) pada revisi verifikasi awal (tanpa surat pengembalian tashih).
 - [x] Cek kepemilikan berkas `owner_id === user.id`, `file_size > 0`, dan tipe MIME dokumen sah ditegakkan di `uploadPublisherRevisionRecap` dan `recordReview`.
 - [x] `createAssignments` mewajibkan telaah pembanding $\ge 20$ karakter untuk naskah revisi/dumi masuk dan menyimpannya di tabel `distributor_comparisons`.

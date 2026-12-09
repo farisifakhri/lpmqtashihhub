@@ -270,7 +270,7 @@ export function PublisherPhysicalMasterTab({
             <div>
               <h2 className="font-bold text-ink text-sm flex items-center gap-2">
                 <FileText className="w-4 h-4 text-brand-700" />
-                Dokumen Rekapitulasi Perbaikan Penerbit (Ronde #{data?.revision_round || 1})
+                Dokumen Rekapitulasi Perbaikan Penerbit (Iterasi #{data?.revision_round || 1})
               </h2>
               <p className="text-xs text-ink-muted mt-0.5">
                 Unggah berkas telaah pembanding/rekapitulasi butir koreksi yang telah diselesaikan penerbit untuk {data?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi Final' : 'Naskah Perbaikan'}.
@@ -319,7 +319,7 @@ export function PublisherPhysicalMasterTab({
               ) : data.publisher_revision_recaps?.[0] ? (
                 <span className="text-xs text-brand-800 font-medium inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded border border-brand-200">
                   <CheckCircle2 className="w-3.5 h-3.5 text-brand-700" />
-                  Berkas Ronde #{data.publisher_revision_recaps[0].round_number} aktif di sistem
+                  Berkas Iterasi #{data.publisher_revision_recaps[0].round_number} aktif di sistem
                 </span>
               ) : null}
             </div>
