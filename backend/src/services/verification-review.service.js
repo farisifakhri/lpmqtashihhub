@@ -6,7 +6,7 @@ import { assertAttachmentFileOwnership } from './resource-policy.service.js';
 import { computeDocumentHash, signVerificationDocument, assertDocumentFullySigned } from './verification-signing.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
 import { calculateDueAt, countWorkingDays, determineVerificationSlaOutcome } from './sla.service.js';
-import { calculateItemTarifAndSla, calculateRegistrationSummary, normalizeVariants } from '../utils/item-calculator.js';
+import { ITEM_DASAR_MAP, MEDIA_GROUP, calculateItemTarifAndSla, calculateRegistrationSummary, normalizeVariants } from '../utils/item-calculator.js';
 import { archiveVerificationPdf, cleanupGeneratedFiles, readVerifiedPdf, renderVerificationPdf } from './verification-document-pdf.service.js';
 import { getNextDispositionNumber, getNextDocumentNumber } from './document-number.service.js';
 import { forbidPemaraf } from '../utils/pemaraf.js';
@@ -203,12 +203,25 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
 
   // Hitung ulang di server independen dari master Data Induk (termasuk item nonaktif, agar pengajuan
   // lama tetap konsisten) dan pengali varian ukuran/oplah.
-  const allCodes = [...new Set(data.manuscripts.flatMap(m => [m.dasar, ...(m.tambahan || [])]).filter(Boolean))];
+  const allCodes = [...new Set(data.manuscripts.flatMap(m => [m.dasar, m.media, ...(m.tambahan || [])]).filter(Boolean))];
   const masterItems = tx.jenisNaskahItem?.findMany
     ? await tx.jenisNaskahItem.findMany({ where: { code: { in: allCodes } } })
     : [];
+  const masterByCode = new Map(masterItems.map(item => [item.code, item]));
+  const groupOf = code => masterByCode.get(code)?.group_number ?? ITEM_DASAR_MAP[code]?.group_number ?? null;
+  const itemName = code => masterByCode.get(code)?.name || ITEM_DASAR_MAP[code]?.name || code;
+  // Jenis naskah (kelompok 1) menentukan tarif; media (kelompok 2) dipilih terpisah dan tidak boleh menggantikannya.
+  data.manuscripts.forEach((m, idx) => {
+    const label = m.title || `Naskah ${idx + 1}`;
+    if (groupOf(m.dasar) === MEDIA_GROUP) {
+      fail(400, `Item dasar "${label}" harus jenis naskah (kelompok 1); media dipilih terpisah.`);
+    }
+    if (m.media && groupOf(m.media) !== MEDIA_GROUP) {
+      fail(400, `Media "${label}" harus item kelompok 2 (Media Digital & Audio Visual).`);
+    }
+  });
   const manuscriptResults = data.manuscripts.map((m, idx) => {
-    const codes = [m.dasar, ...(m.tambahan || [])];
+    const codes = [m.dasar, m.media, ...(m.tambahan || [])].filter(Boolean);
     const dbMs = regManuscripts.find(rm => m.id && rm.id === m.id) || regManuscripts[idx];
     const payloadVariants = normalizeVariants(m.variants);
     const dbVariants = normalizeVariants(
@@ -234,6 +247,7 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
       seq_number: idx + 1,
       title: m.title || `Naskah ${idx + 1}`,
       dasar: m.dasar,
+      media: m.media || null,
       tambahan: m.tambahan || [],
       variants: effectiveVariants,
       calc,
@@ -270,6 +284,8 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
       seq_number: m.seq_number,
       title: m.title,
       dasar: m.dasar,
+      media: m.media,
+      media_name: m.media ? itemName(m.media) : null,
       tambahan: m.tambahan,
       unit_fee: m.calc.unitFee,
       variant_count: m.calc.variantCount,

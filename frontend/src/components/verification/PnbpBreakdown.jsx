@@ -126,6 +126,11 @@ export const PnbpBreakdown = ({
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-brand-50 text-brand-900 border border-brand-200 text-[11px] font-medium">
                         {itemDasar.name || itemDasar.code || m.dasar || "Al-Qur'an 30 Juz"}
                       </span>
+                      {(m.media_name || m.media) && (
+                        <div className="mt-1 text-[10px] text-ink-muted">
+                          Media: {m.media_name || m.media}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 px-3">
                       {itemsTambahan.length > 0 ? (

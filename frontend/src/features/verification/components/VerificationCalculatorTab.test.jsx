@@ -3,12 +3,41 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { VerificationCalculatorTab } from './VerificationCalculatorTab';
 import { verificationApi } from '@/api/verification.api';
+import { masterApi } from '@/api/master.api';
+import { ITEM_DASAR_MAP, ITEM_TAMBAHAN_MAP } from '@/lib/item-calculator';
 
 vi.mock('@/api/verification.api', () => ({ verificationApi: { saveFeeCalculation: vi.fn() } }));
+vi.mock('@/api/master.api', () => ({ masterApi: { getJenisNaskahItems: vi.fn() } }));
+
+// Data Induk seperti di server: tabel bawaan + media "Cetak" & "Audio" yang hanya ada di Data Induk.
+const masterRecord = (item, extra = {}) => ({
+  id: `id-${item.code}`,
+  code: item.code,
+  name: item.name,
+  group_number: item.group_number,
+  role: item.role,
+  status: 'ACTIVE',
+  fee_per_unit: item.fee,
+  unit_fee_rate: 1,
+  duration_initial: item.sla_initial ?? item.delta_initial,
+  duration_revision: item.sla_revision ?? item.delta_revision,
+  duration_dummy: item.sla_dummy ?? item.delta_dummy,
+  covers_item_code: item.covers_item_code ?? null,
+  ...extra,
+});
+const MASTER_ITEMS = [
+  ...Object.values(ITEM_DASAR_MAP).map((item) => masterRecord(item)),
+  masterRecord({ code: 'CETAK', name: 'Cetak', group_number: 2, role: 'DASAR', fee: 0, sla_initial: 1, sla_revision: 0, sla_dummy: 0 }, { service_kind: 'CETAK' }),
+  masterRecord({ code: 'AUDIO', name: 'Audio', group_number: 2, role: 'DASAR', fee: 0, sla_initial: 1, sla_revision: 0, sla_dummy: 0 }, { service_kind: 'AUDIO_VISUAL' }),
+  ...Object.values(ITEM_TAMBAHAN_MAP).filter((item) => !item.legacy).map((item) => masterRecord(item)),
+];
+const pressed = (name, index = 0) => screen.getAllByRole('button', { name })[index].getAttribute('aria-pressed');
 
 describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
   beforeEach(() => {
     verificationApi.saveFeeCalculation.mockReset();
+    masterApi.getJenisNaskahItems.mockReset();
+    masterApi.getJenisNaskahItems.mockResolvedValue({ data: [] });
   });
   it('B-01 CALC-1: Menghitung T1 - 30 Juz murni = Rp 1.000.000, 15 HK', () => {
     render(<VerificationCalculatorTab />);
@@ -290,6 +319,7 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
           id: 'ms-sync-1',
           title: 'Mushaf 30 Juz Perkata',
           dasar: 'JUZ30',
+          media: null,
           tambahan: ['PERKATA'],
           variants: [
             { ukuran: '30 x 20', oplah: 500 },
@@ -516,5 +546,93 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('media (kelompok 2) dipilih terpisah dari jenis naskah (kelompok 1)', () => {
+    it("memilih media tidak menghapus jenis naskah, dan tarif tetap mengikuti Juz 'Amma", () => {
+      render(<VerificationCalculatorTab />);
+      fireEvent.click(screen.getByRole('button', { name: "Juz 'Amma dan Terjemahnya" }));
+      fireEvent.click(screen.getByRole('button', { name: 'Digital' }));
+
+      expect(pressed("Juz 'Amma dan Terjemahnya")).toBe('true');
+      expect(pressed('Digital')).toBe('true');
+      expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/500\.000/);
+      expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('5');
+
+      // Klik lagi untuk membatalkan media; jenis naskah tetap terpilih
+      fireEvent.click(screen.getByRole('button', { name: 'Digital' }));
+      expect(pressed('Digital')).toBe('false');
+      expect(pressed("Juz 'Amma dan Terjemahnya")).toBe('true');
+      expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/500\.000/);
+    });
+
+    it('media dari Data Induk ditandai tanpa tarif dan ikut tersimpan di payload', async () => {
+      masterApi.getJenisNaskahItems.mockResolvedValue({ data: MASTER_ITEMS });
+      verificationApi.saveFeeCalculation.mockResolvedValue({ data: {} });
+      render(<VerificationCalculatorTab assignmentId="a-media" />);
+
+      const cetak = await screen.findByRole('button', { name: 'Cetak' });
+      expect(cetak).toHaveTextContent('Tanpa tarif & SLA');
+      fireEvent.click(cetak);
+      expect(pressed("Al-Qur'an 30 Juz")).toBe('true');
+      expect(pressed('Cetak')).toBe('true');
+      expect(screen.getByTestId('pnbp-breakdown')).toHaveTextContent('Media: Cetak');
+
+      fireEvent.click(screen.getByRole('button', { name: /Terapkan ke Pengajuan/i }));
+      await waitFor(() => expect(verificationApi.saveFeeCalculation).toHaveBeenCalled());
+      const sent = verificationApi.saveFeeCalculation.mock.calls.at(-1)[1].manuscripts[0];
+      expect(sent).toMatchObject({ dasar: 'JUZ30', media: 'CETAK' });
+    });
+
+    it('membaca jenis naskah dan media dari item pendaftaran', () => {
+      const registration = {
+        manuscripts: [{ id: 'm1', title: 'Yasin Digital', items: [{ item: { code: 'DIGITAL' } }, { item: { code: 'YASIN' } }] }],
+      };
+      render(<VerificationCalculatorTab registration={registration} />);
+      expect(pressed('Surah Yasin dan Bacaan Tahlil')).toBe('true');
+      expect(pressed('Digital')).toBe('true');
+      expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/500\.000/);
+    });
+
+    it('memuat media dari hasil simpanan verifikator', async () => {
+      masterApi.getJenisNaskahItems.mockResolvedValue({ data: MASTER_ITEMS });
+      const registration = {
+        manuscripts: [{ id: 'm1', title: 'Juz Amma', items: [{ item: { code: 'AMMA' } }] }],
+        fee_sla_snapshot: {
+          source: 'VERIFIKATOR_CALCULATION',
+          manuscripts: [{ manuscript_id: 'm1', title: 'Juz Amma', dasar: 'AMMA', media: 'CETAK', tambahan: [] }],
+        },
+      };
+      render(<VerificationCalculatorTab registration={registration} />);
+      await screen.findByRole('button', { name: 'Cetak' });
+      expect(pressed("Juz 'Amma dan Terjemahnya")).toBe('true');
+      expect(pressed('Cetak')).toBe('true');
+    });
+
+    it('data lama yang menyimpan media sebagai item dasar dipulihkan ke jenis naskah pendaftaran', async () => {
+      masterApi.getJenisNaskahItems.mockResolvedValue({ data: MASTER_ITEMS });
+      const registration = {
+        manuscripts: [{ id: 'm1', title: 'Juz Amma', items: [{ item: { code: 'AMMA' } }] }],
+        fee_sla_snapshot: {
+          source: 'VERIFIKATOR_CALCULATION',
+          total_fee: 1000000,
+          sla_initial_days: 15,
+          // Sebelum perbaikan: klik "Cetak" mengganti item dasar, server menghitung 30 Juz sebagai pengganti.
+          manuscripts: [{ manuscript_id: 'm1', title: 'Juz Amma', dasar: 'CETAK', tambahan: [], items: [{ code: 'JUZ30', role: 'DASAR' }] }],
+        },
+      };
+      const onUnsavedChange = vi.fn();
+      render(<VerificationCalculatorTab registration={registration} assignmentId="a-legacy" onUnsavedChange={onUnsavedChange} />);
+
+      await screen.findByRole('button', { name: 'Cetak' });
+      await waitFor(() => expect(pressed('Cetak')).toBe('true'));
+      expect(pressed("Juz 'Amma dan Terjemahnya")).toBe('true');
+      expect(pressed("Al-Qur'an 30 Juz")).toBe('false');
+      expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/500\.000/);
+      // Tarif berbeda dari yang tersimpan: ditandai belum disimpan, tidak disimpan diam-diam
+      expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
+      await new Promise((resolve) => setTimeout(resolve, 900)); // melewati jeda simpan otomatis (700 ms)
+      expect(verificationApi.saveFeeCalculation).not.toHaveBeenCalled();
+    });
   });
 });
