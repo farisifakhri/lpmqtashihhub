@@ -2,38 +2,99 @@ import React, { useState } from 'react';
 import { X, Copy, Check, Download, FileText, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
-export function buildSuratPermohonanText({
-  namaPenerbit = '........................................',
-  idPenerbit = '....................',
-  namaMushaf = '........................................',
-  penanggungJawab = '........................................',
+const DOTS = '........................................';
+const MATERI_HINT = '(cantumkan seluruh materi dalam mushaf. Contoh: terjemah dan terjemah perkata, transliterasi, kode tajwid, tajwid warna, hadis, asbabunnuzul, tafsir, pelajaran tajwid, dzikir, doa khotmil qur’an, asmaul husna, dll)';
+const filled = (value, fallback = DOTS) => (typeof value === 'string' ? value.trim() : value) || fallback;
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+// Satu sumber isi surat untuk teks (salin) dan .doc (unduh), mengikuti pilihan penerbit di formulir.
+export function buildSuratPermohonanContent({
+  namaPenerbit,
+  idPenerbit,
+  namaMushaf,
+  penanggungJawab,
   materi = '',
   sizes = [],
-  namaPercetakan = '........................................',
-  alamatPercetakan = '........................................',
-  rencanaPencetakan = '........................................',
-  nomorSurat = '......................',
+  namaPercetakan,
+  alamatPercetakan,
+  rencanaPencetakan,
+  nomorSurat,
   tanggalSurat = null,
+  kategori = 'Mushaf Baru',
+  jenisNaskah = [],
+  jenisMushaf = '',
+  nomorPendaftaranLama = '',
+  nomorKodeUkuranLama = '',
+  negaraAsal = '',
+  penerbitAsal = '',
+  lembagaPentashihAsal = '',
 } = {}) {
-  const dateStr = tanggalSurat || new Date().toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  });
+  const isPerpanjangan = String(kategori).startsWith('Perpanjangan');
+  const isLuarNegeri = kategori === 'Mushaf Luar Negeri';
+  const penerbit = filled(namaPenerbit);
+  const mushaf = filled(namaMushaf);
+  const date = tanggalSurat || new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 
-  const sizesFormatted = Array.isArray(sizes) && sizes.length > 0
-    ? sizes.map((s, idx) => `   ${idx + 1}. Ukuran: ${s.panjang_cm && s.lebar_cm ? `${s.panjang_cm} x ${s.lebar_cm} cm` : '....................'} | Oplah: ${s.oplah ? Number(s.oplah).toLocaleString('id-ID') : '....................'} eksemplar`).join('\n')
-    : `   1. Ukuran: 21 x 29,7 cm     oplah : 10.000 eksemplar\n   2. Ukuran: .................... oplah : ....................\n   3. Ukuran: .................... oplah : ....................`;
+  const sizeLines = Array.isArray(sizes) && sizes.some((s) => s?.ukuran || s?.oplah || (s?.panjang_cm && s?.lebar_cm))
+    ? sizes.filter((s) => s?.ukuran || s?.oplah || (s?.panjang_cm && s?.lebar_cm)).map((s, idx) => {
+        const ukuran = s.ukuran ? `${String(s.ukuran).trim()} cm`.replace(/cm\s*cm$/i, 'cm') : (s.panjang_cm && s.lebar_cm ? `${s.panjang_cm} x ${s.lebar_cm} cm` : '....................');
+        const oplah = s.oplah ? `${Number(s.oplah).toLocaleString('id-ID')} eksemplar` : '.................... eksemplar';
+        return `${idx + 1}. Ukuran: ${ukuran} | Oplah: ${oplah}`;
+      })
+    : ['1. Ukuran: .................... | Oplah: .................... eksemplar'];
 
-  const materiText = materi || '(cantumkan seluruh materi dalam mushaf. Contoh: terjemah dan terjemah perkata, transliterasi, kode tajwid, tajwid warna, hadis, asbabunnuzul, tafsir, pelajaran tajwid, dzikir, doa khotmil qur’an, asmaul husna, dll)';
+  const hal = isPerpanjangan ? 'Permohonan Perpanjangan Tanda Tashih' : isLuarNegeri ? 'Permohonan Tanda Tashih Mushaf Luar Negeri' : 'Permohonan Tanda Tashih';
+  const lampiran = isPerpanjangan
+    ? 'Surat pernyataan tidak ada perubahan pada master mushaf dan bukti registrasi'
+    : isLuarNegeri
+      ? 'Bukti tanda tashih dari lembaga pentashih asal dan bukti registrasi'
+      : 'Print out master mushaf Al-Qur’an dan bukti registrasi';
+  const pembukaInti = isPerpanjangan
+    ? `bermaksud memohon perpanjangan Surat Tanda Tashih untuk mushaf Al-Qur’an ${mushaf} dengan nomor pendaftaran lama ${filled(nomorPendaftaranLama, '....................')}. Kami menyatakan bahwa tidak terdapat perubahan apa pun pada master mushaf tersebut.`
+    : isLuarNegeri
+      ? `bermaksud memohon Surat Tanda Tashih untuk mushaf Al-Qur’an ${mushaf} terbitan luar negeri yang akan kami edarkan di Indonesia.`
+      : `bermaksud memohon Surat Tanda Tashih untuk mushaf Al-Qur’an ${mushaf} yang akan kami terbitkan.`;
+  const pembuka = `Dengan hormat kami sampaikan bahwa kami dari penerbit ${penerbit} dengan ID penerbit Al-Qur’an nomor ${filled(idPenerbit, '....................')} (nomor ID penerbit dapat dilihat pada aplikasi Layanan Tashih Online) ${pembukaInti} Adapun rincian mushaf tersebut adalah sebagai berikut:`;
+
+  const rows = [
+    ['Nama Mushaf', mushaf],
+    ['Kategori Pendaftaran', filled(kategori)],
+    ...(jenisMushaf ? [['Standar Mushaf', jenisMushaf]] : []),
+    ...(Array.isArray(jenisNaskah) && jenisNaskah.length ? [['Jenis Naskah', jenisNaskah.join(', ')]] : []),
+    ...(isPerpanjangan ? [
+      ['Nomor Pendaftaran Lama', filled(nomorPendaftaranLama)],
+      ['Nomor Kode Ukuran Lama', filled(nomorKodeUkuranLama)],
+    ] : []),
+    ...(isLuarNegeri ? [
+      ['Negara Asal Mushaf', filled(negaraAsal)],
+      ['Penerbit Asal Mushaf', filled(penerbitAsal)],
+      ['Lembaga Pentashih Asal', filled(lembagaPentashihAsal)],
+    ] : []),
+    ['Penanggung Jawab Mushaf', filled(penanggungJawab)],
+    ['Materi dalam Mushaf', filled(materi, MATERI_HINT)],
+    ['Rincian Ukuran & Oplah', sizeLines],
+    ...(isLuarNegeri ? [] : [
+      ['Rencana Pencetakan', filled(rencanaPencetakan)],
+      ['Nama Percetakan', filled(namaPercetakan)],
+      ['Alamat Percetakan', filled(alamatPercetakan)],
+    ]),
+  ];
+
+  return { penerbit, date, nomorSurat: filled(nomorSurat, '......................'), hal, lampiran, pembuka, rows, isPerpanjangan };
+}
+
+export function buildSuratPermohonanText(data = {}) {
+  const c = buildSuratPermohonanContent(data);
+  const rowText = c.rows.map(([label, value]) => Array.isArray(value)
+    ? `${label.padEnd(24)}:\n${value.map((line) => `   ${line}`).join('\n')}`
+    : `${label.padEnd(24)}: ${value}`).join('\n');
 
   return `KOP SURAT RESMI PENERBIT
 ================================================================================
 
-Nomor       : ${nomorSurat}                                 Jakarta, ${dateStr}
-Lampiran    : Print out master mushaf Al-Qur’an dan bukti registrasi
-Hal         : Permohonan Tanda Tashih
+Nomor       : ${c.nomorSurat}                                 Jakarta, ${c.date}
+Lampiran    : ${c.lampiran}
+Hal         : ${c.hal}
 
 Yth. Kepala Lajnah Pentashihan Mushaf Al-Qur’an
 BMBPSDM Kementerian Agama Republik Indonesia
@@ -41,23 +102,16 @@ di Jakarta
 
 Assalamu’alaikum wr. wb.
 
-Dengan hormat kami sampaikan bahwa kami dari penerbit ${namaPenerbit} dengan ID penerbit Al-Qur’an nomor ${idPenerbit} (nomor ID penerbit dapat dilihat pada aplikasi Layanan Tashih Online) bermaksud memohon Surat Tanda Tashih untuk mushaf Al-Qur’an ${namaMushaf} yang akan kami terbitkan. Adapun rincian mushaf yang akan kami terbitkan adalah sebagai berikut:
+${c.pembuka}
 
-Nama Mushaf             : ${namaMushaf}
-Penanggung Jawab Mushaf : ${penanggungJawab}
-Materi dalam Mushaf     : ${materiText}
-Rincian Ukuran & Oplah  :
-${sizesFormatted}
-Rencana Pencetakan      : ${rencanaPencetakan}
-Nama Percetakan         : ${namaPercetakan}
-Alamat Percetakan       : ${alamatPercetakan}
+${rowText}
 
 Demikian surat permohonan ini kami sampaikan, atas perhatian dan perkenannya kami ucapkan terima kasih.
 
 Wassalamu’alaikum wr. wb.
 
 Pimpinan Penerbit
-${namaPenerbit}
+${c.penerbit}
 
 
 (Tanda tangan, nama lengkap pimpinan, dan stempel basah penerbit)
@@ -65,41 +119,25 @@ ${namaPenerbit}
 --------------------------------------------------------------------------------
 PETUNJUK KELENGKAPAN PENDAFTARAN TASHIH:
 1. Surat ini wajib dicetak di atas kop surat resmi penerbit, ditandatangani oleh pimpinan penerbit, dan dibubuhi stempel basah resmi.
-2. Surat yang telah ditandatangani dan distempel dipindai (scan berwarna) sebagai format PDF (maks. 10 MB) dan diunggah pada Langkah 3 (Berkas Persyaratan).
+2. Surat yang telah ditandatangani dan distempel dipindai (scan berwarna) sebagai format PDF (maks. 2 MB) dan diunggah pada Langkah 3 (Berkas Persyaratan).
 3. Naskah master mushaf Al-Qur’an dikirimkan ke Kantor LPMQ (Gedung Bayt Al-Qur'an & Museum Istiqlal, TMII Jakarta Timur) bersama bukti registrasi permohonan tanda tashih.
 ================================================================================`;
 }
 
-export function buildSuratPermohonanDocHtml({
-  namaPenerbit = '........................................',
-  idPenerbit = '....................',
-  namaMushaf = '........................................',
-  penanggungJawab = '........................................',
-  materi = '',
-  sizes = [],
-  namaPercetakan = '........................................',
-  alamatPercetakan = '........................................',
-  rencanaPencetakan = '........................................',
-  nomorSurat = '......................',
-  tanggalSurat = null,
-} = {}) {
-  const dateStr = tanggalSurat || new Date().toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  });
-
-  const materiText = materi || '(cantumkan seluruh materi dalam mushaf. Contoh: terjemah dan terjemah perkata, transliterasi, kode tajwid, tajwid warna, hadis, asbabunnuzul, tafsir, pelajaran tajwid, dzikir, doa khotmil qur’an, asmaul husna, dll)';
-
-  const ukuranRows = Array.isArray(sizes) && sizes.length > 0
-    ? sizes.map((s, idx) => `<p style="margin: 0 0 2pt 0;">${idx + 1}. Ukuran: ${s.panjang_cm && s.lebar_cm ? `${s.panjang_cm} x ${s.lebar_cm} cm` : '....................'} &nbsp;|&nbsp; Oplah: ${s.oplah ? Number(s.oplah).toLocaleString('id-ID') : '....................'} eksemplar</p>`).join('')
-    : `<p style="margin: 0 0 2pt 0;">1. 21 x 29,7 cm &nbsp;&nbsp;&nbsp;&nbsp; Oplah: 10.000 eksemplar</p><p style="margin: 0 0 2pt 0;">2. .................... &nbsp;&nbsp;&nbsp;&nbsp; Oplah: ....................</p><p style="margin: 0 0 2pt 0;">3. .................... &nbsp;&nbsp;&nbsp;&nbsp; Oplah: ....................</p>`;
+export function buildSuratPermohonanDocHtml(data = {}) {
+  const c = buildSuratPermohonanContent(data);
+  const e = escapeHtml;
+  const rowHtml = c.rows.map(([label, value]) => `
+    <tr>
+      <td style="width: 30%;">${e(label)}</td>
+      <td style="width: 3%;">:</td>
+      <td style="width: 67%;">${Array.isArray(value) ? value.map((line) => `<p style="margin: 0 0 2pt 0;">${e(line)}</p>`).join('') : e(value)}</td>
+    </tr>`).join('');
 
   return `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
 <head>
   <meta charset='utf-8'>
-  <title>Surat Permohonan Tanda Tashih</title>
+  <title>${e(c.hal)}</title>
   <!--[if gte mso 9]>
   <xml>
     <w:WordDocument>
@@ -137,18 +175,18 @@ export function buildSuratPermohonanDocHtml({
     <tr>
       <td style="width: 15%;">Nomor</td>
       <td style="width: 2%;">:</td>
-      <td style="width: 48%;">${nomorSurat}</td>
-      <td style="width: 35%; text-align: right;">Jakarta, ${dateStr}</td>
+      <td style="width: 48%;">${e(c.nomorSurat)}</td>
+      <td style="width: 35%; text-align: right;">Jakarta, ${e(c.date)}</td>
     </tr>
     <tr>
       <td>Lampiran</td>
       <td>:</td>
-      <td colspan="2">Print out master mushaf Al-Qur’an dan bukti registrasi</td>
+      <td colspan="2">${e(c.lampiran)}</td>
     </tr>
     <tr>
       <td>Hal</td>
       <td>:</td>
-      <td colspan="2"><strong>Permohonan Tanda Tashih</strong></td>
+      <td colspan="2"><strong>${e(c.hal)}</strong></td>
     </tr>
   </table>
 
@@ -160,46 +198,9 @@ export function buildSuratPermohonanDocHtml({
 
   <p style="margin-bottom: 8pt;">Assalamu’alaikum wr. wb.</p>
 
-  <p style="text-align: justify; text-indent: 30pt; margin-bottom: 10pt;">
-    Dengan hormat kami sampaikan bahwa kami dari penerbit <strong>${namaPenerbit}</strong> dengan ID penerbit Al-Qur’an nomor <strong>${idPenerbit}</strong> (nomor ID penerbit dapat dilihat pada aplikasi Layanan Tashih Online) bermaksud memohon Surat Tanda Tashih untuk mushaf Al-Qur’an <strong>${namaMushaf}</strong> yang akan kami terbitkan. Adapun rincian mushaf yang akan kami terbitkan adalah sebagai berikut:
-  </p>
+  <p style="text-align: justify; text-indent: 30pt; margin-bottom: 10pt;">${e(c.pembuka)}</p>
 
-  <table style="margin-left: 15pt; width: 96%; margin-bottom: 12pt;">
-    <tr>
-      <td style="width: 30%;">Nama Mushaf</td>
-      <td style="width: 3%;">:</td>
-      <td style="width: 67%;"><strong>${namaMushaf}</strong></td>
-    </tr>
-    <tr>
-      <td>Penanggung Jawab Mushaf</td>
-      <td>:</td>
-      <td>${penanggungJawab}</td>
-    </tr>
-    <tr>
-      <td>Materi dalam Mushaf</td>
-      <td>:</td>
-      <td>${materiText}</td>
-    </tr>
-    <tr>
-      <td>Ukuran &amp; Rencana Oplah</td>
-      <td>:</td>
-      <td>${ukuranRows}</td>
-    </tr>
-    <tr>
-      <td>Rencana Pencetakan</td>
-      <td>:</td>
-      <td>${rencanaPencetakan}</td>
-    </tr>
-    <tr>
-      <td>Nama Percetakan</td>
-      <td>:</td>
-      <td>${namaPercetakan}</td>
-    </tr>
-    <tr>
-      <td>Alamat Percetakan</td>
-      <td>:</td>
-      <td>${alamatPercetakan}</td>
-    </tr>
+  <table style="margin-left: 15pt; width: 96%; margin-bottom: 12pt;">${rowHtml}
   </table>
 
   <p style="text-align: justify; text-indent: 30pt; margin-bottom: 14pt;">
@@ -214,7 +215,7 @@ export function buildSuratPermohonanDocHtml({
       <td style="width: 45%; text-align: center;">
         <p style="margin-bottom: 50pt;">
           Pimpinan Penerbit<br/>
-          <strong>${namaPenerbit}</strong>
+          <strong>${e(c.penerbit)}</strong>
         </p>
         <p style="margin-bottom: 2pt; font-weight: bold; text-decoration: underline;">
           ( .......................................................... )
@@ -228,7 +229,7 @@ export function buildSuratPermohonanDocHtml({
     <strong>Petunjuk Kelengkapan Berkas LPMQ Kemenag RI:</strong>
     <ol style="margin: 4pt 0 0 16pt; padding: 0;">
       <li>Surat ini dicetak pada kop surat resmi penerbit, ditandatangani oleh pimpinan, dan distempel basah.</li>
-      <li>Surat dipindai (scan berwarna) sebagai berkas <strong>PDF</strong> (maksimal 10 MB) dan diunggah pada Langkah 3 formulir pendaftaran tashih online.</li>
+      <li>Surat dipindai (scan berwarna) sebagai berkas <strong>PDF</strong> (maksimal 2 MB) dan diunggah pada Langkah 3 formulir pendaftaran tashih online.</li>
       <li>Naskah master fisik mushaf Al-Qur’an dikirimkan ke Kantor Layanan LPMQ bersama cetakan bukti registrasi pendaftaran.</li>
     </ol>
   </div>
@@ -281,7 +282,7 @@ export function SuratPermohonanTemplateModal({
   };
 
   const handleDownloadDoc = () => {
-    const filename = `Format-Surat-Permohonan-Tanda-Tashih-${(data.namaMushaf || 'Mushaf').replace(/[^a-zA-Z0-9_-]/g, '_')}.doc`;
+    const filename = `Format-Surat-${buildSuratPermohonanContent(data).hal.replace(/\s+/g, '-')}-${(data.namaMushaf || 'Mushaf').replace(/[^a-zA-Z0-9_-]/g, '_')}.doc`;
     downloadWordDoc(filename, letterDocHtml);
   };
 

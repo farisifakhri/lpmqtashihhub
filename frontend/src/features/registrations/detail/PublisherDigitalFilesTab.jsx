@@ -15,6 +15,7 @@ import { fileApi } from "@/api/file.api";
 import {
     SuratPermohonanTemplateModal,
     buildSuratPermohonanDocHtml,
+    buildSuratPermohonanContent,
     downloadWordDoc,
 } from "../components/SuratPermohonanTemplateModal";
 
@@ -25,6 +26,7 @@ const FILE_TYPES = {
     DUMMY: "Dumi Perbaikan",
     MASTER_COMPLETED: "Master Lengkap Perbaikan",
     FOREIGN_TASHIH_CERTIFICATE: "Bukti Tashih Lembaga Asal",
+    INTERNAL_TASHIH_PROOF: "Bukti Tashih Internal",
 };
 
 export function PublisherDigitalFilesTab({
@@ -83,11 +85,20 @@ export function PublisherDigitalFilesTab({
             "........................................",
         nomorSurat:
             parsedMeta?.nomor_surat_permohonan || "......................",
+        kategori: parsedMeta?.kategori_pendaftaran ||
+            (data?.registration_category === "EXTENSION" ? "Perpanjangan Tanda Tashih" : data?.registration_category === "FOREIGN_MANUSCRIPT" ? "Mushaf Luar Negeri" : "Mushaf Baru"),
+        jenisNaskah: Array.isArray(parsedMeta?.jenis_naskah) ? parsedMeta.jenis_naskah : [],
+        jenisMushaf: parsedMeta?.jenis_mushaf || "",
+        nomorPendaftaranLama: parsedMeta?.nomor_pendaftaran_lama || "",
+        nomorKodeUkuranLama: parsedMeta?.nomor_kode_ukuran_lama || "",
+        negaraAsal: parsedMeta?.negara_asal_mushaf || parsedMeta?.country_of_origin || "",
+        penerbitAsal: parsedMeta?.penerbit_asal_mushaf || parsedMeta?.foreign_publisher_name || "",
+        lembagaPentashihAsal: parsedMeta?.lembaga_pentashih_asal_mushaf || parsedMeta?.foreign_tashih_institution || "",
     };
 
     const handleDownloadTemplate = () => {
         const docHtml = buildSuratPermohonanDocHtml(templateData);
-        const filename = `Format-Surat-Permohonan-Tanda-Tashih-${(data?.title || "Mushaf").replace(/[^a-zA-Z0-9_-]/g, "_")}.doc`;
+        const filename = `Format-Surat-${buildSuratPermohonanContent(templateData).hal.replace(/\s+/g, "-")}-${(data?.title || "Mushaf").replace(/[^a-zA-Z0-9_-]/g, "_")}.doc`;
         downloadWordDoc(filename, docHtml);
     };
 
@@ -156,6 +167,7 @@ export function PublisherDigitalFilesTab({
             "DUMMY",
             "MASTER_COMPLETED",
             "FOREIGN_TASHIH_CERTIFICATE",
+            "INTERNAL_TASHIH_PROOF",
         ];
 
         const allItems = Array.from(map.values());
@@ -488,7 +500,7 @@ export function PublisherDigitalFilesTab({
                 <SuratPermohonanTemplateModal
                     isOpen={showTemplateModal}
                     onClose={() => setShowTemplateModal(false)}
-                    templateData={templateData}
+                    data={templateData}
                 />
             )}
         </div>

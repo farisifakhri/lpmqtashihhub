@@ -754,6 +754,7 @@ export const VerificationInspectionPage = () => {
     if (type === 'SURAT_PERMOHONAN' || f.file_id === registration.foreign_metadata?.surat_permohonan_file_id) return 'Surat Permohonan';
     if (type === 'SAMPLE_PAGE_1_5' || type === 'SAMPLE_PAGE') return 'Sampel Hal 1-3';
     if (type === 'FOREIGN_TASHIH_CERTIFICATE') return 'Bukti Tashih';
+    if (type === 'INTERNAL_TASHIH_PROOF') return 'Bukti Tashih Internal';
     if (type === 'SURAT_PERNYATAAN') return 'Surat Pernyataan';
     if (type === 'DUMMY') return 'Dummy Cetak';
     if (type === 'MASTER_COMPLETED') return 'Master Lengkap';

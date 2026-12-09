@@ -119,6 +119,33 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     }, 201);
     await expect(`/registrations/${regJpgAsPng.id}/submit`, publisherToken, 'POST');
 
+    // Tashih internal opsional: bukti PDF ikut tersimpan sebagai INTERNAL_TASHIH_PROOF; tanpa bukti tetap bisa dikirim.
+    const tashihInternal = await upload({ body: Buffer.from('%PDF-1.4\n%%EOF'), contentType: 'application/pdf', fileName: 'tashih_internal.pdf', fieldLabel: 'Bukti Tashih Internal' });
+    const withTashih = await expect('/registrations', publisherToken, 'POST', {
+      service_type_id: serviceId,
+      title: 'Mushaf Uji Tashih Internal',
+      manuscripts: [{ seq_number: 1, title: 'Mushaf Uji Tashih Internal', items: ['JUZ30'], variants: [{ ukuran: 'A4', oplah: 1000 }], sample_file_id: contohFile.id }],
+      mushaf_details: { penanggung_jawab_produk: 'Ustadz Penguji', jenis_mushaf: 'Mushaf Standar Usmani', sizes: [{ ukuran: 'A4', oplah: 1000 }], sudah_tashih_internal: true, bukti_tashih_internal_file_id: tashihInternal.id },
+      surat_permohonan_file_id: suratFile.id,
+      cover_file_id: normalPng.id,
+      contoh_halaman_file_id: contohFile.id,
+      bukti_tashih_internal_file_id: tashihInternal.id,
+    }, 201);
+    const savedTashih = await prisma.registration.findUnique({ where: { id: withTashih.id }, include: { manuscript_files: true } });
+    assert.ok(savedTashih.manuscript_files.some(f => f.type === 'INTERNAL_TASHIH_PROOF' && f.file_id === tashihInternal.id));
+    assert.equal(savedTashih.foreign_metadata.sudah_tashih_internal, true);
+    await expect(`/registrations/${withTashih.id}/submit`, publisherToken, 'POST');
+    await expect('/registrations', publisherToken, 'POST', {
+      service_type_id: serviceId,
+      title: 'Mushaf Uji Tashih Internal Salah Format',
+      manuscripts: [{ seq_number: 1, title: 'Mushaf Uji Tashih Internal Salah Format', items: ['JUZ30'], variants: [{ ukuran: 'A4', oplah: 1000 }], sample_file_id: contohFile.id }],
+      mushaf_details: { penanggung_jawab_produk: 'Ustadz Penguji', jenis_mushaf: 'Mushaf Standar Usmani', sizes: [{ ukuran: 'A4', oplah: 1000 }] },
+      surat_permohonan_file_id: suratFile.id,
+      cover_file_id: normalPng.id,
+      contoh_halaman_file_id: contohFile.id,
+      bukti_tashih_internal_file_id: normalPng.id,
+    }, 400);
+
     // 3. Penolakan HTML/text/EXE ber-ekstensi .pdf/.png dan gambar ber-ekstensi .pdf
     for (const bad of [
       { body: Buffer.from('<html>fake pdf</html>'), contentType: 'application/pdf', fileName: 'html_palsu.pdf', fieldLabel: 'Surat Permohonan' },

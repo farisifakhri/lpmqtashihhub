@@ -2,7 +2,7 @@ import { prisma } from '../config/database.js';
 import { OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { logAudit } from './audit.service.js';
 import { assertManuscriptAccess } from './file-access.service.js';
-import { ownedFile } from './storage.service.js';
+import { ownedFile, COVER_IMAGE_MIMES } from './storage.service.js';
 import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound } from './workflow-utils.js';
 import { statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
@@ -386,6 +386,8 @@ export const ALLOWED_METADATA_KEYS = new Set([
   'surat_pernyataan_file_id',
   'surat_pernyataan_perubahan_file_id',
   'bukti_tashih_file_id',
+  'sudah_tashih_internal',
+  'bukti_tashih_internal_file_id',
   'apk_file_id',
   'surat_rekomendasi_file_id',
   'nama_percetakan',
@@ -666,8 +668,9 @@ export const validateRegistrationRequiredFieldsForSubmit = (registration) => {
     failValidation('Contoh halaman mushaf wajib diunggah.');
   }
   assertLinkedFileMime('surat_permohonan_file_id', ['SURAT_PERMOHONAN'], ['application/pdf'], 'Surat permohonan');
-  assertLinkedFileMime('cover_file_id', ['COVER'], ['image/png', 'image/jpeg', 'image/webp'], 'Cover mushaf');
+  assertLinkedFileMime('cover_file_id', ['COVER'], COVER_IMAGE_MIMES, 'Cover mushaf');
   assertLinkedFileMime('contoh_halaman_file_id', ['SAMPLE_PAGE_1_5', 'SAMPLE_PAGE'], ['application/pdf'], 'Contoh halaman');
+  assertLinkedFileMime('bukti_tashih_internal_file_id', ['INTERNAL_TASHIH_PROOF'], ['application/pdf'], 'Bukti tashih internal');
   if (registration.registration_type === 'EXTENSION' || registration.registration_category === 'EXTENSION') {
     assertLinkedFileMime('surat_pernyataan_file_id', ['SURAT_PERNYATAAN'], ['application/pdf'], 'Surat pernyataan');
   }
@@ -755,7 +758,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
       return oldMetadata[metadataKey] || existingDraft.manuscript_files.find(file => file.type === type)?.file_id;
     };
     const metadata = { ...oldMetadata, ...(data.foreign_metadata || {}), ...(data.mushaf_details || {}) };
-    for (const key of ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id']) {
+    for (const key of ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id', 'bukti_tashih_internal_file_id']) {
       if ((Object.prototype.hasOwnProperty.call(data, key) && data[key] === null) ||
           data.foreign_metadata?.[key] === null || data.mushaf_details?.[key] === null) delete metadata[key];
     }
@@ -774,6 +777,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
       surat_pernyataan_file_id: fileIdFor('SURAT_PERNYATAAN', 'surat_pernyataan_file_id'),
       apk_file_id: fileIdFor('APK', 'apk_file_id'),
       bukti_tashih_file_id: fileIdFor('FOREIGN_TASHIH_CERTIFICATE', 'bukti_tashih_file_id'),
+      bukti_tashih_internal_file_id: fileIdFor('INTERNAL_TASHIH_PROOF', 'bukti_tashih_internal_file_id'),
       foreign_metadata: metadata,
       mushaf_details: metadata,
       manuscripts: data.manuscripts || existingDraft.manuscripts.map(m => ({
@@ -1068,6 +1072,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
     data.surat_pernyataan_perubahan_file_id,
     data.apk_file_id,
     data.bukti_tashih_file_id,
+    data.bukti_tashih_internal_file_id,
     data.surat_rekomendasi_file_id,
     ...validatedManuscripts.map((m) => m.sample_file_id).filter(Boolean),
   ].filter(Boolean);
@@ -1095,11 +1100,12 @@ export const createDraft = async (data, user, req, registrationId = null) => {
     }
     const typedFiles = [
       [data.surat_permohonan_file_id, ['application/pdf'], 'Surat permohonan'],
-      [data.cover_file_id, ['image/png', 'image/jpeg', 'image/webp'], 'Cover mushaf'],
+      [data.cover_file_id, COVER_IMAGE_MIMES, 'Cover mushaf'],
       [data.contoh_halaman_file_id, ['application/pdf'], 'Contoh halaman mushaf'],
       [data.surat_pernyataan_file_id || data.surat_pernyataan_perubahan_file_id, ['application/pdf'], 'Surat pernyataan'],
       [data.apk_file_id, ['application/vnd.android.package-archive'], 'Berkas APK'],
       [data.bukti_tashih_file_id, ['application/pdf'], 'Bukti tanda tashih asal'],
+      [data.bukti_tashih_internal_file_id, ['application/pdf'], 'Bukti tashih internal'],
       ...validatedManuscripts.map(manuscript => [manuscript.sample_file_id, ['application/pdf'], 'Contoh halaman mushaf']),
     ];
     for (const [fileId, allowedMimes, label] of typedFiles) {
@@ -1157,6 +1163,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           ...(data.apk_file_id ? { apk_file_id: data.apk_file_id } : {}),
           ...(data.apk_url ? { apk_url: data.apk_url } : {}),
           ...(data.bukti_tashih_file_id ? { bukti_tashih_file_id: data.bukti_tashih_file_id } : {}),
+          ...(data.bukti_tashih_internal_file_id ? { bukti_tashih_internal_file_id: data.bukti_tashih_internal_file_id } : {}),
           ...(data.surat_rekomendasi_file_id ? { surat_rekomendasi_file_id: data.surat_rekomendasi_file_id } : {}),
         };
 
@@ -1372,6 +1379,18 @@ export const createDraft = async (data, user, req, registrationId = null) => {
               },
             });
           } catch {}
+        }
+
+        // Bukti tashih internal penerbit: opsional untuk semua kategori pendaftaran.
+        if (data.bukti_tashih_internal_file_id) {
+          await tx.manuscriptFile.create({
+            data: {
+              registration_id: createdReg.id,
+              type: 'INTERNAL_TASHIH_PROOF',
+              file_id: data.bukti_tashih_internal_file_id,
+              version: 1,
+            },
+          });
         }
 
         for (const add of activeAddons) {
@@ -1699,7 +1718,7 @@ export const submitRegistration = async (id, user, req) => {
   }
 
   // Hitung snapshot tarif dan SLA (B-01 §4.3 & BR-04/05)
-  const metadataFileKeys = ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id'];
+  const metadataFileKeys = ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id', 'bukti_tashih_internal_file_id'];
   const metadataFileIds = metadataFileKeys.map(key => reg.foreign_metadata?.[key]).filter(value => typeof value === 'string' && value.length > 0);
   const linkedFileIds = [...new Set([...(reg.manuscript_files || []).map(file => file.file_id), ...metadataFileIds].filter(Boolean))];
   const storedFiles = linkedFileIds.length
@@ -2574,7 +2593,7 @@ export const getDetail = async (id, user) => {
   }
   reg.operational_state = operational_state;
 
-  const metadataFileKeys = ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id'];
+  const metadataFileKeys = ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id', 'bukti_tashih_internal_file_id'];
   const metadataFileIds = canReadManuscriptFiles
     ? metadataFileKeys.map(key => reg.foreign_metadata?.[key]).filter(value => typeof value === 'string' && value.length > 0)
     : [];
