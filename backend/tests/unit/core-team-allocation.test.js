@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocateCoreTeam, teamSnapshotForVerifier, suggestNextCoreTeam } from '../../src/services/core-team.service.js';
+import { allocateCoreTeam, consumeRotationTurn, teamSnapshotForVerifier, suggestNextCoreTeam } from '../../src/services/core-team.service.js';
 
 // Aturan tim inti: tim pada giliran tetap dipakai. Posisi yang akunnya nonaktif (mis. cuti) diisi petugas
 // posisi yang sama dari tim berikutnya (distributor tim 1 cuti -> distributor tim 2).
@@ -81,4 +81,13 @@ test('saran tim untuk dialog admin memakai aturan pengganti yang sama', async ()
   const { tx } = fakeTx({ nextTeam: 1, inactive: ['d1'] });
   const suggestion = await suggestNextCoreTeam(tx);
   assert.deepEqual([suggestion.core_team_number, ...members(suggestion)], [1, 'v1', 'd2', 'k1']);
+});
+
+test('naskah tanpa tim ditugaskan: pointer maju satu langkah urut, berputar setelah tim terakhir', async () => {
+  const { tx, calls } = fakeTx({ nextTeam: 2 });
+  await consumeRotationTurn(tx);
+  assert.equal(calls.rotationUpdate.next_team_number, 3);
+  const { tx: txLast, calls: callsLast } = fakeTx({ nextTeam: 3 });
+  await consumeRotationTurn(txLast);
+  assert.equal(callsLast.rotationUpdate.next_team_number, 1);
 });
