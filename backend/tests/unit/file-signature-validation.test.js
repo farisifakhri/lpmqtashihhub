@@ -176,3 +176,41 @@ test('upload menolak file palsu/HTML/EXE/polyglot atau gambar yang di-rename men
     );
   }
 });
+
+const COVER = 'Gambar Cover / Sampul Mushaf';
+const makeGif = () => Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'latin1');
+const makeBmp = () => { const b = Buffer.alloc(30); b.write('BM', 0, 'latin1'); b.writeUInt32LE(30, 2); return b; };
+const makeTiff = () => Buffer.from([0x49, 0x49, 0x2a, 0x00, 8, 0, 0, 0]);
+const makeFtyp = (brand) => Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from(`ftyp${brand}`, 'latin1'), Buffer.alloc(12)]);
+
+test('cover menerima GIF/BMP/TIFF/AVIF/HEIC dengan content-type gambar apa pun', async () => {
+  const cases = [
+    [makeGif(), 'image/gif', 'cover.gif', 'image/gif'],
+    [makeBmp(), 'image/bmp', 'cover.bmp', 'image/bmp'],
+    [makeTiff(), 'image/tiff', 'cover.tif', 'image/tiff'],
+    [makeFtyp('avif'), 'image/avif', 'cover.avif', 'image/avif'],
+    [makeFtyp('heic'), 'application/octet-stream', 'IMG_0001.HEIC', 'image/heic'],
+  ];
+  for (const [bytes, mime, name, expected] of cases) {
+    const stored = await withMockedUploadTx(() => upload(bytes, mime, dummyUser, name, COVER));
+    assert.equal(stored.mime_type, expected, name);
+  }
+});
+
+test('format gambar khusus cover ditolak untuk berkas lain', async () => {
+  await assert.rejects(
+    withMockedUploadTx(() => upload(makeGif(), 'image/gif', dummyUser, 'logo.gif', 'Logo Penerbit')),
+    (err) => err.statusCode === 400 && err.message.includes('hanya diterima untuk gambar cover'),
+  );
+});
+
+test('cover dibatasi 5 MB, berkas pendaftaran lain tetap 2 MB', async () => {
+  const png = (size) => Buffer.concat([makeValidPng(), Buffer.alloc(size - 16)]);
+  const ok = await withMockedUploadTx(() => upload(png(4 * 1024 * 1024), 'image/png', dummyUser, 'cover.png', COVER));
+  assert.equal(ok.mime_type, 'image/png');
+  await assert.rejects(upload(png(5 * 1024 * 1024 + 1), 'image/png', dummyUser, 'cover.png', COVER),
+    (err) => err.statusCode === 400 && err.message.includes('5 MB'));
+  const bigPdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(2 * 1024 * 1024), Buffer.from('\n%%EOF')]);
+  await assert.rejects(upload(bigPdf, 'application/pdf', dummyUser, 's.pdf', 'Surat Permohonan'),
+    (err) => err.statusCode === 400 && err.message.includes('2 MB'));
+});

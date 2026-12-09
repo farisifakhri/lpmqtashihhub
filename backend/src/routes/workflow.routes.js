@@ -12,7 +12,8 @@ import * as notifications from '../services/notification.service.js';
 import { getSidebarBadges } from '../services/sidebar-badge.service.js';
 import { listPemaraf } from '../services/paraf.service.js';
 import { listMyParafQueue } from '../services/paraf-queue.service.js';
-import { upload, MAX_UPLOAD_BYTES, MAX_DOC_BYTES, MAX_APK_BYTES, REDUCED_MAX_BYTES, REDUCED_LIMIT_FIELD_LABELS } from '../services/storage.service.js';
+import { replyAfterUploadBody } from '../middlewares/upload-reply.middleware.js';
+import { upload, MAX_UPLOAD_BYTES, MAX_DOC_BYTES, MAX_APK_BYTES, fieldMaxBytes } from '../services/storage.service.js';
 import { readPrivateFile } from '../services/private-file.service.js';
 import { uploadRateLimiter } from '../middlewares/rateLimiter.middleware.js';
 import { documentationArchiveSchema, printingReportSchema } from '../validators/workflow.validator.js';
@@ -90,16 +91,17 @@ router.get('/official-documents/:id/pdf', authenticate, authorize('PENERBIT', 'A
   } catch (error) { next(error); }
 });
 
-router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', 'VERIFIKATOR', 'DOKUMENTATOR', 'PENTASHIH', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'ADMIN_INTERNAL', 'SUPERADMIN'),
+router.post('/uploads', replyAfterUploadBody, uploadRateLimiter, authenticate, authorize('PENERBIT', 'VERIFIKATOR', 'DOKUMENTATOR', 'PENTASHIH', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'ADMIN_INTERNAL', 'SUPERADMIN'),
   (req, res, next) => {
     const ctype = req.get('content-type')?.split(';')[0]?.toLowerCase();
     const clen = Number(req.get('content-length'));
     let fileLabel = req.get('x-file-label');
     try { fileLabel = fileLabel ? decodeURIComponent(fileLabel) : fileLabel; } catch { /* keep raw value */ }
-    if (fileLabel && REDUCED_LIMIT_FIELD_LABELS.has(fileLabel) && clen && clen > REDUCED_MAX_BYTES) {
+    const fieldLimit = fieldMaxBytes(fileLabel);
+    if (fieldLimit && clen && clen > fieldLimit) {
       return res.status(400).json({
         success: false,
-        message: `Berkas '${fileLabel}' melebihi batas ukuran 2 MB. Harap perkecil ukuran berkas, lalu unggah kembali.`,
+        message: `Berkas '${fileLabel}' melebihi batas ukuran ${fieldLimit / (1024 * 1024)} MB. Harap perkecil ukuran berkas, lalu unggah kembali.`,
       });
     }
     // Pisahkan batas per tipe di parser sebelum ditampung di memori
@@ -114,7 +116,7 @@ router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', '
       'image/webp',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ].includes(ctype)) {
+    ].includes(ctype) || ctype?.startsWith('image/')) {
       if (clen && clen > MAX_DOC_BYTES) {
         return res.status(400).json({
           success: false,
@@ -141,6 +143,7 @@ router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', '
       'image/jpg',
       'image/pjpeg',
       'image/webp',
+      'image/*',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'application/vnd.android.package-archive',
