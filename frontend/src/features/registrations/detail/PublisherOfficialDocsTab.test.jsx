@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { PublisherOfficialDocsTab } from './PublisherOfficialDocsTab';
+import { SttIssuedBanner } from './PublisherOfficialDocsTab';
 import { fileApi } from '@/api/file.api';
 import { ApiError } from '@/api/client';
 import { publisherSurveyApi } from '@/api/publisher-survey.api';
@@ -14,9 +14,9 @@ const data = {
   official_documents: [{ id: 'doc-1', document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED', document_no: 'STT/1' }],
 };
 const survei = { id: 's1', name: 'Survei', answered: false, items: [] };
-const renderTab = () => render(<PublisherOfficialDocsTab data={data} setPreviewFile={() => {}} setShowReceipt={() => {}} />);
+const renderTab = () => render(<SttIssuedBanner data={data} />);
 
-describe('PublisherOfficialDocsTab: banner STT terkunci survei', () => {
+describe('SttIssuedBanner: banner STT terkunci survei', () => {
   beforeEach(() => vi.restoreAllMocks());
 
   it('menyembunyikan nomor STT dan membuka pop-up survei selama survei belum diisi', async () => {
@@ -42,8 +42,7 @@ describe('PublisherOfficialDocsTab: banner STT terkunci survei', () => {
 
   it('banner STT tidak tampil hanya karena status pengajuan bila dokumen STT belum terbit', () => {
     const daftar = vi.spyOn(publisherSurveyApi, 'listForRegistration');
-    render(<PublisherOfficialDocsTab data={{ ...data, official_documents: [{ ...data.official_documents[0], status: 'DRAFT' }] }}
-      setPreviewFile={() => {}} setShowReceipt={() => {}} />);
+    render(<SttIssuedBanner data={{ ...data, official_documents: [{ ...data.official_documents[0], status: 'DRAFT' }] }} />);
     expect(screen.queryByText(/Selamat! Naskah Anda Telah Resmi/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Surat Tanda Tashih/ })).not.toBeInTheDocument();
     expect(daftar).not.toHaveBeenCalled();

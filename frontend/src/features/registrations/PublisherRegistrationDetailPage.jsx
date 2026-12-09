@@ -31,7 +31,7 @@ import { PublisherStatusAlerts } from "./detail/PublisherStatusAlerts";
 import { PublisherDigitalFilesTab } from "./detail/PublisherDigitalFilesTab";
 import { PublisherPhysicalMasterTab } from "./detail/PublisherPhysicalMasterTab";
 import { PublisherTimelineTab } from "./detail/PublisherTimelineTab";
-import { PublisherOfficialDocsTab } from "./detail/PublisherOfficialDocsTab";
+import { PublisherOfficialDocsTab, SttIssuedBanner } from "./detail/PublisherOfficialDocsTab";
 import { PublisherDetailModals } from "./detail/PublisherDetailModals";
 import { VerificationSlaPanel } from "./VerificationSlaPanel";
 import { latestManuscriptFiles } from "@/lib/manuscript-files";
@@ -426,6 +426,9 @@ export function PublisherRegistrationDetailPage() {
                             setShowShippingLabel={setShowShippingLabel}
                         />
 
+                        {/* STT terbit: ditaruh paling atas supaya langsung terlihat penerbit */}
+                        <SttIssuedBanner data={data} />
+
                         {/* 2. Hero Next Action Card & Status Banners */}
                         <PublisherStatusAlerts
                             data={data}
@@ -440,7 +443,10 @@ export function PublisherRegistrationDetailPage() {
                         />
 
                         {/* SLA verifikasi (terkunci saat pengesahan Kepala LPMQ) + posisi berkas sampai distributor */}
-                        <VerificationSlaPanel sla={data.verification_sla} />
+                        {/* Setelah STT terbit, SLA verifikasi tidak relevan lagi bagi penerbit. */}
+                        {!data.official_documents?.some((d) => d.document_type === 'SURAT_TANDA_TASHIH' && d.status === 'ISSUED') && (
+                            <VerificationSlaPanel sla={data.verification_sla} />
+                        )}
 
                         {/* 3. Structured Tab Navigation: 2 Tab Utama */}
                         <div className="border-b border-line pt-2">

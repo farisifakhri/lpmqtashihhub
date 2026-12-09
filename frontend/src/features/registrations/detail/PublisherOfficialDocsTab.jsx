@@ -29,121 +29,8 @@ export function PublisherOfficialDocsTab({
   );
   // Banner & laporan cetak hanya setelah dokumen STT benar-benar terbit (ditandatangani), bukan sekadar dari status pengajuan.
   const isSttIssued = Boolean(issuedStt);
-  const [surveyOpen, setSurveyOpen] = useState(false);
-  // Rincian STT (nomor, tanggal) baru tampil setelah seluruh survei terisi; anggap terkunci sampai terbukti tidak.
-  const [surveyLocked, setSurveyLocked] = useState(true);
-  useEffect(() => {
-    if (!issuedStt) return undefined;
-    let active = true;
-    publisherSurveyApi.listForRegistration(data.id)
-      .then((res) => { if (active) setSurveyLocked((res.data || []).some((s) => !s.answered)); })
-      .catch(() => { if (active) setSurveyLocked(false); }); // backend tetap menegakkan gerbang survei
-    return () => { active = false; };
-  }, [data.id, issuedStt?.id]);
-
-  // Survei bisa juga diselesaikan dari arsip dokumen di bawah banner ini.
-  useEffect(() => {
-    const unlock = (e) => { if (e.detail === data.id) setSurveyLocked(false); };
-    window.addEventListener(SURVEY_COMPLETED_EVENT, unlock);
-    return () => window.removeEventListener(SURVEY_COMPLETED_EVENT, unlock);
-  }, [data.id]);
-
-  // Backend menolak unduhan STT (409) selama survei belum terisi; tampilkan pop-up survei lalu ulangi unduhan.
-  const downloadStt = () => fileApi.downloadDocument(issuedStt.id, `${issuedStt.document_no || 'STT-LPMQ'}.pdf`)
-    .catch((err) => (err.status === 409 && /survei/i.test(err.message) ? setSurveyOpen(true) : showToast(err.message, 'danger')));
-
-  const scrollToPrintingReport = () => {
-    const el = document.getElementById('printing-report-section');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
   return (
     <div className="space-y-6">
-      {/* Banner Ucapan Selamat & Download STT Resmi (Paket B-18) */}
-      {isSttIssued && (
-        <div className="rounded-2xl border border-civic-successLine bg-civic-successSoft/30 p-6 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-              <div className="p-3 bg-brand-fill text-white rounded-xl shadow-xs shrink-0 mt-0.5">
-                <Sparkles className="w-6 h-6" />
-              </div>
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-civic-successSoft text-civic-success border border-civic-successLine">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Surat Tanda Tashih Resmi Diterbitkan
-                </div>
-                <h2 className="text-lg font-black text-ink">
-                  Selamat! Naskah Anda Telah Resmi Memperoleh Tanda Tashih
-                </h2>
-                <p className="text-xs text-ink-muted max-w-2xl leading-relaxed">
-                  Mushaf Al-Qur'an ini telah dinyatakan sah dan memenuhi standar tashih LPMQ Kementerian Agama Republik Indonesia. Dokumen tanda tashih resmi telah dilengkapi kode QR verifikasi publik dan berkekuatan hukum penuh.
-                </p>
-              </div>
-            </div>
-
-            {issuedStt && (
-              <Button
-                variant="primary"
-                size="md"
-                onClick={surveyLocked ? () => setSurveyOpen(true) : downloadStt}
-                className="font-bold shrink-0 shadow-xs flex items-center gap-2"
-              >
-                <ShieldCheck className="w-4 h-4 text-brand-100" />
-                <span>{surveyLocked ? 'Isi Survei untuk Membuka Surat Tanda Tashih' : 'Unduh Surat Tanda Tashih Resmi (PDF)'}</span>
-              </Button>
-            )}
-          </div>
-
-          {issuedStt && surveyLocked && (
-            <p className="pt-3 border-t border-civic-successLine text-xs text-ink-muted">
-              Isi survei kepuasan layanan terlebih dahulu untuk melihat dan mengunduh Surat Tanda Tashih.
-            </p>
-          )}
-
-          {issuedStt && !surveyLocked && (
-            <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-civic-successLine text-xs text-ink-muted">
-              <div>
-                Nomor Dokumen: <strong className="font-mono text-ink">{issuedStt.document_no}</strong>
-              </div>
-              <span>•</span>
-              <div>
-                Tanggal Terbit: <strong className="text-ink">{issuedStt.issued_at ? new Date(issuedStt.issued_at).toLocaleDateString('id-ID') : '-'}</strong>
-              </div>
-              <span>•</span>
-              <div>
-                Masa Berlaku: <strong className="text-ink">{issuedStt.valid_until ? new Date(issuedStt.valid_until).toLocaleDateString('id-ID') : '3 Tahun'}</strong>
-              </div>
-            </div>
-          )}
-
-          {/* Kartu Peringatan Kewajiban 5 Eksemplar Fisik (Batas Waktu: 30 Hari Kalender) */}
-          <div className="p-4 bg-white/80 border border-civic-warningLine rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div className="flex items-start gap-2.5">
-              <Clock className="w-4 h-4 text-civic-warning shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-ink font-bold block">
-                  Kewajiban Pengiriman 5 Eksemplar Fisik (Batas Waktu: 30 Hari Kalender)
-                </strong>
-                <span className="text-ink-muted text-[11px] block mt-0.5">
-                  Penerbit wajib mengirimkan 5 eksemplar cetak fisik hasil penerbitan dan mengisi pelaporan realisasi oplah ke LPMQ dalam waktu 30 hari kalender sejak Surat Tanda Tashih terbit.
-                </span>
-              </div>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={scrollToPrintingReport}
-              className="text-xs font-semibold text-civic-warning border-civic-warningLine hover:bg-civic-warningSoft shrink-0"
-            >
-              <ArrowDown className="w-3.5 h-3.5 mr-1" />
-              Isi Laporan Cetak
-            </Button>
-          </div>
-        </div>
-      )}
-
       {/* Bagian 1: Dokumen Permohonan Penerbit */}
       <section className="rounded-xl border border-line bg-white p-5 space-y-4 shadow-2xs">
         <div className="border-b border-line pb-3">
@@ -318,6 +205,131 @@ export function PublisherOfficialDocsTab({
         </div>
       )}
 
+    </div>
+  );
+}
+
+// Banner STT terbit + pop-up survei. Ditampilkan paling atas halaman detail supaya langsung terlihat penerbit.
+export function SttIssuedBanner({ data }) {
+  const issuedStt = data.official_documents?.find(
+    (d) => d.document_type === 'SURAT_TANDA_TASHIH' && d.status === 'ISSUED'
+  );
+  const isSttIssued = Boolean(issuedStt);
+  const [surveyOpen, setSurveyOpen] = useState(false);
+  // Rincian STT (nomor, tanggal) baru tampil setelah seluruh survei terisi; anggap terkunci sampai terbukti tidak.
+  const [surveyLocked, setSurveyLocked] = useState(true);
+  useEffect(() => {
+    if (!issuedStt) return undefined;
+    let active = true;
+    publisherSurveyApi.listForRegistration(data.id)
+      .then((res) => { if (active) setSurveyLocked((res.data || []).some((s) => !s.answered)); })
+      .catch(() => { if (active) setSurveyLocked(false); }); // backend tetap menegakkan gerbang survei
+    return () => { active = false; };
+  }, [data.id, issuedStt?.id]);
+
+  // Survei bisa juga diselesaikan dari arsip dokumen di bawah banner ini.
+  useEffect(() => {
+    const unlock = (e) => { if (e.detail === data.id) setSurveyLocked(false); };
+    window.addEventListener(SURVEY_COMPLETED_EVENT, unlock);
+    return () => window.removeEventListener(SURVEY_COMPLETED_EVENT, unlock);
+  }, [data.id]);
+
+  // Backend menolak unduhan STT (409) selama survei belum terisi; tampilkan pop-up survei lalu ulangi unduhan.
+  const downloadStt = () => fileApi.downloadDocument(issuedStt.id, `${issuedStt.document_no || 'STT-LPMQ'}.pdf`)
+    .catch((err) => (err.status === 409 && /survei/i.test(err.message) ? setSurveyOpen(true) : showToast(err.message, 'danger')));
+
+  // Laporan cetak ada di tab Dokumen & Berkas (tab bawaan halaman).
+  const scrollToPrintingReport = () => {
+    const el = document.getElementById('printing-report-section');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  if (!isSttIssued) return null;
+  return (
+    <>
+      {/* Banner Ucapan Selamat & Download STT Resmi (Paket B-18) */}
+        <div className="rounded-2xl border border-civic-successLine bg-civic-successSoft/30 p-6 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="p-3 bg-brand-fill text-white rounded-xl shadow-xs shrink-0 mt-0.5">
+                <Sparkles className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-civic-successSoft text-civic-success border border-civic-successLine">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Surat Tanda Tashih Resmi Diterbitkan
+                </div>
+                <h2 className="text-lg font-black text-ink">
+                  Selamat! Naskah Anda Telah Resmi Memperoleh Tanda Tashih
+                </h2>
+                <p className="text-xs text-ink-muted max-w-2xl leading-relaxed">
+                  Mushaf Al-Qur'an ini telah dinyatakan sah dan memenuhi standar tashih LPMQ Kementerian Agama Republik Indonesia. Dokumen tanda tashih resmi telah dilengkapi kode QR verifikasi publik dan berkekuatan hukum penuh.
+                </p>
+              </div>
+            </div>
+
+            {issuedStt && (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={surveyLocked ? () => setSurveyOpen(true) : downloadStt}
+                className="font-bold shrink-0 shadow-xs flex items-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4 text-brand-100" />
+                <span>{surveyLocked ? 'Isi Survei untuk Membuka Surat Tanda Tashih' : 'Unduh Surat Tanda Tashih Resmi (PDF)'}</span>
+              </Button>
+            )}
+          </div>
+
+          {issuedStt && surveyLocked && (
+            <p className="pt-3 border-t border-civic-successLine text-xs text-ink-muted">
+              Isi survei kepuasan layanan terlebih dahulu untuk melihat dan mengunduh Surat Tanda Tashih.
+            </p>
+          )}
+
+          {issuedStt && !surveyLocked && (
+            <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-civic-successLine text-xs text-ink-muted">
+              <div>
+                Nomor Dokumen: <strong className="font-mono text-ink">{issuedStt.document_no}</strong>
+              </div>
+              <span>•</span>
+              <div>
+                Tanggal Terbit: <strong className="text-ink">{issuedStt.issued_at ? new Date(issuedStt.issued_at).toLocaleDateString('id-ID') : '-'}</strong>
+              </div>
+              <span>•</span>
+              <div>
+                Masa Berlaku: <strong className="text-ink">{issuedStt.valid_until ? new Date(issuedStt.valid_until).toLocaleDateString('id-ID') : '3 Tahun'}</strong>
+              </div>
+            </div>
+          )}
+
+          {/* Kartu Peringatan Kewajiban 5 Eksemplar Fisik (Batas Waktu: 30 Hari Kalender) */}
+          <div className="p-4 bg-white/80 border border-civic-warningLine rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-start gap-2.5">
+              <Clock className="w-4 h-4 text-civic-warning shrink-0 mt-0.5" />
+              <div>
+                <strong className="text-ink font-bold block">
+                  Kewajiban Pengiriman 5 Eksemplar Fisik (Batas Waktu: 30 Hari Kalender)
+                </strong>
+                <span className="text-ink-muted text-[11px] block mt-0.5">
+                  Penerbit wajib mengirimkan 5 eksemplar cetak fisik hasil penerbitan dan mengisi pelaporan realisasi oplah ke LPMQ dalam waktu 30 hari kalender sejak Surat Tanda Tashih terbit.
+                </span>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={scrollToPrintingReport}
+              className="text-xs font-semibold text-civic-warning border-civic-warningLine hover:bg-civic-warningSoft shrink-0"
+            >
+              <ArrowDown className="w-3.5 h-3.5 mr-1" />
+              Isi Laporan Cetak
+            </Button>
+          </div>
+        </div>
+
       <PublisherSurveyDialog
         registrationId={data.id}
         isOpen={surveyOpen}
@@ -326,6 +338,6 @@ export function PublisherOfficialDocsTab({
         dumiLetter={data.official_documents?.find((d) => d.document_type === 'DUMMY_RESULT_LETTER' && d.status === 'ISSUED')}
         onCompleted={() => setSurveyLocked(false)}
       />
-    </div>
+    </>
   );
 }

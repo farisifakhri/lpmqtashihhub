@@ -431,8 +431,9 @@ export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompl
             </div>
           </div>
 
-          {/* Langkah survei: diisi berurutan, survei berikutnya terkunci sampai yang sebelumnya terkirim. */}
-          {surveys.length > 1 && (
+          {/* Langkah survei: diisi berurutan, survei berikutnya terkunci sampai yang sebelumnya terkirim.
+              Setelah semua terisi, dialog khusus menampilkan surat; daftar survei tidak ditampilkan lagi. */}
+          {belum > 0 && surveys.length > 1 && (
             <ol className="flex flex-wrap items-center gap-x-2 gap-y-2" role="tablist" aria-label="Daftar survei">
               {surveys.map((s, i) => {
                 const locked = surveys.slice(0, i).some((prev) => !prev.answered);
