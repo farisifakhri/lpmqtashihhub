@@ -698,7 +698,7 @@ model TeamMember {
 
 model Registration {
   id                       String             @id @default(uuid())
-  registration_no          String             @unique // Misal: REG-2026-09-0001
+  registration_no          String?            @unique // REG-YYYYMM-NNNN, diberikan saat pengajuan pertama kali dikirim; draf belum bernomor
   publisher_id             String
   service_type_id          String
   title                    String // Judul Mushaf / Naskah

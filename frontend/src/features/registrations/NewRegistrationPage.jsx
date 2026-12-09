@@ -16,6 +16,7 @@ import { Step2JenisMateri, jenisNaskahLabel, isJenisNaskahUtama } from './steps/
 import { Step3Berkas } from './steps/Step3Berkas';
 import { Step4ReviewSubmit } from './steps/Step4ReviewSubmit';
 import { normalizeLegacyToItemCodes } from '@/lib/item-calculator';
+import { registrationNoLabel } from '@/lib/registration-number';
 import {
   validateWhatsApp,
   validateEmail,
@@ -1160,14 +1161,16 @@ export const NewRegistrationPage = () => {
       } catch {}
 
       if (isDirectSubmit) {
-        await registrationApi.submitRegistration(created.id);
+        // Nomor registrasi baru terbit saat dikirim, jadi diambil dari jawaban submit.
+        const submitted = await registrationApi.submitRegistration(created.id);
         invalidateQueueCounts();
-        setSuccessMsg(`Permohonan "${namaMushaf}" (${created.registration_no}) berhasil dikirim ke LPMQ.`);
+        const submittedNo = submitted?.data?.registration_no || created.registration_no;
+        setSuccessMsg(`Permohonan "${namaMushaf}"${submittedNo ? ` (${submittedNo})` : ''} berhasil dikirim ke LPMQ.`);
         navigate(`/publisher/registrations/${created.id}`, { state: { showReceipt: true } });
       } else {
         setSuccessMsg(draftId
-          ? `Draf permohonan (${created.registration_no}) berhasil diperbarui.`
-          : `Draf permohonan (${created.registration_no}) berhasil disimpan.`);
+          ? 'Draf permohonan berhasil diperbarui. Nomor registrasi terbit saat permohonan dikirim.'
+          : 'Draf permohonan berhasil disimpan. Nomor registrasi terbit saat permohonan dikirim.');
         setShowReceiptDialog(true);
       }
     } catch (err) {

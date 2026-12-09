@@ -22,6 +22,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PublisherProgress } from '../PublisherProgress';
 import { WorkflowPhaseStatus } from '@/components/common/WorkflowPhaseStatus';
 import { dateLabel } from '../publisher-status';
+import { registrationNoLabel } from '@/lib/registration-number';
 
 export function PublisherDetailHeader({
   data,
@@ -218,7 +219,7 @@ export function PublisherDetailHeader({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-line">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="font-mono text-xs font-bold text-brand-900 bg-brand-50 border border-brand-200/80 px-2.5 py-1 rounded-md">
-            {data.registration_no}
+            {registrationNoLabel(data)}
           </span>
           <span className="text-xs text-ink-muted">
             Didaftarkan pada {dateLabel(data.created_at)}

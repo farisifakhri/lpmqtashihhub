@@ -24,6 +24,7 @@ import { DailyQuranWidget } from '@/components/dashboard/DailyQuranWidget';
 import { PrimaryTaskCard } from '@/components/ui/PrimaryTaskCard';
 import { PublisherRegistrationCard } from './PublisherRegistrationCard';
 import { ACTION_STATUSES, publisherAction } from './publisher-status';
+import { registrationNoLabel } from '@/lib/registration-number';
 
 export const PublisherDashboard = () => {
   const { currentUser } = useAuth();
@@ -289,7 +290,7 @@ export const PublisherDashboard = () => {
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-mono font-bold text-ink bg-surface-subtle px-2 py-0.5 rounded border border-line">
-                          {registration.registration_no}
+                          {registrationNoLabel(registration)}
                         </span>
                         <span className="text-xs font-semibold px-2 py-0.5 rounded bg-civic-warningSoft text-civic-warning">
                           {registration.status === 'REVISION_REQUIRED' ? 'Perlu Perbaikan' : 'Menunggu Tindakan'}

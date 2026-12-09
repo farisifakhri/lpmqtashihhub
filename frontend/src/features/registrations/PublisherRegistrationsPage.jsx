@@ -20,6 +20,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { QueuePagination } from '@/components/common/QueueOverview';
 import { PublisherRegistrationCard } from './PublisherRegistrationCard';
 import { DocumentArchive } from '@/components/common/DocumentArchive';
+import { registrationNoLabel } from '@/lib/registration-number';
 
 const STATUS_FILTER_OPTIONS = [
   ['ALL', 'Semua permohonan'],
@@ -275,7 +276,7 @@ export function PublisherRegistrationsPage({
                           {registration.title}
                         </Link>
                         <p className="font-mono text-xs text-ink-muted mt-1">
-                          {registration.registration_no}
+                          {registrationNoLabel(registration)}
                         </p>
                       </div>
                       <DocumentArchive registrationId={registration.id} />
