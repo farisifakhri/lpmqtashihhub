@@ -11,6 +11,7 @@ import { syncRegistrationToExistingWebsite } from './external-sync.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppNotification } from './whatsapp-provider.service.js';
 import { renderRegistrationReceiptPdf, renderShippingLabelPdf } from './registration-receipt-pdf.service.js';
+import { resolvePublisherShippingAddress } from './publisher-address.service.js';
 import { computeRegistrationSla } from './sla.service.js';
 import { attachVerificationSla } from './verification-sla.service.js';
 import { allocateCoreTeam } from './core-team.service.js';
@@ -2633,6 +2634,8 @@ export const getDetail = async (id, user) => {
     reg.service_type?.name ||
     "Mushaf Al-Qur'an Standar Usmani";
   reg.layanan_display = displayLayanan;
+  // Alamat tujuan label pengiriman ke penerbit, otomatis dari data penerbit yang tersedia.
+  reg.publisher_shipping_address = await resolvePublisherShippingAddress(reg);
 
   return reg;
 };
@@ -2890,11 +2893,11 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
   const revisionRound = lastRevLetter?.content_snapshot?.revision_round || reg.revision_round || (lastRevLetter ? 1 : 0);
   const detectedVariant = (options.variant || (revisionKind === 'NASKAH_DUMI' ? 'dumi' : (reg.status === 'REVISION_REQUIRED' || lastRevLetter ? 'perbaikan' : 'perdana'))).toString().toLowerCase();
 
-  // Label arah LPMQ -> penerbit tidak berguna tanpa alamat tujuan; petugas mengisinya
-  // dari dialog bila profil penerbit belum lengkap.
+  // Label arah LPMQ -> penerbit tidak berguna tanpa alamat tujuan. Alamat diambil otomatis
+  // dari data penerbit; petugas hanya mengisi/menyesuaikannya dari dialog bila perlu.
   const addressOverride = typeof options.publisherAddress === 'string' ? options.publisherAddress.trim() : '';
   const isOutgoingToPublisher = detectedVariant === 'dumi' || detectedVariant === 'perbaikan';
-  const storedAddress = (reg.publisher?.address || '').trim();
+  const storedAddress = (await resolvePublisherShippingAddress(reg)).address;
   if (isOutgoingToPublisher && !storedAddress && !addressOverride) {
     const error = new Error('Alamat penerbit belum terdata. Isi alamat tujuan terlebih dahulu sebelum mengunduh label pengiriman.');
     error.statusCode = 422;
@@ -2902,7 +2905,7 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
     throw error;
   }
 
-  const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride, variant: detectedVariant, revisionRound, revisionKind });
+  const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride || storedAddress, variant: detectedVariant, revisionRound, revisionKind });
   const safeRegNo = (reg.registration_no || id).replace(/[^a-zA-Z0-9_-]/g, '-');
   const variantPrefix = detectedVariant === 'dumi' ? 'Label-Pengiriman-Dumi' : (detectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
   const roundSuffix = (detectedVariant === 'dumi' || detectedVariant === 'perbaikan') && revisionRound ? `-R${revisionRound}` : '';

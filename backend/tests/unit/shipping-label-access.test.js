@@ -18,23 +18,48 @@ const REG = {
   foreign_metadata: {},
 };
 
-const withPrisma = async ({ lastLetter = null } = {}, fn) => {
+const withPrisma = async ({ lastLetter = null, reg = REG, submission = null, masterRequest = null } = {}, fn) => {
   const originals = {
     find: prisma.registration.findUnique,
     update: prisma.registration.update,
     doc: prisma.officialDocument.findFirst,
+    submission: prisma.publisherRegistration.findUnique,
+    master: prisma.masterMushafRequest.findFirst,
   };
-  prisma.registration.findUnique = async () => REG;
-  prisma.registration.update = async () => REG;
+  prisma.registration.findUnique = async () => reg;
+  prisma.registration.update = async () => reg;
   prisma.officialDocument.findFirst = async () => lastLetter;
+  prisma.publisherRegistration.findUnique = async () => submission;
+  prisma.masterMushafRequest.findFirst = async () => masterRequest;
   try {
     return await fn();
   } finally {
     prisma.registration.findUnique = originals.find;
     prisma.registration.update = originals.update;
     prisma.officialDocument.findFirst = originals.doc;
+    prisma.publisherRegistration.findUnique = originals.submission;
+    prisma.masterMushafRequest.findFirst = originals.master;
   }
 };
+
+const REG_TANPA_ALAMAT = { ...REG, publisher: { ...REG.publisher, address: null } };
+const PERBAIKAN = { content_snapshot: { revision_kind: 'NASKAH_PERBAIKAN', revision_round: 1 } };
+
+test('profil penerbit kosong: label tetap terbentuk dari alamat pendaftaran penerbit', async () => {
+  await withPrisma({ reg: REG_TANPA_ALAMAT, lastLetter: PERBAIKAN, submission: { address: 'Jl. Menara No. 25, Kudus' } }, async () => {
+    const { buffer } = await generateShippingLabelPdf('reg-1', { roles: ['DISTRIBUTOR'], publisherId: null }, { variant: 'perbaikan' });
+    assert.ok(buffer.length > 1000, 'PDF label harus terbentuk tanpa alamat manual');
+  });
+});
+
+test('tanpa alamat di data penerbit mana pun, label perbaikan meminta alamat manual', async () => {
+  await withPrisma({ reg: REG_TANPA_ALAMAT, lastLetter: PERBAIKAN }, async () => {
+    await assert.rejects(
+      () => generateShippingLabelPdf('reg-1', { roles: ['DISTRIBUTOR'], publisherId: null }, { variant: 'perbaikan' }),
+      (error) => error.statusCode === 422 && error.code === 'PUBLISHER_ADDRESS_REQUIRED',
+    );
+  });
+});
 
 test('distributor boleh mengunduh label pengiriman naskah perbaikan', async () => {
   await withPrisma({
