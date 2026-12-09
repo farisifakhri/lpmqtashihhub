@@ -18,6 +18,7 @@ import { PrintingReportSection } from './PrintingReportSection';
 import { PublisherSurveyDialog, SURVEY_COMPLETED_EVENT } from '@/features/registrations/PublisherSurveyDialog';
 import { showToast } from '@/components/ui/toast';
 import { publisherSurveyApi } from '@/api/publisher-survey.api';
+import { registrationNoLabel } from '@/lib/registration-number';
 
 export function PublisherOfficialDocsTab({
   data,
@@ -302,7 +303,7 @@ export function PublisherOfficialDocsTab({
           </Button>
         </div>
         <div className="p-3 bg-canvas rounded-lg border border-line text-xs space-y-1">
-          <p className="text-ink">Nomor Registrasi: <strong className="font-mono text-brand-800">{data.registration_no}</strong></p>
+          <p className="text-ink">Nomor Registrasi: <strong className="font-mono text-brand-800">{registrationNoLabel(data)}</strong></p>
           <p className="text-ink-muted text-xs">Dapat dicetak sebagai bukti penyerahan saat datang langsung ke LPMQ TMII.</p>
         </div>
       </section>

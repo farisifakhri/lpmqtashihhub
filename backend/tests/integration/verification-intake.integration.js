@@ -55,7 +55,9 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
     assert.equal(intake.status, 'PENDING');
     assert.equal((await expect(`/registrations/${reg.id}`, publisherToken)).physical_master_intake.status, 'PENDING');
     await expect(`/registrations/${reg.id}/receipt`, publisherToken, 'GET', undefined, 409);
-    await expect(`/registrations/${reg.id}/submit`, publisherToken, 'POST');
+    assert.equal(reg.registration_no, null, 'draf belum bernomor');
+    reg = await expect(`/registrations/${reg.id}/submit`, publisherToken, 'POST');
+    assert.match(reg.registration_no, /^REG-\d{6}-\d{4}$/, 'nomor registrasi terbit saat dikirim');
     await expect(`/registrations/${reg.id}/receipt`, publisherBToken, 'GET', undefined, 403);
     const receipt = await expect(`/registrations/${reg.id}/receipt`, publisherToken);
     assert.equal(receipt.registration_no, reg.registration_no);

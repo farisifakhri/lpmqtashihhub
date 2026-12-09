@@ -18,7 +18,8 @@ export const syncRegistrationToExistingWebsite = async (registrationId) => {
       },
     });
 
-    if (!reg) return null;
+    // Draf belum bernomor registrasi; sinkronisasi dilakukan setelah pengajuan dikirim.
+    if (!reg || !reg.registration_no) return null;
 
     const externalApiUrl = process.env.EXISTING_WEBSITE_API_URL?.trim();
 
