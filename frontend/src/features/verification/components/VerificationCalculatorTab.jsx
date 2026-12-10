@@ -11,6 +11,7 @@ import {
   Layers,
   Clock,
   Coins,
+  Check,
   Save,
   Ruler,
   Eye,
@@ -54,8 +55,14 @@ const extractRegistrationVariants = (registration, manuscript, idx = 0) => {
   return normalizeVariants(snapMatch?.variants);
 };
 
-const extractItemCodes = (items = []) =>
-  (Array.isArray(items) ? items : []).map((it) => it?.item?.code || it?.code).filter(Boolean);
+const extractItemRecords = (items = []) =>
+  (Array.isArray(items) ? items : [])
+    .map((item) => ({
+      code: item?.item?.code || item?.code,
+      role: item?.role || item?.item?.role,
+    }))
+    .filter((item) => item.code);
+const extractItemCodes = (items = []) => extractItemRecords(items).map((item) => item.code);
 
 // Kode item -> nomor kelompok Data Induk (1 jenis naskah, 2 media, 3 fitur tambahan).
 // Urutan sumber: Data Induk, item pada pendaftaran, item pada snapshot, tabel bawaan. Item yang ditambahkan
@@ -148,7 +155,9 @@ const collectManuscripts = (registration, { useSavedOverrides = true } = {}, gro
   if (registration?.manuscripts && registration.manuscripts.length > 0 && !isVerifierSaved) {
     return registration.manuscripts.map((m, idx) => {
       const itemCodes = extractItemCodes(m.items);
-      const dasarCode = itemCodes.find((c) => isJenisNaskahCode(c, groups)) || 'JUZ30';
+      const dasarCode = itemCodes.find((c) => isJenisNaskahCode(c, groups))
+        || extractItemRecords(m.items).find((item) => item.role === 'DASAR')?.code
+        || 'JUZ30';
       const mediaCode = itemCodes.find((c) => isMediaCode(c, groups)) || null;
       const tambahanCodes = itemCodes.filter((c) => isTambahanCode(c, groups));
       const variants = extractRegistrationVariants(registration, m, idx);
@@ -166,7 +175,8 @@ const collectManuscripts = (registration, { useSavedOverrides = true } = {}, gro
 
   if (isVerifierSaved && registration?.manuscripts?.length > 0) {
     return registration.manuscripts.map((m, idx) => {
-      const itemCodes = extractItemCodes(m.items);
+      const itemRecords = extractItemRecords(m.items);
+      const itemCodes = itemRecords.map((item) => item.code);
       const snapMs = snapManuscripts.find((sm) => sm.manuscript_id && sm.manuscript_id === m.id) || snapManuscripts[idx];
       const { dasar: snapDasar, media: snapMedia, tambahan: snapTambahan } = resolveSnapshotItemOverrides(snapMs, groups);
       const dasarFromItems = itemCodes.find((c) => isJenisNaskahCode(c, groups));

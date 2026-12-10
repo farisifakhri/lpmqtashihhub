@@ -124,6 +124,8 @@ describe('Manual team assignment (B-05)', () => {
       team_id: 't1',
       juz_assignments: [{ assignee_id: 'u1', juz_numbers: Array.from({ length: 30 }, (_, i) => i + 1) }],
       stage: 'INITIAL',
+      // Januari Pekan 1 tahun berjalan, seperti yang dipilih di dialog.
+      period: `${new Date().getFullYear()}-1-1`,
     }));
     expect(assigned).toHaveBeenCalledOnce();
     expect(invalidateSpy).toHaveBeenCalledOnce();
@@ -154,6 +156,8 @@ describe('Manual team assignment (B-05)', () => {
         { assignee_id: 'u2', juz_numbers: Array.from({ length: 20 }, (_, i) => i + 1) },
       ],
       stage: 'INITIAL',
+      // Januari Pekan 1 tahun berjalan, seperti yang dipilih di dialog.
+      period: `${new Date().getFullYear()}-1-1`,
     }));
     expect(assigned).toHaveBeenCalledOnce();
   });
@@ -192,6 +196,8 @@ describe('Manual team assignment (B-05)', () => {
         { assignee_id: 'u2', juz_numbers: expectedJuz1630 },
       ],
       stage: 'INITIAL',
+      // Januari Pekan 1 tahun berjalan, seperti yang dipilih di dialog.
+      period: `${new Date().getFullYear()}-1-1`,
     }));
     expect(assigned).toHaveBeenCalledOnce();
   });
@@ -269,6 +275,8 @@ describe('Manual team assignment (B-05)', () => {
       is_individual: true,
       juz_assignments: [{ assignee_id: 'u1', juz_numbers: Array.from({ length: 30 }, (_, i) => i + 1) }],
       stage: 'INITIAL',
+      // Januari Pekan 1 tahun berjalan, seperti yang dipilih di dialog.
+      period: `${new Date().getFullYear()}-1-1`,
     }));
     expect(assigned).toHaveBeenCalledOnce();
   });

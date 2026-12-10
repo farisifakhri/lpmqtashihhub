@@ -39,6 +39,7 @@ import { QueueOverview, QueueItemMeta, QueuePagination } from '@/components/comm
 import { RegistrationDetailDialog } from '@/components/common/RegistrationDetailDialog';
 import { ManualTeamAssignmentDialog } from '@/features/distribution/ManualTeamAssignmentDialog';
 import { AssignVerificationDialog } from '@/features/verification/AssignVerificationDialog';
+import { registrationNoLabel } from '@/lib/registration-number';
 
 export const UnifiedDashboard = () => {
   const { currentUser } = useAuth();
@@ -809,7 +810,7 @@ export const UnifiedDashboard = () => {
                   <tr key={item.id} className="hover:bg-brand-50/40 transition-colors">
                     <td className="py-4 px-6">
                       <span className="font-mono text-xs font-bold text-ink block">
-                        {item.registration_no || item.registrationNumber}
+                        {item.registration_no || item.registrationNumber || registrationNoLabel(item)}
                       </span>
                       <span className="text-xs text-ink-muted">
                         {new Date(item.created_at || item.submittedAt).toLocaleDateString('id-ID', {

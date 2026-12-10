@@ -26,7 +26,7 @@ export const VERIFICATION_SLA_LABELS = {
   OVERDUE: 'Terlambat',
 };
 
-const HANDOVER_TO_DISTRIBUTOR_STAGES = ['VERIFICATION_TO_DISTRIBUTION', 'ADMIN_TO_DISTRIBUTOR'];
+const HANDOVER_TO_DISTRIBUTOR_STAGES = ['VERIFICATION_TO_DISTRIBUTION'];
 const iso = value => (value ? new Date(value).toISOString() : null);
 
 // Penugasan verifikasi yang berlaku: yang terbaru dan tidak dicabut.

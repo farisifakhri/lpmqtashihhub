@@ -39,6 +39,19 @@ describe('LandingPage sections and navigation', () => {
       },
     });
     vi.spyOn(publicApi, 'getLandingPageSlides').mockResolvedValue({ success: true, data: [] });
+    vi.spyOn(publicApi, 'getLandingPageServiceContent').mockResolvedValue({
+      success: true,
+      data: {
+        title: 'Maklumat Pelayanan',
+        statement: 'Dengan ini kami menyatakan sanggup menyelenggarakan pelayanan sesuai standar pelayanan yang telah ditetapkan. Apabila terdapat janji layanan (memberikan pelayanan secara profesional dan sepenuh hati) tegurlah dan laporkan ke unit pengaduan.',
+        vision_title: 'Visi',
+        vision_content: 'Terwujudnya mushaf Al-Qur’an yang sahih dan mudah dibaca.',
+        mission_title: 'Misi',
+        mission_content: 'Menjaga kesahihan mushaf Al-Qur’an.',
+        motto_title: 'Motto',
+        motto_content: 'Sahih Melayani.',
+      },
+    });
   });
 
   it('opens the public tashih search page in a new tab from quick access', () => {
@@ -579,18 +592,18 @@ describe('LandingPage sections and navigation', () => {
     // Heading dan teks maklumat verbatim
     expect(screen.getByRole('heading', { level: 2, name: /Informasi Pelayanan/ })).toBeInTheDocument();
     expect(
-      screen.getByText(
+      await screen.findByText(
         /Dengan ini kami menyatakan sanggup menyelenggarakan pelayanan sesuai standar pelayanan yang telah ditetapkan/i
       )
     ).toBeInTheDocument();
 
     // Kartu Visi, Misi, Motto
-    expect(screen.getByText('Visi')).toBeInTheDocument();
-    expect(screen.getByText(/Terwujudnya mushaf Al-Qur’an yang sahih dan mudah dibaca/i)).toBeInTheDocument();
-    expect(screen.getByText('Misi')).toBeInTheDocument();
-    expect(screen.getByText(/Menjaga kesahihan mushaf Al-Qur’an/i)).toBeInTheDocument();
-    expect(screen.getByText('Motto')).toBeInTheDocument();
-    expect(screen.getByText(/Sahih Melayani/i)).toBeInTheDocument();
+    expect(await screen.findByText('Visi')).toBeInTheDocument();
+    expect(await screen.findByText(/Terwujudnya mushaf Al-Qur’an yang sahih dan mudah dibaca/i)).toBeInTheDocument();
+    expect(await screen.findByText('Misi')).toBeInTheDocument();
+    expect(await screen.findByText(/Menjaga kesahihan mushaf Al-Qur’an/i)).toBeInTheDocument();
+    expect(await screen.findByText('Motto')).toBeInTheDocument();
+    expect(await screen.findByText(/Sahih Melayani/i)).toBeInTheDocument();
 
     // Tiga kartu statistik dinamis & tanggal pembaruan data
     expect(await screen.findByText('100')).toBeInTheDocument();
@@ -627,6 +640,42 @@ describe('LandingPage sections and navigation', () => {
     expect(fbLink).toHaveAttribute('target', '_blank');
     expect(footer.contains(fbLink)).toBe(true);
     expect(infoSection.contains(fbLink)).toBe(false);
+  });
+
+  it('uses the latest public Maklumat Pelayanan content and hides it when unpublished', async () => {
+    const getContent = vi.spyOn(publicApi, 'getLandingPageServiceContent').mockResolvedValue({
+      success: true,
+      data: {
+        title: 'Maklumat Layanan Terbaru',
+        statement: 'Pernyataan yang dikelola admin.',
+        vision_title: 'Visi Baru',
+        vision_content: 'Visi terbaru.',
+        mission_title: 'Misi Baru',
+        mission_content: 'Misi terbaru.',
+        motto_title: 'Motto Baru',
+        motto_content: 'Motto terbaru.',
+      },
+    });
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('heading', { name: /Maklumat Layanan Terbaru/ })).toBeInTheDocument();
+    expect(screen.getByText('Pernyataan yang dikelola admin.')).toBeInTheDocument();
+    expect(screen.getByText('Visi terbaru.')).toBeInTheDocument();
+
+    getContent.mockResolvedValueOnce({ success: true, data: null });
+    fireEvent.focus(window);
+    await waitFor(() => expect(getContent).toHaveBeenCalledTimes(2));
+    rerender(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Informasi Pelayanan' })).not.toBeInTheDocument());
   });
 
   it('menampilkan angka 0 pada ketiga kartu jika data statistik kosong, null, undefined, atau NaN', async () => {

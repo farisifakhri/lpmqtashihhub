@@ -55,7 +55,7 @@ test('B14-04: assertReadyForSttEligibility rejects when any review is not PASSED
   );
 });
 
-test('B14-05: assertReadyForSttEligibility rejects when no recap file is uploaded', async () => {
+test('B14-05: assertReadyForSttEligibility lolos tanpa berkas rekap bila seluruh hasil telaah PASSED', async () => {
   const mockTx = {
     assignment: {
       findFirst: async () => ({ id: 'asg-1', iteration: 1, stage: 'DUMMY' }),
@@ -66,10 +66,7 @@ test('B14-05: assertReadyForSttEligibility rejects when no recap file is uploade
     },
   };
 
-  await assert.rejects(
-    assertReadyForSttEligibility(mockTx, 'reg-1'),
-    (err) => err.statusCode === 409 && /dokumen rekap hasil telaah internal belum diunggah/i.test(err.message)
-  );
+  await assert.doesNotReject(assertReadyForSttEligibility(mockTx, 'reg-1'));
 });
 
 test('B14-06: assertReadyForSttEligibility passes when team assignment has TEAM scope recap and all PASSED', async () => {

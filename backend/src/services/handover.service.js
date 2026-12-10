@@ -5,6 +5,39 @@ import { queueItems, queuePagination } from './queue-utils.js';
 import { calculateDueAt } from './sla.service.js';
 
 /**
+ * Menandai setiap serah terima dengan jenis naskah fisiknya agar Distributor tahu sidang apa yang menyusul:
+ * MASTER_AWAL (belum ada Surat Pengembalian), NASKAH_PERBAIKAN, atau NASKAH_DUMI menurut Surat Pengembalian
+ * terakhir yang terbit sebelum BAST dibuat. tashih_stage mengikuti aturan yang sama dengan receiveHandover.
+ */
+export async function attachHandoverKind(handovers, db = prisma, registrationType = null) {
+  const list = (Array.isArray(handovers) ? handovers : [handovers]).filter(Boolean);
+  const regIds = [...new Set(list.map(h => h.registration_id).filter(Boolean))];
+  const letters = regIds.length && db.officialDocument?.findMany
+    ? await db.officialDocument.findMany({
+        where: { registration_id: { in: regIds }, document_type: 'REVISION_RETURN_LETTER' },
+        select: { registration_id: true, version: true, created_at: true, content_snapshot: true },
+        orderBy: { created_at: 'asc' },
+      })
+    : [];
+  for (const h of list) {
+    const madeAt = new Date(h.created_at || h.handed_over_at || Date.now());
+    const letter = letters.filter(l => l.registration_id === h.registration_id && new Date(l.created_at) <= madeAt).at(-1);
+    if (!letter) {
+      const isExtension = (h.registration?.registration_type || registrationType) === 'EXTENSION';
+      h.manuscript_kind = 'MASTER_AWAL';
+      h.revision_round = null;
+      h.tashih_stage = isExtension ? 'DUMMY' : 'INITIAL';
+    } else {
+      const isDummy = letter.content_snapshot?.revision_kind === 'NASKAH_DUMI';
+      h.manuscript_kind = isDummy ? 'NASKAH_DUMI' : 'NASKAH_PERBAIKAN';
+      h.revision_round = Number(letter.content_snapshot?.revision_round ?? letter.version) || null;
+      h.tashih_stage = isDummy ? 'DUMMY' : 'REVISION';
+    }
+  }
+  return handovers;
+}
+
+/**
  * Verifikator mencatat penyerahan master fisik kepada Distributor (Langkah 7 SOP)
  * Prasyarat: Status registrasi PAYMENT_VERIFICATION dan pembayaran PNBP berstatus VERIFIED.
  */
@@ -347,7 +380,7 @@ export const getHandoverDetail = async (handoverId, user) => {
     fail(403, 'Serah-terima ini bukan tugas Anda.');
   }
 
-  return handover;
+  return attachHandoverKind(handover);
 };
 
 /**
@@ -383,7 +416,7 @@ export const getRegistrationHandovers = async (registrationId, user) => {
     },
   });
 
-  return handovers;
+  return attachHandoverKind(handovers, prisma, reg.registration_type);
 };
 
 /**
@@ -458,6 +491,7 @@ export const listHandovers = async (query, user) => {
       },
     }),
   ]);
+  await attachHandoverKind(items);
 
   return {
     items: queueItems(items, item => item.created_at, skip, !['RECEIVED', 'RETURNED'].includes(query.status)),

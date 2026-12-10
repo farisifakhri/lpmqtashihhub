@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { PrivateFileViewer } from '@/components/common/PrivateFileViewer';
 import { RegistrationReceiptDialog } from '../RegistrationReceiptDialog';
 import { ShippingLabelDialog } from '../ShippingLabelDialog';
+import { registrationNoLabel } from '@/lib/registration-number';
 
 export function PublisherDetailModals({
   data,
@@ -110,7 +111,7 @@ export function PublisherDetailModals({
             <div className="text-center space-y-1">
               <h3 className="text-base font-bold text-ink">Batalkan Permohonan Pentashihan</h3>
               <p className="text-xs text-ink-muted">
-                Apakah Anda yakin ingin membatalkan permohonan <strong className="text-ink">{data?.title}</strong> ({data?.registration_no})?
+                Apakah Anda yakin ingin membatalkan permohonan <strong className="text-ink">{data?.title}</strong> ({registrationNoLabel(data)})?
                 Permohonan akan ditarik dari antrean verifikasi LPMQ.
               </p>
             </div>

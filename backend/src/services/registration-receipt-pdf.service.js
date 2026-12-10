@@ -81,7 +81,9 @@ export async function renderRegistrationReceiptPdf(reg) {
   const meta = reg.foreign_metadata || {};
   const publisherName = reg.publisher?.legal_name || reg.publisher?.name || 'PT. CORDOBA INTERNASIONAL INDONESIA';
   const publisherId = reg.publisher?.id ? String(reg.publisher.id).slice(0, 8) : '2019116';
-  const regNo = reg.registration_no || '122/2026';
+  // Draf belum bernomor: nomor registrasi baru terbit saat pengajuan dikirim.
+  const regNo = reg.registration_no || 'Belum bernomor (draf)';
+  const regKey = (reg.registration_no || String(reg.id || 'dok')).replace(/[^a-zA-Z0-9]/g, '') || 'dok';
   const pjNama = meta.penanggung_jawab_produk || reg.publisher?.name || 'Usman el-Qurthuby';
 
   const manuscripts = Array.isArray(reg.manuscripts) ? reg.manuscripts : [];
@@ -287,11 +289,11 @@ export async function renderRegistrationReceiptPdf(reg) {
   y -= 14;
 
   const baseUrl = 'https://tashih.kemenag.go.id/uploads/proses_pentashihan';
-  y = drawColonRow(page1, y, 'Surat Permohonan Tanda tashih mushaf baru *', `${baseUrl}/permohonan-${regNo.replace(/[^a-zA-Z0-9]/g, '') || 'dok'}.pdf`, 190);
-  y = drawColonRow(page1, y, 'Gambar cover mushaf *', `${baseUrl}/cover-${regNo.replace(/[^a-zA-Z0-9]/g, '') || 'dok'}.jpg`, 190);
-  y = drawColonRow(page1, y, 'Gambar dokumen naskah *', `${baseUrl}/naskah-${regNo.replace(/[^a-zA-Z0-9]/g, '') || 'dok'}.jpg`, 190);
+  y = drawColonRow(page1, y, 'Surat Permohonan Tanda tashih mushaf baru *', `${baseUrl}/permohonan-${regKey}.pdf`, 190);
+  y = drawColonRow(page1, y, 'Gambar cover mushaf *', `${baseUrl}/cover-${regKey}.jpg`, 190);
+  y = drawColonRow(page1, y, 'Gambar dokumen naskah *', `${baseUrl}/naskah-${regKey}.jpg`, 190);
   y = drawColonRow(page1, y, 'Apakah Sudah dilakukan Tashih Internal? *', 'Sudah', 190);
-  y = drawColonRow(page1, y, 'Bukti Tashih Internal', `${baseUrl}/tashih-internal-${regNo.replace(/[^a-zA-Z0-9]/g, '') || 'dok'}.pdf`, 190);
+  y = drawColonRow(page1, y, 'Bukti Tashih Internal', `${baseUrl}/tashih-internal-${regKey}.pdf`, 190);
 
   // ==========================================
   // HALAMAN 2: Pernyataan Penerbit
@@ -471,7 +473,7 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   // Extract real data
   const meta = reg.foreign_metadata || {};
   const publisher = reg.publisher || {};
-  const regNo = reg.registration_no || 'REG-PENDING';
+  const regNo = reg.registration_no || 'Belum bernomor (draf)';
   const namaMushaf = reg.title || meta.nama_mushaf || meta.judul_mushaf || "Mushaf Al-Qur'an Standar Indonesia";
   const publisherName = publisher.legal_name || publisher.brand_name || publisher.name || meta.nama_penerbit || meta.nama_pemohon || 'Penerbit Terdaftar';
   // Alamat tujuan boleh diisi manual oleh petugas saat profil penerbit belum lengkap;

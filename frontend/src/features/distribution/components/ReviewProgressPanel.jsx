@@ -10,8 +10,6 @@ import {
   UserX,
   UserPlus,
   Users,
-  ChevronDown,
-  ChevronUp,
   ChevronRight,
   FileText,
   RotateCcw,
@@ -24,7 +22,7 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button } from '@/components/ui/Button';
-import { getReviewProgress, sortByNewestAssignment } from '../distribution-view-model';
+import { getAssignmentHistory, getReviewProgress, groupAssignmentsByPeriod, sortByNewestAssignment } from '../distribution-view-model';
 import { showToast } from '@/components/ui/toast';
 import { documentationApi } from '@/api/documentation.api';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
@@ -79,112 +77,167 @@ const renderSlaBadge = (slaStatus, slaStatusLabel) => {
   }
 };
 
-const renderAnggotaSidangAccordion = (regId, currentAssignments, isExpanded, toggleExpanded, onRevokePentashih, reg, onAddMember) => {
-  if (!currentAssignments || currentAssignments.length === 0) return null;
+const STAGE_LABELS = {
+  INITIAL: 'Pentashihan Awal',
+  REVISION: 'Revisi Naskah',
+  DUMMY: 'Naskah Dummy',
+};
+
+const formatShortDate = (value) => {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return '-';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+};
+
+// Chip satu pentashih beserta statusnya; Cabut hanya untuk iterasi yang sedang berjalan.
+const renderMemberChip = (a, reg, onRevokePentashih, canRevokeThis) => {
+  const rev = a.reviews?.[0];
+  const isDone = a.status === 'COMPLETED' && rev;
+  const isRevoked = a.status === 'REVOKED';
+
+  if (isRevoked) {
+    return (
+      <span
+        key={a.id}
+        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-civic-dangerSoft text-civic-danger border border-civic-dangerLine shadow-2xs"
+      >
+        <X className="w-3.5 h-3.5 text-civic-danger shrink-0" />
+        <span>{a.assignee?.name || 'Pentashih'} (Dicabut)</span>
+      </span>
+    );
+  }
+
+  if (isDone) {
+    if (rev.result === 'PASSED') {
+      return (
+        <span
+          key={a.id}
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-civic-successSoft text-civic-success border border-civic-successLine shadow-2xs"
+        >
+          <span className="w-4 h-4 rounded-full bg-civic-success flex items-center justify-center text-white shrink-0">
+            <Check className="w-2.5 h-2.5 stroke-[3]" />
+          </span>
+          <span>{a.assignee?.name || 'Pentashih'}</span>
+        </span>
+      );
+    }
+
+    return (
+      <span
+        key={a.id}
+        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-civic-warningSoft text-civic-warning border border-civic-warningLine shadow-2xs"
+      >
+        <AlertTriangle className="w-3.5 h-3.5 text-civic-warning shrink-0" />
+        <span>{a.assignee?.name || 'Pentashih'}</span>
+      </span>
+    );
+  }
+
+  // In progress or pending
+  return (
+    <span
+      key={a.id}
+      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-strong text-ink border border-line shadow-2xs"
+    >
+      <Clock className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+      <span>{a.assignee?.name || 'Pentashih'}</span>
+      {canRevokeThis && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRevokePentashih(a, reg);
+          }}
+          title={`Cabut penugasan ${a.assignee?.name || 'pentashih'}`}
+          aria-label={`Cabut penugasan ${a.assignee?.name || 'pentashih'}`}
+          className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-civic-dangerLine bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-civic-danger hover:bg-civic-dangerSoft focus:outline-none focus-visible:ring-2 focus-visible:ring-civic-danger transition-colors"
+        >
+          <UserX className="w-3 h-3" aria-hidden="true" />
+          Cabut
+        </button>
+      )}
+    </span>
+  );
+};
+
+// Anggota sidang langsung tampil (tanpa dropdown), per iterasi seperti Riwayat Penugasan:
+// iterasi terbaru di atas, iterasi sebelumnya tetap terlihat, lengkap dengan pekan rotasi tim inti.
+const renderAnggotaSidang = (reg, onRevokePentashih, onAddMember) => {
+  const history = getAssignmentHistory(reg);
+  if (history.length === 0) return null;
+  const currentIteration = history[0].iteration;
 
   return (
     <div className="rounded-xl border border-line bg-surface-subtle/80 p-3 sm:p-3.5 transition-all">
-      <button
-        type="button"
-        onClick={() => toggleExpanded(regId)}
-        className="w-full flex items-center justify-between text-left cursor-pointer select-none group"
-        aria-expanded={isExpanded}
-      >
-        <div className="flex items-center gap-2.5 font-bold text-sm text-ink">
-          <Users className="w-5 h-5 text-ink" />
-          <span>Anggota Sidang</span>
-        </div>
-        {isExpanded ? (
-          <ChevronUp className="w-5 h-5 text-ink-muted group-hover:text-ink transition-colors" />
-        ) : (
-          <ChevronDown className="w-5 h-5 text-ink-muted group-hover:text-ink transition-colors" />
-        )}
-      </button>
+      <div className="flex items-center gap-2.5 font-bold text-sm text-ink">
+        <Users className="w-5 h-5 text-ink" />
+        <span>Anggota Sidang</span>
+        <span className="px-2 py-0.5 rounded-full bg-surface-strong text-ink-muted text-xs font-semibold">
+          {history.length} iterasi
+        </span>
+      </div>
 
-      {isExpanded && (
-        <div className="mt-3 pt-2.5 flex flex-wrap items-center gap-2 sm:gap-2.5">
-          {currentAssignments.map((a) => {
-            const rev = a.reviews?.[0];
-            const isDone = a.status === 'COMPLETED' && rev;
-            const isRevoked = a.status === 'REVOKED';
-
-            if (isRevoked) {
-              return (
-                <span
-                  key={a.id}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-civic-dangerSoft text-civic-danger border border-civic-dangerLine shadow-2xs"
-                >
-                  <X className="w-3.5 h-3.5 text-civic-danger shrink-0" />
-                  <span>{a.assignee?.name || 'Pentashih'} (Dicabut)</span>
-                </span>
-              );
-            }
-
-            if (isDone) {
-              if (rev.result === 'PASSED') {
-                return (
-                  <span
-                    key={a.id}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-civic-successSoft text-civic-success border border-civic-successLine shadow-2xs"
-                  >
-                    <span className="w-4 h-4 rounded-full bg-civic-success flex items-center justify-center text-white shrink-0">
-                      <Check className="w-2.5 h-2.5 stroke-[3]" />
-                    </span>
-                    <span>{a.assignee?.name || 'Pentashih'}</span>
-                  </span>
-                );
-              }
-
-              return (
-                <span
-                  key={a.id}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-civic-warningSoft text-civic-warning border border-civic-warningLine shadow-2xs"
-                >
-                  <AlertTriangle className="w-3.5 h-3.5 text-civic-warning shrink-0" />
-                  <span>{a.assignee?.name || 'Pentashih'}</span>
-                </span>
-              );
-            }
-
-            // In progress or pending
-            return (
-              <span
-                key={a.id}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-strong text-ink border border-line shadow-2xs"
-              >
-                <Clock className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                <span>{a.assignee?.name || 'Pentashih'}</span>
-                {onRevokePentashih && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRevokePentashih(a, reg);
-                    }}
-                    title={`Cabut penugasan ${a.assignee?.name || 'pentashih'}`}
-                    aria-label={`Cabut penugasan ${a.assignee?.name || 'pentashih'}`}
-                    className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-civic-dangerLine bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-civic-danger hover:bg-civic-dangerSoft focus:outline-none focus-visible:ring-2 focus-visible:ring-civic-danger transition-colors"
-                  >
-                    <UserX className="w-3 h-3" aria-hidden="true" />
-                    Cabut
-                  </button>
-                )}
-              </span>
-            );
-          })}
-          {/* Distributor bisa lupa memasukkan seorang pentashih; anggota baru masuk ke sidang yang sedang berjalan. */}
-          {onAddMember && (
-            <button
-              type="button"
-              onClick={() => onAddMember(reg)}
-              title="Tambahkan pentashih ke sidang yang sedang berjalan"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-brand-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-800 hover:border-brand-700 hover:bg-brand-50 transition-colors cursor-pointer"
+      <ol className="mt-3 pt-2.5 space-y-2.5 border-t border-line">
+        {history.map((entry) => {
+          const periods = groupAssignmentsByPeriod(entry.items);
+          return (
+            <li
+              key={entry.iteration}
+              aria-label={`Iterasi #${entry.iteration}`}
+              className="rounded-lg border border-line bg-white px-3 py-2.5"
             >
-              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-              Tambah Anggota
-            </button>
-          )}
-        </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-semibold bg-civic-infoSoft text-civic-info border border-civic-infoLine">
+                  <RotateCcw className="w-3 h-3 text-civic-info" />
+                  Iterasi #{entry.iteration}
+                </span>
+                <span className="text-xs font-semibold text-ink">
+                  {STAGE_LABELS[entry.stage] || entry.stage || 'Penugasan'}
+                </span>
+                <span className="text-xs text-ink-muted">
+                  {entry.completedMembers}/{entry.totalMembers} pentashih selesai
+                </span>
+                {entry.revokedMembers > 0 && (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-civic-danger">
+                    <UserX className="w-3 h-3" aria-hidden="true" />
+                    {entry.revokedMembers} dicabut
+                  </span>
+                )}
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-1 text-xs text-ink-muted">
+                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="font-semibold text-ink">{periods.map((p) => p.label).join(', ')}</span>
+                <span className="mx-1">•</span>
+                Ditugaskan: {formatShortDate(entry.startedAt)}
+                {entry.finishedAt && entry.completedMembers === entry.totalMembers && (
+                  <>
+                    <span className="mx-1">•</span>
+                    Selesai: {formatShortDate(entry.finishedAt)}
+                  </>
+                )}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {entry.items.map((a) =>
+                  renderMemberChip(a, reg, onRevokePentashih, Boolean(onRevokePentashih) && entry.iteration === currentIteration)
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      {/* Distributor bisa lupa memasukkan seorang pentashih; anggota baru masuk ke sidang yang sedang berjalan. */}
+      {onAddMember && (
+        <button
+          type="button"
+          onClick={() => onAddMember(reg)}
+          title="Tambahkan pentashih ke sidang yang sedang berjalan"
+          className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-dashed border-brand-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-800 hover:border-brand-700 hover:bg-brand-50 transition-colors cursor-pointer"
+        >
+          <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+          Tambah Anggota
+        </button>
       )}
     </div>
   );
@@ -276,7 +329,6 @@ export const ReviewProgressPanel = ({
   // Distributor tim inti boleh menyusun draf STT begitu keputusan "dumi lolos" dikirim ke Pemaraf.
   canDraftStt = () => false,
 }) => {
-  const [expandedMembers, setExpandedMembers] = useState({});
   const [sttDraftReg, setSttDraftReg] = useState(null);
   const [sttSubmitTarget, setSttSubmitTarget] = useState(null);
   const [sttSaving, setSttSaving] = useState(false);
@@ -295,13 +347,6 @@ export const ReviewProgressPanel = ({
     }
   };
   const [searchQuery, setSearchQuery] = useState('');
-
-  const toggleExpanded = (regId) => {
-    setExpandedMembers((prev) => ({
-      ...prev,
-      [regId]: !prev[regId],
-    }));
-  };
 
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase('id-ID');
   const [filteredWaitingRegistrations, filteredInProgressRegistrations] = useMemo(() => {
@@ -423,8 +468,6 @@ export const ReviewProgressPanel = ({
           {filteredWaitingRegistrations.map((reg) => {
             const publisherName = reg.publisher?.legal_name || reg.publisher?.brand_name || 'Penerbit';
             const serviceTypeName = reg.fee_sla_snapshot?.service_name || reg.service_type?.name || 'Mushaf Al-Qur\'an';
-            const isExpanded = Boolean(expandedMembers[reg.id]);
-            const currentAssignments = reg.assignments || [];
 
             return (
               <div
@@ -479,16 +522,8 @@ export const ReviewProgressPanel = ({
                   </p>
                 </div>
 
-                {/* Accordion Anggota Sidang (if any) */}
-                {currentAssignments.length > 0 &&
-                  renderAnggotaSidangAccordion(
-                    reg.id,
-                    currentAssignments,
-                    isExpanded,
-                    toggleExpanded,
-                    canRevoke(reg) ? onRevokePentashih : null,
-                    reg
-                  )}
+                {/* Anggota Sidang per iterasi & pekan (if any) */}
+                {renderAnggotaSidang(reg, canRevoke(reg) ? onRevokePentashih : null)}
 
                 {/* Footer: Distributor & SLA */}
                 {renderCardFooter(reg)}
@@ -497,7 +532,7 @@ export const ReviewProgressPanel = ({
           })}
 
           {filteredInProgressRegistrations.map((reg) => {
-            const { iteration: maxIter, currentAssignments, totalMembers, completedMembers, hasRevoked, isReadyToReview } = getReviewProgress(reg);
+            const { iteration: maxIter, totalMembers, completedMembers, hasRevoked, isReadyToReview } = getReviewProgress(reg);
             const waitingParaf = Boolean(reg.distribution_paraf_pending);
             // Paraf lengkap: keputusan tinggal menunggu pengesahan Kepala LPMQ.
             const awaitingHead = waitingParaf && Boolean(reg.distribution_paraf_awaiting_head);
@@ -505,7 +540,6 @@ export const ReviewProgressPanel = ({
               && currentAssignments[0]?.stage === 'DUMMY' && canDraftStt(reg);
             const sttDoc = earlyStt ? reg.official_documents?.find((d) => d.document_type === 'SURAT_TANDA_TASHIH') : null;
             const sttSubmitted = Boolean(sttDoc?.content_snapshot?.tu_workflow?.submitted_at);
-            const isExpanded = Boolean(expandedMembers[reg.id]);
             const publisherName = reg.publisher?.legal_name || reg.publisher?.brand_name || 'Penerbit';
             const serviceTypeName = reg.fee_sla_snapshot?.service_name || reg.service_type?.name || 'Mushaf Al-Qur\'an';
 
@@ -614,14 +648,10 @@ export const ReviewProgressPanel = ({
                   </p>
                 </div>
 
-                {/* Accordion Anggota Sidang */}
-                {renderAnggotaSidangAccordion(
-                  reg.id,
-                  currentAssignments,
-                  isExpanded,
-                  toggleExpanded,
-                  canRevoke(reg) ? onRevokePentashih : null,
+                {/* Anggota Sidang per iterasi & pekan */}
+                {renderAnggotaSidang(
                   reg,
+                  canRevoke(reg) ? onRevokePentashih : null,
                   canAddMember(reg) && onAddMember ? onAddMember : null
                 )}
 

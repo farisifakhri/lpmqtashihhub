@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PublisherStatusAlerts } from './PublisherStatusAlerts';
 import { fileApi } from '@/api/file.api';
@@ -15,9 +15,10 @@ const renderAlerts = (official_documents, handleTabChange = vi.fn()) => {
   );
   return handleTabChange;
 };
-const tombol = () => screen.getByRole('button', { name: 'Unduh Surat Hasil Tashih' });
+const tombol = () => screen.getByRole('button', { name: /Unduh Surat Pengembalian/ });
+const kotakSurat = () => screen.getByRole('region', { name: 'Surat Pengembalian Naskah' });
 
-describe('PublisherStatusAlerts: Unduh Surat Hasil Tashih', () => {
+describe('PublisherStatusAlerts: kotak Surat Pengembalian Naskah', () => {
   beforeEach(() => vi.restoreAllMocks());
 
   it('mengunduh surat pengembalian versi terbaru', () => {
@@ -28,12 +29,33 @@ describe('PublisherStatusAlerts: Unduh Surat Hasil Tashih', () => {
     expect(tab).not.toHaveBeenCalled();
   });
 
-  it('beralih ke tab Dokumen bila surat tidak ada', () => {
-    const unduh = vi.spyOn(fileApi, 'downloadDocument');
-    const tab = renderAlerts([]);
-    fireEvent.click(tombol());
+  it('tidak menampilkan kotak surat bila surat belum ada', () => {
+    renderAlerts([]);
+    expect(screen.queryByRole('region', { name: 'Surat Pengembalian Naskah' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Unduh Surat Pengembalian/ })).toBeNull();
+  });
+
+  it('kotak tersendiri berisi nomor, perbaikan, dan tanda tangan Kepala LPMQ', () => {
+    const tab = renderAlerts([{
+      ...letter('srv', 1, '2026-12-09T07:00:00Z'),
+      status: 'SIGNED',
+      content_snapshot: { revision_round: 1, revision_kind: 'NASKAH_PERBAIKAN' },
+      signatories: [{ signing_status: 'SIGNED', name_position_snapshot: 'Kepala LPMQ', signed_at: '2026-12-09T08:00:00Z' }],
+    }]);
+    const kotak = kotakSurat();
+    expect(within(kotak).getByText('Surat Pengembalian Naskah dari Kepala LPMQ')).toBeInTheDocument();
+    expect(within(kotak).getByText('SPK/srv')).toBeInTheDocument();
+    expect(within(kotak).getByText(/Ke-1 · Naskah Perbaikan/)).toBeInTheDocument();
+    expect(within(kotak).getByText('Ditandatangani Kepala LPMQ · 9 Desember 2026')).toBeInTheDocument();
+    // Kotak Pengembalian Naskah tidak lagi memuat tombol unduh sendiri.
+    expect(screen.getAllByRole('button', { name: /Unduh Surat/ })).toHaveLength(1);
+    fireEvent.click(within(kotak).getByRole('button', { name: /Lihat di tab Dokumen/ }));
     expect(tab).toHaveBeenCalledWith('dokumen');
-    expect(unduh).not.toHaveBeenCalled();
+  });
+
+  it('surat yang belum ditandatangani ditandai menunggu Kepala LPMQ', () => {
+    renderAlerts([letter('draf', 1, '2026-12-09T07:00:00Z')]);
+    expect(within(kotakSurat()).getByText('Menunggu tanda tangan Kepala LPMQ')).toBeInTheDocument();
   });
 
   it('menampilkan galat server lewat toast', async () => {
@@ -42,5 +64,23 @@ describe('PublisherStatusAlerts: Unduh Surat Hasil Tashih', () => {
     renderAlerts([letter('a', 1, '2026-01-01')]);
     fireEvent.click(tombol());
     await waitFor(() => expect(toastSpy).toHaveBeenCalledWith('PDF belum dapat dibuat', 'danger'));
+  });
+
+  it('tombol Unduh Label & Kirim Naskah langsung menggulir ke formulir pengiriman di bawah', () => {
+    vi.useFakeTimers();
+    const form = document.createElement('section');
+    form.id = 'form-kirim-naskah';
+    form.scrollIntoView = vi.fn();
+    document.body.appendChild(form);
+    try {
+      const tab = renderAlerts([letter('srv', 1, '2026-12-09T07:00:00Z')]);
+      fireEvent.click(screen.getByRole('button', { name: /Unduh Label & Kirim Naskah/ }));
+      expect(tab).toHaveBeenCalledWith('dokumen', 'physical');
+      vi.runAllTimers();
+      expect(form.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    } finally {
+      form.remove();
+      vi.useRealTimers();
+    }
   });
 });

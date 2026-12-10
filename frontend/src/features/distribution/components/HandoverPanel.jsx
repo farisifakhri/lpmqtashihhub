@@ -7,6 +7,23 @@ import { RegistrationTypeBadge } from '@/components/ui/RegistrationTypeBadge';
 import { PackageCheck, Search, RefreshCw, Clock, AlertCircle, CheckCircle2, AlertTriangle, FileText, Copy, Check, Building2, Calendar, Eye, Layers, ShieldCheck, ArrowRight, Inbox, RotateCcw, CheckSquare, Users, BookOpen, X, Download } from 'lucide-react';
 import { clsx } from 'clsx';
 
+// Jenis naskah fisik pada BAST (dari backend attachHandoverKind) agar Distributor tahu sidang yang menyusul.
+export const handoverKindInfo = (item = {}) => {
+  const iterasi = item.revision_round ? ` · Iterasi #${item.revision_round}` : '';
+  if (item.manuscript_kind === 'NASKAH_DUMI') {
+    return { label: `Naskah Dumi${iterasi}`, sidang: 'Sidang Dumi', className: 'bg-civic-infoSoft text-civic-info border-civic-infoLine' };
+  }
+  if (item.manuscript_kind === 'NASKAH_PERBAIKAN') {
+    return { label: `Naskah Perbaikan${iterasi}`, sidang: 'Sidang Perbaikan', className: 'bg-civic-warningSoft text-civic-warning border-civic-warningLine' };
+  }
+  if (item.manuscript_kind === 'MASTER_AWAL') {
+    return item.tashih_stage === 'DUMMY'
+      ? { label: 'Master Awal', sidang: 'Sidang Dumi (Perpanjangan)', className: 'bg-brand-50 text-brand-800 border-brand-100' }
+      : { label: 'Master Awal', sidang: 'Sidang Perdana', className: 'bg-brand-50 text-brand-800 border-brand-100' };
+  }
+  return null;
+};
+
 export const HandoverPanel = ({
   pendingCount, handovers, error, pagination, activeTab, setActiveTab, loading,
   setPagination, searchQuery, setSearchQuery, submittedSearch, setSubmittedSearch,
@@ -179,6 +196,7 @@ export const HandoverPanel = ({
             const isReceived = item.status === 'RECEIVED';
             const isReturned = item.status === 'RETURNED';
             const isTargetOfficer = (item.to_user_id || toUser.id) === currentUser?.id;
+            const kind = handoverKindInfo(item);
 
             return (
               <div
@@ -210,6 +228,15 @@ export const HandoverPanel = ({
                     </span>
 
                     <RegistrationTypeBadge type={reg.registration_type} />
+
+                    {kind && (
+                      <span
+                        className={clsx('text-xs font-bold px-2.5 py-1 rounded-lg border', kind.className)}
+                        data-testid="handover-kind"
+                      >
+                        {kind.label}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -293,6 +320,11 @@ export const HandoverPanel = ({
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-line">
                   <div className="text-xs text-ink-muted">
                     Tahap: <span className="font-semibold text-ink">{item.stage}</span>
+                    {kind && (
+                      <span className="ml-2">
+                        &bull; Sidang berikutnya: <span className="font-semibold text-ink">{kind.sidang}</span>
+                      </span>
+                    )}
                     {item.received_at && (
                       <span className="ml-2">
                         &bull; Diterima: <span className="font-medium">{formatDate(item.received_at)}</span>

@@ -218,7 +218,7 @@ async function runTests() {
         const json = await res.json();
         assert.strictEqual(json.success, true);
         assert.ok(json.data.id);
-        assert.ok(json.data.registration_no.startsWith('REG-'));
+        assert.strictEqual(json.data.registration_no, null, 'draf belum bernomor; nomor terbit saat dikirim');
         assert.strictEqual(json.data.status, 'DRAFT');
         validRegId = json.data.id;
       });

@@ -607,11 +607,11 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
               </div>
 
               {/* Peringatan Wewenang Distributor bila pentashih belum selesai centang (Item 6) */}
-              {(!allCompleted || !hasTeamRecap) && (
+              {!allCompleted && (
                 <div className="p-3 rounded-xl bg-civic-warningSoft border border-civic-warningLine text-civic-warning text-xs flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-civic-warning shrink-0" />
                   <span>
-                    Sebagian pentashih belum menyelesaikan centang checklist atau mengunggah rekap. Sebagai Koordinator Distributor, Anda tetap berhak menyimpan keputusan sidang.
+                    Sebagian pentashih belum mengirim hasil telaah. Sebagai Koordinator Distributor, Anda tetap berhak menyimpan keputusan sidang.
                   </span>
                 </div>
               )}
@@ -767,7 +767,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                 <div className="p-3.5 rounded-xl bg-civic-warningSoft border border-civic-warningLine text-civic-warning text-xs flex items-start gap-2.5">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-civic-warning" />
                   <div>
-                    <strong>Dokumen Rekapan Belum Diunggah:</strong> Seluruh pentashih telah menyelesaikan telaah namun dokumen rekap hasil telaah internal belum diunggah. Sesuai SOP, minimal 1 dokumen rekap kelompok/pentashih wajib diunggah sebelum keputusan distributor dapat disimpan.
+                    <strong>Tanpa Berkas Rekapan:</strong> Seluruh pentashih telah mengirim hasil telaah tanpa mengunggah berkas rekap internal. Keputusan tetap dapat disimpan berdasarkan hasil dan catatan telaah.
                   </div>
                 </div>
               )}

@@ -81,9 +81,12 @@ export const NotificationCenter = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [tab, setTab] = useState('ACTION_REQUIRED'); // 'ACTION_REQUIRED' | 'INFO'
   const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const dropdownRef = useRef(null);
+  const unreadCountRequestRef = useRef(0);
+  const pendingReadIdsRef = useRef(new Set());
   const { currentUser } = useAuth();
 
   const role = currentUser?.role || '';
@@ -105,6 +108,33 @@ export const NotificationCenter = () => {
     }
   }, [currentUser]);
 
+  const fetchUnreadCount = useCallback(async () => {
+    if (!currentUser) {
+      unreadCountRequestRef.current += 1;
+      setUnreadCount(0);
+      return;
+    }
+
+    const requestId = ++unreadCountRequestRef.current;
+    try {
+      const res = await notificationApi.getUnreadCount();
+      const count = res?.data;
+      if (!Number.isSafeInteger(count) || count < 0) {
+        throw new Error('Jumlah notifikasi belum dibaca tidak valid.');
+      }
+      if (requestId === unreadCountRequestRef.current) {
+        setUnreadCount(count);
+      }
+    } catch (err) {
+      console.warn('[NotificationCenter] Gagal mengambil jumlah notifikasi:', err.message);
+    }
+  }, [currentUser]);
+
+  const refreshNotifications = useCallback(() => {
+    fetchNotifications();
+    fetchUnreadCount();
+  }, [fetchNotifications, fetchUnreadCount]);
+
   useEffect(() => {
     fetchNotifications();
   }, [fetchNotifications]);
@@ -112,9 +142,31 @@ export const NotificationCenter = () => {
   // Refresh saat panel dibuka
   useEffect(() => {
     if (isOpen) {
-      fetchNotifications();
+      refreshNotifications();
     }
-  }, [isOpen, fetchNotifications]);
+  }, [isOpen, refreshNotifications]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      unreadCountRequestRef.current += 1;
+      setUnreadCount(0);
+      return undefined;
+    }
+
+    fetchUnreadCount();
+    const intervalId = window.setInterval(fetchUnreadCount, 30000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') fetchUnreadCount();
+    };
+    window.addEventListener('focus', fetchUnreadCount);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', fetchUnreadCount);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [currentUser, fetchUnreadCount]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -128,6 +180,10 @@ export const NotificationCenter = () => {
 
   const handleMarkAsRead = async (e, id) => {
     e.stopPropagation();
+    if (pendingReadIdsRef.current.has(id)) return;
+
+    pendingReadIdsRef.current.add(id);
+    const wasUnread = notifications.some((item) => item.id === id && !item.read_at);
     try {
       await notificationApi.markAsRead(id);
       setNotifications((prev) =>
@@ -135,8 +191,14 @@ export const NotificationCenter = () => {
           item.id === id ? { ...item, read_at: new Date().toISOString() } : item
         )
       );
+      if (wasUnread) {
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      }
+      fetchUnreadCount();
     } catch (err) {
       console.warn('[NotificationCenter] Gagal menandai dibaca:', err.message);
+    } finally {
+      pendingReadIdsRef.current.delete(id);
     }
   };
 
@@ -144,7 +206,7 @@ export const NotificationCenter = () => {
   const infoNotifications = notifications.filter((item) => Boolean(item.read_at));
 
   const currentItems = tab === 'ACTION_REQUIRED' ? actionRequiredNotifications : infoNotifications;
-  const unreadCount = actionRequiredNotifications.length;
+  const unreadBadgeText = unreadCount > 99 ? '99+' : unreadCount;
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -152,16 +214,25 @@ export const NotificationCenter = () => {
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className="h-9 w-9 rounded-lg bg-surface-subtle/80 hover:bg-surface-strong/60 border border-line hover:border-brand-500/50 flex items-center justify-center text-ink-muted hover:text-brand-fg transition-all shadow-2xs relative cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-700/20"
-        aria-label={`Pemberitahuan, ${unreadCount} perlu tindakan`}
+        aria-label={`Pemberitahuan, ${unreadCount} belum dibaca`}
         title="Pemberitahuan"
       >
         <Bell className="w-4 h-4" />
-        {unreadCount > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 flex" aria-hidden="true">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-civic-danger opacity-60 motion-reduce:hidden" />
-            <span className="relative inline-flex min-w-[1.125rem] h-[1.125rem] items-center justify-center rounded-full bg-civic-danger px-1 text-[10px] font-bold leading-none text-white ring-2 ring-surface">
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
+        {unreadCount > 0 ? (
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-surface bg-civicGold-500 px-1 text-[10px] font-bold leading-none text-ink">
+            <span aria-hidden="true" className="absolute -inset-1 rounded-full bg-civicGold-500 opacity-60 animate-ping" />
+            <span className="relative">{unreadBadgeText}</span>
+          </span>
+        ) : (
+          <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
+            <span
+              aria-hidden="true"
+              className="absolute inline-flex h-full w-full rounded-full bg-civicGold-500 opacity-75 animate-ping"
+            />
+            <span
+              aria-hidden="true"
+              className="relative inline-flex h-2 w-2 rounded-full bg-civicGold-500"
+            />
           </span>
         )}
       </button>
@@ -182,7 +253,7 @@ export const NotificationCenter = () => {
               </span>
               <button
                 type="button"
-                onClick={fetchNotifications}
+                onClick={refreshNotifications}
                 disabled={loading}
                 className="p-1 text-ink-muted hover:text-brand-900 rounded transition-colors cursor-pointer"
                 title="Muat ulang pemberitahuan"
@@ -204,7 +275,7 @@ export const NotificationCenter = () => {
                   : 'text-ink-muted hover:text-ink'
               )}
             >
-              Perlu Tindakan ({actionRequiredNotifications.length})
+              Perlu Tindakan ({unreadCount})
             </button>
             <button
               type="button"
@@ -232,7 +303,7 @@ export const NotificationCenter = () => {
                 <p>{error}</p>
                 <button
                   type="button"
-                  onClick={fetchNotifications}
+                  onClick={refreshNotifications}
                   className="text-xs font-semibold text-brand-700 underline"
                 >
                   Coba lagi

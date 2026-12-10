@@ -113,7 +113,7 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
                 registration_id: reg.id,
                 from_user_id: user.id,
                 to_user_id: distributorId,
-                stage: 'ADMIN_TO_DISTRIBUTOR',
+                stage: 'VERIFICATION_TO_DISTRIBUTION',
                 receipt_no: receiptNo,
                 condition: data.condition || 'BAIK',
                 volume_count: Number(data.volume_count) || 30,
