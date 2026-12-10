@@ -116,6 +116,52 @@ describe('DistributorHandoverInboxPage Component', () => {
     });
   });
 
+  it('menandai BAST naskah dumi beserta iterasi dan sidang yang menyusul, juga di dialog penerimaan', async () => {
+    const base = (await HandoverApiModule.handoverApi.listHandovers()).data.items[0];
+    HandoverApiModule.handoverApi.listHandovers.mockResolvedValue({
+      success: true,
+      data: {
+        items: [{ ...base, receipt_no: 'BAST-ADM-DIST-REG001-DUMI01', manuscript_kind: 'NASKAH_DUMI', revision_round: 2, tashih_stage: 'DUMMY' }],
+        pagination: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      },
+    });
+    render(
+      <MemoryRouter>
+        <DistributorHandoverInboxPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByTestId('handover-kind')).toHaveTextContent('Naskah Dumi · Iterasi #2');
+    expect(screen.getByText('Sidang Dumi')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Konfirmasi Diterima (Langkah 8)'));
+    expect(await screen.findByText('Naskah Dumi · Iterasi #2 — Sidang Dumi')).toBeInTheDocument();
+  });
+
+  it('menandai BAST master awal dan naskah perbaikan secara berbeda', async () => {
+    const base = (await HandoverApiModule.handoverApi.listHandovers()).data.items[0];
+    HandoverApiModule.handoverApi.listHandovers.mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          { ...base, manuscript_kind: 'MASTER_AWAL', revision_round: null, tashih_stage: 'INITIAL' },
+          { ...base, id: 'handover-2', receipt_no: 'BAST-ADM-DIST-REG001-PERB01', manuscript_kind: 'NASKAH_PERBAIKAN', revision_round: 1, tashih_stage: 'REVISION' },
+        ],
+        pagination: { total: 2, page: 1, limit: 20, totalPages: 1 },
+      },
+    });
+    render(
+      <MemoryRouter>
+        <DistributorHandoverInboxPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getAllByTestId('handover-kind')).toHaveLength(2));
+    expect(screen.getAllByTestId('handover-kind').map(el => el.textContent)).toEqual(['Master Awal', 'Naskah Perbaikan · Iterasi #1']);
+    expect(screen.getByText('Sidang Perdana')).toBeInTheDocument();
+    expect(screen.getByText('Sidang Perbaikan')).toBeInTheDocument();
+  });
+
   it('membuka tab distribusi saat route menetapkan initialStage ASSIGNMENT', async () => {
     render(
       <MemoryRouter>
@@ -206,7 +252,7 @@ describe('DistributorHandoverInboxPage Component', () => {
     vi.spyOn(RegistrationApiModule.registrationApi, 'listRegistrations').mockResolvedValue({ data: { items: [{ id: 'reg-1', registration_no: 'REG-2026-001', title: 'Mushaf Uji', status: 'WAITING_DISTRIBUTION' }], pagination: { total: 1 } } });
     vi.spyOn(RegistrationApiModule.registrationApi, 'getDetail').mockResolvedValue({ data: { id: 'reg-1', status: 'WAITING_DISTRIBUTION', payment_records: [{ status: 'VERIFIED' }] } });
     vi.spyOn(MasterApiModule.masterApi, 'getDistributionTeams').mockResolvedValue({ data: [] });
-    // Server: ronde dumi, naskah dumi sudah diterima -> hanya Dumi terbuka
+    // Server: iterasi dumi, naskah dumi sudah diterima -> hanya Dumi terbuka
     vi.spyOn(RegistrationApiModule.registrationApi, 'getAssignmentStages').mockResolvedValue({ data: [
       { key: 'INITIAL', allowed: false, reason: 'Hanya untuk sidang pertama; naskah ini sudah pernah disidangkan.' },
       { key: 'REVISION', allowed: false, reason: 'Keputusan terakhir mengalihkan naskah ke tahap dumi, bukan perbaikan.' },

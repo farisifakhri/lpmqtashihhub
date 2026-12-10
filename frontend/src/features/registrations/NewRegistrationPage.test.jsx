@@ -246,12 +246,76 @@ describe('Publisher new registration handoff', () => {
     });
     fireEvent.change(screen.getByPlaceholderText('Tulis oplah'), { target: { value: '1000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut: Langkah 2 (Jenis & Materi)' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: "1. Al-Qur'an 30 Juz" }));
+    fireEvent.click(screen.getByRole('checkbox', { name: "Al-Qur'an 30 Juz" }));
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut: Langkah 3 (Berkas Persyaratan)' }));
 
     expect(document.querySelector('[aria-current="step"]')).toHaveTextContent('Langkah 2');
     expect(screen.getByText('Pilih minimal satu jenis naskah mushaf yang didaftarkan.')).toBeInTheDocument();
     expect(document.getElementById('registration-jenis-naskah')).toHaveFocus();
+  });
+
+  it('uses Data Induk labels (not UUIDs) so the default and chosen jenis naskah stay visible', async () => {
+    vi.spyOn(Auth, 'useAuth').mockReturnValue({ currentUser: { roles: ['PENERBIT'] } });
+    vi.spyOn(masterApi, 'getCategories').mockResolvedValue({ data: [] });
+    vi.spyOn(masterApi, 'getServiceTypes').mockResolvedValue({ data: [] });
+    vi.spyOn(masterApi, 'getAddons').mockResolvedValue({ data: [] });
+    masterApi.getJenisNaskahItems.mockResolvedValue({ data: [
+      { id: 'ad93878f-0000', code: 'JUZ30', name: "Al-Qur'an 30 Juz", group_number: 1, role: 'DASAR', status: 'ACTIVE' },
+      { id: 'uuid-yasin', code: 'YASIN', name: 'Surah Yasin dan Bacaan Tahlil', group_number: 1, role: 'DASAR', status: 'ACTIVE' },
+      { id: 'uuid-tafsir', code: 'TAFSIR', name: 'Tafsir', group_number: 3, role: 'TAMBAHAN', status: 'ACTIVE' },
+    ] });
+    render(<MemoryRouter><NewRegistrationPage /></MemoryRouter>);
+
+    fireEvent.change(await screen.findByPlaceholderText(/Contoh: Mushaf Al-Qur/), { target: { value: 'Naskah Penerbit' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis nama penanggung jawab Produk/Mushaf'), { target: { value: 'Penanggung Jawab' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis ukuran (cth: 29,7 x 20)'), { target: { value: '29 x 20' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis oplah'), { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut: Langkah 2 (Jenis & Materi)' }));
+
+    const juz30 = await screen.findByRole('checkbox', { name: "Al-Qur'an 30 Juz" });
+    expect(juz30).toBeChecked();
+    fireEvent.click(juz30);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Surah Yasin dan Bacaan Tahlil' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tafsir' }));
+
+    expect(screen.getByRole('checkbox', { name: "Al-Qur'an 30 Juz" })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Surah Yasin dan Bacaan Tahlil' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Tafsir' })).toBeChecked();
+  });
+
+  it('jenis naskah (bagian 1) wajib dan hanya satu; fitur saja tidak cukup', async () => {
+    vi.spyOn(Auth, 'useAuth').mockReturnValue({ currentUser: { roles: ['PENERBIT'] } });
+    vi.spyOn(masterApi, 'getCategories').mockResolvedValue({ data: [] });
+    vi.spyOn(masterApi, 'getServiceTypes').mockResolvedValue({ data: [] });
+    vi.spyOn(masterApi, 'getAddons').mockResolvedValue({ data: [] });
+    masterApi.getJenisNaskahItems.mockResolvedValue({ data: [
+      { id: 'u-juz', code: 'JUZ30', name: "Al-Qur'an 30 Juz", group_number: 1, role: 'DASAR', status: 'ACTIVE' },
+      { id: 'u-yasin', code: 'YASIN', name: 'Surah Yasin dan Bacaan Tahlil', group_number: 1, role: 'DASAR', status: 'ACTIVE' },
+      { id: 'u-tafsir', code: 'TAFSIR', name: 'Tafsir', group_number: 3, role: 'TAMBAHAN', status: 'ACTIVE' },
+      { id: 'u-cetak', code: 'CETAK', name: 'Cetak', group_number: 2, role: 'DASAR', status: 'ACTIVE' },
+    ] });
+    render(<MemoryRouter><NewRegistrationPage /></MemoryRouter>);
+
+    fireEvent.change(await screen.findByPlaceholderText(/Contoh: Mushaf Al-Qur/), { target: { value: 'Naskah Penerbit' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis nama penanggung jawab Produk/Mushaf'), { target: { value: 'Penanggung Jawab' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis ukuran (cth: 29,7 x 20)'), { target: { value: '29 x 20' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis oplah'), { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut: Langkah 2 (Jenis & Materi)' }));
+
+    // Memilih Yasin menggantikan 30 Juz (hanya satu jenis naskah yang dihitung)
+    const juz30 = await screen.findByRole('checkbox', { name: "Al-Qur'an 30 Juz" });
+    expect(juz30).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Surah Yasin dan Bacaan Tahlil' }));
+    expect(juz30).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Surah Yasin dan Bacaan Tahlil' })).toBeChecked();
+
+    // Fitur dan media saja tidak cukup
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Surah Yasin dan Bacaan Tahlil' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tafsir' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cetak' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut: Langkah 3 (Berkas Persyaratan)' }));
+    expect(screen.getByText("Pilih satu jenis naskah pada bagian 1. Mushaf Al-Qur'an dan Bacaan Lainnya.")).toBeInTheDocument();
+    expect(document.querySelector('[aria-current="step"]')).toHaveTextContent('Langkah 2');
   });
 
   it('blocks submission navigation when required files are missing and focuses the first file', async () => {
@@ -483,7 +547,7 @@ describe('Publisher new registration handoff', () => {
     fireEvent.change(screen.getByPlaceholderText('Tulis nama penanggung jawab Produk/Mushaf'), { target: { value: 'Ahmad Transliterasi' } });
 
     // Pilih jenis naskah "3. Transliterasi"
-    const transliterasiCheckbox = screen.getByLabelText('3. Transliterasi');
+    const transliterasiCheckbox = screen.getByLabelText('Transliterasi');
     fireEvent.click(transliterasiCheckbox);
 
     // Pilih materi tambahan "Hadis"

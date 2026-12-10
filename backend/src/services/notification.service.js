@@ -9,6 +9,12 @@ export function listMyNotifications(user) {
   });
 }
 
+export function countMyUnreadNotifications(user) {
+  return prisma.notification.count({
+    where: { user_id: user.id, read_at: null },
+  });
+}
+
 export async function markNotificationRead(id, user) {
   const notification = await prisma.notification.findFirst({
     where: { id, user_id: user.id },

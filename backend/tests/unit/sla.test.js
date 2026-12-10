@@ -209,7 +209,7 @@ const fullCalendarDb = () => {
   };
 };
 
-test('computeRegistrationSla: penugasan tak berurutan tetap memakai ronde terbaru dan SLA due_meta', async () => {
+test('computeRegistrationSla: penugasan tak berurutan tetap memakai iterasi terbaru dan SLA due_meta', async () => {
   const reg = {
     status: 'TASHIH_IN_PROGRESS',
     fee_sla_snapshot: { sla_initial_days: 22, sla_revision_days: 12 },
@@ -226,7 +226,7 @@ test('computeRegistrationSla: penugasan tak berurutan tetap memakai ronde terbar
   assert.equal(result.sla_status, 'ON_TIME');
 });
 
-test('computeRegistrationSla: ronde perbaikan menunggu penugasan memakai tenggat serah-terima baru, bukan ronde lama', async () => {
+test('computeRegistrationSla: iterasi perbaikan menunggu penugasan memakai tenggat serah-terima baru, bukan iterasi lama', async () => {
   const db = fullCalendarDb();
   const receivedAt = new Date('2026-12-01T02:00:00Z');
   const tashihDueAt = await calculateDueAt(db, receivedAt, 12, { applyCutoff: true });
@@ -261,7 +261,7 @@ test('computeRegistrationSla: sidang selesai sebelum tenggat tidak menjadi Terla
   assert.equal(result.elapsed_working_days, 4);
 });
 
-test('computeRegistrationSla: tahap ronde menunggu dibaca dari surat pengembalian (dumi)', async () => {
+test('computeRegistrationSla: tahap iterasi menunggu dibaca dari surat pengembalian (dumi)', async () => {
   const db = fullCalendarDb();
   const receivedAt = new Date('2026-12-01T02:00:00Z');
   const tashihDueAt = await calculateDueAt(db, receivedAt, 4, { applyCutoff: true });

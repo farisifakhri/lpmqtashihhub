@@ -314,6 +314,12 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                             description: "Berita acara sidang & terbit STT",
                         },
                         {
+                            label: "Riwayat Naskah Selesai",
+                            path: "/internal/distributions/archive",
+                            icon: <History className="w-4 h-4 shrink-0" />,
+                            description: "Naskah yang sudah sampai pengarsipan (hanya dilihat)",
+                        },
+                        {
                             label: "Arsip Dokumen",
                             path: "/internal/archive",
                             icon: <FolderCheck className="w-4 h-4 shrink-0" />,

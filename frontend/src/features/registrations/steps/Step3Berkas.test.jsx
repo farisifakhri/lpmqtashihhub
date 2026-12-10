@@ -86,6 +86,31 @@ describe('Step3Berkas saved attachments', () => {
   });
 });
 
+describe('Step3Berkas poin 4 tautan naskah', () => {
+  const base = {
+    kategoriPendaftaran: 'Mushaf Baru',
+    setSuratPermohonanFile: vi.fn(), setSuratPermohonanFileId: vi.fn(),
+    setCoverFile: vi.fn(), setCoverFileId: vi.fn(),
+    setContohHalamanFile: vi.fn(), setContohHalamanFileId: vi.fn(),
+  };
+
+  it('Audio/Visual menampilkan input tautan tanpa opsi APK', () => {
+    render(<Step3Berkas {...base} isDigital={false} isAudioVisual />);
+    expect(screen.getByText(/4\. Tautan Naskah Audio\/Visual/)).toBeInTheDocument();
+    expect(document.getElementById('apk-download-url')).toBeInTheDocument();
+    expect(document.getElementById('file-apk')).not.toBeInTheDocument();
+  });
+
+  it('Digital menampilkan input tautan tanpa opsi upload APK; naskah cetak tidak menampilkan poin 4', () => {
+    const { unmount } = render(<Step3Berkas {...base} isDigital isAudioVisual={false} />);
+    expect(document.getElementById('file-apk')).not.toBeInTheDocument();
+    expect(document.getElementById('apk-download-url')).toBeInTheDocument();
+    unmount();
+    render(<Step3Berkas {...base} isDigital={false} isAudioVisual={false} />);
+    expect(document.getElementById('apk-download-url')).not.toBeInTheDocument();
+  });
+});
+
 describe('Step3Berkas magic-bytes validation', () => {
   it('menerima PDF normal, PDF dengan BOM/whitespace, PNG/JPEG normal, serta JPEG berekstensi .png di Cover', async () => {
     render(<Step3StatefulHarness />);
@@ -136,5 +161,48 @@ describe('Step3Berkas magic-bytes validation', () => {
       expect(screen.getByText(/gambar_jadi\.pdf/)).toBeInTheDocument();
     });
     expect(screen.queryByText('Valid')).not.toBeInTheDocument();
+  });
+});
+
+function TashihInternalHarness({ kategori }) {
+  const [sudah, setSudah] = useState(false);
+  const [file, setFile] = useState(null);
+  const [fileId, setFileId] = useState(null);
+  return (
+    <>
+      <Step3Berkas
+        kategoriPendaftaran={kategori}
+        isDigital={false}
+        sudahTashihInternal={sudah}
+        setSudahTashihInternal={setSudah}
+        buktiTashihInternalFile={file}
+        setBuktiTashihInternalFile={setFile}
+        buktiTashihInternalFileId={fileId}
+        setBuktiTashihInternalFileId={setFileId}
+        setFieldError={vi.fn()}
+        clearFieldError={vi.fn()}
+      />
+      <output data-testid="tashih-file">{file?.name || ''}</output>
+    </>
+  );
+}
+
+describe('Step3Berkas tashih internal (opsional, semua kategori)', () => {
+  it.each(['Mushaf Baru', 'Perpanjangan Tanda Tashih', 'Mushaf Luar Negeri'])('tampil untuk kategori %s; unggah PDF hanya muncul bila "Ya"', (kategori) => {
+    render(<TashihInternalHarness kategori={kategori} />);
+    expect(screen.getByText('Apakah naskah sudah ditashih internal?')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Bukti Tashih Internal/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Ya, sudah'));
+    expect(screen.getByLabelText(/Bukti Tashih Internal/)).toBeInTheDocument();
+  });
+
+  it('menerima PDF, dan memilih "Belum" menghapus bukti yang sudah dipilih', async () => {
+    render(<TashihInternalHarness kategori="Mushaf Baru" />);
+    fireEvent.click(screen.getByLabelText('Ya, sudah'));
+    fireEvent.change(screen.getByLabelText(/Bukti Tashih Internal/), { target: { files: [makePdfFile('tashih-internal.pdf')] } });
+    await waitFor(() => expect(screen.getByTestId('tashih-file')).toHaveTextContent('tashih-internal.pdf'));
+    fireEvent.click(screen.getByLabelText('Belum'));
+    expect(screen.getByTestId('tashih-file')).toHaveTextContent('');
+    expect(screen.queryByLabelText(/Bukti Tashih Internal/)).not.toBeInTheDocument();
   });
 });

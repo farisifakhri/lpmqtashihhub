@@ -62,6 +62,12 @@ export const masterRequestApi = {
     openProtectedPdf(`/admin/master-requests/${enc(requestId)}/documents/${enc(documentId)}`),
   openAdminLetter: (id) => openProtectedPdf(`/admin/master-requests/${enc(id)}/letter`),
 
+  // ---- Admin: katalog master (tab "Kelola Master") ----
+  listCatalog: () => apiClient('/admin/master-catalog'),
+  createCatalogItem: (data) => apiClient('/admin/master-catalog', { method: 'POST', body: data }),
+  updateCatalogItem: (id, data) => apiClient(`/admin/master-catalog/${enc(id)}`, { method: 'PATCH', body: data }),
+  deleteCatalogItem: (id) => apiClient(`/admin/master-catalog/${enc(id)}`, { method: 'DELETE' }),
+
   // ---- Kepala LPMQ (Pusat Tanda Tangan) ----
   listForSignature: () => apiClient('/signatures/master-letters'),
   sign: (id) => apiClient(`/signatures/master-letters/${enc(id)}/sign`, { method: 'POST' }),

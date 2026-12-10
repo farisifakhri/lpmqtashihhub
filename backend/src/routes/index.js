@@ -23,6 +23,7 @@ import complaintRoutes from './complaint.routes.js';
 import faqRoutes from './faq.routes.js';
 import landingPageSlideRoutes from './landing-page-slide.routes.js';
 import landingPageQuickLinkRoutes from './landing-page-quick-link.routes.js';
+import landingPageServiceContentRoutes from './landing-page-service-content.routes.js';
 import { getHealth } from '../controllers/system.controller.js';
 
 const router = Router();
@@ -104,6 +105,11 @@ router.get('/', (req, res) => {
         adminUpdate: 'PATCH /api/v1/admin/landing-page-quick-links/:id',
         adminDelete: 'DELETE /api/v1/admin/landing-page-quick-links/:id',
       },
+      landingPageServiceContent: {
+        public: 'GET /api/v1/landing-page-service-content',
+        admin: 'GET /api/v1/admin/landing-page-service-content',
+        adminUpdate: 'PATCH /api/v1/admin/landing-page-service-content',
+      },
       public: {
         verifyDocument: 'GET /api/v1/public/verify-document/:token',
         publisherMap: 'GET /api/v1/public/publisher-map',
@@ -142,6 +148,7 @@ router.use(complaintRoutes);
 router.use(faqRoutes);
 router.use(landingPageSlideRoutes);
 router.use(landingPageQuickLinkRoutes);
+router.use(landingPageServiceContentRoutes);
 router.use('/public', publicRoutes);
 router.use('/system', systemRoutes);
 

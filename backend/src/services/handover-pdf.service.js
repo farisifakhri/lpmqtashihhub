@@ -26,6 +26,14 @@ const dateTime = value =>
       })} WIB`
     : '-';
 
+// Jenis naskah fisik dan sidang yang menyusul (diisi attachHandoverKind).
+export const handoverKindText = ({ manuscript_kind: kind, revision_round: round, tashih_stage: stage }) => {
+  const iterasi = round ? ` (Iterasi #${round})` : '';
+  if (kind === 'NASKAH_DUMI') return `Naskah Dumi${iterasi} - Sidang Dumi`;
+  if (kind === 'NASKAH_PERBAIKAN') return `Naskah Perbaikan${iterasi} - Sidang Perbaikan`;
+  return stage === 'DUMMY' ? 'Master Fisik Awal - Sidang Dumi (Perpanjangan)' : 'Master Fisik Awal - Sidang Perdana';
+};
+
 export async function renderHandoverPdf(handover) {
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
@@ -180,6 +188,7 @@ export async function renderHandoverPdf(handover) {
     ['2', 'Judul Naskah Mushaf', handover.registration?.title || '-'],
     ['3', 'Nama Pemohon / Penerbit', handover.registration?.publisher?.legal_name || '-'],
     ['4', 'Jenis Layanan', handover.registration?.service_type?.name || 'Pentashihan'],
+    ...(handover.manuscript_kind ? [['5', 'Jenis Naskah Fisik', handoverKindText(handover)]] : []),
     ['5', 'Jumlah Master Fisik', `${handover.volume_count ?? '-'} jilid`],
     ['6', 'Kondisi Naskah Fisik', handover.condition || 'Baik dan Lengkap'],
     ['7', 'Status Serah Terima', statusLabel],

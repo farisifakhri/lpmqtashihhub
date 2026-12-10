@@ -8,6 +8,7 @@ import { informationGuideApi } from '@/api/information-guide.api';
 import { serviceDocumentApi } from '@/api/service-document.api';
 import { complaintApi } from '@/api/complaint.api';
 import { landingPageSlideApi } from '@/api/landing-page-slide.api';
+import { landingPageServiceContentApi } from '@/api/landing-page-service-content.api';
 
 const informationSubmenus = [
   "Regulasi Penerbit Mushaf Al-Qur'an",
@@ -18,6 +19,18 @@ const informationSubmenus = [
   'Siaran Pers',
   'Unduh Dokumen Seputar Pelayanan Surat Tanda Tashih/Izin Edar',
 ];
+
+const serviceContent = {
+  title: 'Maklumat Pelayanan',
+  statement: 'Pernyataan layanan.',
+  vision_title: 'Visi',
+  vision_content: 'Isi visi.',
+  mission_title: 'Misi',
+  mission_content: 'Isi misi.',
+  motto_title: 'Motto',
+  motto_content: 'Isi motto.',
+  is_published: true,
+};
 
 describe('LandingPageManagementPage navigation', () => {
   beforeEach(() => {
@@ -51,6 +64,7 @@ describe('LandingPageManagementPage navigation', () => {
       pagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
     });
     vi.spyOn(landingPageSlideApi, 'listAdmin').mockResolvedValue({ success: true, data: [] });
+    vi.spyOn(landingPageServiceContentApi, 'getAdmin').mockResolvedValue({ success: true, data: serviceContent });
   });
 
   it('shows the requested main and information navigation in order', async () => {
@@ -64,6 +78,7 @@ describe('LandingPageManagementPage navigation', () => {
       'FAQ',
       'Slideshow',
       'Akses Menu Cepat',
+      'Maklumat Pelayanan',
     ]);
     expect(mainNavigation.queryByRole('button', { name: 'Permohonan Master' })).not.toBeInTheDocument();
 
@@ -100,8 +115,67 @@ describe('LandingPageManagementPage navigation', () => {
       'FAQ',
       'Slideshow',
       'Akses Menu Cepat',
+      'Maklumat Pelayanan',
     ]);
     expect(mainNavigation.queryByRole('button', { name: 'Permohonan Master' })).not.toBeInTheDocument();
+  });
+
+  it('edits, saves, and reloads all Maklumat Pelayanan fields', async () => {
+    let storedContent = { ...serviceContent };
+    const update = vi.spyOn(landingPageServiceContentApi, 'update').mockImplementation(async (changes) => {
+      storedContent = { ...storedContent, ...changes };
+      return { success: true, data: storedContent };
+    });
+    const getAdmin = vi.spyOn(landingPageServiceContentApi, 'getAdmin').mockImplementation(async () => ({
+      success: true,
+      data: storedContent,
+    }));
+
+    render(<LandingPageManagementPage />);
+    expect(await screen.findByText('Total Regulasi')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Maklumat Pelayanan' }));
+
+    fireEvent.change(await screen.findByLabelText('Judul bagian'), { target: { value: 'Maklumat Layanan' } });
+    fireEvent.change(screen.getByLabelText('Isi pernyataan pelayanan'), { target: { value: 'Pernyataan diperbarui.' } });
+    fireEvent.change(screen.getByLabelText('Judul visi'), { target: { value: 'Visi baru' } });
+    fireEvent.change(screen.getByLabelText('Isi visi'), { target: { value: 'Isi visi baru.' } });
+    fireEvent.change(screen.getByLabelText('Judul misi'), { target: { value: 'Misi baru' } });
+    fireEvent.change(screen.getByLabelText('Isi misi'), { target: { value: 'Isi misi baru.' } });
+    fireEvent.change(screen.getByLabelText('Judul motto'), { target: { value: 'Motto baru' } });
+    fireEvent.change(screen.getByLabelText('Isi motto'), { target: { value: 'Isi motto baru.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+
+    expect(await screen.findByText('Maklumat Pelayanan berhasil disimpan.')).toBeInTheDocument();
+    expect(update).toHaveBeenCalledWith({
+      title: 'Maklumat Layanan',
+      statement: 'Pernyataan diperbarui.',
+      vision_title: 'Visi baru',
+      vision_content: 'Isi visi baru.',
+      mission_title: 'Misi baru',
+      mission_content: 'Isi misi baru.',
+      motto_title: 'Motto baru',
+      motto_content: 'Isi motto baru.',
+      is_published: true,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Muat Ulang' }));
+    await waitFor(() => expect(getAdmin).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText('Isi pernyataan pelayanan')).toHaveValue('Pernyataan diperbarui.');
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(await screen.findByText('Belum ada perubahan untuk disimpan.')).toBeInTheDocument();
+  });
+
+  it('notifies the admin when saving Maklumat Pelayanan fails', async () => {
+    vi.spyOn(landingPageServiceContentApi, 'update').mockRejectedValue(new Error('Penyimpanan gagal.'));
+    render(<LandingPageManagementPage />);
+    expect(await screen.findByText('Total Regulasi')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Maklumat Pelayanan' }));
+
+    fireEvent.change(await screen.findByLabelText('Isi pernyataan pelayanan'), {
+      target: { value: 'Perubahan yang belum tersimpan.' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Simpan' })[0]);
+    expect(await screen.findByText('Penyimpanan gagal.')).toBeInTheDocument();
   });
 
   it('shows guide management, keeps unfinished menus as placeholders, and restores regulation management', async () => {

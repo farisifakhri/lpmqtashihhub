@@ -46,6 +46,7 @@ export const publicApi = {
     };
   },
   getLandingPageQuickLinks: () => apiClient('/landing-page-quick-links', { method: 'GET', silent: true }),
+  getLandingPageServiceContent: () => apiClient('/landing-page-service-content', { method: 'GET', silent: true }),
   // { letter, province, search, page, limit } — tanpa NPWP/NIB
   publisherDirectory: (params = {}, options) => {
     const query = new URLSearchParams();

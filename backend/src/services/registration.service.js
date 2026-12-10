@@ -2,7 +2,7 @@ import { prisma } from '../config/database.js';
 import { OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { logAudit } from './audit.service.js';
 import { assertManuscriptAccess } from './file-access.service.js';
-import { ownedFile } from './storage.service.js';
+import { ownedFile, COVER_IMAGE_MIMES } from './storage.service.js';
 import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound } from './workflow-utils.js';
 import { statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
@@ -11,6 +11,7 @@ import { syncRegistrationToExistingWebsite } from './external-sync.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppNotification } from './whatsapp-provider.service.js';
 import { renderRegistrationReceiptPdf, renderShippingLabelPdf } from './registration-receipt-pdf.service.js';
+import { resolvePublisherShippingAddress } from './publisher-address.service.js';
 import { computeRegistrationSla } from './sla.service.js';
 import { attachVerificationSla } from './verification-sla.service.js';
 import { allocateCoreTeam } from './core-team.service.js';
@@ -23,6 +24,7 @@ import {
   normalizeLegacyToItemCodes,
   ITEM_DASAR_MAP,
   ITEM_TAMBAHAN_MAP,
+  MEDIA_GROUP,
   SLA_INITIAL_CAP_DAYS,
 } from '../utils/item-calculator.js';
 
@@ -325,32 +327,32 @@ export const TRANSITION_POLICY = {
   CANCELLED: {},
 };
 
-/**
- * Pembuatan nomor registrasi berurutan per bulan secara deterministik (REG-YYYYMM-XXXX)
- */
-const generateRegistrationNo = async (tx) => {
-  const dateStr = new Date().toISOString().slice(0, 7).replace('-', '');
-  const prefix = `REG-${dateStr}-`;
+// Tahun & bulan menurut WIB: pengajuan 1 Januari 00.30 WIB sudah masuk tahun baru.
+const wibYearMonth = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit' }).formatToParts(date);
+  const get = type => parts.find(p => p.type === type).value;
+  return { year: get('year'), month: get('month') };
+};
 
-  const lastReg = await tx.registration.findFirst({
-    where: { registration_no: { startsWith: prefix } },
-    orderBy: { registration_no: 'desc' },
+const REG_NO_PATTERN = /^REG-(\d{4})(\d{2})-(\d+)$/;
+
+/**
+ * Nomor registrasi REG-YYYYMM-NNNN diberikan saat pengajuan pertama kali dikirim (bukan saat draf dibuat),
+ * sehingga urutannya sama dengan urutan masuk tugas dan tidak ada nomor bolong dari draf yang dihapus.
+ * Nomor urut berlanjut sepanjang tahun dan kembali ke 0001 setiap 1 Januari (WIB). Dua pengiriman yang
+ * bersamaan dicegah memakai nomor sama oleh indeks unik; pemanggil mengulang transaksinya (P2002).
+ */
+export const generateRegistrationNo = async (tx, now = new Date()) => {
+  const { year, month } = wibYearMonth(now);
+  const sameYear = await tx.registration.findMany({
+    where: { registration_no: { startsWith: `REG-${year}` } },
     select: { registration_no: true },
   });
-
-  let nextSequence = 1;
-  if (lastReg && lastReg.registration_no) {
-    const parts = lastReg.registration_no.split('-');
-    if (parts.length >= 3) {
-      const lastNum = parseInt(parts[2], 10);
-      if (!isNaN(lastNum)) {
-        nextSequence = lastNum + 1;
-      }
-    }
-  }
-
-  const sequenceStr = String(nextSequence).padStart(4, '0');
-  return `${prefix}${sequenceStr}`;
+  const lastSequence = sameYear.reduce((max, { registration_no: no }) => {
+    const match = REG_NO_PATTERN.exec(no || '');
+    return match && match[1] === year ? Math.max(max, Number(match[3])) : max;
+  }, 0);
+  return `REG-${year}${month}-${String(lastSequence + 1).padStart(4, '0')}`;
 };
 
 
@@ -385,6 +387,8 @@ export const ALLOWED_METADATA_KEYS = new Set([
   'surat_pernyataan_file_id',
   'surat_pernyataan_perubahan_file_id',
   'bukti_tashih_file_id',
+  'sudah_tashih_internal',
+  'bukti_tashih_internal_file_id',
   'apk_file_id',
   'surat_rekomendasi_file_id',
   'nama_percetakan',
@@ -665,8 +669,9 @@ export const validateRegistrationRequiredFieldsForSubmit = (registration) => {
     failValidation('Contoh halaman mushaf wajib diunggah.');
   }
   assertLinkedFileMime('surat_permohonan_file_id', ['SURAT_PERMOHONAN'], ['application/pdf'], 'Surat permohonan');
-  assertLinkedFileMime('cover_file_id', ['COVER'], ['image/png', 'image/jpeg', 'image/webp'], 'Cover mushaf');
+  assertLinkedFileMime('cover_file_id', ['COVER'], COVER_IMAGE_MIMES, 'Cover mushaf');
   assertLinkedFileMime('contoh_halaman_file_id', ['SAMPLE_PAGE_1_5', 'SAMPLE_PAGE'], ['application/pdf'], 'Contoh halaman');
+  assertLinkedFileMime('bukti_tashih_internal_file_id', ['INTERNAL_TASHIH_PROOF'], ['application/pdf'], 'Bukti tashih internal');
   if (registration.registration_type === 'EXTENSION' || registration.registration_category === 'EXTENSION') {
     assertLinkedFileMime('surat_pernyataan_file_id', ['SURAT_PERNYATAAN'], ['application/pdf'], 'Surat pernyataan');
   }
@@ -682,20 +687,26 @@ export const validateRegistrationRequiredFieldsForSubmit = (registration) => {
     registration.service_type?.service_kind === 'DIGITAL' ||
     itemRecords.some((item) => item.service_kind === 'DIGITAL') ||
     selectedTypes.some((type) => typeof type === 'string' && type.toLowerCase().includes('digital'));
-  if (isDigital) {
-    const apkUrl = registration.apk_url || metadata.apk_url;
-    let hasHttpsUrl = false;
-    if (hasText(apkUrl)) {
-      try {
-        hasHttpsUrl = new URL(apkUrl.trim()).protocol === 'https:';
-      } catch {
-        hasHttpsUrl = false;
-      }
+  const isAudioVisual =
+    registration.service_type?.service_kind === 'AUDIO_VISUAL' ||
+    itemRecords.some((item) => item.service_kind === 'AUDIO_VISUAL') ||
+    selectedTypes.some((type) => typeof type === 'string' && type.toLowerCase().includes('audio'));
+  const apkUrl = registration.apk_url || metadata.apk_url;
+  let hasHttpsUrl = false;
+  if (hasText(apkUrl)) {
+    try {
+      hasHttpsUrl = new URL(apkUrl.trim()).protocol === 'https:';
+    } catch {
+      hasHttpsUrl = false;
     }
+  }
+  if (isDigital) {
     if (!hasMetadataOrLinkedFile('apk_file_id', ['APK']) && !hasHttpsUrl) {
       failValidation('Berkas APK atau tautan unduhan HTTPS aplikasi mushaf digital wajib disediakan.');
     }
     assertLinkedFileMime('apk_file_id', ['APK'], ['application/vnd.android.package-archive'], 'Berkas APK');
+  } else if (isAudioVisual && !hasHttpsUrl) {
+    failValidation('Tautan HTTPS naskah audio/visual wajib disediakan.');
   }
 
   if (registration.registration_type === 'EXTENSION' || registration.registration_category === 'EXTENSION') {
@@ -748,7 +759,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
       return oldMetadata[metadataKey] || existingDraft.manuscript_files.find(file => file.type === type)?.file_id;
     };
     const metadata = { ...oldMetadata, ...(data.foreign_metadata || {}), ...(data.mushaf_details || {}) };
-    for (const key of ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id']) {
+    for (const key of ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id', 'bukti_tashih_internal_file_id']) {
       if ((Object.prototype.hasOwnProperty.call(data, key) && data[key] === null) ||
           data.foreign_metadata?.[key] === null || data.mushaf_details?.[key] === null) delete metadata[key];
     }
@@ -767,6 +778,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
       surat_pernyataan_file_id: fileIdFor('SURAT_PERNYATAAN', 'surat_pernyataan_file_id'),
       apk_file_id: fileIdFor('APK', 'apk_file_id'),
       bukti_tashih_file_id: fileIdFor('FOREIGN_TASHIH_CERTIFICATE', 'bukti_tashih_file_id'),
+      bukti_tashih_internal_file_id: fileIdFor('INTERNAL_TASHIH_PROOF', 'bukti_tashih_internal_file_id'),
       foreign_metadata: metadata,
       mushaf_details: metadata,
       manuscripts: data.manuscripts || existingDraft.manuscripts.map(m => ({
@@ -963,6 +975,20 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           error.statusCode = 400;
           throw error;
         }
+
+        // Tepat satu jenis naskah (Data Induk kelompok 1) per naskah: itulah yang menentukan tarif & SLA.
+        // Media (kelompok 2) juga berperan DASAR tetapi tidak bertarif, jadi tidak dihitung di sini.
+        const jenisNaskah = itemRecords.filter((it) => it.role === 'DASAR' && it.group_number !== MEDIA_GROUP);
+        if (jenisNaskah.length === 0) {
+          const error = new Error(`Naskah "${mTitle}" wajib memilih satu jenis naskah pada bagian Mushaf Al-Qur'an dan Bacaan Lainnya.`);
+          error.statusCode = 400;
+          throw error;
+        }
+        if (jenisNaskah.length > 1) {
+          const error = new Error(`Naskah "${mTitle}" hanya boleh memiliki satu jenis naskah (dipilih: ${jenisNaskah.map((it) => it.name).join(', ')}).`);
+          error.statusCode = 400;
+          throw error;
+        }
       } else {
         itemRecords = await resolveLegacyItemsForManuscript(mTitle, data, serviceType);
       }
@@ -1061,6 +1087,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
     data.surat_pernyataan_perubahan_file_id,
     data.apk_file_id,
     data.bukti_tashih_file_id,
+    data.bukti_tashih_internal_file_id,
     data.surat_rekomendasi_file_id,
     ...validatedManuscripts.map((m) => m.sample_file_id).filter(Boolean),
   ].filter(Boolean);
@@ -1088,11 +1115,12 @@ export const createDraft = async (data, user, req, registrationId = null) => {
     }
     const typedFiles = [
       [data.surat_permohonan_file_id, ['application/pdf'], 'Surat permohonan'],
-      [data.cover_file_id, ['image/png', 'image/jpeg', 'image/webp'], 'Cover mushaf'],
+      [data.cover_file_id, COVER_IMAGE_MIMES, 'Cover mushaf'],
       [data.contoh_halaman_file_id, ['application/pdf'], 'Contoh halaman mushaf'],
       [data.surat_pernyataan_file_id || data.surat_pernyataan_perubahan_file_id, ['application/pdf'], 'Surat pernyataan'],
       [data.apk_file_id, ['application/vnd.android.package-archive'], 'Berkas APK'],
       [data.bukti_tashih_file_id, ['application/pdf'], 'Bukti tanda tashih asal'],
+      [data.bukti_tashih_internal_file_id, ['application/pdf'], 'Bukti tashih internal'],
       ...validatedManuscripts.map(manuscript => [manuscript.sample_file_id, ['application/pdf'], 'Contoh halaman mushaf']),
     ];
     for (const [fileId, allowedMimes, label] of typedFiles) {
@@ -1135,7 +1163,8 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           if (!user.roles.includes('SUPERADMIN') && lockedDraft.publisher_id !== user.publisherId) fail(403, 'Akses ditolak. Draft ini bukan milik penerbit Anda.');
         }
 
-        const regNo = existingDraft?.registration_no || await generateRegistrationNo(tx);
+        // Draf belum bernomor; nomor registrasi diberikan saat pengajuan dikirim (submitRegistration).
+        const regNo = existingDraft?.registration_no ?? null;
 
         const combinedMetadata = {
           ...sanitizeManuscriptMetadata(data.foreign_metadata || {}),
@@ -1150,6 +1179,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           ...(data.apk_file_id ? { apk_file_id: data.apk_file_id } : {}),
           ...(data.apk_url ? { apk_url: data.apk_url } : {}),
           ...(data.bukti_tashih_file_id ? { bukti_tashih_file_id: data.bukti_tashih_file_id } : {}),
+          ...(data.bukti_tashih_internal_file_id ? { bukti_tashih_internal_file_id: data.bukti_tashih_internal_file_id } : {}),
           ...(data.surat_rekomendasi_file_id ? { surat_rekomendasi_file_id: data.surat_rekomendasi_file_id } : {}),
         };
 
@@ -1236,15 +1266,16 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           // Simpan ManuscriptItems dengan snapshot tarif & SLA
           for (const itemRecord of m.resolvedItems) {
             const detail = m.calc?.items?.find((ci) => ci.id === itemRecord.id || ci.code === itemRecord.code);
+            const media = itemRecord.group_number === MEDIA_GROUP; // media tidak bertarif/ber-SLA
             await tx.manuscriptItem.create({
               data: {
                 manuscript_id: createdM.id,
                 item_id: itemRecord.id,
                 role: itemRecord.role,
-                fee_snapshot: detail ? detail.fee : Number(itemRecord.fee_per_unit || 0),
-                initial_days_snapshot: detail ? detail.duration_initial : Number(itemRecord.duration_initial || 0),
-                revision_days_snapshot: detail ? detail.duration_revision : Number(itemRecord.duration_revision || 0),
-                dummy_days_snapshot: detail ? detail.duration_dummy : Number(itemRecord.duration_dummy || 0),
+                fee_snapshot: media ? 0 : detail ? detail.fee : Number(itemRecord.fee_per_unit || 0),
+                initial_days_snapshot: media ? 0 : detail ? detail.duration_initial : Number(itemRecord.duration_initial || 0),
+                revision_days_snapshot: media ? 0 : detail ? detail.duration_revision : Number(itemRecord.duration_revision || 0),
+                dummy_days_snapshot: media ? 0 : detail ? detail.duration_dummy : Number(itemRecord.duration_dummy || 0),
               },
             });
           }
@@ -1364,6 +1395,18 @@ export const createDraft = async (data, user, req, registrationId = null) => {
               },
             });
           } catch {}
+        }
+
+        // Bukti tashih internal penerbit: opsional untuk semua kategori pendaftaran.
+        if (data.bukti_tashih_internal_file_id) {
+          await tx.manuscriptFile.create({
+            data: {
+              registration_id: createdReg.id,
+              type: 'INTERNAL_TASHIH_PROOF',
+              file_id: data.bukti_tashih_internal_file_id,
+              version: 1,
+            },
+          });
         }
 
         for (const add of activeAddons) {
@@ -1576,9 +1619,9 @@ export const uploadPublisherRevisionRecap = async (id, data, user, req) => {
       fail(400, 'Pengunggahan rekapitulasi perbaikan hanya berlaku untuk naskah hasil revisi pentashihan.');
     }
 
-    // B-19a N1 Lock: Jika penugasan ronde ini sudah dibuat oleh Distributor, kunci unggahan
+    // B-19a N1 Lock: Jika penugasan iterasi ini sudah dibuat oleh Distributor, kunci unggahan
     if (roundInfo.hasAssignmentsForRound) {
-      fail(409, 'Penugasan pentashih untuk ronde ini telah dibuat; berkas rekapitulasi perbaikan terkunci.');
+      fail(409, 'Penugasan pentashih untuk iterasi ini telah dibuat; berkas rekapitulasi perbaikan terkunci.');
     }
 
     if (!data.recap_file_id) {
@@ -1691,7 +1734,7 @@ export const submitRegistration = async (id, user, req) => {
   }
 
   // Hitung snapshot tarif dan SLA (B-01 §4.3 & BR-04/05)
-  const metadataFileKeys = ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id'];
+  const metadataFileKeys = ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id', 'bukti_tashih_internal_file_id'];
   const metadataFileIds = metadataFileKeys.map(key => reg.foreign_metadata?.[key]).filter(value => typeof value === 'string' && value.length > 0);
   const linkedFileIds = [...new Set([...(reg.manuscript_files || []).map(file => file.file_id), ...metadataFileIds].filter(Boolean))];
   const storedFiles = linkedFileIds.length
@@ -1819,8 +1862,9 @@ export const submitRegistration = async (id, user, req) => {
     submitStatus = intake?.status === 'RECEIVED' ? 'WAITING_DISTRIBUTOR_RECEIPT' : 'REVISION_REQUIRED';
   }
 
-  // Lock registration; a failed submit rolls the status change back.
-  const updated = await prisma.$transaction(async (tx) => {
+  // Lock registration; a failed submit rolls the status change back. Pengiriman pertama memberi nomor
+  // registrasi; bila dua pengiriman bersamaan mendapat nomor yang sama (P2002), transaksi diulang.
+  const runSubmit = () => prisma.$transaction(async (tx) => {
     const current = await lockRegistration(tx, id);
     if (current.status !== reg.status) fail(409, 'Status pengajuan telah berubah. Muat ulang dan coba kembali.');
     if (current.status === 'REVISION_REQUIRED' && !current.core_team_number) {
@@ -1835,6 +1879,7 @@ export const submitRegistration = async (id, user, req) => {
         status: submitStatus,
         stage_entered_at: new Date(),
         fee_sla_snapshot: hasVerifiedPayment ? (reg.fee_sla_snapshot || feeSlaSnapshot) : feeSlaSnapshot,
+        ...(current.registration_no ? {} : { registration_no: await generateRegistrationNo(tx) }),
       },
     });
 
@@ -1872,6 +1917,17 @@ export const submitRegistration = async (id, user, req) => {
     });
   }, { isolationLevel: 'ReadCommitted' });
 
+  let updated;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      updated = await runSubmit();
+      break;
+    } catch (err) {
+      if (!['P2002', 'P2034'].includes(err.code) || attempt >= 5) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 25 * attempt));
+    }
+  }
+
   await logAudit({
     actorId: user.id,
     action: 'SUBMIT_REGISTRATION',
@@ -1884,6 +1940,8 @@ export const submitRegistration = async (id, user, req) => {
 
   // Kirim notifikasi konfirmasi pendaftaran melalui email dan WhatsApp
   sendSubmissionNotifications(updated, user, req).catch(() => {});
+  // Nomor registrasi baru terbit saat pengiriman pertama; draf tidak disinkronkan ke website existing.
+  if (!reg.registration_no) syncRegistrationToExistingWebsite(id).catch(() => {});
 
   return updated;
 };
@@ -2192,7 +2250,7 @@ export const listRegistrations = async ({
   const paging = queuePagination({ page, limit });
   const { skip, limit: take } = paging;
   // Riwayat dibaca dari yang terbaru; antrean kerja tetap FIFO.
-  const fifo = segment !== 'TASHIH_HISTORY' && (!user.roles.includes('PENERBIT') || user.roles.includes('SUPERADMIN'));
+  const fifo = !['TASHIH_HISTORY', 'DISTRIBUTION_ARCHIVE'].includes(segment) && (!user.roles.includes('PENERBIT') || user.roles.includes('SUPERADMIN'));
 
   const [total, items, counts, issuedSTT] = await Promise.all([
     prisma.registration.count({ where }),
@@ -2249,6 +2307,7 @@ export const listRegistrations = async ({
             status: true,
             due_at: true,
             due_meta: true,
+            period: true,
             created_at: true,
             revoked_at: true,
             revocation_reason: true,
@@ -2298,7 +2357,7 @@ export const listRegistrations = async ({
     const coreDocumenter = teamUserMap.get(item.core_documenter_id) || null;
 
     const handoverDistributor = item.physical_handovers?.find(
-      h => ['VERIFICATION_TO_DISTRIBUTION', 'ADMIN_TO_DISTRIBUTOR'].includes(h.stage) && h.to_user
+      h => h.stage === 'VERIFICATION_TO_DISTRIBUTION' && h.to_user
     )?.to_user || item.physical_handovers?.[0]?.to_user || null;
 
     const resolvedDistributor = coreDistributor || handoverDistributor || null;
@@ -2465,7 +2524,7 @@ export const getDetail = async (id, user) => {
   reg.core_distributor = reg.core_team?.distributor || null;
 
   const handoverDist = reg.physical_handovers?.find(
-    h => ['VERIFICATION_TO_DISTRIBUTION', 'ADMIN_TO_DISTRIBUTOR'].includes(h.stage) && h.to_user
+    h => h.stage === 'VERIFICATION_TO_DISTRIBUTION' && h.to_user
   )?.to_user || reg.physical_handovers?.[0]?.to_user || null;
   const resolvedDist = reg.core_distributor || handoverDist || null;
   reg.assigned_distributor = {
@@ -2566,7 +2625,7 @@ export const getDetail = async (id, user) => {
   }
   reg.operational_state = operational_state;
 
-  const metadataFileKeys = ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id'];
+  const metadataFileKeys = ['cover_file_id', 'surat_permohonan_file_id', 'contoh_halaman_file_id', 'surat_pernyataan_file_id', 'surat_pernyataan_perubahan_file_id', 'apk_file_id', 'bukti_tashih_file_id', 'bukti_tashih_internal_file_id'];
   const metadataFileIds = canReadManuscriptFiles
     ? metadataFileKeys.map(key => reg.foreign_metadata?.[key]).filter(value => typeof value === 'string' && value.length > 0)
     : [];
@@ -2592,6 +2651,8 @@ export const getDetail = async (id, user) => {
     reg.service_type?.name ||
     "Mushaf Al-Qur'an Standar Usmani";
   reg.layanan_display = displayLayanan;
+  // Alamat tujuan label pengiriman ke penerbit, otomatis dari data penerbit yang tersedia.
+  reg.publisher_shipping_address = await resolvePublisherShippingAddress(reg);
 
   return reg;
 };
@@ -2849,11 +2910,11 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
   const revisionRound = lastRevLetter?.content_snapshot?.revision_round || reg.revision_round || (lastRevLetter ? 1 : 0);
   const detectedVariant = (options.variant || (revisionKind === 'NASKAH_DUMI' ? 'dumi' : (reg.status === 'REVISION_REQUIRED' || lastRevLetter ? 'perbaikan' : 'perdana'))).toString().toLowerCase();
 
-  // Label arah LPMQ -> penerbit tidak berguna tanpa alamat tujuan; petugas mengisinya
-  // dari dialog bila profil penerbit belum lengkap.
+  // Label arah LPMQ -> penerbit tidak berguna tanpa alamat tujuan. Alamat diambil otomatis
+  // dari data penerbit; petugas hanya mengisi/menyesuaikannya dari dialog bila perlu.
   const addressOverride = typeof options.publisherAddress === 'string' ? options.publisherAddress.trim() : '';
   const isOutgoingToPublisher = detectedVariant === 'dumi' || detectedVariant === 'perbaikan';
-  const storedAddress = (reg.publisher?.address || '').trim();
+  const storedAddress = (await resolvePublisherShippingAddress(reg)).address;
   if (isOutgoingToPublisher && !storedAddress && !addressOverride) {
     const error = new Error('Alamat penerbit belum terdata. Isi alamat tujuan terlebih dahulu sebelum mengunduh label pengiriman.');
     error.statusCode = 422;
@@ -2861,10 +2922,10 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
     throw error;
   }
 
-  const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride, variant: detectedVariant, revisionRound, revisionKind });
+  const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride || storedAddress, variant: detectedVariant, revisionRound, revisionKind });
   const safeRegNo = (reg.registration_no || id).replace(/[^a-zA-Z0-9_-]/g, '-');
   const variantPrefix = detectedVariant === 'dumi' ? 'Label-Pengiriman-Dumi' : (detectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
-  const roundSuffix = (detectedVariant === 'dumi' || detectedVariant === 'perbaikan') && revisionRound ? `-R${revisionRound}` : '';
+  const roundSuffix = (detectedVariant === 'dumi' || detectedVariant === 'perbaikan') && revisionRound ? `-Iterasi-${revisionRound}` : '';
   const filename = `${variantPrefix}-${safeRegNo}${roundSuffix}.pdf`;
 
   return { buffer, filename };

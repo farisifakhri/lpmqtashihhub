@@ -190,7 +190,8 @@ async function runTests() {
 
       console.log('\n--- Kategori E: Validasi Bisnis Pembuatan Draf Pengajuan ---');
       let validRegId = '';
-      const selectedService = serviceTypesList[0];
+      // Pilih layanan cetak secara eksplisit: urutan alfabet menaruh "Audio/Visual" di depan, yang wajib tautan HTTPS saat submit.
+      const selectedService = serviceTypesList.find((s) => s.service_kind === 'CETAK') || serviceTypesList[0];
 
       await test('Penerbit membuat draf pengajuan baru (NEW) yang valid', async () => {
         const res = await fetch(`${BASE_URL}/registrations`, {
@@ -217,7 +218,7 @@ async function runTests() {
         const json = await res.json();
         assert.strictEqual(json.success, true);
         assert.ok(json.data.id);
-        assert.ok(json.data.registration_no.startsWith('REG-'));
+        assert.strictEqual(json.data.registration_no, null, 'draf belum bernomor; nomor terbit saat dikirim');
         assert.strictEqual(json.data.status, 'DRAFT');
         validRegId = json.data.id;
       });

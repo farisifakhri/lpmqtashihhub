@@ -1,26 +1,42 @@
 import React, { useState } from 'react';
 import { X, Copy, Check, Download, FileText, AlertCircle, Building2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import {
+  downloadWordDoc,
+  escapeLetterData,
+  letterFileSlug,
+  normalizeLetterData,
+  todayLetterDate,
+} from '@/features/registrations/components/letter-template-utils';
 
-export function buildSuratPendaftaranText({
-  namaPenerbit = '........................................',
-  jenisBadanHukum = 'Perusahaan / Yayasan / Lembaga',
-  namaPimpinan = '........................................',
-  jabatan = 'Direktur / Pimpinan / Ketua',
-  alamatKantor = '................................................................................',
-  nomorTelepon = '..............................',
-  emailResmi = '..............................',
-  npwp = '..............................',
-  nib = '..............................',
-  nomorSurat = '......................',
-  tanggalSurat = null,
-} = {}) {
-  const dateStr = tanggalSurat || new Date().toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  });
+export { downloadWordDoc };
+
+const PENDAFTARAN_PLACEHOLDERS = {
+  namaPenerbit: '........................................',
+  jenisBadanHukum: 'Perusahaan / Yayasan / Lembaga',
+  namaPimpinan: '........................................',
+  jabatan: 'Direktur / Pimpinan / Ketua',
+  alamatKantor: '................................................................................',
+  nomorTelepon: '..............................',
+  emailResmi: '..............................',
+  npwp: '..............................',
+  nib: '..............................',
+  nomorSurat: '......................',
+};
+
+const normalizePendaftaran = (data = {}) => ({
+  ...normalizeLetterData(data, PENDAFTARAN_PLACEHOLDERS),
+  dateStr: normalizeLetterData(data, { tanggalSurat: todayLetterDate() }).tanggalSurat,
+});
+
+/** Nama berkas unduhan format surat pendaftaran, berdasarkan nama penerbit. */
+export const suratPendaftaranFilename = (namaPenerbit) => `Format-Surat-Pendaftaran-Penerbit-${letterFileSlug(namaPenerbit, 'Penerbit')}.doc`;
+
+export function buildSuratPendaftaranText(data = {}) {
+  const {
+    namaPenerbit, jenisBadanHukum, namaPimpinan, jabatan, alamatKantor,
+    nomorTelepon, emailResmi, npwp, nib, nomorSurat, dateStr,
+  } = normalizePendaftaran(data);
 
   return `KOP SURAT RESMI LEMBAGA / BADAN HUKUM PENERBIT
 ================================================================================
@@ -74,25 +90,11 @@ PETUNJUK PENDAFTARAN AKUN PENERBIT:
 ================================================================================`;
 }
 
-export function buildSuratPendaftaranDocHtml({
-  namaPenerbit = '........................................',
-  jenisBadanHukum = 'Perusahaan / Yayasan / Lembaga',
-  namaPimpinan = '........................................',
-  jabatan = 'Direktur / Pimpinan / Ketua',
-  alamatKantor = '................................................................................',
-  nomorTelepon = '..............................',
-  emailResmi = '..............................',
-  npwp = '..............................',
-  nib = '..............................',
-  nomorSurat = '......................',
-  tanggalSurat = null,
-} = {}) {
-  const dateStr = tanggalSurat || new Date().toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  });
+export function buildSuratPendaftaranDocHtml(data = {}) {
+  const {
+    namaPenerbit, jenisBadanHukum, namaPimpinan, jabatan, alamatKantor,
+    nomorTelepon, emailResmi, npwp, nib, nomorSurat, dateStr,
+  } = escapeLetterData(normalizePendaftaran(data));
 
   return `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
 <head>
@@ -256,20 +258,6 @@ export function buildSuratPendaftaranDocHtml({
 </html>`;
 }
 
-export function downloadWordDoc(filename, htmlContent) {
-  const blob = new Blob(['\ufeff', htmlContent], {
-    type: 'application/msword;charset=utf-8',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename.endsWith('.doc') ? filename : `${filename}.doc`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function SuratPendaftaranTemplateModal({
   isOpen,
   onClose,
@@ -300,7 +288,7 @@ export function SuratPendaftaranTemplateModal({
   };
 
   const handleDownloadDoc = () => {
-    const filename = `Format-Surat-Pendaftaran-Penerbit-${(data.namaPenerbit || 'Penerbit').replace(/[^a-zA-Z0-9_-]/g, '_')}.doc`;
+    const filename = suratPendaftaranFilename(data.namaPenerbit);
     downloadWordDoc(filename, letterDocHtml);
   };
 

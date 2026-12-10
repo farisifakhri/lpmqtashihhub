@@ -1,12 +1,14 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { PublisherOfficialDocsTab } from './PublisherOfficialDocsTab';
+import { PublisherOfficialDocsTab, isReturnedForRevision } from './PublisherOfficialDocsTab';
 import { fileApi } from '@/api/file.api';
 import { ApiError } from '@/api/client';
 import { publisherSurveyApi } from '@/api/publisher-survey.api';
 
-vi.mock('@/components/common/DocumentArchive', () => ({ DocumentArchive: () => null }));
+vi.mock('@/components/common/DocumentArchive', () => ({
+  DocumentArchive: ({ focusReturnLetter }) => <div data-testid="arsip-dokumen" data-fokus={String(focusReturnLetter)} />,
+}));
 vi.mock('./PrintingReportSection', () => ({ PrintingReportSection: () => null }));
 
 const data = {
@@ -56,5 +58,38 @@ describe('PublisherOfficialDocsTab: banner STT terkunci survei', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Unduh Surat Tanda Tashih Resmi/ }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('PublisherOfficialDocsTab: naskah dikembalikan untuk perbaikan', () => {
+  beforeEach(() => vi.restoreAllMocks());
+  const posisiArsip = (tabData) => {
+    render(<PublisherOfficialDocsTab data={tabData} setPreviewFile={() => {}} setShowReceipt={() => {}} />);
+    const arsip = screen.getByTestId('arsip-dokumen');
+    const permohonan = screen.getByText('Dokumen Permohonan & Kelengkapan Penerbit');
+    return { arsip, diAtas: Boolean(arsip.compareDocumentPosition(permohonan) & Node.DOCUMENT_POSITION_FOLLOWING) };
+  };
+
+  it('arsip berisi Surat Pengembalian dipindah ke paling atas dan difokuskan', () => {
+    const { arsip, diAtas } = posisiArsip({
+      id: 'reg-2', status: 'REVISION_REQUIRED', revision_source: 'TASHIH_REVISION', registration_no: 'REG-2', foreign_metadata: {},
+      official_documents: [{ id: 'srv-1', document_type: 'REVISION_RETURN_LETTER', status: 'DRAFT' }],
+    });
+    expect(diAtas).toBe(true);
+    expect(arsip).toHaveAttribute('data-fokus', 'true');
+  });
+
+  it('di luar masa perbaikan, arsip tetap di bawah dokumen permohonan', () => {
+    const { arsip, diAtas } = posisiArsip({ id: 'reg-3', status: 'TASHIH_IN_PROGRESS', registration_no: 'REG-3', foreign_metadata: {}, official_documents: [] });
+    expect(diAtas).toBe(false);
+    expect(arsip).toHaveAttribute('data-fokus', 'false');
+  });
+
+  it('membedakan pengembalian dari sidang dengan revisi berkas verifikasi', () => {
+    expect(isReturnedForRevision({ status: 'REVISION_REQUIRED', revision_source: 'TASHIH_REVISION' })).toBe(true);
+    expect(isReturnedForRevision({ status: 'REVISION_REQUIRED', official_documents: [{ document_type: 'REVISION_RETURN_LETTER' }] })).toBe(true);
+    expect(isReturnedForRevision({ status: 'REVISION_REQUIRED', revision_source: 'PHYSICAL_MASTER' })).toBe(false);
+    expect(isReturnedForRevision({ status: 'REVISION_REQUIRED' })).toBe(false);
+    expect(isReturnedForRevision({ status: 'WAITING_DISTRIBUTION', revision_source: 'TASHIH_REVISION' })).toBe(false);
   });
 });

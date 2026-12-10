@@ -9,7 +9,7 @@ import {
 } from './queue-filters.js';
 import { calculateDueAt } from './sla.service.js';
 import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
-import { advanceRotationAfterManualVerifierSelection } from './core-team.service.js';
+import { consumeRotationTurn, teamSnapshotForVerifier } from './core-team.service.js';
 
 const transactionOptions = { isolationLevel: 'ReadCommitted' };
 
@@ -113,7 +113,7 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
                 registration_id: reg.id,
                 from_user_id: user.id,
                 to_user_id: distributorId,
-                stage: 'ADMIN_TO_DISTRIBUTOR',
+                stage: 'VERIFICATION_TO_DISTRIBUTION',
                 receipt_no: receiptNo,
                 condition: data.condition || 'BAIK',
                 volume_count: Number(data.volume_count) || 30,
@@ -239,11 +239,18 @@ export const createVerificationAssignment = async (id, data, user, req) => {
         fail(400, 'Pilih pengguna aktif dengan peran Verifikator.');
       }
       if (targetVerifierId !== reg.core_verifier_id) {
+        // Memilih verifikator berarti memilih timnya: distributor dan dokumentator ikut tim yang sama,
+        // agar satu pengajuan tidak dipegang anggota dari tim berbeda.
+        const team = await teamSnapshotForVerifier(tx, targetVerifierId);
+        if (!team && reg.core_team_number) {
+          fail(400, 'Pilih verifikator yang terdaftar pada roster tim inti agar verifikator, distributor, dan dokumentator tetap satu tim.');
+        }
         await tx.registration.update({
           where: { id },
-          data: { core_verifier_id: targetVerifierId },
+          data: team || { core_verifier_id: targetVerifierId },
         });
-        await advanceRotationAfterManualVerifierSelection(tx, targetVerifierId, user, req);
+        // Pilihan manual tidak menggeser pointer ke tim terpilih, agar urutan tim tetap 1..N.
+        if (!reg.core_team_number) await consumeRotationTurn(tx);
       }
       const assignedAt = new Date();
       const notaNo = await getNextDispositionNumber(tx, assignedAt);

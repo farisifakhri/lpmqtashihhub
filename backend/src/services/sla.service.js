@@ -172,18 +172,18 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
     };
   }
 
-  // Ronde terbaru dulu: query daftar memuat penugasan tanpa urutan.
+  // Iterasi terbaru dulu: query daftar memuat penugasan tanpa urutan.
   const assignments = [...(item.assignments || [])].sort((a, b) =>
     (b.iteration || 0) - (a.iteration || 0) || new Date(b.created_at || 0) - new Date(a.created_at || 0));
   const latestAssignment = assignments[0];
-  // Ronde baru (perbaikan/dumi) yang belum ditugaskan tidak boleh memakai tenggat ronde lama.
+  // Iterasi baru (perbaikan/dumi) yang belum ditugaskan tidak boleh memakai tenggat iterasi lama.
   const waitingNewRound = !latestAssignment || ['WAITING_DISTRIBUTOR_RECEIPT', 'WAITING_DISTRIBUTION'].includes(item.status);
   const roundAssignments = waitingNewRound
     ? []
     : assignments.filter(a => a.iteration === latestAssignment.iteration && a.status !== 'REVOKED');
   const roundRef = roundAssignments[0] || (waitingNewRound ? null : latestAssignment);
   const dueMeta = roundRef?.due_meta || {};
-  // Tahap ronde baru dibaca dari surat pengembalian terakhir (version = nomor ronde), sama seperti saat loket menerima naskah.
+  // Tahap iterasi baru dibaca dari surat pengembalian terakhir (version = nomor iterasi), sama seperti saat loket menerima naskah.
   const lastRevKind = (item.official_documents || [])
     .filter(d => d.document_type === 'REVISION_RETURN_LETTER')
     .sort((a, b) => (b.version || 0) - (a.version || 0))[0]?.content_snapshot?.revision_kind;
@@ -192,7 +192,7 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
       ? (lastRevKind === 'NASKAH_DUMI' || (!lastRevKind && latestAssignment.stage === 'DUMMY') ? 'DUMMY' : 'REVISION')
       : (item.registration_type === 'EXTENSION' ? 'DUMMY' : 'INITIAL'));
 
-  // Serah-terima fisik terakhir yang sudah diterima (awal hitung SLA ronde berjalan)
+  // Serah-terima fisik terakhir yang sudah diterima (awal hitung SLA iterasi berjalan)
   const receivedHandover = (Array.isArray(item.physical_handovers) ? item.physical_handovers : [])
     .filter(h => h.status === 'RECEIVED' && h.received_at)
     .sort((a, b) => new Date(b.received_at) - new Date(a.received_at))[0] || null;

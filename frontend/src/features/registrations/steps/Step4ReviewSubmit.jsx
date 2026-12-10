@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileText, Image, Smartphone, Send, Save, ArrowLeft, Eye, ExternalLink, Download, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { jenisNaskahName } from '@/lib/item-calculator';
 
 function LocalFilePreviewModal({ file, onClose }) {
   const [fileUrl, setFileUrl] = useState('');
@@ -103,7 +104,11 @@ export const Step4ReviewSubmit = ({
   suratPernyataanFileId,
   buktiTashihFile,
   buktiTashihFileId,
+  sudahTashihInternal = false,
+  buktiTashihInternalFile,
+  buktiTashihInternalFileId,
   isDigital,
+  isAudioVisual,
   // Actions
   onPreviousStep,
   onInitiateSubmit,
@@ -210,7 +215,7 @@ export const Step4ReviewSubmit = ({
                   <div className="flex flex-wrap gap-1.5">
                     {selectedJenisNaskah.map((j) => (
                       <span key={j} className="px-2 py-0.5 rounded bg-brand-100 text-brand-900 font-semibold text-xs border border-brand-200">
-                        {j}
+                        {jenisNaskahName(j)}
                       </span>
                     ))}
                   </div>
@@ -326,12 +331,12 @@ export const Step4ReviewSubmit = ({
             </div>
 
             {/* Aplikasi Digital (APK) */}
-            {isDigital && (
+            {(isDigital || isAudioVisual) && (
               <div className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border ${apkFile || apkUrl || apkFileId ? 'bg-white border-brand-200' : 'bg-white border-line'}`}>
                 <div className="flex items-center gap-2 min-w-0">
                   <Smartphone className={`w-4 h-4 shrink-0 ${apkFile || apkUrl || apkFileId ? 'text-brand-fg' : 'text-ink-muted'}`} />
                   <div className="min-w-0">
-                    <div className="font-semibold truncate">Aplikasi Digital</div>
+                    <div className="font-semibold truncate">{isDigital ? 'Aplikasi / Tautan Digital' : 'Tautan Audio/Visual'}</div>
                     <div className="text-xs text-ink-muted truncate">
                       {apkFile ? apkFile.name : (apkUrl ? apkUrl : (apkFileId ? 'Berkas tersimpan' : '⚠️ Belum disediakan'))}
                     </div>
@@ -403,6 +408,30 @@ export const Step4ReviewSubmit = ({
                 )}
               </div>
             )}
+
+            {/* Tashih internal (opsional, semua kategori) */}
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg border bg-white border-line">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className={`w-4 h-4 shrink-0 ${buktiTashihInternalFile || buktiTashihInternalFileId ? 'text-brand-700' : 'text-ink-muted'}`} />
+                <div className="min-w-0">
+                  <div className="font-semibold truncate">Tashih Internal</div>
+                  <div className="text-xs text-ink-muted truncate">
+                    {!sudahTashihInternal ? 'Belum ditashih internal' : buktiTashihInternalFile ? buktiTashihInternalFile.name : (buktiTashihInternalFileId ? 'Berkas tersimpan' : 'Sudah, tanpa bukti')}
+                  </div>
+                </div>
+              </div>
+              {buktiTashihInternalFile && (
+                <button
+                  type="button"
+                  onClick={() => handlePreviewFile(buktiTashihInternalFile)}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-xs border border-brand-200 shrink-0 transition-colors"
+                  title="Tinjau berkas"
+                >
+                  <Eye className="w-3 h-3" />
+                  Tinjau
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

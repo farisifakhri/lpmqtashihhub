@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   Eye,
   FileSignature,
   FileText,
   Inbox,
+  Library,
   Loader2,
   RefreshCw,
   Search,
@@ -19,6 +22,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { showToast } from '@/components/ui/toast';
 import { masterRequestApi } from '@/api/master-request.api';
 import { DEFAULT_LETTER_SUBJECT, MasterStatusPill, MASTER_STATUS_META, formatDateTime } from './master-request.constants';
+import { MasterCatalogManagement } from './MasterCatalogManagement';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
 
 const FILTERS = ['SEMUA', 'DIAJUKAN', 'MENUNGGU_TTE', 'DITANDATANGANI', 'DIKIRIM', 'DITOLAK'];
@@ -28,8 +32,9 @@ const DOC_LABELS = {
   PROFIL_PEMOHON: "Profil Pemohon Master Mushaf Al-Qur'an",
 };
 
+// Daftar master beserta tautan unduhnya dicetak otomatis di atas isi tambahan ini.
 const DEFAULT_LETTER_BODY =
-  'Berkas master dalam format digital akan dikirimkan melalui surel resmi LPMQ ke alamat email yang terdaftar paling lambat 3 (tiga) hari kerja setelah surat ini diterima.';
+  'Berkas master dalam format digital dapat diunduh melalui tautan yang tercantum pada daftar di atas. Tautan tersebut hanya diperuntukkan bagi pemohon dan tidak untuk disebarluaskan.';
 
 const formatSize = (bytes) => (bytes ? `${Math.max(1, Math.round(bytes / 1024))} KB` : '');
 
@@ -39,6 +44,52 @@ const DetailRow = ({ label, children }) => (
     <dd className="whitespace-pre-line break-words text-sm text-ink">{children || '-'}</dd>
   </div>
 );
+
+/**
+ * Master yang dimohon beserta tautan unduhnya. Sebelum surat disusun, data diambil dari katalog terbaru;
+ * setelahnya, yang tampil adalah salinan yang tercantum di surat.
+ */
+const MasterItemsList = ({ detail, canLetter }) => {
+  const items = Array.isArray(detail.master_items) ? detail.master_items : [];
+  if (items.length === 0) {
+    return <dl className="divide-y divide-line"><DetailRow label="Jenis Mushaf">{detail.mushaf_type_label}</DetailRow></dl>;
+  }
+  const missing = items.filter((item) => !item.download_url).map((item) => item.name);
+  const inLetter = detail.master_items_source === 'SURAT';
+  return (
+    <div className="py-2">
+      <ul className="space-y-2" aria-label="Master yang dimohon">
+        {items.map((item, index) => (
+          <li key={item.code || index} className="rounded-lg border border-line px-3 py-2">
+            <p className="text-sm font-semibold text-ink">{index + 1}. {item.name}</p>
+            {item.download_url ? (
+              <a href={item.download_url} target="_blank" rel="noopener noreferrer" title={item.download_url}
+                className="mt-0.5 inline-flex max-w-full items-center gap-1 text-xs text-lpmq-green hover:underline">
+                <span className="truncate">{item.download_url}</span>
+                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+              </a>
+            ) : (
+              <p className="mt-0.5 text-xs font-semibold text-civic-warning">Tautan unduh belum diisi</p>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!inLetter && missing.length > 0 && canLetter && (
+        <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-civic-warningLine bg-civic-warningSoft px-3 py-2 text-xs text-ink">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-civic-warning" aria-hidden="true" />
+          Lengkapi tautan unduh di tab Kelola Master sebelum menyusun surat. Tanpa tautan, surat menuliskan bahwa tautan
+          akan disampaikan terpisah.
+        </p>
+      )}
+      {inLetter && (
+        <p className="mt-2 text-[11px] text-ink-muted">
+          Nama dan tautan di atas tercantum pada surat.
+          {detail.status === 'MENUNGGU_TTE' && ' Bila tautan di Kelola Master diubah, simpan perbaikan surat agar surat memakai tautan terbaru.'}
+        </p>
+      )}
+    </div>
+  );
+};
 
 /** Riwayat singkat alur: siapa melakukan apa dan kapan. */
 const Timeline = ({ detail }) => {
@@ -198,8 +249,8 @@ function MasterRequestDetailModal({ requestId, onClose, onChanged }) {
 
             <section>
               <h3 className="mb-1 text-sm font-bold text-ink">Master yang Dimohon</h3>
+              <MasterItemsList detail={detail} canLetter={canLetter} />
               <dl className="divide-y divide-line">
-                <DetailRow label="Jenis Mushaf">{detail.mushaf_type_label}</DetailRow>
                 <DetailRow label="Rencana Penggunaan">{detail.intended_use}</DetailRow>
               </dl>
             </section>
@@ -263,7 +314,7 @@ function MasterRequestDetailModal({ requestId, onClose, onChanged }) {
                     </label>
                     <textarea id="letter-body" rows={4} maxLength={5000} value={isi} onChange={(e) => { setIsi(e.target.value); setActionError(null); }}
                       className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-lpmq-green" />
-                    <p className="mt-1 text-[11px] text-ink-muted">Salam pembuka, pernyataan persetujuan, ketentuan larangan jual-beli dan kewajiban tanda tashih ditambahkan otomatis.</p>
+                    <p className="mt-1 text-[11px] text-ink-muted">Salam pembuka, pernyataan persetujuan, daftar master beserta tautan unduhnya, ketentuan larangan jual-beli dan kewajiban tanda tashih ditambahkan otomatis.</p>
                   </div>
                 </div>
               )}
@@ -349,7 +400,8 @@ function MasterRequestDetailModal({ requestId, onClose, onChanged }) {
   );
 }
 
-export const AdminMasterRequestsPage = () => {
+/** Tab "Permohonan Masuk": daftar permohonan dari penerbit beserta alur surat persetujuan. */
+const MasterRequestInbox = () => {
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState({});
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
@@ -394,18 +446,6 @@ export const AdminMasterRequestsPage = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        breadcrumbs={[{ label: 'Tata Kelola Sistem' }, { label: 'Permohonan Master' }]}
-        title="Permohonan Master"
-        subtitle="Tinjau permohonan master mushaf dari penerbit, ajukan surat persetujuan ke Kepala LPMQ untuk TTE, lalu kirim surat bertanda tangan ke penerbit."
-        actions={(
-          <button type="button" onClick={load}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle">
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Muat Ulang
-          </button>
-        )}
-      />
-
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div role="tablist" aria-label="Filter status permohonan" className="flex flex-wrap gap-2">
           {FILTERS.map((id) => {
@@ -436,6 +476,10 @@ export const AdminMasterRequestsPage = () => {
               className="w-full rounded-lg border border-line bg-surface py-2 pl-8 pr-3 text-xs text-ink outline-none focus:border-lpmq-green" />
           </div>
           <button type="submit" className="rounded-lg bg-lpmq-green px-4 py-2 text-xs font-bold text-white hover:bg-lpmq-dark">Cari</button>
+          <button type="button" onClick={load} aria-label="Muat ulang daftar permohonan" title="Muat ulang"
+            className="inline-flex items-center rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle">
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          </button>
         </form>
       </div>
 
@@ -508,6 +552,77 @@ export const AdminMasterRequestsPage = () => {
       {selectedId && (
         <MasterRequestDetailModal requestId={selectedId} onClose={() => setSelectedId(null)} onChanged={load} />
       )}
+    </div>
+  );
+};
+
+// Dua tab utama: data permohonan yang masuk, dan pengelolaan nama master + tautan unduhnya.
+// Tab aktif disimpan di URL (?tab=kelola) agar dapat dibagikan dan bertahan saat dimuat ulang.
+const PAGE_TABS = [
+  {
+    id: 'permohonan',
+    label: 'Permohonan Masuk',
+    icon: Inbox,
+    subtitle: 'Tinjau permohonan master mushaf dari penerbit, ajukan surat persetujuan ke Kepala LPMQ untuk TTE, lalu kirim surat bertanda tangan ke penerbit.',
+  },
+  {
+    id: 'kelola',
+    label: 'Kelola Master',
+    icon: Library,
+    subtitle: 'Kelola nama master yang dapat dipilih penerbit di formulir permohonan beserta tautan unduh yang dicantumkan pada surat persetujuan.',
+  },
+];
+
+export const AdminMasterRequestsPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = PAGE_TABS.find((tab) => tab.id === searchParams.get('tab')) || PAGE_TABS[0];
+
+  const selectTab = (id) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (id === PAGE_TABS[0].id) next.delete('tab');
+      else next.set('tab', id);
+      return next;
+    }, { replace: true });
+  };
+
+  // Panah kiri/kanan berpindah tab sesuai pola WAI-ARIA tabs.
+  const onTabKeyDown = (event, index) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    const next = PAGE_TABS[(index + (event.key === 'ArrowRight' ? 1 : PAGE_TABS.length - 1)) % PAGE_TABS.length];
+    selectTab(next.id);
+    document.getElementById(`master-tab-${next.id}`)?.focus();
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        breadcrumbs={[{ label: 'Tata Kelola Sistem' }, { label: 'Permohonan Master' }]}
+        title="Permohonan Master"
+        subtitle={activeTab.subtitle}
+      />
+
+      <div role="tablist" aria-label="Bagian Permohonan Master" className="flex gap-1 overflow-x-auto border-b border-line">
+        {PAGE_TABS.map((tab, index) => {
+          const active = tab.id === activeTab.id;
+          const Icon = tab.icon;
+          return (
+            <button key={tab.id} id={`master-tab-${tab.id}`} type="button" role="tab"
+              aria-selected={active} aria-controls={`master-panel-${tab.id}`} tabIndex={active ? 0 : -1}
+              onClick={() => selectTab(tab.id)} onKeyDown={(event) => onTabKeyDown(event, index)}
+              className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+                active ? 'border-lpmq-green text-lpmq-green' : 'border-transparent text-ink-muted hover:text-ink'
+              }`}>
+              <Icon className="h-4 w-4" aria-hidden="true" /> {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div role="tabpanel" id={`master-panel-${activeTab.id}`} aria-labelledby={`master-tab-${activeTab.id}`}>
+        {activeTab.id === 'kelola' ? <MasterCatalogManagement /> : <MasterRequestInbox />}
+      </div>
     </div>
   );
 };

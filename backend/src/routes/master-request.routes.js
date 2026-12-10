@@ -11,6 +11,11 @@ import {
   masterLetterSchema,
   rejectMasterRequestSchema,
 } from '../validators/master-request.validator.js';
+import {
+  catalogItemIdSchema,
+  createCatalogItemSchema,
+  updateCatalogItemSchema,
+} from '../validators/master-catalog.validator.js';
 
 const router = Router();
 
@@ -61,6 +66,12 @@ router.get('/admin/master-requests/:id/letter', ...adminAuth, controller.getInte
 router.post('/admin/master-requests/:id/reject', ...adminAuth, validate(rejectMasterRequestSchema), controller.reject);
 router.post('/admin/master-requests/:id/letter', ...adminAuth, validate(masterLetterSchema), controller.submitLetter);
 router.post('/admin/master-requests/:id/send', ...adminAuth, controller.sendToPublisher);
+
+// Katalog master (tab "Kelola Master"): nama tampil di formulir, tautan unduh dicantumkan di surat
+router.get('/admin/master-catalog', ...adminAuth, controller.listCatalog);
+router.post('/admin/master-catalog', ...adminAuth, validate(createCatalogItemSchema), controller.createCatalogItem);
+router.patch('/admin/master-catalog/:id', ...adminAuth, validate(catalogItemIdSchema), validate(updateCatalogItemSchema), controller.updateCatalogItem);
+router.delete('/admin/master-catalog/:id', ...adminAuth, validate(catalogItemIdSchema), controller.deleteCatalogItem);
 
 // ---------------------------------------------------------------------------
 // Kepala LPMQ — Pusat Tanda Tangan (TTE)

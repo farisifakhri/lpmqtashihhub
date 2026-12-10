@@ -9,6 +9,10 @@ const statusMessageMap = {
   504: 'Unggahan berkas melebihi batas waktu (HTTP 504 Gateway Timeout).',
 };
 
+const UPLOAD_ATTEMPTS = 3;
+const UPLOAD_RETRY_MS = 1500;
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
 const privateImageUrlCache = new Map();
 const privateImageUrlRequests = new Map();
 
@@ -53,6 +57,14 @@ const mimeByExtension = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   webp: 'image/webp',
+  jfif: 'image/jpeg',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  avif: 'image/avif',
+  heic: 'image/heic',
+  heif: 'image/heif',
   doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   apk: 'application/vnd.android.package-archive',
@@ -78,9 +90,20 @@ export const fileApi = {
     if (options?.fieldLabel) {
       headers['X-File-Label'] = encodeURIComponent(options.fieldLabel);
     }
-    const response = await fetch(`${base}/uploads`, { method: 'POST', headers, body: file });
-    if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
-    return (await response.json()).data;
+    // Koneksi putus sesaat (backend restart, jaringan goyah) dicoba ulang otomatis. Aman diulang:
+    // server mengenali berkas yang sama lewat checksum, jadi tidak membuat duplikat.
+    for (let attempt = 1; ; attempt += 1) {
+      let response;
+      try {
+        response = await fetch(`${base}/uploads`, { method: 'POST', headers, body: file });
+      } catch (err) {
+        if (attempt < UPLOAD_ATTEMPTS) { await wait(attempt * UPLOAD_RETRY_MS); continue; }
+        throw new ApiError('Koneksi ke server terputus saat mengunggah berkas. Periksa koneksi internet Anda, lalu coba lagi.', 0);
+      }
+      if ([502, 503, 504].includes(response.status) && attempt < UPLOAD_ATTEMPTS) { await wait(attempt * UPLOAD_RETRY_MS); continue; }
+      if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
+      return (await response.json()).data;
+    }
   },
   viewPrivateFile: async (id) => {
     const blob = await fetchProtectedBlob(`/uploads/${encodeURIComponent(id)}?inline=true`);

@@ -28,26 +28,13 @@ export async function lockRotation(tx) {
   return rotation;
 }
 
-export async function advanceRotationAfterManualVerifierSelection(tx, verifierId, user, req) {
+// Naskah lama tanpa tim yang ditugaskan memakai satu giliran: pointer maju +1 (urut), tidak ke tim yang dipilih.
+export async function consumeRotationTurn(tx) {
   const rotation = await lockRotation(tx);
-  const selectedTeam = await tx.coreTeamRoster.findFirst({
-    where: { version: rotation.active_version, verifier_id: verifierId },
-    select: { team_number: true },
-  });
-  if (!selectedTeam) return false;
-
-  const next = await nextTeamNumber(tx, rotation.active_version, selectedTeam.team_number);
-
   await tx.coreTeamRotation.update({
     where: { id: rotationId },
-    data: { next_team_number: next },
+    data: { next_team_number: await nextTeamNumber(tx, rotation.active_version, rotation.next_team_number) },
   });
-  await audit(tx, user, 'ADVANCE_CORE_TEAM_ROTATION', 'CoreTeamRotation', String(rotationId), {
-    selected_verifier_id: verifierId,
-    selected_team_number: selectedTeam.team_number,
-    next_team_number: next,
-  }, req, rotation);
-  return true;
 }
 
 export async function allocateCoreTeam(tx, registrationId, user, req) {
@@ -103,89 +90,31 @@ export async function allocateCoreTeam(tx, registrationId, user, req) {
     }
   }
 
-  // Jika tim pada pointer saat ini memiliki anggota tidak aktif, cari tim berikutnya yang aktif
+  // Tim pada giliran tetap dipakai. Posisi yang akunnya nonaktif (mis. cuti) diisi petugas posisi yang sama
+  // dari tim berikutnya (distributor tim 1 cuti -> distributor tim 2).
+  let snapshot = null;
   if (roster) {
     const rosterRows = await tx.coreTeamRoster.findMany({
       where: { version: roster.version }, orderBy: { team_number: 'asc' },
     });
     const pointerIndex = rosterRows.findIndex(item => item.team_number >= rotation.next_team_number);
-    const startIndex = pointerIndex < 0 ? 0 : pointerIndex;
-    let activeRoster = null;
-    for (let offset = 0; offset < rosterRows.length; offset += 1) {
-      const testRoster = rosterRows[(startIndex + offset) % rosterRows.length];
-      const activeCount = await tx.user.count({
-        where: { id: { in: [testRoster.verifier_id, testRoster.distributor_id, testRoster.documenter_id] }, status: 'ACTIVE' },
-      });
-      if (activeCount === 3) {
-        activeRoster = testRoster;
-        break;
-      }
-    }
-    if (activeRoster) roster = activeRoster;
+    snapshot = await fillInactivePositions(tx, rosterRows, pointerIndex < 0 ? 0 : pointerIndex);
   }
 
-  // Jika tetap tidak ditemukan roster atau anggota aktif:
-  // Jangan jadikan konfigurasi internal tim sebagai penghalang pengajuan bagi penerbit.
-  if (!roster) {
-    const [fallbackVerifier, fallbackDistributor, fallbackDocumenter] = await Promise.all([
-      tx.user.findFirst({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'VERIFIKATOR' } } } }, select: { id: true } }),
-      tx.user.findFirst({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'DISTRIBUTOR' } } } }, select: { id: true } }),
-      tx.user.findFirst({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'DOKUMENTATOR' } } } }, select: { id: true } }),
-    ]);
-    if (fallbackVerifier || fallbackDistributor || fallbackDocumenter) {
-      const fallbackSnapshot = {
-        core_team_number: 1,
-        core_team_version: rotation.active_version || 1,
-        core_verifier_id: fallbackVerifier?.id || null,
-        core_distributor_id: fallbackDistributor?.id || null,
-        core_documenter_id: fallbackDocumenter?.id || null,
-      };
-      await tx.registration.update({ where: { id: registrationId }, data: fallbackSnapshot });
-      await audit(tx, user, 'ALLOCATE_CORE_TEAM', 'Registration', registrationId, fallbackSnapshot, req);
-      return fallbackSnapshot;
-    }
-    fail(409, `Tim ${rotation.next_team_number} belum dikonfigurasi. Lengkapi roster tim inti sebelum pengajuan baru dikirim.`);
+  // Ada posisi yang tidak punya satu pun petugas aktif di seluruh roster: pengajuan tetap diterima (penerbit tidak
+  // dihalangi), tetapi belum melekat ke tim. Admin Internal memilih verifikator saat penugasan.
+  if (!snapshot) {
+    await audit(tx, user, 'ALLOCATE_CORE_TEAM_SKIPPED', 'Registration', registrationId, {
+      reason: roster ? 'Ada posisi tim inti tanpa petugas aktif di seluruh roster.' : 'Roster tim inti belum dikonfigurasi.',
+      next_team_number: rotation.next_team_number,
+    }, req);
+    return null;
   }
 
-  const activeMembers = await tx.user.count({
-    where: { id: { in: [roster.verifier_id, roster.distributor_id, roster.documenter_id] }, status: 'ACTIVE' },
-  });
-  if (activeMembers !== 3) {
-    const [fallbackVerifier, fallbackDistributor, fallbackDocumenter] = await Promise.all([
-      tx.user.findFirst({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'VERIFIKATOR' } } } }, select: { id: true } }),
-      tx.user.findFirst({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'DISTRIBUTOR' } } } }, select: { id: true } }),
-      tx.user.findFirst({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'DOKUMENTATOR' } } } }, select: { id: true } }),
-    ]);
-    if (fallbackVerifier && fallbackDistributor && fallbackDocumenter) {
-      const snapshot = {
-        core_team_number: roster.team_number,
-        core_team_version: roster.version,
-        core_verifier_id: fallbackVerifier.id,
-        core_distributor_id: fallbackDistributor.id,
-        core_documenter_id: fallbackDocumenter.id,
-      };
-      await tx.registration.update({ where: { id: registrationId }, data: snapshot });
-      await tx.coreTeamRotation.update({
-        where: { id: rotationId },
-        data: { next_team_number: await nextTeamNumber(tx, roster.version, roster.team_number) },
-      });
-      await audit(tx, user, 'ALLOCATE_CORE_TEAM', 'Registration', registrationId, snapshot, req);
-      return snapshot;
-    }
-    fail(409, `Salah satu akun pada tim ${roster.team_number} tidak aktif. Perbarui roster sebelum submit.`);
-  }
-
-  const snapshot = {
-    core_team_number: roster.team_number,
-    core_team_version: roster.version,
-    core_verifier_id: roster.verifier_id,
-    core_distributor_id: roster.distributor_id,
-    core_documenter_id: roster.documenter_id,
-  };
   await tx.registration.update({ where: { id: registrationId }, data: snapshot });
   await tx.coreTeamRotation.update({
     where: { id: rotationId },
-    data: { next_team_number: await nextTeamNumber(tx, roster.version, roster.team_number) },
+    data: { next_team_number: await nextTeamNumber(tx, snapshot.core_team_version, snapshot.core_team_number) },
   });
   await audit(tx, user, 'ALLOCATE_CORE_TEAM', 'Registration', registrationId, snapshot, req);
   return snapshot;
@@ -199,6 +128,42 @@ const toSnapshot = roster => ({
   core_documenter_id: roster.documenter_id,
 });
 
+// Snapshot tim rosterRows[startIndex]. Tiap posisi yang akunnya nonaktif diisi petugas posisi yang sama dari
+// tim berikutnya (berputar), tim pertama yang akunnya aktif. null bila suatu posisi tak punya petugas aktif sama sekali.
+async function fillInactivePositions(tx, rosterRows, startIndex) {
+  const ids = rosterRows.flatMap(row => positions.map(([key]) => row[key]));
+  const active = new Set((await tx.user.findMany({
+    where: { id: { in: ids }, status: 'ACTIVE' }, select: { id: true },
+  })).map(account => account.id));
+  const team = { ...rosterRows[startIndex] };
+  for (const [key] of positions) {
+    let substitute = null;
+    for (let offset = 0; offset < rosterRows.length && !substitute; offset += 1) {
+      const candidate = rosterRows[(startIndex + offset) % rosterRows.length][key];
+      if (active.has(candidate)) substitute = candidate;
+    }
+    if (!substitute) return null;
+    team[key] = substitute;
+  }
+  return toSnapshot(team);
+}
+
+// Tim milik seorang verifikator pada roster aktif: admin memilih verifikator = memilih timnya, sehingga distributor
+// dan dokumentator ikut tim itu (posisi yang nonaktif diisi tim berikutnya). null bila verifikator tak ada di roster.
+export async function teamSnapshotForVerifier(tx, verifierId) {
+  const rotation = await lockRotation(tx);
+  const rosterRows = await tx.coreTeamRoster.findMany({
+    where: { version: rotation.active_version }, orderBy: { team_number: 'asc' },
+  });
+  const index = rosterRows.findIndex(row => row.verifier_id === verifierId);
+  if (index < 0) return null;
+  const snapshot = await fillInactivePositions(tx, rosterRows, index);
+  if (!snapshot || snapshot.core_verifier_id !== verifierId) {
+    fail(409, `Verifikator tim ${rosterRows[index].team_number} tidak aktif atau tim inti belum lengkap. Perbarui roster tim inti.`);
+  }
+  return snapshot;
+}
+
 export async function suggestNextCoreTeam(db = prisma) {
   const rotation = await db.coreTeamRotation.findUnique({ where: { id: rotationId } });
   if (!rotation) return null;
@@ -207,23 +172,8 @@ export async function suggestNextCoreTeam(db = prisma) {
     orderBy: { team_number: 'asc' },
   });
   if (!rosters.length) return null;
-  const memberIds = rosters.flatMap(roster => [
-    roster.verifier_id,
-    roster.distributor_id,
-    roster.documenter_id,
-  ]);
-  const active = new Set((await db.user.findMany({
-    where: { id: { in: memberIds }, status: 'ACTIVE' },
-    select: { id: true },
-  })).map(user => user.id));
   const start = rosters.findIndex(roster => roster.team_number >= rotation.next_team_number);
-  for (let offset = 0; offset < rosters.length; offset += 1) {
-    const roster = rosters[(Math.max(start, 0) + offset) % rosters.length];
-    if ([roster.verifier_id, roster.distributor_id, roster.documenter_id].every(id => active.has(id))) {
-      return toSnapshot(roster);
-    }
-  }
-  return null;
+  return fillInactivePositions(db, rosters, Math.max(start, 0));
 }
 
 export async function getCoreTeamConfig(user) {
@@ -233,13 +183,38 @@ export async function getCoreTeamConfig(user) {
   const rosters = await prisma.coreTeamRoster.findMany({
     where: { version: rotation.active_version },
     include: {
-      verifier: { select: { id: true, name: true, status: true } },
-      distributor: { select: { id: true, name: true, status: true } },
-      documenter: { select: { id: true, name: true, status: true } },
+      verifier: { select: { id: true, name: true, email: true, status: true } },
+      distributor: { select: { id: true, name: true, email: true, status: true } },
+      documenter: { select: { id: true, name: true, email: true, status: true } },
     },
     orderBy: { team_number: 'asc' },
   });
-  return { ...rotation, rosters };
+  return {
+    ...rotation, rosters,
+    pending_assignment: await pendingVerifierAssignment(),
+  };
+}
+
+// Naskah yang master fisiknya sudah diterima dan tinggal dipilihkan verifikator, urut tanggal diterima.
+// Tim/verifikatornya sudah melekat sejak naskah dikirim, jadi sistem sudah tahu siapa verifikatornya.
+export async function pendingVerifierAssignment(take = 10, db = prisma) {
+  const regs = await db.registration.findMany({
+    where: {
+      status: 'READY_FOR_VERIFICATION',
+      physical_master_intake: { is: { status: 'RECEIVED' } },
+      verification_assignments: { none: { status: { not: 'REVOKED' } } },
+    },
+    orderBy: { physical_master_intake: { received_at: 'asc' } },
+    take,
+    select: { registration_no: true, title: true, core_team_number: true, core_verifier_id: true, physical_master_intake: { select: { received_at: true } } },
+  });
+  const names = new Map((await db.user.findMany({
+    where: { id: { in: regs.map(r => r.core_verifier_id).filter(Boolean) } }, select: { id: true, name: true },
+  })).map(u => [u.id, u.name]));
+  return regs.map(r => ({
+    registration_no: r.registration_no, title: r.title, team_number: r.core_team_number,
+    verifier_name: names.get(r.core_verifier_id) || null, received_at: r.physical_master_intake?.received_at || null,
+  }));
 }
 
 export async function listLegacyCoreTeamCases(user, { page = 1, limit = 50 } = {}) {
@@ -283,8 +258,9 @@ export async function configureCoreTeams(teams, reason, user, req) {
     const rotation = await lockRotation(tx);
     const ids = [...new Set(teams.flatMap(team => positions.map(([key]) => team[key])))];
     if (ids.length !== teams.length * positions.length) fail(400, 'Setiap posisi tim harus memakai akun yang berbeda.');
+    // Akun nonaktif (mis. sedang cuti) tetap boleh berada di roster; tugas barunya diisi tim berikutnya.
     const accounts = await tx.user.findMany({
-      where: { id: { in: ids }, status: 'ACTIVE' },
+      where: { id: { in: ids }, status: { in: ['ACTIVE', 'INACTIVE'] } },
       include: { roles: { include: { role: true } } },
     });
     const byId = new Map(accounts.map(account => [account.id, account]));
@@ -292,7 +268,7 @@ export async function configureCoreTeams(teams, reason, user, req) {
       const members = positions.map(([key, role]) => {
         const account = byId.get(team[key]);
         if (!account || !account.roles.some(item => item.role.code === role)) {
-          fail(400, `Tim ${team.team_number}: akun ${role} harus aktif dan memiliki peran yang sesuai.`);
+          fail(400, `Tim ${team.team_number}: akun ${role} harus terdaftar dan memiliki peran yang sesuai.`);
         }
         return account.id;
       });

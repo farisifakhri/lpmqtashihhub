@@ -22,6 +22,8 @@ export const assignmentSchema = { params, body: z.object({
   comparison_notes: z.string().trim().max(5000).optional(),
   due_at: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
   due_override_reason: z.string().trim().min(10, 'Alasan perpanjangan tenggat waktu minimal 10 karakter.').max(500).optional(),
+  // Pekan sidang yang dipilih distributor (tahun-bulan-pekan), mis. "2026-12-2" = Pekan 2 Desember 2026.
+  period: z.string().regex(/^\d{4}-(?:[1-9]|1[0-2])-[1-5]$/, 'Periode pekan penugasan tidak valid.').optional(),
 }).strict().superRefine((data, ctx) => {
   if (!data.assignee_ids && !data.juz_assignments) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Daftar pentashih atau penugasan juz wajib diisi.' });
@@ -138,7 +140,8 @@ export const juzChecklistSchema = {
 export const reviewSchema = { params, body: z.object({
   result: z.enum(['PASSED', 'REVISION_REQUIRED', 'REJECTED']),
   notes: z.preprocess(v => (v === null || v === undefined ? '' : String(v).trim()), z.string().max(10000)).default(''),
-  recap_file_id: z.string().uuid('ID berkas rekap wajib berupa UUID valid.'),
+  // Rekap hasil telaah internal opsional; bila diisi harus ID berkas yang valid.
+  recap_file_id: z.string().uuid('ID berkas rekap wajib berupa UUID valid.').optional().nullable(),
   recap_scope: z.enum(['TEAM', 'SELF']).default('SELF'),
   juz_items: z.array(z.object({
     id: z.string().uuid().optional(),

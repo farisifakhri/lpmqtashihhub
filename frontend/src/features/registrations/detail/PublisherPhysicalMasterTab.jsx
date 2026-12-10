@@ -14,11 +14,98 @@ import {
 } from 'lucide-react';
 import { fileApi } from '@/api/file.api';
 import { registrationApi } from '@/api/registration.api';
+import { tashihApi } from '@/api/tashih.api';
 import { Button } from '@/components/ui/Button';
 import { formatRegistrationStatus } from '@/lib/glossary';
+import { registrationNoLabel } from '@/lib/registration-number';
+
+// Koreksi resi keluar setelah tercatat: nomor resi kerap salah ketik atau diganti kurir,
+// dan tetap dapat diperbaiki meski tahapannya sudah selesai.
+function OutgoingDispatchEditor({ data, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [form, setForm] = useState({
+    outgoing_courier: data.outgoing_courier || '',
+    outgoing_tracking_no: data.outgoing_tracking_no || '',
+    outgoing_notes: data.outgoing_notes || '',
+  });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await tashihApi.recordOutgoingDispatch(data.id, {
+        outgoing_courier: form.outgoing_courier.trim(),
+        outgoing_tracking_no: form.outgoing_tracking_no.trim(),
+        outgoing_notes: form.outgoing_notes.trim() || undefined,
+        // Tanggal kirim asli dipertahankan; koreksi ini hanya untuk kurir, resi, dan catatan.
+        ...(data.outgoing_dispatch_date ? { outgoing_dispatch_date: data.outgoing_dispatch_date } : {}),
+      });
+      setEditing(false);
+      onSaved?.();
+    } catch (err) {
+      setError(err.message || 'Gagal menyimpan perubahan nomor resi.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!editing) {
+    return (
+      <div className="flex justify-end">
+        <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>
+          Perbaiki Nomor Resi
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} aria-label="Perbaiki resi keluar" className="space-y-3 rounded-lg border border-civic-infoLine/70 bg-white p-3.5">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="outgoing-courier" className="mb-1 block text-xs font-bold text-ink">Kurir / Ekspedisi</label>
+          <input id="outgoing-courier" type="text" required maxLength={100}
+            className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink"
+            value={form.outgoing_courier}
+            onChange={(e) => setForm({ ...form, outgoing_courier: e.target.value })} />
+        </div>
+        <div>
+          <label htmlFor="outgoing-tracking-no" className="mb-1 block text-xs font-bold text-ink">Nomor Resi</label>
+          <input id="outgoing-tracking-no" type="text" required maxLength={100}
+            className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 font-mono text-sm text-ink"
+            value={form.outgoing_tracking_no}
+            onChange={(e) => setForm({ ...form, outgoing_tracking_no: e.target.value })} />
+        </div>
+      </div>
+      <div>
+        <label htmlFor="outgoing-notes" className="mb-1 block text-xs font-bold text-ink">Catatan (opsional)</label>
+        <input id="outgoing-notes" type="text" maxLength={1000}
+          className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink"
+          value={form.outgoing_notes}
+          onChange={(e) => setForm({ ...form, outgoing_notes: e.target.value })} />
+      </div>
+      {error && <p className="text-xs text-civic-danger">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => setEditing(false)}>Batal</Button>
+        <Button type="submit" size="sm" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</Button>
+      </div>
+    </form>
+  );
+}
+
+// Varian label mengikuti tahap pengajuan, sama seperti pilihan awal di ShippingLabelDialog.
+export const labelVariant = (registration) => {
+  if (registration?.revision_kind === 'NASKAH_DUMI') return 'dumi';
+  if (registration?.status === 'REVISION_REQUIRED' || registration?.revision_source === 'TASHIH_REVISION' || registration?.revision_round > 0) return 'perbaikan';
+  return 'perdana';
+};
 
 export function PublisherPhysicalMasterTab({
   data,
+  onOutgoingDispatchSaved,
   volumeCount,
   setVolumeCount,
   busy,
@@ -70,6 +157,25 @@ export function PublisherPhysicalMasterTab({
     }
   };
 
+  // Penerbit langsung mengunduh PDF label dari formulir pengiriman, tanpa membuka pratinjau.
+  const [labelDownloading, setLabelDownloading] = useState(false);
+  const [labelError, setLabelError] = useState('');
+  const handleDownloadLabel = async () => {
+    setLabelDownloading(true);
+    setLabelError('');
+    try {
+      const variant = labelVariant(data);
+      const safeRegNo = (data.registration_no || data.id).replace(/[^a-zA-Z0-9_-]/g, '-');
+      const prefix = variant === 'dumi' ? 'Label-Pengiriman-Dumi' : variant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman';
+      await registrationApi.downloadShippingLabelPdf(data.id, `${prefix}-${safeRegNo}.pdf`, variant === 'perdana' ? undefined : variant);
+      setDownloadedSession(true);
+    } catch (err) {
+      setLabelError(err.message || 'Gagal mengunduh label pengiriman.');
+    } finally {
+      setLabelDownloading(false);
+    }
+  };
+
   const isRevisionRequired = ['REVISION_REQUIRED', 'WAITING_DISTRIBUTOR_RECEIPT', 'WAITING_DISTRIBUTION'].includes(data?.status);
   // Sama dengan status yang diizinkan backend declarePhysicalMaster; tetap terbuka setelah pengajuan dikirim.
   const canDeclareVolume = ['DRAFT', 'READY_FOR_VERIFICATION', 'REVISION_REQUIRED'].includes(data?.status)
@@ -114,7 +220,7 @@ export function PublisherPhysicalMasterTab({
             <ul className="list-disc list-inside space-y-1 text-ink-muted leading-relaxed text-xs">
               <li>Dicetak pada kertas ukuran <strong>A4</strong> dengan resolusi tinggi dan jelas.</li>
               <li>Naskah wajib dijilid rapi <strong>per juz</strong> (total 30 jilid).</li>
-              <li>Mencantumkan lembar tanda terima/nomor registrasi: <strong className="font-mono text-ink">{data.registration_no}</strong>.</li>
+              <li>Mencantumkan lembar tanda terima/nomor registrasi: <strong className="font-mono text-ink">{data.registration_no || 'terbit setelah permohonan dikirim'}</strong>.</li>
               <li>Pastikan kondisi fisik rapi, tidak ada halaman hilang atau tinta buram.</li>
             </ul>
           </div>
@@ -179,6 +285,8 @@ export function PublisherPhysicalMasterTab({
               <span>{data.outgoing_notes}</span>
             </div>
           )}
+
+          <OutgoingDispatchEditor data={data} onSaved={onOutgoingDispatchSaved} />
         </section>
       )}
 
@@ -189,7 +297,7 @@ export function PublisherPhysicalMasterTab({
             <div>
               <h2 className="font-bold text-ink text-sm flex items-center gap-2">
                 <FileText className="w-4 h-4 text-brand-700" />
-                Dokumen Rekapitulasi Perbaikan Penerbit (Ronde #{data?.revision_round || 1})
+                Dokumen Rekapitulasi Perbaikan Penerbit (Iterasi #{data?.revision_round || 1})
               </h2>
               <p className="text-xs text-ink-muted mt-0.5">
                 Unggah berkas telaah pembanding/rekapitulasi butir koreksi yang telah diselesaikan penerbit untuk {data?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi Final' : 'Naskah Perbaikan'}.
@@ -238,7 +346,7 @@ export function PublisherPhysicalMasterTab({
               ) : data.publisher_revision_recaps?.[0] ? (
                 <span className="text-xs text-brand-800 font-medium inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded border border-brand-200">
                   <CheckCircle2 className="w-3.5 h-3.5 text-brand-700" />
-                  Berkas Ronde #{data.publisher_revision_recaps[0].round_number} aktif di sistem
+                  Berkas Iterasi #{data.publisher_revision_recaps[0].round_number} aktif di sistem
                 </span>
               ) : null}
             </div>
@@ -330,7 +438,7 @@ export function PublisherPhysicalMasterTab({
         </section>
 
         {/* Form 2: Konfirmasi Pengiriman Berkas Fisik (U-09: Syarat Unduh Label Terlebih Dahulu) */}
-        <section className="rounded-xl border border-line bg-white p-5 space-y-4 shadow-2xs h-full flex flex-col justify-between">
+        <section id="form-kirim-naskah" className="scroll-mt-6 rounded-xl border border-line bg-white p-5 space-y-4 shadow-2xs h-full flex flex-col justify-between">
           <div className="space-y-4">
             <div className="border-b border-line pb-3">
               <h3 className="font-bold text-ink text-sm flex items-center gap-2">
@@ -395,24 +503,6 @@ export function PublisherPhysicalMasterTab({
                   </div>
                 )}
 
-                <div>
-                  <label className="block text-xs font-bold text-ink mb-1">
-                    Metode Pengantaran / Ekspedisi
-                  </label>
-                  <select
-                    disabled={busy}
-                    value={dispatchData.courier}
-                    onChange={(e) => setDispatchData({ ...dispatchData, courier: e.target.value })}
-                    className="w-full rounded-lg border border-line-strong p-2 text-xs bg-white"
-                  >
-                    <option value="LOKET_LPMQ">Antar Langsung ke LPMQ TMII</option>
-                    <option value="JNE">JNE Express</option>
-                    <option value="POS_INDONESIA">Pos Indonesia</option>
-                    <option value="TIKI">TIKI</option>
-                    <option value="SICEPAT">SiCepat</option>
-                    <option value="LAINNYA">Kurir / Ekspedisi Lainnya</option>
-                  </select>
-                </div>
                 {data.status === 'REVISION_REQUIRED' && (
                   <div className="space-y-2 p-3.5 rounded-xl border border-brand-200 bg-brand-50/30">
                     <div className="flex items-center justify-between">
@@ -456,6 +546,27 @@ export function PublisherPhysicalMasterTab({
                   </div>
                 )}
 
+                {/* Ekspedisi dipilih setelah berkas rekapitulasi diunggah, tepat sebelum keterangan/resi */}
+                <div>
+                  <label htmlFor="dispatch-courier" className="block text-xs font-bold text-ink mb-1">
+                    Metode Pengantaran / Ekspedisi
+                  </label>
+                  <select
+                    id="dispatch-courier"
+                    disabled={busy}
+                    value={dispatchData.courier}
+                    onChange={(e) => setDispatchData({ ...dispatchData, courier: e.target.value })}
+                    className="w-full rounded-lg border border-line-strong p-2 text-xs bg-white"
+                  >
+                    <option value="LOKET_LPMQ">Antar Langsung ke LPMQ TMII</option>
+                    <option value="JNE">JNE Express</option>
+                    <option value="POS_INDONESIA">Pos Indonesia</option>
+                    <option value="TIKI">TIKI</option>
+                    <option value="SICEPAT">SiCepat</option>
+                    <option value="LAINNYA">Kurir / Ekspedisi Lainnya</option>
+                  </select>
+                </div>
+
                 <div>
                   <label htmlFor="dispatch-tracking-no" className="block text-xs font-bold text-ink mb-1">
                     {dispatchData.courier === 'LOKET_LPMQ' ? 'Keterangan Tanda Kirim (opsional)' : 'Nomor Resi Pengiriman (wajib)'}
@@ -479,12 +590,18 @@ export function PublisherPhysicalMasterTab({
                     {dispatchError}
                   </p>
                 )}
+                {labelError && (
+                  <p role="alert" className="rounded-lg border border-civic-dangerLine bg-civic-dangerSoft p-3 text-xs text-civic-danger">
+                    {labelError}
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center gap-2.5 pt-2">
                   <Button
                     type="button"
                     variant={isLabelDownloaded ? 'outline' : 'primary'}
                     size="sm"
-                    onClick={handleOpenShippingLabel}
+                    onClick={handleDownloadLabel}
+                    disabled={labelDownloading}
                     className={`text-xs font-bold w-full sm:w-auto ${
                       isLabelDownloaded
                         ? 'text-brand-800 border-brand-300 hover:bg-brand-50'
@@ -492,7 +609,7 @@ export function PublisherPhysicalMasterTab({
                     }`}
                   >
                     <Download className="w-3.5 h-3.5 mr-1.5 text-current" />
-                    {isLabelDownloaded ? 'Unduh Ulang Label Pengiriman' : 'Unduh Label Pengiriman'}
+                    {labelDownloading ? 'Mengunduh Label...' : isLabelDownloaded ? 'Unduh Ulang Label Pengiriman' : 'Unduh Label Pengiriman'}
                   </Button>
                   <Button
                     type="submit"

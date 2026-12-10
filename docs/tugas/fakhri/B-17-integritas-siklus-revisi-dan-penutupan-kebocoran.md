@@ -22,7 +22,7 @@ Setelah penggabungan paket B-14, B-15, dan B-16, audit komprehensif terhadap alu
    - Karena rekap tidak bisa diunggah, Koordinator Distributor juga tertolak `409 Conflict` di `createAssignments` (pagar Titik c). Naskah mengalami *deadlock*.
 
 2. **Ketiadaan Penegakan Pembanding Wajib Distributor:**
-   - Distributor wajib membandingkan hasil perbaikan penerbit dengan catatan sidang ronde sebelumnya.
+   - Distributor wajib membandingkan hasil perbaikan penerbit dengan catatan sidang iterasi sebelumnya.
    - Namun di kode backend saat ini belum ada field atau validasi yang menegakkan bukti telaah pembanding distributor sebelum rekomendasi diputuskan.
 
 3. **Pengembalian Revisi Tanpa Gerbang Kelengkapan Sidang:**
@@ -42,9 +42,9 @@ Setelah penggabungan paket B-14, B-15, dan B-16, audit komprehensif terhadap alu
    - Fungsi `createDocument` menyalin array penugasan lengkap (`assignee.name` dan `reviews` berisi catatan mentah serta `recap_file_id`) ke kolom `content_snapshot`.
    - Endpoint `getDetail` meloloskan seluruh dokumen resmi berstatus `ISSUED` ke akun Penerbit. Penerbit dapat membaca nama pentashih dan catatan internal yang seharusnya rahasia negara.
 
-7. **Inkonsistensi Perhitungan Nomor Ronde:**
-   - `approveDistribution` menghitung ronde revisi menggunakan jumlah surat pengembalian (`count + 1`).
-   - `dispatchPhysical` menghitung ronde dari `lastRevLetter.version`.
+7. **Inkonsistensi Perhitungan Nomor Iterasi:**
+   - `approveDistribution` menghitung iterasi revisi menggunakan jumlah surat pengembalian (`count + 1`).
+   - `dispatchPhysical` menghitung iterasi dari `lastRevLetter.version`.
    - Jika draf surat sempat dibuat ulang, versinya naik dan kedua nilai ini bergeser.
 
 8. **Keterjebakan Data Lama (Legacy Reviews):**
@@ -61,12 +61,12 @@ Setelah penggabungan paket B-14, B-15, dan B-16, audit komprehensif terhadap alu
    - Skema validasi: `publisherRevisionRecapSchema` (`recap_file_id: z.string().uuid()`).
    - Validasi `recap_file_id` di `StoredFile`: file ada, milik penerbit, dan `file_size > 0`.
    - Dapat diakses kapan saja selama status naskah `REVISION_REQUIRED` tanpa terpengaruh status penerimaan fisik loket TMII.
-   - Penyesuaian `dispatchPhysical`: jika `recap_file_id` tidak disertakan di form resi, cek apakah `PublisherRevisionRecap` untuk ronde ini sudah pernah diunggah via endpoint mandiri.
+   - Penyesuaian `dispatchPhysical`: jika `recap_file_id` tidak disertakan di form resi, cek apakah `PublisherRevisionRecap` untuk iterasi ini sudah pernah diunggah via endpoint mandiri.
 
 2. **Penegakan Gerbang Rekap Lengkap & Catatan Pembanding Distributor:**
    - Pada `approveDistribution`: panggil `assertDistributionReviewCompleteness(assignments)` untuk **semua hasil** (`PASSED` maupun `REVISION_REQUIRED`).
    - Tambahkan field `comparison_notes` pada `reviewDistributionSchema` (minimal 5 karakter, maksimal 2000 karakter).
-   - Wajibkan `comparison_notes` jika naskah merupakan ronde revisi atau dumi (`previousLetters > 0`).
+   - Wajibkan `comparison_notes` jika naskah merupakan iterasi revisi atau dumi (`previousLetters > 0`).
 
 3. **Penutupan Bypass Transisi Penerbit:**
    - Tandai transisi `REVISION_REQUIRED -> READY_FOR_VERIFICATION` dengan `domainAction: true` pada `TRANSITION_POLICY`.
@@ -78,8 +78,8 @@ Setelah penggabungan paket B-14, B-15, dan B-16, audit komprehensif terhadap alu
      - Hapus field `reviews` mentah (catatan sidang internal & `recap_file_id`).
      - Cukup simpan metadata status: `{ stage, iteration, status, due_at }`.
 
-5. **Harmonisasi Ronde & Perbaikan Validasi:**
-   - Gunakan penghitungan ronde kanonikal yang konsisten di semua service: `previousLetters + 1`.
+5. **Harmonisasi Iterasi & Perbaikan Validasi:**
+   - Gunakan penghitungan iterasi kanonikal yang konsisten di semua service: `previousLetters + 1`.
    - Pada `recordReview`: validasi `file_size > 0` pada `recap_file_id`.
    - Berikan relaksasi pada `recordReview`: izinkan pentashih memperbarui rekap jika review lama yang tersimpan memiliki `recap_file_id === null` dan status naskah masih `TASHIH_IN_PROGRESS`.
    - Hapus parameter mati `team_ids` pada `assignmentSchema`.
@@ -97,7 +97,7 @@ Setelah penggabungan paket B-14, B-15, dan B-16, audit komprehensif terhadap alu
    - Tampilkan badge status dan link pratinjau berkas yang telah diunggah.
 
 3. **Antarmuka Reviu Distributor (`DistributorReviewDialog.jsx`):**
-   - Tampilkan tombol unduh rekap catatan ronde sebelumnya berdampingan dengan tombol unduh rekap revisi penerbit.
+   - Tampilkan tombol unduh rekap catatan iterasi sebelumnya berdampingan dengan tombol unduh rekap revisi penerbit.
    - Sediakan textarea wajib *Catatan Telaah Pembanding* (`comparison_notes`).
 
 4. **Pembersihan Komponen Usang:**
@@ -113,7 +113,7 @@ Unit/Integration Security Test File: `backend/tests/unit/workflow-security-b17.t
 - `B17-03`: `approveDistribution` dengan putusan `REVISION_REQUIRED` menolak eksekusi jika pentashih belum setor rekap.
 - `B17-04`: `TRANSITION_POLICY` menolak generic transition `REVISION_REQUIRED -> READY_FOR_VERIFICATION` (`domainAction: true`).
 - `B17-05`: `createDocument` tidak membocorkan nama pentashih (`assignee`) dan `reviews` ke dalam `content_snapshot`.
-- `B17-06`: Distributor wajib menyertakan `comparison_notes` pada ronde perbaikan/dumi.
+- `B17-06`: Distributor wajib menyertakan `comparison_notes` pada iterasi perbaikan/dumi.
 - `B17-07`: `recordReview` mengizinkan perbaikan review lama jika `recap_file_id` sebelumnya kosong.
 
 ---
@@ -126,6 +126,6 @@ Unit/Integration Security Test File: `backend/tests/unit/workflow-security-b17.t
 - [ ] Distributor wajib mengisi catatan pembanding pada naskah revisi/dumi.
 - [ ] Generic transition bypass ditutup dengan `domainAction: true`.
 - [ ] Identitas dan review pentashih bersih 100% dari snapshot dokumen resmi yang terbit ke penerbit.
-- [ ] Nomor ronde konsisten di semua tahap dan service.
+- [ ] Nomor iterasi konsisten di semua tahap dan service.
 - [ ] Seluruh pengujian backend dan frontend lulus 100%.
 

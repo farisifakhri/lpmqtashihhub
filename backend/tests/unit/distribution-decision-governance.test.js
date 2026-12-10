@@ -127,7 +127,7 @@ test('R4: menambah pentashih saat keputusan menunggu paraf membatalkan permintaa
   const fake = fakeTx(openRow(), {
     paymentRecord: { findFirst: async () => ({ id: 'pay-1' }) },
     assignment: {
-      // ronde berjalan: pentashih lama aktif, penugasan baru mewarisi tenggatnya
+      // iterasi berjalan: pentashih lama aktif, penugasan baru mewarisi tenggatnya
       findFirst: async () => ({ id: 'a1', iteration: 1, stage: 'INITIAL', due_at: new Date('2026-12-20'), due_meta: {} }),
       findMany: async () => [],
       create: async ({ data }) => ({ id: 'a-new', ...data }),

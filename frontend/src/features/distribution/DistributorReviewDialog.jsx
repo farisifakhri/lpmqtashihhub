@@ -116,26 +116,30 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
   const [outgoingTrackingNo, setOutgoingTrackingNo] = useState('');
   const [outgoingNotes, setOutgoingNotes] = useState('');
   const [labelLoading, setLabelLoading] = useState(false);
-  // Alamat tujuan diisi petugas hanya bila profil penerbit belum punya alamat.
+  // Alamat tujuan label terisi otomatis dari data penerbit; petugas cukup menyesuaikan bila perlu.
   const [manualAddress, setManualAddress] = useState('');
 
-  const publisherAddress = (registration?.publisher?.address || '').trim();
+  const autoAddressInfo = registration?.publisher_shipping_address;
+  const publisherAddress = (autoAddressInfo?.address || registration?.publisher?.address || '').trim();
+  const publisherAddressSource = autoAddressInfo?.source_label || (publisherAddress ? 'Profil penerbit' : null);
 
   // Label pengiriman naskah perbaikan/dumi kembali ke penerbit. Varian dikirim eksplisit:
   // keputusan REVISION_REQUIRED belum tersimpan saat tombol ditekan, sehingga tebakan server
   // masih bisa jatuh ke 'perdana' dan membalik arah pengirim/penerima pada label.
   const handleDownloadLabel = async () => {
     const address = manualAddress.trim();
-    if (!publisherAddress && !address) {
+    if (!address) {
       showToast('Isi alamat tujuan penerbit terlebih dahulu.', 'error');
       return;
     }
+    // Alamat otomatis tidak perlu dikirim; server mengambilnya dari data penerbit yang sama.
+    const addressOverride = address !== publisherAddress ? address : undefined;
 
     setLabelLoading(true);
     try {
       const variant = currentAssignments[0]?.stage === 'DUMMY' ? 'dumi' : 'perbaikan';
       const prefix = variant === 'dumi' ? 'Label-Pengiriman-Dumi' : 'Label-Pengiriman-Perbaikan';
-      await registrationApi.downloadShippingLabelPdf(registrationId, `${prefix}.pdf`, variant, address || undefined);
+      await registrationApi.downloadShippingLabelPdf(registrationId, `${prefix}.pdf`, variant, addressOverride);
     } catch (err) {
       showToast(err.message || 'Gagal mengunduh label pengiriman.', 'error');
     } finally {
@@ -158,6 +162,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
         if (!active) return;
         const reg = res.data;
         setRegistration(reg);
+        setManualAddress((reg.publisher_shipping_address?.address || reg.publisher?.address || '').trim());
 
         // Cari iterasi terakhir
         const assignments = reg.assignments || [];
@@ -460,7 +465,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                       <div className="mt-3.5 p-3.5 rounded-xl border border-civic-warningLine bg-civic-warningSoft/30 space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-ink">
-                            Ronde Pengembalian: <strong className="font-mono text-civic-warning">Perbaikan Ke-{(registration?.revision_round || 0) + 1}</strong>
+                            Iterasi Pengembalian: <strong className="font-mono text-civic-warning">Perbaikan Ke-{(registration?.revision_round || 0) + 1}</strong>
                           </span>
                           <span className="text-xs text-brand-800 font-semibold px-2 py-0.5 rounded bg-brand-50 border border-brand-200">
                             Surat Hasil Tashih Otomatis Terbit
@@ -476,14 +481,21 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                           <p className="text-[11px] text-ink-muted">
                             Catat kurir dan nomor resi pengiriman naskah fisik kembali ke penerbit.
                           </p>
-                          {!publisherAddress && (
-                            <div className="rounded-lg border border-civic-warningLine bg-civic-warningSoft/50 p-2.5 space-y-1.5">
+                          <div
+                            className={`rounded-lg border p-2.5 space-y-1.5 ${
+                              publisherAddress ? 'border-line bg-surface-subtle/60' : 'border-civic-warningLine bg-civic-warningSoft/50'
+                            }`}
+                          >
                               <label
                                 htmlFor="label-alamat-penerbit"
                                 className="block text-[11px] font-bold text-ink"
                               >
                                 Alamat Tujuan Penerbit
-                                <span className="font-normal text-ink-muted"> (wajib, profil penerbit belum terdata)</span>
+                                <span className="font-normal text-ink-muted">
+                                  {publisherAddress
+                                    ? ` (otomatis dari ${publisherAddressSource.toLowerCase()}, bisa disesuaikan)`
+                                    : ' (wajib, alamat penerbit belum terdata)'}
+                                </span>
                               </label>
                               <textarea
                                 id="label-alamat-penerbit"
@@ -494,25 +506,20 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                                 className="w-full rounded-lg border border-line p-2 text-xs bg-white"
                               />
                               <p className="text-[11px] text-ink-muted">
-                                Alamat ini hanya dipakai untuk label yang diunduh sekarang dan tidak mengubah profil penerbit.
+                                Perubahan alamat di sini hanya dipakai untuk label yang diunduh sekarang dan tidak mengubah profil penerbit.
                               </p>
-                            </div>
-                          )}
+                          </div>
                           <div className="flex flex-wrap items-center gap-2">
                             <Button
                               type="button"
                               variant="outline"
                               size="sm"
-                              disabled={labelLoading || (!publisherAddress && !manualAddress.trim())}
+                              disabled={labelLoading || !manualAddress.trim()}
                               onClick={handleDownloadLabel}
                               className="text-xs py-1.5"
                               icon={<Download className="w-3.5 h-3.5" />}
                             >
-                              {labelLoading
-                                ? 'Menyiapkan...'
-                                : publisherAddress
-                                  ? 'Unduh Label Pengiriman'
-                                  : 'Buat & Unduh Label Pengiriman'}
+                              {labelLoading ? 'Menyiapkan...' : 'Buat & Unduh Label Pengiriman'}
                             </Button>
                             <span className="text-[11px] text-ink-muted">
                               Berisi nama mushaf, nomor registrasi, dan jenis permintaan. Tempel pada paket naskah.
@@ -594,11 +601,11 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
               </div>
 
               {/* Peringatan Wewenang Distributor bila pentashih belum selesai centang (Item 6) */}
-              {(!allCompleted || !hasTeamRecap) && (
+              {!allCompleted && (
                 <div className="p-3 rounded-xl bg-civic-warningSoft border border-civic-warningLine text-civic-warning text-xs flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-civic-warning shrink-0" />
                   <span>
-                    Sebagian pentashih belum menyelesaikan centang checklist atau mengunggah rekap. Sebagai Koordinator Distributor, Anda tetap berhak menyimpan keputusan sidang.
+                    Sebagian pentashih belum mengirim hasil telaah. Sebagai Koordinator Distributor, Anda tetap berhak menyimpan keputusan sidang.
                   </span>
                 </div>
               )}
@@ -754,7 +761,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                 <div className="p-3.5 rounded-xl bg-civic-warningSoft border border-civic-warningLine text-civic-warning text-xs flex items-start gap-2.5">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-civic-warning" />
                   <div>
-                    <strong>Dokumen Rekapan Belum Diunggah:</strong> Seluruh pentashih telah menyelesaikan telaah namun dokumen rekap hasil telaah internal belum diunggah. Sesuai SOP, minimal 1 dokumen rekap kelompok/pentashih wajib diunggah sebelum keputusan distributor dapat disimpan.
+                    <strong>Tanpa Berkas Rekapan:</strong> Seluruh pentashih telah mengirim hasil telaah tanpa mengunggah berkas rekap internal. Keputusan tetap dapat disimpan berdasarkan hasil dan catatan telaah.
                   </div>
                 </div>
               )}
@@ -776,7 +783,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                       return (
                         <div key={doc.id} className="p-3 bg-white rounded-lg border border-civic-warningLine text-xs space-y-2">
                           <div className="flex items-center justify-between font-semibold text-ink border-b border-line pb-1.5">
-                            <span>Ronde #{roundNum} • {doc.content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'}</span>
+                            <span>Iterasi #{roundNum} • {doc.content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'}</span>
                             <span className="text-[11px] text-ink-muted">{doc.content_snapshot?.distributor_name || 'Distributor'}</span>
                           </div>
                           <div>
@@ -790,14 +797,14 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                             {pubRecap?.recap_file_id ? (
                               <button
                                 type="button"
-                                onClick={() => downloadFile(pubRecap.recap_file_id, `Rekap-Revisi-Penerbit-Ronde-${roundNum}.pdf`)}
+                                onClick={() => downloadFile(pubRecap.recap_file_id, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}.pdf`)}
                                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs cursor-pointer"
                               >
                                 <FileText className="w-3.5 h-3.5 text-brand-700" />
-                                <span>Unduh Rekap Revisi Penerbit (Ronde #{roundNum})</span>
+                                <span>Unduh Rekap Revisi Penerbit (Iterasi #{roundNum})</span>
                               </button>
                             ) : (
-                              <span className="text-xs text-civic-warning italic">Penerbit belum mengunggah berkas rekapitulasi untuk ronde ini</span>
+                              <span className="text-xs text-civic-warning italic">Penerbit belum mengunggah berkas rekapitulasi untuk iterasi ini</span>
                             )}
                           </div>
                         </div>

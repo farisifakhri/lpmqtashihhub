@@ -12,7 +12,8 @@ import * as notifications from '../services/notification.service.js';
 import { getSidebarBadges } from '../services/sidebar-badge.service.js';
 import { listPemaraf } from '../services/paraf.service.js';
 import { listMyParafQueue } from '../services/paraf-queue.service.js';
-import { upload, MAX_UPLOAD_BYTES, MAX_DOC_BYTES, MAX_APK_BYTES } from '../services/storage.service.js';
+import { replyAfterUploadBody } from '../middlewares/upload-reply.middleware.js';
+import { upload, MAX_UPLOAD_BYTES, MAX_DOC_BYTES, MAX_APK_BYTES, fieldMaxBytes } from '../services/storage.service.js';
 import { readPrivateFile } from '../services/private-file.service.js';
 import { uploadRateLimiter } from '../middlewares/rateLimiter.middleware.js';
 import { documentationArchiveSchema, printingReportSchema } from '../validators/workflow.validator.js';
@@ -24,6 +25,7 @@ const action = (fn, status = 200) => async (req, res, next) => {
 router.put('/master/working-days', authenticate, authorize('SUPERADMIN'), validate(calendarSchema), action(req => updateCalendar(req.body.days, req.user)));
 router.post('/master/working-days/sync-holidays', authenticate, authorize('SUPERADMIN', 'ADMIN_INTERNAL'), action(req => syncNationalHolidays(req.user, req.body?.year ? Number(req.body.year) : 2026)));
 router.get('/notifications', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => notifications.listMyNotifications(req.user)));
+router.get('/notifications/unread-count', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => notifications.countMyUnreadNotifications(req.user)));
 // Badge sidebar: jumlah pekerjaan menunggu per menu, dicakup otomatis oleh peran user (semua peran).
 router.get('/sidebar-badges', authenticate, action(req => getSidebarBadges(req.user)));
 router.patch('/notifications/:id/read', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), validate(emptyAction), action(req => notifications.markNotificationRead(req.params.id, req.user)));
@@ -58,7 +60,8 @@ router.post('/registrations/:id/distribution-review/paraf-override', authenticat
 router.post('/registrations/:id/distribution-review/approve', authenticate, authorize('KEPALA_LPMQ'), validate(emptyAction), action(req => distribution.headApproveDistribution(req.params.id, req.user, req)));
 // D1-14: Pemaraf ditunjuk / Kepala LPMQ yang tidak setuju mengembalikan keputusan ke distributor (alasan wajib).
 router.post('/registrations/:id/distribution-review/return', authenticate, authorize('KEPALA_LPMQ'), validate(returnDistributionSchema), action(req => distribution.returnDistributionDecision(req.params.id, req.body, req.user, req)));
-router.post('/registrations/:id/outgoing-dispatch', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(outgoingDispatchSchema), action(req => distribution.recordOutgoingDispatch(req.params.id, req.body, req.user, req)));
+// PENERBIT dibatasi lagi di service: hanya pemilik pengajuan yang boleh mengoreksi resi keluarnya sendiri.
+router.post('/registrations/:id/outgoing-dispatch', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN', 'PENERBIT'), validate(outgoingDispatchSchema), action(req => distribution.recordOutgoingDispatch(req.params.id, req.body, req.user, req)));
 router.post('/registrations/:id/remind-publisher', authenticate, authorize('DISTRIBUTOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), action(req => distribution.sendPublisherReminder(req.params.id, req.user, req)));
 router.post('/registrations/batch-remind-publishers', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => distribution.sendPeriodicReminders(req.user, req.body)));
 
@@ -84,15 +87,24 @@ router.get('/official-documents/:id/pdf', authenticate, authorize('PENERBIT', 'A
   try {
     const document = await documents.getDocument(req.params.id, req.user);
     const bytes = await documents.documentPdf(document, req.user, { forDownload: req.query.download === '1' });
-    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${document.document_no || document.document_type}.pdf"`, 'Cache-Control': 'private, no-store' });
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${String(document.document_no || document.document_type || 'dokumen').replace(/[^A-Za-z0-9._-]/g, '-')}.pdf"`, 'Cache-Control': 'private, no-store' });
     res.send(bytes);
   } catch (error) { next(error); }
 });
 
-router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', 'VERIFIKATOR', 'DOKUMENTATOR', 'PENTASHIH', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'ADMIN_INTERNAL', 'SUPERADMIN'),
+router.post('/uploads', replyAfterUploadBody, uploadRateLimiter, authenticate, authorize('PENERBIT', 'VERIFIKATOR', 'DOKUMENTATOR', 'PENTASHIH', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'ADMIN_INTERNAL', 'SUPERADMIN'),
   (req, res, next) => {
     const ctype = req.get('content-type')?.split(';')[0]?.toLowerCase();
     const clen = Number(req.get('content-length'));
+    let fileLabel = req.get('x-file-label');
+    try { fileLabel = fileLabel ? decodeURIComponent(fileLabel) : fileLabel; } catch { /* keep raw value */ }
+    const fieldLimit = fieldMaxBytes(fileLabel);
+    if (fieldLimit && clen && clen > fieldLimit) {
+      return res.status(400).json({
+        success: false,
+        message: `Berkas '${fileLabel}' melebihi batas ukuran ${fieldLimit / (1024 * 1024)} MB. Harap perkecil ukuran berkas, lalu unggah kembali.`,
+      });
+    }
     // Pisahkan batas per tipe di parser sebelum ditampung di memori
     if ([
       'application/pdf',
@@ -105,7 +117,7 @@ router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', '
       'image/webp',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ].includes(ctype)) {
+    ].includes(ctype) || ctype?.startsWith('image/')) {
       if (clen && clen > MAX_DOC_BYTES) {
         return res.status(400).json({
           success: false,
@@ -132,6 +144,7 @@ router.post('/uploads', uploadRateLimiter, authenticate, authorize('PENERBIT', '
       'image/jpg',
       'image/pjpeg',
       'image/webp',
+      'image/*',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'application/vnd.android.package-archive',

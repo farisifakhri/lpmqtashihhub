@@ -32,6 +32,7 @@ const InternalDashboard = withSuspense(lazy(() => import('@/features/internal/In
 const VerifikatorInboxPage = withSuspense(lazy(() => import('@/features/verification/VerifikatorInboxPage').then(m => ({ default: m.VerifikatorInboxPage }))));
 const VerificationInspectionPage = withSuspense(lazy(() => import('@/features/verification/VerificationInspectionPage').then(m => ({ default: m.VerificationInspectionPage }))));
 const InternalPaymentQueuePage = withSuspense(lazy(() => import('@/features/verification/InternalPaymentQueuePage').then(m => ({ default: m.InternalPaymentQueuePage }))));
+const DistributorArchivePage = withSuspense(lazy(() => import('@/features/distribution/DistributorArchivePage').then(m => ({ default: m.DistributorArchivePage }))));
 const DistributorHandoverInboxPage = withSuspense(lazy(() => import('@/features/distribution/DistributorHandoverInboxPage').then(m => ({ default: m.DistributorHandoverInboxPage }))));
 const ParafQueuePage = withSuspense(lazy(() => import('@/features/paraf/ParafQueuePage').then(m => ({ default: m.ParafQueuePage }))));
 const SignatureCenterPage = withSuspense(lazy(() => import('@/features/signatures/SignatureCenterPage').then(m => ({ default: m.SignatureCenterPage }))));
@@ -353,6 +354,14 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
         element: (
           <ProtectedRoute portalType="internal" allowedRoles={['KEPALA_LPMQ', 'SUPERADMIN']}>
             <DistributorHandoverInboxPage initialStage="ASSIGNMENT_HISTORY" />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'internal/distributions/archive',
+        element: (
+          <ProtectedRoute portalType="internal" allowedRoles={['DISTRIBUTOR', 'KEPALA_LPMQ', 'SUPERADMIN']}>
+            <DistributorArchivePage />
           </ProtectedRoute>
         ),
       },

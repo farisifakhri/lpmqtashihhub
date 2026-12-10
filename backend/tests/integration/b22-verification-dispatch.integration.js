@@ -305,7 +305,7 @@ export async function runVerificationDispatchTests({
           {
             seq_number: 1,
             title: 'Mushaf AV Tafsir 3 Ukuran',
-            items: ['AV', 'TAFSIR'],
+            items: ['JUZ30', 'AV', 'TAFSIR'],
             variants: threeSizes,
           },
         ],
@@ -313,6 +313,7 @@ export async function runVerificationDispatchTests({
           penanggung_jawab_produk: 'Penanggung Jawab Multi',
           jenis_mushaf: 'Mushaf Standar Usmani',
           sizes: threeSizes,
+          apk_url: 'https://drive.google.com/uji-av-b22',
           surat_permohonan_file_id: 'mock-file-permohonan',
           cover_file_id: 'mock-file-cover',
           contoh_halaman_file_id: 'mock-file-contoh',
@@ -322,8 +323,8 @@ export async function runVerificationDispatchTests({
     );
 
     assert.equal(multiReg.fee_sla_snapshot.total_fee, 6000000, 'Draft awal 3 ukuran harus Rp 6.000.000');
-    assert.equal(multiReg.fee_sla_snapshot.sla_initial_days, 60);
-    assert.equal(multiReg.fee_sla_snapshot.working_days, 60);
+    assert.equal(multiReg.fee_sla_snapshot.sla_initial_days, 45);
+    assert.equal(multiReg.fee_sla_snapshot.working_days, 45);
 
     await expect(`/registrations/${multiReg.id}/physical-master`, publisherToken, 'PUT', {
       format: 'A4',
@@ -333,8 +334,8 @@ export async function runVerificationDispatchTests({
     });
     const submittedMulti = await expect(`/registrations/${multiReg.id}/submit`, publisherToken, 'POST');
     assert.equal(submittedMulti.fee_sla_snapshot.total_fee, 6000000, 'Submit awal 3 ukuran harus Rp 6.000.000');
-    assert.equal(submittedMulti.fee_sla_snapshot.sla_initial_days, 60);
-    assert.equal(submittedMulti.fee_sla_snapshot.working_days, 60);
+    assert.equal(submittedMulti.fee_sla_snapshot.sla_initial_days, 45);
+    assert.equal(submittedMulti.fee_sla_snapshot.working_days, 45);
 
     await expect(`/registrations/${multiReg.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'LOKET_LPMQ' });
     await expect(`/registrations/${multiReg.id}/physical-master/receive`, adminToken, 'POST', {
@@ -358,7 +359,7 @@ export async function runVerificationDispatchTests({
     const detailMulti = await expect(`/verification-assignments/${asgMulti.id}`, verifikatorToken, 'GET');
     assert.equal(detailMulti.registration.manuscripts[0].variants.length, 3);
 
-    // Terapkan ke Pengajuan -> harus menghasilkan Rp 6.000.000, addons_fee 0, working_days 60
+    // Terapkan ke Pengajuan -> harus menghasilkan Rp 6.000.000, addons_fee 0, working_days 45 (AV media tanpa SLA: JUZ30 15 + TAFSIR 30)
     const savedFee = await expect(
       `/verification-assignments/${asgMulti.id}/fee-calculation`,
       verifikatorToken,
@@ -369,7 +370,8 @@ export async function runVerificationDispatchTests({
           {
             id: detailMulti.registration.manuscripts[0].id,
             title: 'Mushaf AV Tafsir 3 Ukuran',
-            dasar: 'AV',
+            dasar: 'JUZ30',
+            media: 'AV',
             tambahan: ['TAFSIR'],
             variants: threeSizes,
             variant_count: 3,
@@ -380,8 +382,10 @@ export async function runVerificationDispatchTests({
     );
     assert.equal(savedFee.snapshot.total_fee, 6000000);
     assert.equal(savedFee.snapshot.addons_fee, 0);
-    assert.equal(savedFee.snapshot.sla_initial_days, 60);
-    assert.equal(savedFee.snapshot.working_days, 60);
+    assert.equal(savedFee.snapshot.sla_initial_days, 45);
+    assert.equal(savedFee.snapshot.working_days, 45);
+    assert.equal(savedFee.snapshot.base_service_code, 'JUZ30');
+    assert.equal(savedFee.snapshot.manuscripts[0].media, 'AV');
 
     // Ajukan draf lolos & sahkan -> billing harus tepat Rp 6.000.000
     const uploadRes = await fetch(`${base}/uploads`, {

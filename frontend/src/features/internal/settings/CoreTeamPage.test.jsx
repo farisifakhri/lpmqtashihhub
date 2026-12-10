@@ -1,0 +1,113 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { CoreTeamPage } from './CoreTeamPage';
+import apiClient from '@/api/client';
+import { userApi } from '@/api/user.api';
+
+vi.mock('@/api/client', () => ({ default: vi.fn() }));
+vi.mock('@/api/user.api', () => ({ userApi: { listUsers: vi.fn() } }));
+
+// Dua tim, dua akun aktif per posisi: cukup untuk menguji bahwa akun yang sudah
+// dipakai satu tim tidak lagi ditawarkan ke tim lain.
+const roster = [
+  { team_number: 1, verifier_id: 'v1', distributor_id: 'd1', documenter_id: 'k1' },
+  { team_number: 2, verifier_id: '', distributor_id: '', documenter_id: '' },
+];
+const accounts = {
+  VERIFIKATOR: [
+    { id: 'v2', name: 'Zulfa Verifikator', email: 'zulfa@lpmq.test' },
+    { id: 'v1', name: 'Andi Verifikator', email: 'andi@lpmq.test' },
+  ],
+  DISTRIBUTOR: [
+    { id: 'd1', name: 'Dewi Distributor', email: 'dewi@lpmq.test' },
+    { id: 'd2', name: 'Budi Distributor', email: 'budi@lpmq.test' },
+  ],
+  DOKUMENTATOR: [
+    { id: 'k1', name: 'Kiki Dokumentator', email: 'kiki@lpmq.test' },
+    { id: 'k2', name: 'Agus Dokumentator', email: 'agus@lpmq.test' },
+  ],
+};
+
+const optionsOf = (label) => within(screen.getByLabelText(label))
+  .getAllByRole('option').map((o) => o.textContent);
+
+describe('CoreTeamPage (rotasi tim inti)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiClient.mockResolvedValue({ data: { active_version: 3, next_team_number: 1, rosters: roster } });
+    userApi.listUsers.mockImplementation(({ role }) => Promise.resolve({ data: { items: accounts[role] } }));
+  });
+
+  it('menampilkan antrean berikutnya ditugaskan dan menyorot timnya di tabel', async () => {
+    apiClient.mockResolvedValue({ data: {
+      active_version: 3, next_team_number: 1,
+      rosters: [{ ...roster[0], verifier: { id: 'v1', name: 'Andi Verifikator', status: 'ACTIVE' } }, roster[1]],
+      pending_assignment: [{ registration_no: 'REG-4', team_number: 2, verifier_name: 'Jauhari' }],
+    } });
+    render(<CoreTeamPage />);
+    expect(await screen.findByText('Giliran naskah baru')).toBeInTheDocument();
+    expect(screen.getByText('Berikutnya ditugaskan (REG-4)')).toBeInTheDocument();
+    expect(screen.getAllByText('Jauhari').length).toBeGreaterThan(0);
+  });
+
+  it('tidak menawarkan akun yang sudah dipakai tim lain, tetapi tetap menampilkan pilihan tim itu sendiri', async () => {
+    render(<CoreTeamPage />);
+    await screen.findByLabelText('Verifikator tim 1');
+
+    // Tim 1 memakai Andi: pilihannya sendiri tetap ada.
+    expect(optionsOf('Verifikator tim 1')).toContain('Andi Verifikator');
+    // Tim 2 tidak boleh menawarkan Andi lagi, hanya akun yang belum terpakai.
+    expect(optionsOf('Verifikator tim 2')).not.toContain('Andi Verifikator');
+    expect(optionsOf('Verifikator tim 2')).toContain('Zulfa Verifikator');
+    expect(optionsOf('Distributor tim 2')).not.toContain('Dewi Distributor');
+    expect(optionsOf('Dokumentator tim 2')).not.toContain('Kiki Dokumentator');
+  });
+
+  it('mengurutkan nama akun menurut abjad, bukan urutan pembuatan akun dari API', async () => {
+    render(<CoreTeamPage />);
+    await screen.findByLabelText('Verifikator tim 1');
+    // API mengembalikan Zulfa lebih dulu; dropdown harus menampilkan Andi lebih dulu.
+    expect(optionsOf('Verifikator tim 1')).toEqual(['Pilih akun aktif', 'Andi Verifikator', 'Zulfa Verifikator']);
+    expect(optionsOf('Dokumentator tim 2')).toEqual(['Pilih akun aktif', 'Agus Dokumentator']);
+  });
+
+  it('menampilkan email akun yang dipilih, dan mengikuti pilihan saat diganti', async () => {
+    render(<CoreTeamPage />);
+    await screen.findByLabelText('Verifikator tim 1');
+
+    // Tim 1 sudah memakai Andi, jadi emailnya langsung tampil.
+    expect(screen.getByText('andi@lpmq.test')).toBeInTheDocument();
+    expect(screen.getByText('dewi@lpmq.test')).toBeInTheDocument();
+    // Tim 2 belum dipilih, jadi belum ada email verifikator kedua.
+    expect(screen.queryByText('zulfa@lpmq.test')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Verifikator tim 2'), { target: { value: 'v2' } });
+    await waitFor(() => expect(screen.getByText('zulfa@lpmq.test')).toBeInTheDocument());
+  });
+
+  it('akun roster yang nonaktif (cuti) tetap tampil di posisinya dengan tanda nonaktif', async () => {
+    apiClient.mockResolvedValue({ data: { active_version: 3, next_team_number: 1, rosters: [
+      { ...roster[0], distributor: { id: 'd1', name: 'Dewi Distributor', email: 'dewi@lpmq.test', status: 'INACTIVE' } },
+      roster[1],
+    ] } });
+    // Daftar akun aktif tidak memuat Dewi karena akunnya nonaktif.
+    userApi.listUsers.mockImplementation(({ role }) => Promise.resolve({ data: {
+      items: role === 'DISTRIBUTOR' ? accounts.DISTRIBUTOR.filter(a => a.id !== 'd1') : accounts[role],
+    } }));
+    render(<CoreTeamPage />);
+    await screen.findByLabelText('Distributor tim 1');
+
+    expect(screen.getByLabelText('Distributor tim 1')).toHaveValue('d1');
+    expect(optionsOf('Distributor tim 1')).toContain('Dewi Distributor (nonaktif)');
+    expect(screen.getByText(/Akun nonaktif: tugas baru posisi ini dilanjutkan distributor tim berikutnya/)).toBeInTheDocument();
+  });
+
+  it('melepas kembali akun ke tim lain setelah pilihan dikosongkan', async () => {
+    render(<CoreTeamPage />);
+    await screen.findByLabelText('Verifikator tim 2');
+
+    fireEvent.change(screen.getByLabelText('Verifikator tim 1'), { target: { value: '' } });
+    await waitFor(() => expect(optionsOf('Verifikator tim 2')).toContain('Andi Verifikator'));
+  });
+});

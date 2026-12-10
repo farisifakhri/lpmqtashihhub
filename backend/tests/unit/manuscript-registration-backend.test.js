@@ -515,7 +515,7 @@ test('B-01 T8: Penolakan item tanpa peran DASAR dan penerimaan draf cetak tanpa 
       ),
       (err) => {
         assert.equal(err.statusCode, 400);
-        assert.ok(err.message.includes('peran DASAR'), `Pesan harus menyebut peran DASAR: ${err.message}`);
+        assert.ok(err.message.includes('wajib memilih satu jenis naskah'), `Pesan harus meminta satu jenis naskah: ${err.message}`);
         return true;
       }
     );
@@ -679,6 +679,19 @@ test('validator submit menerima berkas, data kategori, ukuran, dan oplah yang le
       (error) => error.statusCode === 400 && error.message.includes('ukuran dan oplah')
     );
   }
+  const audioVisual = {
+    ...validRegistration,
+    manuscripts: [{ ...validRegistration.manuscripts[0], items: [{ item: { code: 'AV', role: 'DASAR', service_kind: 'AUDIO_VISUAL' } }] }],
+  };
+  assert.throws(
+    () => validateRegistrationRequiredFieldsForSubmit(audioVisual),
+    (error) => error.statusCode === 400 && error.message.includes('audio/visual')
+  );
+  assert.throws(
+    () => validateRegistrationRequiredFieldsForSubmit({ ...audioVisual, apk_url: 'http://contoh.id/video' }),
+    (error) => error.statusCode === 400 && error.message.includes('audio/visual')
+  );
+  assert.doesNotThrow(() => validateRegistrationRequiredFieldsForSubmit({ ...audioVisual, apk_url: 'https://drive.google.com/file/d/abc' }));
   assert.deepEqual(
     resolveLegacyVariantsForManuscript({
       mushaf_details: { sizes: [{ ukuran: 'A4', oplah: '' }] },

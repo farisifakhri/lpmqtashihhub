@@ -27,6 +27,8 @@ export const manuscriptMetadataSchema = z
     nomor_kode_ukuran_lama: z.string().trim().max(100).optional().nullable(),
     surat_pernyataan_file_id: z.string().max(100).optional().nullable(),
     bukti_tashih_file_id: z.string().max(100).optional().nullable(),
+    sudah_tashih_internal: z.boolean().optional().nullable(),
+    bukti_tashih_internal_file_id: z.string().max(100).optional().nullable(),
     nama_percetakan: z.string().trim().max(255).optional().nullable(),
     jenis_mushaf: z.string().trim().max(100).optional().nullable(),
     kategori_pendaftaran: z.string().trim().max(100).optional().nullable(),
@@ -99,11 +101,13 @@ export const createRegistrationSchema = {
       contoh_halaman_file_id: z.string().uuid().optional().nullable(),
       surat_pernyataan_perubahan_file_id: z.string().uuid().optional().nullable(),
       apk_file_id: z.string().uuid().optional().nullable(),
-      apk_url: z.string().url('URL aplikasi mushaf digital harus valid (cth: https://...)').refine(
+      // Kolom registrations.apk_url VARCHAR(191): tolak di sini agar tidak jadi error 500 saat simpan.
+      apk_url: z.string().max(191, 'Tautan maksimal 191 karakter. Gunakan tautan pendek/berbagi.').url('URL aplikasi mushaf digital harus valid (cth: https://...)').refine(
         (val) => { try { const u = new URL(val); return u.protocol === 'https:'; } catch { return false; } },
         { message: 'URL aplikasi mushaf digital harus menggunakan protokol HTTPS (bukan http://, javascript:, atau data:).' }
       ).optional().nullable(),
       bukti_tashih_file_id: z.string().uuid().optional().nullable(),
+      bukti_tashih_internal_file_id: z.string().uuid().optional().nullable(),
       surat_rekomendasi_file_id: z.string().uuid().optional().nullable(),
       statement_accepted: z.boolean().optional(),
       previous_registration_id: z.string().uuid('ID Pengajuan sebelumnya tidak valid').optional().nullable(),
@@ -228,6 +232,7 @@ export const createManuscriptFileSchema = {
       'SURAT_PERNYATAAN',
       'APK',
       'FOREIGN_TASHIH_CERTIFICATE',
+      'INTERNAL_TASHIH_PROOF',
     ]).transform((val) => val === 'SAMPLE_PAGE' ? 'SAMPLE_PAGE_1_5' : val),
     file_id: z.string().uuid('Gunakan ID hasil endpoint unggah berkas.'),
     manuscript_id: z.string().uuid('ID naskah tidak valid.').optional().nullable(),

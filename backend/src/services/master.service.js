@@ -487,8 +487,16 @@ export const listJenisNaskahItems = async (options = {}) => {
   });
 };
 
+// Peran item mengikuti kategorinya: jenis naskah (1) & media (2) = DASAR, fitur tambahan (3) = TAMBAHAN.
+// Media penerbitan tidak bertarif dan tidak ber-SLA, jadi tarifnya selalu disimpan 0.
+const JENIS_NASKAH_MEDIA_GROUP = 2;
+const roleForGroup = (groupNumber) => (Number(groupNumber) === 3 ? 'TAMBAHAN' : 'DASAR');
+const requiresDasarSla = (groupNumber) => roleForGroup(groupNumber) === 'DASAR' && Number(groupNumber) !== JENIS_NASKAH_MEDIA_GROUP;
+
 export const createJenisNaskahItem = async (data, user = null, req = null) => {
   const groupNumber = data.group_number ?? data.category ?? 1;
+  const role = roleForGroup(groupNumber);
+  const isMedia = Number(groupNumber) === JENIS_NASKAH_MEDIA_GROUP;
   const lastInGroup = await prisma.jenisNaskahItem.findFirst({
     where: { group_number: groupNumber },
     orderBy: [{ sort_order: 'desc' }, { id: 'desc' }],
@@ -504,7 +512,7 @@ export const createJenisNaskahItem = async (data, user = null, req = null) => {
   if (existing) {
     fail(409, `Kode item "${baseCode}" sudah digunakan.`);
   }
-  if (data.role === 'DASAR' && [data.duration_initial, data.duration_revision, data.duration_dummy].some(value => value === 0)) {
+  if (requiresDasarSla(groupNumber) && [data.duration_initial, data.duration_revision, data.duration_dummy].some(value => value === 0)) {
     fail(422, 'SLA item dasar minimal 1 hari kerja.');
   }
   return prisma.$transaction(async (tx) => {
@@ -514,10 +522,10 @@ export const createJenisNaskahItem = async (data, user = null, req = null) => {
         name: data.name.trim(),
         group_number: groupNumber,
         sort_order: data.sort_order ?? ((lastInGroup?.sort_order ?? -1) + 1),
-        role: data.role || 'DASAR',
+        role,
         service_kind: data.service_kind || 'CETAK',
         unit_fee_rate: data.unit_fee_rate ?? 1,
-        fee_per_unit: data.fee_per_unit ?? 0,
+        fee_per_unit: isMedia ? 0 : (data.fee_per_unit ?? 0),
         duration_initial: data.duration_initial ?? 15,
         duration_revision: data.duration_revision ?? 7,
         duration_dummy: data.duration_dummy ?? 3,
@@ -534,9 +542,11 @@ export const updateJenisNaskahItem = async (id, data, user = null, req = null) =
   if (!current) {
     fail(404, 'Item jenis naskah tidak ditemukan.');
   }
-  // SLA item dasar adalah durasi mutlak, jadi tidak boleh 0 hari kerja.
-  const effectiveRole = data.role || current.role;
-  if (effectiveRole === 'DASAR' && ['duration_initial', 'duration_revision', 'duration_dummy'].some(key => data[key] === 0)) {
+  // SLA item dasar adalah durasi mutlak, jadi tidak boleh 0 hari kerja (kecuali media yang tidak ber-SLA).
+  const effectiveGroup = data.group_number ?? data.category ?? current.group_number;
+  const effectiveRole = roleForGroup(effectiveGroup);
+  const isMedia = Number(effectiveGroup) === JENIS_NASKAH_MEDIA_GROUP;
+  if (requiresDasarSla(effectiveGroup) && ['duration_initial', 'duration_revision', 'duration_dummy'].some(key => data[key] === 0)) {
     fail(422, 'SLA item dasar minimal 1 hari kerja.');
   }
   if (data.code && data.code.trim().toUpperCase() !== current.code) {
@@ -554,10 +564,10 @@ export const updateJenisNaskahItem = async (id, data, user = null, req = null) =
           group_number: data.group_number ?? data.category,
         }),
         ...(data.sort_order !== undefined && { sort_order: data.sort_order }),
-        ...(data.role && { role: data.role }),
+        ...(effectiveRole !== current.role || data.role ? { role: effectiveRole } : {}),
         ...(data.service_kind && { service_kind: data.service_kind }),
         ...(data.unit_fee_rate !== undefined && { unit_fee_rate: data.unit_fee_rate }),
-        ...(data.fee_per_unit !== undefined && { fee_per_unit: data.fee_per_unit }),
+        ...(isMedia ? { fee_per_unit: 0 } : data.fee_per_unit !== undefined ? { fee_per_unit: data.fee_per_unit } : {}),
         ...(data.duration_initial !== undefined && { duration_initial: data.duration_initial }),
         ...(data.duration_revision !== undefined && { duration_revision: data.duration_revision }),
         ...(data.duration_dummy !== undefined && { duration_dummy: data.duration_dummy }),
@@ -579,6 +589,21 @@ export const deleteJenisNaskahItem = async (id, user = null, req = null) => {
     });
     await audit(tx, user, 'DEACTIVATE_JENIS_NASKAH_ITEM', 'JenisNaskahItem', id, item, req, current);
     return item;
+  });
+};
+
+// Hapus permanen hanya untuk item yang belum pernah dipakai naskah; yang sudah dipakai cukup dinonaktifkan agar riwayat tarif tetap utuh.
+export const removeJenisNaskahItem = async (id, user = null, req = null) => {
+  const current = await prisma.jenisNaskahItem.findUnique({ where: { id } });
+  if (!current) fail(404, 'Item jenis naskah tidak ditemukan.');
+  return prisma.$transaction(async (tx) => {
+    const used = await tx.manuscriptItem.count({ where: { item_id: id } });
+    if (used > 0) {
+      fail(409, `${current.name} sudah dipakai pada ${used} naskah sehingga tidak dapat dihapus. Gunakan Nonaktifkan.`);
+    }
+    await tx.jenisNaskahItem.delete({ where: { id } });
+    await audit(tx, user, 'DELETE_JENIS_NASKAH_ITEM', 'JenisNaskahItem', id, null, req, current);
+    return current;
   });
 };
 

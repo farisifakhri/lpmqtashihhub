@@ -34,6 +34,17 @@ test('B22-T3: Server menghitung ulang tarif dari master data dan mengabaikan man
   assert.equal(summary.totalFee === 10000, false);
 });
 
+test('Item kelompok 2 (media) tidak menambah tarif/SLA; tarif ikut item kelompok 1', () => {
+  const yasin = calculateItemTarifAndSla(['YASIN']);
+  const yasinDigital = calculateItemTarifAndSla(['DIGITAL', 'YASIN']);
+  assert.equal(yasinDigital.fee, yasin.fee);
+  assert.equal(yasinDigital.slaInitial, yasin.slaInitial);
+  assert.equal(yasinDigital.dasar_code, 'YASIN');
+  // Media dari Data Induk (bukan tabel bawaan) juga diabaikan.
+  const audio = { code: 'AUDIO', group_number: 2, role: 'DASAR', fee_per_unit: 900000, unit_fee_rate: 1, duration_initial: 40, duration_revision: 1, duration_dummy: 1 };
+  assert.equal(calculateItemTarifAndSla([audio, 'YASIN']).fee, yasin.fee);
+});
+
 test('B22-T2: Naskah bebas tarif atau 0 dihitung dengan benar', () => {
   // Simulasi item yang menghasilkan 0 bila ada kategori bebas tarif atau perpanjangan tanpa perubahan
   // Pastikan summary mengembalikan totalFee sebagai number yang valid
@@ -222,6 +233,69 @@ test('saveFeeCalculation menyimpan tarif hasil perkalian 3 varian ukuran & oplah
   }
 });
 
+test('saveFeeCalculation menyimpan media terpisah dari jenis naskah dan menolak media sebagai item dasar', async () => {
+  const origTx = prisma.$transaction;
+  let updatedSnapshot = null;
+  const masterItems = [
+    { code: 'AMMA', name: "Juz 'Amma dan Terjemahnya", group_number: 1, role: 'DASAR', fee_per_unit: 500000, unit_fee_rate: 1, duration_initial: 5, duration_revision: 2, duration_dummy: 1 },
+    { code: 'CETAK', name: 'Cetak', group_number: 2, role: 'DASAR', fee_per_unit: 0, unit_fee_rate: 1, duration_initial: 1, duration_revision: 0, duration_dummy: 0 },
+    // Item baru yang ditambahkan admin (tidak ada di tabel bawaan)
+    { code: 'MUSHAF_SAKU', name: 'Mushaf Saku', group_number: 1, role: 'DASAR', fee_per_unit: 750000, unit_fee_rate: 1, duration_initial: 10, duration_revision: 5, duration_dummy: 2 },
+    { code: 'ASBABUN_NUZUL', name: 'Asbabun Nuzul', group_number: 3, role: 'TAMBAHAN', fee_per_unit: 400000, unit_fee_rate: 1, duration_initial: 6, duration_revision: 3, duration_dummy: 2 },
+  ];
+  const mockTx = {
+    $queryRaw: async () => [{ id: 'reg-media' }],
+    verificationAssignment: {
+      findUnique: async () => ({ id: 'asg-media', registration_id: 'reg-media', verifier_id: 'ver-1', status: 'IN_PROGRESS' }),
+    },
+    registration: {
+      findUnique: async () => ({ id: 'reg-media', service_type: { service_kind: 'CETAK' }, fee_sla_snapshot: {} }),
+      update: async ({ data }) => {
+        updatedSnapshot = data.fee_sla_snapshot;
+        return { id: 'reg-media', ...data };
+      },
+    },
+    paymentRecord: { findFirst: async () => null },
+    manuscript: { findMany: async () => [] },
+    jenisNaskahItem: { findMany: async ({ where }) => masterItems.filter((item) => where.code.in.includes(item.code)) },
+    auditLog: { create: async () => ({ id: 'aud-media' }) },
+  };
+  prisma.$transaction = async (fn) => fn(mockTx);
+  const verifier = { id: 'ver-1', roles: ['VERIFIKATOR'] };
+  const save = (manuscript) => saveFeeCalculation('asg-media', { is_extension: false, manuscripts: [{ title: 'Juz Amma', tambahan: [], ...manuscript }] }, verifier, null);
+
+  try {
+    const res = await save({ dasar: 'AMMA', media: 'CETAK' });
+    assert.equal(res.snapshot.total_fee, 500000);
+    assert.equal(res.snapshot.sla_initial_days, 5);
+    assert.equal(res.snapshot.base_service_code, 'AMMA');
+    assert.equal(updatedSnapshot.manuscripts[0].dasar, 'AMMA');
+    assert.equal(updatedSnapshot.manuscripts[0].media, 'CETAK');
+    assert.equal(updatedSnapshot.manuscripts[0].media_name, 'Cetak');
+
+    const noMedia = await save({ dasar: 'AMMA' });
+    assert.equal(noMedia.snapshot.manuscripts[0].media, null);
+
+    updatedSnapshot = null;
+    await assert.rejects(() => save({ dasar: 'CETAK' }), (err) => err.statusCode === 400 && /harus jenis naskah/.test(err.message));
+    await assert.rejects(() => save({ dasar: 'AMMA', media: 'YASIN' }), (err) => err.statusCode === 400 && /Media Penerbitan/.test(err.message));
+    // Kode yang tidak dikenal Data Induk ditolak, bukan dihitung sebagai 30 Juz
+    await assert.rejects(() => save({ dasar: 'TIDAK_ADA' }), (err) => err.statusCode === 400 && /tidak dikenal/.test(err.message));
+    await assert.rejects(() => save({ dasar: 'AMMA', tambahan: ['TIDAK_ADA'] }), (err) => err.statusCode === 400 && /tidak dikenal/.test(err.message));
+    await assert.rejects(() => save({ dasar: 'AMMA', tambahan: ['YASIN'] }), (err) => err.statusCode === 400 && /tidak dikenal/.test(err.message));
+    assert.equal(updatedSnapshot, null);
+
+    // Item baru dari admin dihitung dengan tarif & HK dari parameternya
+    const adminItems = await save({ dasar: 'MUSHAF_SAKU', tambahan: ['ASBABUN_NUZUL'] });
+    assert.equal(adminItems.snapshot.total_fee, 1150000);
+    assert.equal(adminItems.snapshot.sla_initial_days, 16);
+    assert.equal(adminItems.snapshot.base_service_code, 'MUSHAF_SAKU');
+    assert.equal(adminItems.snapshot.layanan_display, 'Mushaf Saku (+ Asbabun Nuzul)');
+  } finally {
+    prisma.$transaction = origTx;
+  }
+});
+
 test('getVerificationAssignmentDetail menyertakan relasi manuscripts beserta variants ukuran & oplah', async () => {
   const origFindUnique = prisma.verificationAssignment.findUnique;
   const origFindMany = prisma.verificationAssignment.findMany;
@@ -295,10 +369,23 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     { ukuran: '30 x 25', oplah: 200 },
     { ukuran: '40 x 15', oplah: 300 },
   ];
+  const itemJuz30 = {
+    id: 'item-juz30',
+    code: 'JUZ30',
+    name: "Al-Qur'an 30 Juz",
+    group_number: 1,
+    role: 'DASAR',
+    service_kind: 'CETAK',
+    fee_per_unit: 1000000,
+    duration_initial: 15,
+    duration_revision: 7,
+    duration_dummy: 3,
+  };
   const itemAv = {
     id: 'item-av',
     code: 'AV',
     name: 'Audio/Visual',
+    group_number: 2,
     role: 'DASAR',
     service_kind: 'AUDIO_VISUAL',
     fee_per_unit: 1000000,
@@ -310,6 +397,7 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     id: 'item-tafsir',
     code: 'TAFSIR',
     name: 'Tafsir',
+    group_number: 3,
     role: 'TAMBAHAN',
     service_kind: 'CETAK',
     fee_per_unit: 1000000,
@@ -335,7 +423,7 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
   prisma.serviceAddon.findMany = async () => [
     { id: '00000000-0000-4000-8000-000000000010', code: 'ADD-MATERI', name: 'Materi Tambahan', fee: 500000, status: 'ACTIVE' },
   ];
-  prisma.jenisNaskahItem.findMany = async () => [itemAv, itemTafsir];
+  prisma.jenisNaskahItem.findMany = async () => [itemJuz30, itemAv, itemTafsir];
   prisma.paymentRecord.findFirst = async () => null;
   prisma.storedFile.findMany = async () => [
     { id: 'f-1', file_name: 'permohonan.pdf', mime_type: 'application/pdf', file_size: 1024, checksum: 'abc' },
@@ -354,6 +442,7 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
       findFirst: async () => null,
       create: async ({ data }) => {
         createdSnapshot = data.fee_sla_snapshot;
+        createdRegNo = data.registration_no;
         return { id: 'reg-new-3', ...data };
       },
       findUnique: async () => ({
@@ -382,8 +471,11 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
         registration_type: 'NEW',
         core_team_number: 1,
       }),
+      // Nomor registrasi diberikan saat submit: nomor urut terakhir tahun berjalan + 1.
+      findMany: async () => [{ registration_no: `REG-${new Date().getFullYear()}01-0007` }, { registration_no: 'REG-DEMO-07-HANDOVER' }],
       updateMany: async ({ data }) => {
         submittedSnapshot = data.fee_sla_snapshot;
+        submittedRegNo = data.registration_no;
         return { count: 1 };
       },
     },
@@ -391,6 +483,8 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     auditLog: { create: async () => ({ id: 'aud-2' }) },
   };
 
+  let createdRegNo;
+  let submittedRegNo;
   let txMode = 'DRAFT';
   prisma.$transaction = async (fn) => fn(txMode === 'DRAFT' ? draftTx : submitTx);
 
@@ -406,6 +500,7 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     service_type: { name: 'Audio/Visual', service_kind: 'AUDIO_VISUAL', base_fee: 1000000, duration_initial: 30, duration_revision: 15, duration_dummy: 7 },
     addons: [{ addon: { code: 'ADD-MATERI', fee: 500000 }, fee_snapshot: 500000, quantity: 1 }],
     manuscript_files: [],
+    apk_url: 'https://drive.google.com/file/d/av-uji',
     foreign_metadata: {
       penanggung_jawab_produk: 'PJ Uji',
       jenis_mushaf: 'Mushaf Standar Usmani',
@@ -418,7 +513,7 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
         id: 'ms-new-3',
         seq_number: 1,
         title: 'Mushaf Audio Visual + Tafsir',
-        items: [{ item: itemAv }, { item: itemTafsir }],
+        items: [{ item: itemJuz30 }, { item: itemAv }, { item: itemTafsir }],
         variants,
       },
     ],
@@ -436,7 +531,7 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
           {
             seq_number: 1,
             title: 'Mushaf Audio Visual + Tafsir',
-            items: ['AV', 'TAFSIR'],
+            items: ['JUZ30', 'AV', 'TAFSIR'],
             variants,
           },
         ],
@@ -448,8 +543,9 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     assert.equal(createdSnapshot.base_fee, 6000000);
     assert.equal(createdSnapshot.addons_fee, 0);
     assert.equal(createdSnapshot.total_variant_count, 3);
-    assert.equal(createdSnapshot.sla_initial_days, 60);
-    assert.equal(createdSnapshot.working_days, 60);
+    assert.equal(createdSnapshot.sla_initial_days, 45); // media AV tanpa SLA: JUZ30 15 + TAFSIR 30
+    assert.equal(createdSnapshot.working_days, 45);
+    assert.equal(createdRegNo, null, 'draf belum bernomor registrasi');
 
     txMode = 'SUBMIT';
     await submitRegistration('reg-new-3', { id: 'usr-pub', publisherId: 'pub-1', roles: ['PENERBIT'] });
@@ -458,10 +554,11 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     assert.equal(submittedSnapshot.base_fee, 6000000);
     assert.equal(submittedSnapshot.addons_fee, 0);
     assert.equal(submittedSnapshot.total_variant_count, 3);
-    assert.equal(submittedSnapshot.sla_initial_days, 60);
-    assert.equal(submittedSnapshot.working_days, 60);
+    assert.equal(submittedSnapshot.sla_initial_days, 45); // media AV tanpa SLA: JUZ30 15 + TAFSIR 30
+    assert.equal(submittedSnapshot.working_days, 45);
     assert.equal(submittedSnapshot.manuscripts[0].variant_count, 3);
     assert.equal(submittedSnapshot.manuscripts[0].fee, 6000000);
+    assert.match(submittedRegNo, /^REG-\d{6}-0008$/, 'nomor registrasi terbit saat submit, melanjutkan urutan tahun berjalan');
   } finally {
     prisma.serviceType.findUnique = origServiceFindUnique;
     prisma.serviceAddon.findMany = origServiceAddonFindMany;
@@ -470,6 +567,36 @@ test('createDraft dan submitRegistration mengalikan tarif dengan jumlah varian u
     prisma.paymentRecord.findFirst = origFindFirstPay;
     prisma.storedFile.findMany = origStoredFileFindMany;
     prisma.$transaction = origTx;
+  }
+});
+
+test('createDraft menolak naskah tanpa jenis naskah (hanya media) dan naskah dengan dua jenis naskah', async () => {
+  const origServiceFindUnique = prisma.serviceType.findUnique;
+  const origServiceAddonFindMany = prisma.serviceAddon.findMany;
+  const origItemFindMany = prisma.jenisNaskahItem.findMany;
+  const items = {
+    JUZ30: { id: 'i-juz', code: 'JUZ30', name: "Al-Qur'an 30 Juz", group_number: 1, role: 'DASAR', fee_per_unit: 1000000, duration_initial: 15, duration_revision: 7, duration_dummy: 3 },
+    YASIN: { id: 'i-yasin', code: 'YASIN', name: 'Surah Yasin dan Bacaan Tahlil', group_number: 1, role: 'DASAR', fee_per_unit: 500000, duration_initial: 5, duration_revision: 2, duration_dummy: 1 },
+    AV: { id: 'i-av', code: 'AV', name: 'Audio/Visual', group_number: 2, role: 'DASAR', fee_per_unit: 0, duration_initial: 1, duration_revision: 1, duration_dummy: 1 },
+    TAFSIR: { id: 'i-tafsir', code: 'TAFSIR', name: 'Tafsir', group_number: 3, role: 'TAMBAHAN', fee_per_unit: 1000000, duration_initial: 30, duration_revision: 15, duration_dummy: 9 },
+  };
+  prisma.serviceType.findUnique = async () => ({ id: '00000000-0000-4000-8000-000000000001', name: 'Mushaf', service_kind: 'CETAK', status: 'ACTIVE', category: {} });
+  prisma.serviceAddon.findMany = async () => [];
+  prisma.jenisNaskahItem.findMany = async ({ where }) => where.OR[1].code.in.map((code) => items[code]).filter(Boolean);
+  const draft = (codes) => createDraft({
+    service_type_id: '00000000-0000-4000-8000-000000000001',
+    title: 'Mushaf Uji Jenis Naskah',
+    registration_type: 'NEW',
+    manuscripts: [{ seq_number: 1, title: 'Mushaf Uji', items: codes, variants: [{ ukuran: '21 x 29', oplah: 100 }] }],
+  }, { id: 'usr-pub', publisherId: 'pub-1', roles: ['PENERBIT'] });
+
+  try {
+    await assert.rejects(() => draft(['AV', 'TAFSIR']), (err) => err.statusCode === 400 && /wajib memilih satu jenis naskah/.test(err.message));
+    await assert.rejects(() => draft(['JUZ30', 'YASIN', 'TAFSIR']), (err) => err.statusCode === 400 && /hanya boleh memiliki satu jenis naskah/.test(err.message));
+  } finally {
+    prisma.serviceType.findUnique = origServiceFindUnique;
+    prisma.serviceAddon.findMany = origServiceAddonFindMany;
+    prisma.jenisNaskahItem.findMany = origItemFindMany;
   }
 });
 
@@ -559,7 +686,8 @@ test('saveFeeCalculation mereset addons_fee lama, menyetel working_days konsiste
           {
             id: 'ms-av-3',
             title: 'Mushaf AV + Tafsir',
-            dasar: 'AV',
+            dasar: 'JUZ30',
+            media: 'AV',
             tambahan: ['TAFSIR'],
             variants: [
               { ukuran: '30 x 20', oplah: 500 },
@@ -577,8 +705,8 @@ test('saveFeeCalculation mereset addons_fee lama, menyetel working_days konsiste
     assert.equal(res.snapshot.total_fee, 6000000);
     assert.equal(res.snapshot.base_fee, 6000000);
     assert.equal(res.snapshot.addons_fee, 0);
-    assert.equal(res.snapshot.sla_initial_days, 60);
-    assert.equal(res.snapshot.working_days, 60);
+    assert.equal(res.snapshot.sla_initial_days, 45); // media AV tanpa SLA: JUZ30 15 + TAFSIR 30
+    assert.equal(res.snapshot.working_days, 45);
     assert.equal(updatedSnapshot.total_fee, 6000000);
     assert.equal(updatedPaymentAmount, 6000000);
     assert.equal(updatedDocBilling, '6000000');

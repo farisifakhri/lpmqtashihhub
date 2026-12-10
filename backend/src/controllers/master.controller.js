@@ -282,6 +282,15 @@ export const deleteJenisNaskahItem = async (req, res, next) => {
   }
 };
 
+export const removeJenisNaskahItem = async (req, res, next) => {
+  try {
+    const item = await masterService.removeJenisNaskahItem(req.params.id, req.user, req);
+    res.status(200).json({ success: true, data: item, message: 'Item jenis naskah berhasil dihapus.' });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const reorderJenisNaskahItems = async (req, res, next) => {
   try {
     const items = await masterService.reorderJenisNaskahItems(req.body.ordered_ids, req.user, req);
@@ -317,5 +326,6 @@ export default {
   createJenisNaskahItem,
   updateJenisNaskahItem,
   deleteJenisNaskahItem,
+  removeJenisNaskahItem,
   reorderJenisNaskahItems,
 };

@@ -26,7 +26,7 @@ export const VERIFICATION_SLA_LABELS = {
   OVERDUE: 'Terlambat',
 };
 
-const HANDOVER_TO_DISTRIBUTOR_STAGES = ['VERIFICATION_TO_DISTRIBUTION', 'ADMIN_TO_DISTRIBUTOR'];
+const HANDOVER_TO_DISTRIBUTOR_STAGES = ['VERIFICATION_TO_DISTRIBUTION'];
 const iso = value => (value ? new Date(value).toISOString() : null);
 
 // Penugasan verifikasi yang berlaku: yang terbaru dan tidak dicabut.
@@ -36,7 +36,7 @@ export function pickVerificationAssignment(assignments = []) {
     .sort((a, b) => new Date(b.assigned_at || 0) - new Date(a.assigned_at || 0))[0] || null;
 }
 
-// Serah terima pertama dari verifikasi ke distributor (ronde awal), bukan serah terima naskah perbaikan.
+// Serah terima pertama dari verifikasi ke distributor (iterasi awal), bukan serah terima naskah perbaikan.
 export function pickDistributorHandover(handovers = []) {
   return [...handovers]
     .filter(h => h && HANDOVER_TO_DISTRIBUTOR_STAGES.includes(h.stage) && h.status !== 'CANCELLED')

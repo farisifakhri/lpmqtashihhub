@@ -1,5 +1,6 @@
 import React from 'react';
 import { ListChecks } from 'lucide-react';
+import { jenisNaskahName } from '@/lib/item-calculator';
 
 export const DEFAULT_JENIS_NASKAH_OPTIONS = [
   "1. Al-Qur'an 30 Juz",
@@ -21,6 +22,11 @@ export const DEFAULT_JENIS_NASKAH_OPTIONS = [
   '3. Terjemah Perkata',
   '3. Transliterasi Perkata',
 ];
+
+// Nilai pilihan = label terbaca ("1. Nama Item" dari Data Induk), bukan UUID, agar tinjauan, tanda terima, dan kalkulasi tarif konsisten.
+export const jenisNaskahLabel = (item) => `${item.group_number}. ${item.name}`;
+// Label bagian 1 (jenis naskah: Data Induk kelompok 1) diawali "1. ".
+export const isJenisNaskahUtama = (value) => typeof value === 'string' && value.startsWith('1. ');
 
 export const DEFAULT_MATERI_TAMBAHAN_OPTIONS = [
   'Asbabun Nuzul',
@@ -50,9 +56,9 @@ export const Step2JenisMateri = ({
   const hasDynamicItems = dynamicItems.length > 0;
   const dynamicOptionsByGroup = (groupNumber) => dynamicItems
     .filter((item) => item.group_number === groupNumber)
-    .map((item) => ({ value: item.id, label: item.name }));
+    .map((item) => ({ value: jenisNaskahLabel(item), label: item.name }));
   const flatJenisOptions = hasDynamicItems
-    ? dynamicItems.map((item) => ({ value: item.id, label: item.name }))
+    ? dynamicItems.map((item) => ({ value: jenisNaskahLabel(item), label: item.name }))
     : (Array.isArray(rawJenis) ? rawJenis.flat() : DEFAULT_JENIS_NASKAH_OPTIONS);
   const firstJenisOption = hasDynamicItems
     ? dynamicOptionsByGroup(1)[0]?.value
@@ -62,7 +68,7 @@ export const Step2JenisMateri = ({
     ? dynamicOptionsByGroup(groupNumber)
     : flatJenisOptions
         .filter((option) => typeof option === 'string' && option.startsWith(`${groupNumber}.`))
-        .map((option) => ({ value: option, label: option }));
+        .map((option) => ({ value: option, label: jenisNaskahName(option) }));
 
   const onJenisChange = handleJenisNaskahChange || toggleJenisNaskah;
   const onMateriChange = handleMateriTambahanChange || toggleMateriTambahan;
@@ -80,7 +86,7 @@ export const Step2JenisMateri = ({
               Jenis Naskah Mushaf <span className="text-civic-danger">*</span>
             </h2>
             <p className="text-xs sm:text-sm text-ink-muted">
-              Pilih klasifikasi jenis naskah mushaf yang akan Anda terbitkan. Pilihan boleh lebih dari satu.
+              Pilih satu jenis naskah mushaf pada bagian 1. Fitur tambahan dan media penerbitan boleh lebih dari satu.
             </p>
           </div>
         </div>
@@ -122,13 +128,18 @@ export const Step2JenisMateri = ({
             </div>
           </div>
 
-          {/* Kelompok 2 */}
+          {/* Tampil ke-2: Data Induk kelompok 3 (Fitur / Konten Tambahan) */}
           <div className="space-y-3 pt-2 border-t border-line">
-            <h3 className="text-xs font-bold text-brand-900 uppercase tracking-wider">
-              2. Media Digital & Audio Visual
-            </h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-brand-900 uppercase tracking-wider">
+                2. Fitur / Konten Tambahan Naskah
+              </h3>
+              <span className="text-xs text-ink-muted">
+                Dapat digabungkan dengan kelompok 1 atau 3
+              </span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {getGroupOptions(2).map((opt) => (
+              {getGroupOptions(3).map((opt) => (
                 <label
                   key={opt.value}
                   className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${
@@ -149,18 +160,13 @@ export const Step2JenisMateri = ({
             </div>
           </div>
 
-          {/* Kelompok 3 */}
+          {/* Tampil ke-3: Data Induk kelompok 2 (Media Penerbitan) */}
           <div className="space-y-3 pt-2 border-t border-line">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-brand-900 uppercase tracking-wider">
-                3. Fitur / Konten Tambahan Naskah
-              </h3>
-              <span className="text-xs text-ink-muted">
-                Dapat digabungkan dengan kelompok 1 atau 2
-              </span>
-            </div>
+            <h3 className="text-xs font-bold text-brand-900 uppercase tracking-wider">
+              3. Media Penerbitan
+            </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {getGroupOptions(3).map((opt) => (
+              {getGroupOptions(2).map((opt) => (
                 <label
                   key={opt.value}
                   className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${

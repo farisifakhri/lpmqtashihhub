@@ -6,8 +6,13 @@ import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resol
 import { buildMyAssignmentsWhere } from './queue-filters.js';
 
 const STAGE_LABELS = { INITIAL: 'Penugasan Awal', REVISION: 'Penugasan Perbaikan', DUMMY: 'Penugasan Dumi' };
+// Format berkas rekap hasil telaah internal pentashih: gambar (foto/pindaian), PDF, Word, atau ZIP.
+const RECAP_MIME_TYPES = [
+  'image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/x-png', 'image/webp',
+  'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip',
+];
 
-// Jenis penugasan ronde baru dikunci sesuai tahap: Awal hanya sidang pertama; Perbaikan/Dumi hanya setelah
+// Jenis penugasan iterasi baru dikunci sesuai tahap: Awal hanya sidang pertama; Perbaikan/Dumi hanya setelah
 // keputusan reviu yang sesuai DAN penerbit sudah mengirim naskahnya (resi kurir atau diterima di loket).
 export function assignmentStageOptions({ isTashihRevision, revisionKind, hasAssignmentsForRound, previousStage, registrationType, hasDispatchProof }) {
   const newRevisionRound = isTashihRevision && !hasAssignmentsForRound;
@@ -33,7 +38,7 @@ export function assignmentStageOptions({ isTashihRevision, revisionKind, hasAssi
   });
 }
 
-// Bukti pengiriman naskah ronde perbaikan/dumi: diterima Admin Internal di loket, dan bila dikirim lewat
+// Bukti pengiriman naskah iterasi perbaikan/dumi: diterima Admin Internal di loket, dan bila dikirim lewat
 // kurir (bukan antar langsung) wajib ada nomor resi. Penerimaan loket sudah mencatat petugas, waktu, dan BAST.
 async function hasDispatchProof(tx, reg) {
   const intake = await tx.physicalMasterIntake?.findUnique({ where: { registration_id: reg.id } });
@@ -62,7 +67,7 @@ export const getAssignmentStages = async (id) => {
 
 export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = null, user = null, dueOverrideReason = null, currentActiveAssignment = null) {
   // Bila penugasan dilakukan saat tahap sudah TASHIH_IN_PROGRESS (tambah/ganti pentashih) dan tidak ada requestedDueAt eksplisit,
-  // penugasan baru mewarisi due_at dan due_meta ronde yang sedang berjalan
+  // penugasan baru mewarisi due_at dan due_meta iterasi yang sedang berjalan
   if (currentActiveAssignment?.due_at && !requestedDueAt) {
     return {
       due_at: currentActiveAssignment.due_at,
@@ -93,7 +98,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
     // REVISION / DUMMY:
     // Tidak boleh merujuk ke verifiedPayment.verified_at!
     // Gunakan tanggal serah-terima fisik naskah revisi/dumi yang diterima loket,
-    // atau stage_entered_at dari ronde tersebut, atau waktu penugasan sekarang (now).
+    // atau stage_entered_at dari iterasi tersebut, atau waktu penugasan sekarang (now).
     const roundInfo = await resolveTashihRound(tx, reg);
     const handoverWhere = { registration_id: reg.id, status: 'RECEIVED' };
     if (roundInfo.lastRevLetter) {
@@ -336,10 +341,10 @@ export const createAssignments = (id, data, user) => prisma.$transaction(async t
       },
     });
     if (!recap) {
-      fail(409, 'Naskah revisi belum dapat ditugaskan karena Penerbit belum mengunggah dokumen rekapitulasi perbaikan untuk ronde ini.');
+      fail(409, 'Naskah revisi belum dapat ditugaskan karena Penerbit belum mengunggah dokumen rekapitulasi perbaikan untuk iterasi ini.');
     }
 
-    // B-19a N4: Telaah pembanding distributor pada penugasan awal ronde naskah masuk bersifat opsional; disimpan hanya bila diisi
+    // B-19a N4: Telaah pembanding distributor pada penugasan awal iterasi naskah masuk bersifat opsional; disimpan hanya bila diisi
     const isInitialRoundAssignment = reg.status === 'WAITING_DISTRIBUTION' || !roundInfo.hasAssignmentsForRound;
     if (isInitialRoundAssignment && data.comparison_notes?.trim()) {
       if (tx.distributorComparison?.upsert) {
@@ -373,7 +378,7 @@ export const createAssignments = (id, data, user) => prisma.$transaction(async t
     : reg.registration_type === 'EXTENSION'
     ? 'DUMMY'
     : 'INITIAL';
-  // Jenis penugasan ronde baru (Awal / Perbaikan / Dumi) dipilih distributor di pop-up "Mulai Penugasan";
+  // Jenis penugasan iterasi baru (Awal / Perbaikan / Dumi) dipilih distributor di pop-up "Mulai Penugasan";
   // expectedStage hanya menjadi nilai bawaan bila klien tidak mengirim stage. Pilihan yang terkunci ditolak.
   if (reg.status === 'WAITING_DISTRIBUTION') {
     const chosenStage = data.stage || expectedStage;
@@ -515,6 +520,7 @@ export const createAssignments = (id, data, user) => prisma.$transaction(async t
       iteration,
       due_at,
       due_meta,
+      period: data.period || null,
       ...(juz_numbers && juz_numbers.length ? { juz_items: { create: juz_numbers.map(juz_number => ({ juz_number })) } } : {}),
     } });
     assignments.push(assignment);
@@ -681,18 +687,16 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
     }
   }
 
-  // Validasi berkas rekapan internal wajib diunggah (B-06 / Item 8)
-  if (!data.recap_file_id) {
-    fail(400, 'Dokumen rekap hasil telaah internal wajib diunggah sebelum menyelesaikan tugas.');
-  }
-  const recapFile = await tx.storedFile.findUnique({ where: { id: data.recap_file_id } });
-  if (!recapFile) {
+  // Berkas rekapan internal opsional: pentashih boleh mengirim hasil telaah tanpa berkas.
+  // Bila diunggah, berkasnya tetap diperiksa (ada, tidak kosong, milik pentashih/rekap tim, format didukung).
+  const recapFile = data.recap_file_id ? await tx.storedFile.findUnique({ where: { id: data.recap_file_id } }) : null;
+  if (data.recap_file_id && !recapFile) {
     fail(404, 'Berkas rekapan yang diunggah tidak ditemukan pada sistem.');
   }
-  if (recapFile.file_size !== undefined && recapFile.file_size <= 0) {
+  if (recapFile && recapFile.file_size !== undefined && recapFile.file_size <= 0) {
     fail(400, 'Berkas rekapan yang diunggah tidak boleh berupa berkas kosong (0 byte).');
   }
-  if (!isSuperAdmin && recapFile.owner_id && recapFile.owner_id !== user.id) {
+  if (recapFile && !isSuperAdmin && recapFile.owner_id && recapFile.owner_id !== user.id) {
     let isTeamRecap = false;
     if (assignment.team_id) {
       const teamReview = await tx.tashihReview.findFirst({
@@ -713,13 +717,15 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
       fail(403, 'Berkas rekapan bukan milik akun pentashih Anda.');
     }
   }
-  if (recapFile.mime_type && !['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'].some(m => recapFile.mime_type.includes(m) || recapFile.mime_type === m)) {
-    fail(400, 'Format berkas rekapan tidak didukung. Unggah berkas dokumen PDF/Word/ZIP.');
+  if (recapFile?.mime_type && !RECAP_MIME_TYPES.some(m => recapFile.mime_type.includes(m) || recapFile.mime_type === m)) {
+    fail(400, 'Format berkas rekapan tidak didukung. Unggah gambar (JPG/PNG/WEBP), PDF, Word, atau ZIP.');
   }
 
   // B-15: Penentuan lingkup rekap (recap_scope: TEAM vs SELF)
-  // Pentashih individu mandiri (tanpa team_id) terkunci mutlak ke SELF
-  const recapScope = assignment.team_id ? (data.recap_scope === 'TEAM' ? 'TEAM' : 'SELF') : 'SELF';
+  // Pentashih individu mandiri (tanpa team_id) terkunci mutlak ke SELF. Rekap TEAM yang menuntaskan anggota lain
+  // hanya berlaku bila berkas rekapnya diunggah; tanpa berkas, hasil telaah berlaku untuk pentashih ini saja.
+  const hasRecap = Boolean(recapFile || assignment.reviews[0]?.recap_file_id);
+  const recapScope = assignment.team_id && hasRecap ? (data.recap_scope === 'TEAM' ? 'TEAM' : 'SELF') : 'SELF';
 
   if (assignment.juz_items?.length) {
     if (data.juz_items && Array.isArray(data.juz_items) && data.juz_items.length && tx.assignmentJuz?.updateMany) {
@@ -917,26 +923,7 @@ export const assertDistributionReviewCompleteness = (assignments, { requireAllPa
     fail(409, 'Pengajuan belum dapat direkomendasikan untuk STT karena masih ada hasil sidang yang tidak lulus. Periksa catatan pentashih dan tindak lanjuti perbaikan naskah.');
   }
 
-  // Tahap 3: Verifikasi keberadaan berkas rekapan internal per unit pada penugasan aktif
-  for (const [, tAssignments] of activeTeamMap.entries()) {
-    if (!teamRecapCovers(tAssignments)) {
-      const missingRecap = tAssignments.some(a => !a.reviews?.some(r => r.recap_file_id));
-      if (missingRecap) {
-        fail(409, 'Keputusan distributor belum dapat disimpan karena dokumen rekap hasil telaah internal belum diunggah oleh pentashih. Minta pentashih melengkapi dokumen rekap.');
-      }
-    }
-  }
-
-  for (const indAssignment of activeIndividual) {
-    if (!indAssignment.reviews?.some(r => r.recap_file_id)) {
-      fail(409, 'Keputusan distributor belum dapat disimpan karena dokumen rekap hasil telaah internal belum diunggah oleh pentashih. Minta pentashih melengkapi dokumen rekap.');
-    }
-  }
-
-  const hasAnyRecap = activeAssignments.some(item => item.reviews?.some(r => r.recap_file_id));
-  if (!hasAnyRecap) {
-    fail(409, 'Keputusan distributor belum dapat disimpan karena dokumen rekap hasil telaah internal belum diunggah oleh pentashih. Minta pentashih melengkapi dokumen rekap.');
-  }
+  // Berkas rekap hasil telaah internal opsional: keputusan cukup bertumpu pada hasil telaah yang tersimpan.
 
   // Tahap 4: Validasi Integritas Cakupan Juz (Juz Coverage Gate)
   const coveredJuz = new Set();
@@ -949,7 +936,7 @@ export const assertDistributionReviewCompleteness = (assignments, { requireAllPa
       }
     } else {
       for (const a of tAssignments) {
-        if (a.status === 'COMPLETED' && a.reviews?.some(r => r.recap_file_id)) {
+        if (a.status === 'COMPLETED' && a.reviews?.length) {
           for (const j of (a.juz_items || [])) {
             coveredJuz.add(j.juz_number);
           }
@@ -959,7 +946,7 @@ export const assertDistributionReviewCompleteness = (assignments, { requireAllPa
   }
 
   for (const ind of activeIndividual) {
-    if (ind.status === 'COMPLETED' && ind.reviews?.some(r => r.recap_file_id)) {
+    if (ind.status === 'COMPLETED' && ind.reviews?.length) {
       for (const j of (ind.juz_items || [])) {
         coveredJuz.add(j.juz_number);
       }
@@ -1096,7 +1083,7 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
         received_at: null,
         condition: null,
         receipt_no: null,
-        notes: `Menunggu pengiriman naskah fisik ${revisionKind === 'NASKAH_DUMI' ? 'dumi' : 'perbaikan'} (Ronde #${revisionRound})`,
+        notes: `Menunggu pengiriman naskah fisik ${revisionKind === 'NASKAH_DUMI' ? 'dumi' : 'perbaikan'} (Iterasi #${revisionRound})`,
       },
     });
 
@@ -1142,7 +1129,7 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
           user_id: publisher.user_id,
           registration_id: id,
           type: 'REVISION_REQUIRED',
-          title: `Hasil Sidang Pentashihan: Memerlukan ${typeLabel} (Ronde #${revisionRound})`,
+          title: `Hasil Sidang Pentashihan: Memerlukan ${typeLabel} (Iterasi #${revisionRound})`,
           payload: { link: `/publisher/registrations/${id}`, notes: data.notes, revision_round: revisionRound, revision_kind: revisionKind },
         },
       });
@@ -1315,8 +1302,10 @@ export const recordOutgoingDispatch = async (registrationId, data, user, req) =>
 
     const isDistributor = user.roles.includes('DISTRIBUTOR') || reg.core_distributor_id === user.id;
     const isAdmin = user.roles.some((r) => ['ADMIN_INTERNAL', 'SUPERADMIN'].includes(r));
-    if (!isDistributor && !isAdmin) {
-      fail(403, 'Hanya petugas Distributor atau Admin Internal yang berwenang mencatat resi pengiriman keluar.');
+    // Penerbit pemilik pengajuan boleh mengoreksi resi keluar: ia yang menerima paket dan tahu nomor resi sebenarnya.
+    const isOwner = Boolean(reg.publisher?.user_id) && reg.publisher.user_id === user.id;
+    if (!isDistributor && !isAdmin && !isOwner) {
+      fail(403, 'Hanya petugas Distributor, Admin Internal, atau penerbit pemilik pengajuan yang berwenang mencatat resi pengiriman keluar.');
     }
 
     const dispatchDate = data.outgoing_dispatch_date ? new Date(data.outgoing_dispatch_date) : new Date();
@@ -1338,7 +1327,8 @@ export const recordOutgoingDispatch = async (registrationId, data, user, req) =>
       outgoing_notes: data.outgoing_notes,
     }, req);
 
-    if (reg.publisher_id) {
+    // Penerbit tidak diberi tahu atas koreksinya sendiri.
+    if (reg.publisher_id && !isOwner) {
       const publisher = await tx.publisher.findUnique({
         where: { id: reg.publisher_id },
         select: { user_id: true },
@@ -1437,7 +1427,7 @@ export const sendPublisherReminder = async (registrationId, user, req) => {
           user_id: reg.publisher.user_id,
           registration_id: registrationId,
           type: 'REVISION_REMINDER',
-          title: `Pengingat: Segera Kirimkan ${kindLabel} (Ronde #${revisionRound})`,
+          title: `Pengingat: Segera Kirimkan ${kindLabel} (Iterasi #${revisionRound})`,
           payload: {
             waiting_days: waitingDays,
             revision_round: revisionRound,

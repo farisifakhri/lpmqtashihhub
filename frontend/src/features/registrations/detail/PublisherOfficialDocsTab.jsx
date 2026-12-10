@@ -18,6 +18,15 @@ import { PrintingReportSection } from './PrintingReportSection';
 import { PublisherSurveyDialog, SURVEY_COMPLETED_EVENT } from '@/features/registrations/PublisherSurveyDialog';
 import { showToast } from '@/components/ui/toast';
 import { publisherSurveyApi } from '@/api/publisher-survey.api';
+import { registrationNoLabel } from '@/lib/registration-number';
+
+export function isReturnedForRevision(data) {
+  if (data?.status !== 'REVISION_REQUIRED') return false;
+  if (data.revision_source === 'TASHIH_REVISION') return true;
+  if (data.revision_source === 'PHYSICAL_MASTER' || data.physical_master_intake?.status === 'RETURNED') return false;
+  return (data.official_documents || []).some((d) => d.document_type === 'REVISION_RETURN_LETTER')
+    || (Array.isArray(data.assignments) && data.assignments.length > 0);
+}
 
 export function PublisherOfficialDocsTab({
   data,
@@ -29,6 +38,13 @@ export function PublisherOfficialDocsTab({
   );
   // Banner & laporan cetak hanya setelah dokumen STT benar-benar terbit (ditandatangani), bukan sekadar dari status pengajuan.
   const isSttIssued = Boolean(issuedStt);
+  // Naskah dikembalikan dari sidang tashih untuk perbaikan (bukan revisi berkas verifikasi).
+  const returnedForRevision = isReturnedForRevision(data);
+  const archiveSection = (
+    <section className="rounded-xl border border-line bg-white p-5 space-y-4 shadow-2xs">
+      <DocumentArchive registrationId={data.id} focusReturnLetter={returnedForRevision} />
+    </section>
+  );
   const [surveyOpen, setSurveyOpen] = useState(false);
   // Rincian STT (nomor, tanggal) baru tampil setelah seluruh survei terisi; anggap terkunci sampai terbukti tidak.
   const [surveyLocked, setSurveyLocked] = useState(true);
@@ -143,6 +159,9 @@ export function PublisherOfficialDocsTab({
           </div>
         </div>
       )}
+
+      {/* Naskah dikembalikan untuk perbaikan: Surat Pengembalian & tinjauannya tampil paling atas */}
+      {returnedForRevision && archiveSection}
 
       {/* Bagian 1: Dokumen Permohonan Penerbit */}
       <section className="rounded-xl border border-line bg-white p-5 space-y-4 shadow-2xs">
@@ -302,15 +321,13 @@ export function PublisherOfficialDocsTab({
           </Button>
         </div>
         <div className="p-3 bg-canvas rounded-lg border border-line text-xs space-y-1">
-          <p className="text-ink">Nomor Registrasi: <strong className="font-mono text-brand-800">{data.registration_no}</strong></p>
+          <p className="text-ink">Nomor Registrasi: <strong className="font-mono text-brand-800">{registrationNoLabel(data)}</strong></p>
           <p className="text-ink-muted text-xs">Dapat dicetak sebagai bukti penyerahan saat datang langsung ke LPMQ TMII.</p>
         </div>
       </section>
 
       {/* Bagian 3: Surat Tanda Tashih & Arsip Penetapan LPMQ (Cukup satu tampilan arsip dokumen resmi) */}
-      <section className="rounded-xl border border-line bg-white p-5 space-y-4 shadow-2xs">
-        <DocumentArchive registrationId={data.id} />
-      </section>
+      {!returnedForRevision && archiveSection}
       {/* Bagian 4: Laporan Realisasi Pencetakan & Penyerahan 5 Eksemplar (U-16 / B-10) */}
       {isSttIssued && (
         <div id="printing-report-section">

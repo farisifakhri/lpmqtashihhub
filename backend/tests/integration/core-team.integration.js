@@ -45,9 +45,9 @@ try {
   await assert.rejects(updateUser(verifiers[0], { status: 'INACTIVE' }, adminActor), error => error.statusCode === 409);
   await assert.rejects(updateUser(verifiers[0], { roles: [] }, adminActor), error => error.statusCode === 409);
 
+  // Draf tanpa nomor registrasi: nomor terbit saat dikirim, termasuk saat dua pengiriman bersamaan.
   const drafts = await Promise.all(Array.from({ length: 7 }, (_, index) => prisma.registration.create({
     data: {
-      registration_no: `TEST-CORE-${index}-${randomUUID()}`,
       publisher_id: publisher.id, service_type_id: serviceType.id,
       title: `Uji rotasi ${index}`, status: 'DRAFT',
     },
@@ -57,6 +57,11 @@ try {
   const rest = [];
   for (const draft of drafts.slice(2)) rest.push(await submitRegistration(draft.id, publisherActor));
   assert.deepEqual(rest.map(item => item.core_team_number), [6, 7, 8, 9, 1]);
+  const seq = item => Number(/^REG-\d{6}-(\d{4,})$/.exec(item.registration_no)?.[1]);
+  const pairSeqs = firstTwo.map(seq).sort((a, b) => a - b);
+  assert.ok(pairSeqs.every(Number.isInteger), 'pengiriman bersamaan tetap mendapat nomor REG-YYYYMM-NNNN');
+  assert.equal(pairSeqs[1], pairSeqs[0] + 1, 'dua pengiriman bersamaan mendapat nomor berbeda yang berurutan');
+  assert.deepEqual(rest.map(seq), rest.map((_, i) => pairSeqs[1] + 1 + i), 'nomor mengikuti urutan pengiriman tanpa bolong');
   assert.ok([...firstTwo, ...rest].every(item => {
     const team = teams[item.core_team_number - 1];
     return item.core_verifier_id === team.verifier_id && item.core_distributor_id === team.distributor_id && item.core_documenter_id === team.documenter_id;
@@ -82,8 +87,14 @@ try {
     nota_no: `CORE-NOTA-${randomUUID()}`, verifier_id: otherVerifierId,
   }, adminActor);
   assert.equal(overridden.assignment.verifier_id, otherVerifierId);
-  assert.equal((await prisma.registration.findUnique({ where: { id: drafts[1].id } })).core_verifier_id, otherVerifierId);
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 7);
+  // Memilih verifikator tim 6 memindahkan seluruh tim: distributor & dokumentator ikut tim 6, tidak campur tim.
+  const overriddenReg = await prisma.registration.findUnique({ where: { id: drafts[1].id } });
+  assert.equal(overriddenReg.core_team_number, 6);
+  assert.equal(overriddenReg.core_verifier_id, otherVerifierId);
+  assert.equal(overriddenReg.core_distributor_id, teams[5].distributor_id);
+  assert.equal(overriddenReg.core_documenter_id, teams[5].documenter_id);
+  // Pilihan manual tidak menggeser pointer: rotasi tetap urut, naskah berikutnya tim 2.
+  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 2);
 
   const afterOverrideDraft = await prisma.registration.create({ data: {
     registration_no: `TEST-CORE-NEXT-${randomUUID()}`,
@@ -91,8 +102,8 @@ try {
     title: 'Uji rotasi setelah pilihan admin', status: 'DRAFT',
   } });
   const afterOverride = await submitRegistration(afterOverrideDraft.id, publisherActor);
-  assert.equal(afterOverride.core_team_number, 7);
-  assert.equal(afterOverride.core_verifier_id, teams[6].verifier_id);
+  assert.equal(afterOverride.core_team_number, 2);
+  assert.equal(afterOverride.core_verifier_id, teams[1].verifier_id);
 
   await prisma.physicalMasterIntake.create({ data: {
     registration_id: drafts[2].id, status: 'RECEIVED', receipt_no: `CORE-RECEIPT-${randomUUID()}`,
@@ -102,7 +113,7 @@ try {
     nota_no: `CORE-NOTA-${randomUUID()}`, verifier_id: lastTeamVerifierId,
   }, adminActor);
   assert.equal(lastTeamOverride.assignment.verifier_id, lastTeamVerifierId);
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 1);
+  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 3);
   assert.equal((await prisma.verificationAssignment.findUnique({ where: { id: assigned.assignment.id } })).verifier_id, teams[firstTeam - 1].verifier_id);
 
   await configureCoreTeams(teams.slice(0, 5), 'Uji pengurangan jumlah tim inti', adminActor);
@@ -119,8 +130,13 @@ try {
   } finally {
     await prisma.user.update({ where: { id: verifiers[4] }, data: { status: 'ACTIVE' } });
   }
-  assert.equal(skippedInactive.core_team_number, 1);
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 2);
+  // Verifikator tim 5 nonaktif (cuti): tim 5 tetap dipakai, posisi verifikatornya diisi verifikator tim berikutnya
+  // (berputar ke tim 1); distributor & dokumentator tetap tim 5.
+  assert.equal(skippedInactive.core_team_number, 5);
+  assert.equal(skippedInactive.core_verifier_id, teams[0].verifier_id);
+  assert.equal(skippedInactive.core_distributor_id, teams[4].distributor_id);
+  assert.equal(skippedInactive.core_documenter_id, teams[4].documenter_id);
+  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 1);
 
   await setNextCoreTeam(5, 'Uji nomor tim terakhir roster lima tim', adminActor);
   const resizedDrafts = await Promise.all([1, 2].map(index => prisma.registration.create({ data: {

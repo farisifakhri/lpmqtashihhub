@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CommandSearchDialog } from './CommandSearchDialog';
 import { NotificationCenter } from './NotificationCenter';
@@ -17,6 +17,10 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
         role: 'VERIFIKATOR',
         roles: ['VERIFIKATOR'],
       },
+    });
+    vi.spyOn(notificationApi, 'getUnreadCount').mockResolvedValue({
+      success: true,
+      data: 0,
     });
   });
 
@@ -129,6 +133,10 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
       success: true,
       data: mockNotifications,
     });
+    vi.spyOn(notificationApi, 'getUnreadCount').mockResolvedValue({
+      success: true,
+      data: 1,
+    });
     vi.spyOn(notificationApi, 'markAsRead').mockResolvedValue({
       success: true,
       data: { ...mockNotifications[0], read_at: new Date().toISOString() },
@@ -174,6 +182,10 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
       success: true,
       data: mockNotifications,
     });
+    vi.spyOn(notificationApi, 'getUnreadCount').mockResolvedValue({
+      success: true,
+      data: 1,
+    });
     const markAsReadSpy = vi.spyOn(notificationApi, 'markAsRead').mockResolvedValue({
       success: true,
       data: { ...mockNotifications[0], read_at: new Date().toISOString() },
@@ -198,6 +210,102 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
     await waitFor(() => {
       expect(markAsReadSpy).toHaveBeenCalledWith('notif-unread-1');
     });
+  });
+
+  it('menampilkan jumlah belum dibaca pada lonceng, menguranginya saat dibaca, lalu kembali ke titik', async () => {
+    let serverUnreadCount = 2;
+    const mockNotifications = [
+      {
+        id: 'notif-unread-1',
+        title: 'Pemberitahuan satu',
+        type: 'ASSIGNMENT',
+        payload: {},
+        read_at: null,
+        created_at: new Date().toISOString(),
+      },
+      {
+        id: 'notif-unread-2',
+        title: 'Pemberitahuan dua',
+        type: 'ASSIGNMENT',
+        payload: {},
+        read_at: null,
+        created_at: new Date().toISOString(),
+      },
+    ];
+
+    vi.spyOn(notificationApi, 'getNotifications').mockResolvedValue({
+      success: true,
+      data: mockNotifications,
+    });
+    vi.spyOn(notificationApi, 'getUnreadCount').mockImplementation(async () => ({
+      success: true,
+      data: serverUnreadCount,
+    }));
+    vi.spyOn(notificationApi, 'markAsRead').mockImplementation(async (id) => {
+      serverUnreadCount -= 1;
+      return {
+        success: true,
+        data: { id, read_at: new Date().toISOString() },
+      };
+    });
+
+    render(
+      <MemoryRouter>
+        <NotificationCenter />
+      </MemoryRouter>
+    );
+
+    let bellButton = await screen.findByRole('button', {
+      name: 'Pemberitahuan, 2 belum dibaca',
+    });
+    expect(within(bellButton).getByText('2')).toBeInTheDocument();
+    expect(bellButton.querySelector('.animate-ping')).toBeInTheDocument();
+
+    fireEvent.click(bellButton);
+    fireEvent.click((await screen.findAllByTitle('Tandai sudah dibaca'))[0]);
+
+    bellButton = await screen.findByRole('button', {
+      name: 'Pemberitahuan, 1 belum dibaca',
+    });
+    expect(within(bellButton).getByText('1')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTitle('Tandai sudah dibaca'));
+    bellButton = await screen.findByRole('button', {
+      name: 'Pemberitahuan, 0 belum dibaca',
+    });
+    expect(within(bellButton).queryByText('0')).not.toBeInTheDocument();
+    expect(bellButton.querySelector('.animate-ping')).toBeInTheDocument();
+  });
+
+  it('menampilkan jumlah total meski notifikasi yang dimuat dibatasi', async () => {
+    vi.spyOn(notificationApi, 'getNotifications').mockResolvedValue({
+      success: true,
+      data: [
+        {
+          id: 'notif-latest',
+          title: 'Pemberitahuan terbaru',
+          type: 'ASSIGNMENT',
+          payload: {},
+          read_at: null,
+          created_at: new Date().toISOString(),
+        },
+      ],
+    });
+    vi.spyOn(notificationApi, 'getUnreadCount').mockResolvedValue({
+      success: true,
+      data: 52,
+    });
+
+    render(
+      <MemoryRouter>
+        <NotificationCenter />
+      </MemoryRouter>
+    );
+
+    const bellButton = await screen.findByRole('button', {
+      name: 'Pemberitahuan, 52 belum dibaca',
+    });
+    expect(within(bellButton).getByText('52')).toBeInTheDocument();
   });
 
   it('NotificationCenter mengarahkan link action ke canonical assignment URL atau payload.link', async () => {

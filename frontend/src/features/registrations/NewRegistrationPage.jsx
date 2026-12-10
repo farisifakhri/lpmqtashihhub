@@ -12,10 +12,11 @@ import {
   REGISTRATION_STEPS,
 } from './steps/RegistrationStepper';
 import { Step1MushafData } from './steps/Step1MushafData';
-import { Step2JenisMateri } from './steps/Step2JenisMateri';
+import { Step2JenisMateri, jenisNaskahLabel, isJenisNaskahUtama } from './steps/Step2JenisMateri';
 import { Step3Berkas } from './steps/Step3Berkas';
 import { Step4ReviewSubmit } from './steps/Step4ReviewSubmit';
 import { normalizeLegacyToItemCodes } from '@/lib/item-calculator';
+import { registrationNoLabel } from '@/lib/registration-number';
 import {
   validateWhatsApp,
   validateEmail,
@@ -244,6 +245,10 @@ export const NewRegistrationPage = () => {
   const [suratPernyataanFileId, setSuratPernyataanFileId] = useState(null);
   const [buktiTashihFile, setBuktiTashihFile] = useState(null);
   const [buktiTashihFileId, setBuktiTashihFileId] = useState(null);
+  // Tashih internal penerbit: opsional untuk semua kategori; bukti PDF boleh dikirim bila sudah.
+  const [sudahTashihInternal, setSudahTashihInternal] = useState(false);
+  const [buktiTashihInternalFile, setBuktiTashihInternalFile] = useState(null);
+  const [buktiTashihInternalFileId, setBuktiTashihInternalFileId] = useState(null);
   const [storedFiles, setStoredFiles] = useState({});
 
   // Validation & Feedback States
@@ -301,7 +306,7 @@ export const NewRegistrationPage = () => {
       setNegaraAsalMushaf(meta.negara_asal_mushaf || meta.country_of_origin || '');
       setPenerbitAsalMushaf(meta.penerbit_asal_mushaf || meta.foreign_publisher_name || '');
       setLembagaPentashihAsal(meta.lembaga_pentashih_asal_mushaf || meta.foreign_tashih_institution || '');
-      setSelectedJenisNaskah(meta.jenis_naskah?.length ? meta.jenis_naskah : (primary?.items?.map(item => item.item?.name).filter(Boolean) || ["1. Al-Qur'an 30 Juz"]));
+      setSelectedJenisNaskah(meta.jenis_naskah?.length ? meta.jenis_naskah : (primary?.items?.map(item => item.item?.name && jenisNaskahLabel(item.item)).filter(Boolean) || []));
       setSelectedMateriTambahan(meta.materi_tambahan || []);
       setPenanggungJawabMateri(meta.penanggung_jawab_materi || meta.penanggung_jawab_materi_tambahan || '');
       setAdditionalManuscripts(manus.slice(1).map(m => {
@@ -316,6 +321,8 @@ export const NewRegistrationPage = () => {
       setApkUrl(reg.apk_url || meta.apk_url || '');
       setSuratPernyataanFileId(attached.SURAT_PERNYATAAN || meta.surat_pernyataan_file_id || meta.surat_pernyataan_perubahan_file_id || null);
       setBuktiTashihFileId(attached.FOREIGN_TASHIH_CERTIFICATE || meta.bukti_tashih_file_id || null);
+      setBuktiTashihInternalFileId(attached.INTERNAL_TASHIH_PROOF || meta.bukti_tashih_internal_file_id || null);
+      setSudahTashihInternal(Boolean(meta.sudah_tashih_internal || attached.INTERNAL_TASHIH_PROOF || meta.bukti_tashih_internal_file_id));
       setStoredFiles({
         ...attachedInfo,
         SURAT_PERMOHONAN: infoFor('SURAT_PERMOHONAN', 'surat_permohonan_file_id'),
@@ -324,6 +331,7 @@ export const NewRegistrationPage = () => {
         APK: infoFor('APK', 'apk_file_id'),
         SURAT_PERNYATAAN: infoFor('SURAT_PERNYATAAN', 'surat_pernyataan_file_id') || reg.uploaded_files?.[meta.surat_pernyataan_perubahan_file_id],
         FOREIGN_TASHIH_CERTIFICATE: infoFor('FOREIGN_TASHIH_CERTIFICATE', 'bukti_tashih_file_id'),
+        INTERNAL_TASHIH_PROOF: infoFor('INTERNAL_TASHIH_PROOF', 'bukti_tashih_internal_file_id'),
       });
       setCreatedReceipt({ id: reg.id, registration_no: reg.registration_no });
     }).catch(err => { if (active) setError(err.message || 'Draft gagal dimuat.'); })
@@ -367,6 +375,19 @@ export const NewRegistrationPage = () => {
     fetchMaster();
   }, []);
 
+  // Draf/autosave lama bisa berisi UUID item atau label yang tidak ada di Data Induk aktif: ganti UUID jadi label
+  // dan buang sisanya agar tidak ada pilihan tersembunyi (penyebab "30 Juz" + UUID ikut terkirim).
+  useEffect(() => {
+    const active = jenisNaskahItems.filter((item) => item.status === 'ACTIVE' || !item.status);
+    if (!active.length) return;
+    const byId = new Map(active.map((item) => [item.id, jenisNaskahLabel(item)]));
+    const labels = new Set(byId.values());
+    const next = [...new Set(selectedJenisNaskah.map((value) => byId.get(value) || value))].filter((value) => labels.has(value));
+    if (next.length !== selectedJenisNaskah.length || next.some((value, i) => value !== selectedJenisNaskah[i])) {
+      setSelectedJenisNaskah(next);
+    }
+  }, [jenisNaskahItems, selectedJenisNaskah]);
+
   // Check sessionStorage for autosaved draft on mount
   useEffect(() => {
     try {
@@ -404,6 +425,7 @@ export const NewRegistrationPage = () => {
       if (data.penerbitAsalMushaf) setPenerbitAsalMushaf(data.penerbitAsalMushaf);
       if (data.lembagaPentashihAsal) setLembagaPentashihAsal(data.lembagaPentashihAsal);
       if (data.apkUrl) setApkUrl(data.apkUrl);
+      if (typeof data.sudahTashihInternal === 'boolean') setSudahTashihInternal(data.sudahTashihInternal);
       if (data.currentStep) setCurrentStep(data.currentStep);
       setHasAutosaveDraft(false);
       setSuccessMsg('Draf dari sesi sebelumnya berhasil dipulihkan.');
@@ -452,6 +474,7 @@ export const NewRegistrationPage = () => {
             penerbitAsalMushaf,
             lembagaPentashihAsal,
             apkUrl,
+            sudahTashihInternal,
             currentStep,
             savedAt: new Date().toISOString(),
           };
@@ -480,6 +503,7 @@ export const NewRegistrationPage = () => {
     penerbitAsalMushaf,
     lembagaPentashihAsal,
     apkUrl,
+    sudahTashihInternal,
     currentStep,
     suratPermohonanFile,
     coverFile,
@@ -534,6 +558,7 @@ export const NewRegistrationPage = () => {
   ]);
 
   const isDigital = selectedJenisNaskah.includes('2. Digital');
+  const isAudioVisual = selectedJenisNaskah.includes('2. Audio/Visual');
   const isPerpanjangan = kategoriPendaftaran === 'Perpanjangan Tanda Tashih';
   const isLuarNegeri =
     kategoriPendaftaran === 'Mushaf Luar Negeri' ||
@@ -627,18 +652,19 @@ export const NewRegistrationPage = () => {
   };
 
 
-  // Toggle Checkbox Jenis Naskah
+  // Toggle Checkbox Jenis Naskah. Bagian 1 (jenis naskah) hanya satu pilihan karena menentukan tarif & SLA;
+  // fitur tambahan dan media penerbitan boleh lebih dari satu.
   const toggleJenisNaskah = (item) => {
     clearFieldError('jenisNaskah');
     setSelectedJenisNaskah((prev) => {
       const willInclude = !prev.includes(item);
-      const next = willInclude ? [...prev, item] : prev.filter((i) => i !== item);
-      if (item === "1. Mushaf Al-Qur'an Luar Negeri") {
-        if (willInclude) {
-          setKategoriPendaftaran('Mushaf Luar Negeri');
-        } else if (kategoriPendaftaran === 'Mushaf Luar Negeri') {
-          setKategoriPendaftaran('Mushaf Baru');
-        }
+      const kept = willInclude && isJenisNaskahUtama(item) ? prev.filter((i) => !isJenisNaskahUtama(i)) : prev;
+      const next = willInclude ? [...kept, item] : prev.filter((i) => i !== item);
+      const luarNegeri = "1. Mushaf Al-Qur'an Luar Negeri";
+      if (next.includes(luarNegeri)) {
+        setKategoriPendaftaran('Mushaf Luar Negeri');
+      } else if (prev.includes(luarNegeri) && kategoriPendaftaran === 'Mushaf Luar Negeri') {
+        setKategoriPendaftaran('Mushaf Baru');
       }
       return next;
     });
@@ -688,9 +714,10 @@ export const NewRegistrationPage = () => {
       suratPermohonan: 'file-surat-permohonan',
       cover: 'file-cover',
       contohHalaman: 'file-contoh-halaman',
-      apk: isDigital && !apkFile && !apkFileId ? 'apk-download-url' : 'file-apk',
+      apk: !isDigital || (!apkFile && !apkFileId) ? 'apk-download-url' : 'file-apk',
       suratPernyataan: 'file-surat-pernyataan',
       buktiTashih: 'file-bukti-tashih',
+      buktiTashihInternal: 'file-bukti-tashih-internal',
     };
 
     for (const key of Object.keys(errors)) {
@@ -779,6 +806,8 @@ export const NewRegistrationPage = () => {
     const errors = {};
     if (!selectedJenisNaskah || selectedJenisNaskah.length === 0) {
       errors.jenisNaskah = 'Pilih minimal satu jenis naskah mushaf yang didaftarkan.';
+    } else if (!selectedJenisNaskah.some(isJenisNaskahUtama)) {
+      errors.jenisNaskah = "Pilih satu jenis naskah pada bagian 1. Mushaf Al-Qur'an dan Bacaan Lainnya.";
     }
     setFieldErrors((prev) => ({ ...prev, ...errors }));
     lastValidationErrorsRef.current = errors;
@@ -804,6 +833,9 @@ export const NewRegistrationPage = () => {
       errors.apk = 'File aplikasi mushaf digital (.apk) atau tautan unduhan cloud wajib disediakan.';
     } else if (isDigital && !apkFile && !apkFileId) {
       const urlError = validateHttpsUrl(apkUrl);
+      if (urlError) errors.apk = urlError;
+    } else if (!isDigital && isAudioVisual) {
+      const urlError = apkUrl.trim() ? validateHttpsUrl(apkUrl) : 'Tautan naskah audio/visual wajib disediakan.';
       if (urlError) errors.apk = urlError;
     }
     if (isPerpanjangan && !suratPernyataanFile && !suratPernyataanFileId) {
@@ -983,6 +1015,12 @@ export const NewRegistrationPage = () => {
         setBuktiTashihFileId(uploadedBuktiTashihId);
       }
 
+      let uploadedTashihInternalId = sudahTashihInternal ? buktiTashihInternalFileId : null;
+      if (sudahTashihInternal && buktiTashihInternalFile && !uploadedTashihInternalId) {
+        uploadedTashihInternalId = await uploadSingleFile(buktiTashihInternalFile, 'Bukti Tashih Internal', 'buktiTashihInternal');
+        setBuktiTashihInternalFileId(uploadedTashihInternalId);
+      }
+
       setUploadingFiles(false);
 
       let regType = 'NEW';
@@ -1012,6 +1050,8 @@ export const NewRegistrationPage = () => {
         materi_tambahan: selectedMateriTambahan,
         penanggung_jawab_materi_tambahan: penanggungJawabMateri.trim(),
         apk_url: apkUrl.trim() || undefined,
+        sudah_tashih_internal: sudahTashihInternal,
+        bukti_tashih_internal_file_id: uploadedTashihInternalId,
         ...(kategoriPendaftaran === 'Perpanjangan Tanda Tashih'
           ? {
               nomor_pendaftaran_lama: noPendaftaranLama.trim(),
@@ -1101,6 +1141,7 @@ export const NewRegistrationPage = () => {
         apk_file_id: uploadedApkId,
         apk_url: apkUrl.trim() || undefined,
         bukti_tashih_file_id: uploadedBuktiTashihId,
+        bukti_tashih_internal_file_id: uploadedTashihInternalId,
       };
 
       let created = createdReceipt;
@@ -1120,14 +1161,16 @@ export const NewRegistrationPage = () => {
       } catch {}
 
       if (isDirectSubmit) {
-        await registrationApi.submitRegistration(created.id);
+        // Nomor registrasi baru terbit saat dikirim, jadi diambil dari jawaban submit.
+        const submitted = await registrationApi.submitRegistration(created.id);
         invalidateQueueCounts();
-        setSuccessMsg(`Permohonan "${namaMushaf}" (${created.registration_no}) berhasil dikirim ke LPMQ.`);
+        const submittedNo = submitted?.data?.registration_no || created.registration_no;
+        setSuccessMsg(`Permohonan "${namaMushaf}"${submittedNo ? ` (${submittedNo})` : ''} berhasil dikirim ke LPMQ.`);
         navigate(`/publisher/registrations/${created.id}`, { state: { showReceipt: true } });
       } else {
         setSuccessMsg(draftId
-          ? `Draf permohonan (${created.registration_no}) berhasil diperbarui.`
-          : `Draf permohonan (${created.registration_no}) berhasil disimpan.`);
+          ? 'Draf permohonan berhasil diperbarui. Nomor registrasi terbit saat permohonan dikirim.'
+          : 'Draf permohonan berhasil disimpan. Nomor registrasi terbit saat permohonan dikirim.');
         setShowReceiptDialog(true);
       }
     } catch (err) {
@@ -1377,7 +1420,14 @@ export const NewRegistrationPage = () => {
             setBuktiTashihFile={setBuktiTashihFile}
             buktiTashihFileId={buktiTashihFileId}
             setBuktiTashihFileId={setBuktiTashihFileId}
+            sudahTashihInternal={sudahTashihInternal}
+            setSudahTashihInternal={setSudahTashihInternal}
+            buktiTashihInternalFile={buktiTashihInternalFile}
+            setBuktiTashihInternalFile={setBuktiTashihInternalFile}
+            buktiTashihInternalFileId={buktiTashihInternalFileId}
+            setBuktiTashihInternalFileId={setBuktiTashihInternalFileId}
             isDigital={isDigital}
+            isAudioVisual={isAudioVisual}
             fieldErrors={fieldErrors}
             clearFieldError={clearFieldError}
             namaMushaf={namaMushaf}
@@ -1386,6 +1436,13 @@ export const NewRegistrationPage = () => {
             sizes={sizes}
             namaPercetakan={namaPercetakan}
             currentUser={currentUser}
+            selectedJenisNaskah={selectedJenisNaskah}
+            jenisStandarMushaf={jenisStandarMushaf}
+            noPendaftaranLama={noPendaftaranLama}
+            nomorKodeUkuranLama={nomorKodeUkuranLama}
+            negaraAsalMushaf={negaraAsalMushaf}
+            penerbitAsalMushaf={penerbitAsalMushaf}
+            lembagaPentashihAsal={lembagaPentashihAsal}
           />
 
           <div className="flex items-center justify-between gap-3 pt-2">
@@ -1440,7 +1497,11 @@ export const NewRegistrationPage = () => {
             suratPernyataanFileId={suratPernyataanFileId}
             buktiTashihFile={buktiTashihFile}
             buktiTashihFileId={buktiTashihFileId}
+            sudahTashihInternal={sudahTashihInternal}
+            buktiTashihInternalFile={buktiTashihInternalFile}
+            buktiTashihInternalFileId={buktiTashihInternalFileId}
             isDigital={isDigital}
+            isAudioVisual={isAudioVisual}
             isPerpanjangan={isPerpanjangan}
             isLuarNegeri={isLuarNegeri}
             calculation={calculation}
@@ -1530,10 +1591,10 @@ export const NewRegistrationPage = () => {
                   <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
                   Contoh Halaman (1–3): <span className="font-medium text-ink">{contohHalamanFile?.name || (contohHalamanFileId ? 'Berkas tersimpan' : 'File dipilih')}</span>
                 </p>
-                {isDigital && (apkFile || apkUrl) && (
+                {(isDigital || isAudioVisual) && (apkFile || apkUrl) && (
                   <p className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                    File APK: <span className="font-medium text-ink">{apkFile?.name || apkUrl}</span>
+                    {apkFile ? 'File APK' : 'Tautan naskah'}: <span className="font-medium text-ink break-all">{apkFile?.name || apkUrl}</span>
                   </p>
                 )}
               </div>

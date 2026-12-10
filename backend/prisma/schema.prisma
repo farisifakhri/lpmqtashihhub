@@ -78,6 +78,7 @@ model User {
   landing_page_slides_updated      LandingPageSlide[]               @relation("LandingPageSlideUpdatedBy")
   landing_page_quick_links_created LandingPageQuickLink[]           @relation("LandingPageQuickLinkCreatedBy")
   landing_page_quick_links_updated LandingPageQuickLink[]           @relation("LandingPageQuickLinkUpdatedBy")
+  landing_page_service_content_updates LandingPageServiceContent[]   @relation("LandingPageServiceContentUpdatedBy")
 
   @@map("users")
 }
@@ -316,7 +317,8 @@ model MasterMushafRequest {
   phone               String                    @db.VarChar(30)
   email               String                    @db.VarChar(255)
   institution         String                    @db.VarChar(255)
-  mushaf_type         String                    @db.VarChar(600)
+  // Kode katalog (MasterMushafCatalogItem.code) dipisah koma; jumlah pilihan mengikuti katalog
+  mushaf_type         String                    @db.Text
   mushaf_type_label   String                    @db.Text
   intended_use        String                    @db.Text
   statement_agreed_at DateTime
@@ -346,6 +348,10 @@ model MasterMushafRequest {
   sent_at              DateTime?
   sent_by_id           String?
   sent_by              User?     @relation("MasterLetterSentBy", fields: [sent_by_id], references: [id], onDelete: SetNull)
+  // Master yang dicantumkan di surat beserta tautan unduhnya: [{ code, name, download_url }].
+  // Disalin dari katalog saat surat disusun/diperbarui, lalu ikut di-hash saat TTE
+  // agar perubahan katalog sesudahnya tidak mengubah isi surat bertanda tangan.
+  letter_items         Json?
 
   documents MasterMushafRequestDocument[]
 
@@ -372,6 +378,26 @@ model MasterMushafRequestDocument {
 
   @@index([request_id, document_type], map: "master_req_docs_req_type_idx")
   @@map("master_mushaf_request_documents")
+}
+
+// Katalog master mushaf yang dapat dimohon penerbit, dikelola admin (tab "Kelola Master").
+// `code` tidak berubah setelah dibuat karena disimpan pada permohonan (mushaf_type);
+// nama, kategori, tautan unduh, urutan, dan status tampil boleh diubah kapan saja.
+model MasterMushafCatalogItem {
+  id            String   @id @default(uuid())
+  code          String   @unique(map: "master_catalog_code_key") @db.VarChar(60)
+  name          String   @db.VarChar(255)
+  // MUSHAF | ISYARAT | BRAILLE | LAINNYA — pengelompokan pada formulir permohonan
+  category      String   @default("LAINNYA") @db.VarChar(20)
+  download_url  String?  @db.VarChar(1000)
+  display_order Int      @default(0)
+  // false = disembunyikan dari formulir; permohonan lama yang memilihnya tetap terbaca
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@index([is_active, display_order], map: "master_catalog_active_order_idx")
+  @@map("master_mushaf_catalog_items")
 }
 
 // ---------------------------------------------------------------------------
@@ -673,7 +699,7 @@ model TeamMember {
 
 model Registration {
   id                       String             @id @default(uuid())
-  registration_no          String             @unique // Misal: REG-2026-09-0001
+  registration_no          String?            @unique // REG-YYYYMM-NNNN, diberikan saat pengajuan pertama kali dikirim; draf belum bernomor
   publisher_id             String
   service_type_id          String
   title                    String // Judul Mushaf / Naskah
@@ -1084,6 +1110,7 @@ model Assignment {
   iteration         Int              @default(1)
   due_at            DateTime?
   due_meta          Json?
+  period            String?          @db.VarChar(10) // Periode sidang pilihan distributor: "YYYY-M-W" (Pekan W bulan M)
   status            AssignmentStatus @default(ASSIGNED) // ASSIGNED, IN_PROGRESS, COMPLETED, OVERDUE, REVOKED
   revocation_reason String?          @db.Text
   revoked_at        DateTime?
@@ -1656,6 +1683,27 @@ model LandingPageQuickLink {
   @@index([display_order])
   @@index([is_published])
   @@map("landing_page_quick_links")
+}
+
+model LandingPageServiceContent {
+  id              String   @id @default("maklumat-pelayanan") @db.VarChar(40)
+  title           String   @db.VarChar(150)
+  statement       String   @db.Text
+  vision_title    String   @db.VarChar(100)
+  vision_content  String   @db.Text
+  mission_title   String   @db.VarChar(100)
+  mission_content String   @db.Text
+  motto_title     String   @db.VarChar(100)
+  motto_content   String   @db.Text
+  is_published    Boolean  @default(true)
+  updated_by_id   String?
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  updated_by User? @relation("LandingPageServiceContentUpdatedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+
+  @@index([updated_by_id])
+  @@map("landing_page_service_content")
 }
 
 // Jenis survei (IKM, IPAK, IPKP, ...) dikelola Super Admin, bukan daftar tetap di kode.
