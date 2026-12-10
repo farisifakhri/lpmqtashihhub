@@ -1,8 +1,9 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { VerificationCalculatorTab } from './VerificationCalculatorTab';
 import { verificationApi } from '@/api/verification.api';
+import { masterApi } from '@/api/master.api';
 
 vi.mock('@/api/verification.api', () => ({ verificationApi: { saveFeeCalculation: vi.fn() } }));
 
@@ -92,8 +93,8 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
     fireEvent.click(addBtn);
 
     // Ubah naskah 2 jadi Yasin (Rp 500.000, 5 HK)
-    const yasinButtons = screen.getAllByRole('button', { name: 'Surah Yasin dan Bacaan Tahlil' });
-    fireEvent.click(yasinButtons[1]); // Klik tombol Yasin pada naskah ke-2
+    const yasinChoices = screen.getAllByRole('radio', { name: 'Surah Yasin dan Bacaan Tahlil' });
+    fireEvent.click(yasinChoices[1]); // Pilih Yasin pada naskah ke-2
 
     // Total Tarif Pengajuan = 1.000.000 + 500.000 = Rp 1.500.000
     expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/1\.500\.000/);
@@ -436,6 +437,84 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
     expect(screen.getByTestId('summary-total-fee')).toHaveTextContent(/3\.500\.000/);
     expect(screen.getByTestId('summary-sla-initial')).toHaveTextContent('45');
     expect(screen.getByDisplayValue('Naskah C')).toBeInTheDocument();
+  });
+
+  it('menyinkronkan item dasar master pada tiap naskah pendaftar dan membatasi pilihan satu item per naskah', async () => {
+    const saveSpy = verificationApi.saveFeeCalculation.mockResolvedValue({
+      data: { fee_sla_snapshot: { total_fee: 2000000 } },
+    });
+    vi.spyOn(masterApi, 'getJenisNaskahItems').mockResolvedValue({
+      data: [
+        { id: 'item-a', code: 'MUSHAF_CUSTOM_A', name: 'Mushaf Pilihan A', group_number: 1, role: 'DASAR', status: 'ACTIVE', fee_per_unit: 1000000, unit_fee_rate: 1, duration_initial: 15, duration_revision: 7, duration_dummy: 3 },
+        { id: 'item-b', code: 'MUSHAF_CUSTOM_B', name: 'Mushaf Pilihan B', group_number: 1, role: 'DASAR', status: 'ACTIVE', fee_per_unit: 500000, unit_fee_rate: 1, duration_initial: 5, duration_revision: 2, duration_dummy: 1 },
+        { id: 'item-c', code: 'DIGITAL_CUSTOM', name: 'Naskah Digital', group_number: 2, role: 'DASAR', status: 'ACTIVE', fee_per_unit: 1000000, unit_fee_rate: 1, duration_initial: 15, duration_revision: 7, duration_dummy: 3 },
+        { id: 'feature-a', code: 'FEATURE_CUSTOM', name: 'Fitur Pilihan', group_number: 3, role: 'TAMBAHAN', status: 'ACTIVE', fee_per_unit: 500000, unit_fee_rate: 1, duration_initial: 7, duration_revision: 5, duration_dummy: 4 },
+      ],
+    });
+    const registration = {
+      id: 'reg-custom-items',
+      title: 'Pengajuan Multi Naskah',
+      manuscripts: [
+        {
+          id: 'ms-custom-a',
+          title: 'Naskah A',
+          items: [
+            { role: 'DASAR', item: { code: 'MUSHAF_CUSTOM_A' } },
+            { role: 'TAMBAHAN', item: { code: 'FEATURE_CUSTOM' } },
+          ],
+        },
+        {
+          id: 'ms-custom-b',
+          title: 'Naskah B',
+          items: [{ role: 'DASAR', item: { code: 'MUSHAF_CUSTOM_B' } }],
+        },
+      ],
+    };
+
+    render(
+      <VerificationCalculatorTab
+        registration={registration}
+        assignmentId="assignment-custom"
+      />
+    );
+
+    const manuscriptGroups = screen.getAllByRole('radiogroup');
+    await waitFor(() => {
+      expect(within(manuscriptGroups[0]).getByRole('radio', { name: 'Mushaf Pilihan A' })).toBeChecked();
+      expect(within(manuscriptGroups[1]).getByRole('radio', { name: 'Mushaf Pilihan B' })).toBeChecked();
+      expect(screen.getAllByRole('checkbox', { name: 'Fitur Pilihan' })[0]).toBeChecked();
+    });
+
+    expect(manuscriptGroups).toHaveLength(2);
+    fireEvent.click(within(manuscriptGroups[0]).getByRole('radio', { name: 'Mushaf Pilihan B' }));
+
+    expect(within(manuscriptGroups[0]).getByRole('radio', { name: 'Mushaf Pilihan B' })).toBeChecked();
+    expect(within(manuscriptGroups[0]).getByRole('radio', { name: 'Mushaf Pilihan A' })).not.toBeChecked();
+    expect(within(manuscriptGroups[1]).getByRole('radio', { name: 'Mushaf Pilihan B' })).toBeChecked();
+    expect(within(manuscriptGroups[0]).getByRole('radio', { name: 'Naskah Digital' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan ke Pengajuan/i }));
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledWith('assignment-custom', {
+      is_extension: false,
+      manuscripts: [
+        {
+          id: 'ms-custom-a',
+          title: 'Naskah A',
+          dasar: 'MUSHAF_CUSTOM_B',
+          tambahan: ['FEATURE_CUSTOM'],
+          variants: [],
+          variant_count: 1,
+        },
+        {
+          id: 'ms-custom-b',
+          title: 'Naskah B',
+          dasar: 'MUSHAF_CUSTOM_B',
+          tambahan: [],
+          variants: [],
+          variant_count: 1,
+        },
+      ],
+    }));
   });
 
   it('Tajwid Warna dan Kode Tajwid dipisah: masing-masing Rp 500.000 & +7 HK; item gabungan lama tersembunyi', () => {

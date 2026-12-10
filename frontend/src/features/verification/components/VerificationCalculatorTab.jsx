@@ -11,6 +11,7 @@ import {
   Layers,
   Clock,
   Coins,
+  Check,
   Save,
   Ruler,
 } from 'lucide-react';
@@ -52,20 +53,32 @@ const extractRegistrationVariants = (registration, manuscript, idx = 0) => {
   return normalizeVariants(snapMatch?.variants);
 };
 
-const extractItemCodes = (items = []) =>
-  (Array.isArray(items) ? items : []).map((it) => it?.item?.code || it?.code).filter(Boolean);
+const extractItemRecords = (items = []) =>
+  (Array.isArray(items) ? items : [])
+    .map((item) => ({
+      code: item?.item?.code || item?.code,
+      role: item?.role || item?.item?.role,
+    }))
+    .filter((item) => item.code);
 
 const resolveSnapshotItemOverrides = (snapMs) => {
   if (!snapMs) return { dasar: null, tambahan: null };
-  const snapCodes = extractItemCodes(snapMs.items);
+  const snapItems = extractItemRecords(snapMs.items);
+  const snapCodes = snapItems.map((item) => item.code);
   const dasar =
-    snapMs.dasar && ITEM_DASAR_MAP[snapMs.dasar]
+    typeof snapMs.dasar === 'string' && snapMs.dasar
       ? snapMs.dasar
-      : snapCodes.find((c) => ITEM_DASAR_MAP[c]) || null;
+      : (
+          snapItems.find((item) => item.role === 'DASAR')?.code ||
+          snapCodes.find((code) => ITEM_DASAR_MAP[code]) ||
+          null
+        );
   const tambahan = Array.isArray(snapMs.tambahan)
-    ? snapMs.tambahan.filter((c) => ITEM_TAMBAHAN_MAP[c])
+    ? snapMs.tambahan.filter((code) => typeof code === 'string' && code)
     : snapCodes.length > 0
-      ? snapCodes.filter((c) => ITEM_TAMBAHAN_MAP[c])
+      ? snapItems
+          .filter((item) => item.role === 'TAMBAHAN' || ITEM_TAMBAHAN_MAP[item.code])
+          .map((item) => item.code)
       : null;
   return { dasar, tambahan };
 };
@@ -79,9 +92,14 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
 
   if (registration?.manuscripts && registration.manuscripts.length > 0 && !isVerifierSaved) {
     return registration.manuscripts.map((m, idx) => {
-      const itemCodes = extractItemCodes(m.items);
-      const dasarCode = itemCodes.find((c) => ITEM_DASAR_MAP[c]) || 'JUZ30';
-      const tambahanCodes = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
+      const itemRecords = extractItemRecords(m.items);
+      const dasarCode =
+        itemRecords.find((item) => item.role === 'DASAR')?.code ||
+        itemRecords.find((item) => ITEM_DASAR_MAP[item.code])?.code ||
+        'JUZ30';
+      const tambahanCodes = itemRecords
+        .filter((item) => item.code !== dasarCode && (item.role === 'TAMBAHAN' || ITEM_TAMBAHAN_MAP[item.code]))
+        .map((item) => item.code);
       const variants = extractRegistrationVariants(registration, m, idx);
       return {
         id: m.id || `m-${idx + 1}`,
@@ -96,11 +114,16 @@ const buildManuscriptsFromRegistration = (registration, { useSavedOverrides = tr
 
   if (isVerifierSaved && registration?.manuscripts?.length > 0) {
     return registration.manuscripts.map((m, idx) => {
-      const itemCodes = extractItemCodes(m.items);
+      const itemRecords = extractItemRecords(m.items);
+      const itemCodes = itemRecords.map((item) => item.code);
       const snapMs = snapManuscripts.find((sm) => sm.manuscript_id && sm.manuscript_id === m.id) || snapManuscripts[idx];
       const { dasar: snapDasar, tambahan: snapTambahan } = resolveSnapshotItemOverrides(snapMs);
-      const dasarFromItems = itemCodes.find((c) => ITEM_DASAR_MAP[c]);
-      const tambahanFromItems = itemCodes.filter((c) => ITEM_TAMBAHAN_MAP[c]);
+      const dasarFromItems =
+        itemRecords.find((item) => item.role === 'DASAR')?.code ||
+        itemCodes.find((code) => ITEM_DASAR_MAP[code]);
+      const tambahanFromItems = itemRecords
+        .filter((item) => item.code !== dasarFromItems && (item.role === 'TAMBAHAN' || ITEM_TAMBAHAN_MAP[item.code]))
+        .map((item) => item.code);
 
       const variants = extractRegistrationVariants(registration, m, idx);
       const savedCount = Number(snapMs?.variant_count);
@@ -803,38 +826,64 @@ export const VerificationCalculatorTab = ({
               </div>
 
               {/* Item Dasar Selector: dikelompokkan dari master data */}
-              {[
-                ["1. Mushaf Al-Qur'an dan Bacaan Lainnya", kelompok1Options],
-                ['2. Media Digital & Audio Visual', kelompok2Options],
-              ].map(([label, options]) => options.length > 0 && (
-                <div key={label} className="space-y-2">
-                  <label className="block text-xs font-bold text-ink">{label}</label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                    {options.map((dasar) => (
-                      <button
-                        key={dasar.id}
-                        type="button"
-                        aria-label={dasar.name}
-                        onClick={() => handleUpdateDasar(idx, dasar.code)}
-                        className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${m.dasar === dasar.code
-                          ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
-                          : 'border-line bg-white/70 hover:bg-white text-ink'
-                          }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold">{dasar.name}</span>
-                          {m.dasar === dasar.code && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                          )}
-                        </div>
-                        <div className="text-[11px] text-ink-muted mt-1">
-                          {formatRupiah(dasar.fee)} • {dasar.sla_initial} HK
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
+              <div
+                role="radiogroup"
+                aria-label={`Item dasar naskah ${idx + 1}`}
+                className="space-y-3"
+              >
+                <p className="text-[11px] text-ink-muted">
+                  Pilih satu item dasar untuk naskah ini.
+                </p>
+                {[
+                  ["1. Mushaf Al-Qur'an dan Bacaan Lainnya", kelompok1Options],
+                  ['2. Media Digital & Audio Visual', kelompok2Options],
+                ].map(([label, options]) => options.length > 0 && (
+                  <fieldset key={label} className="space-y-2">
+                    <legend className="text-xs font-bold text-ink">{label}</legend>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                      {options.map((dasar) => {
+                        const selected = m.dasar === dasar.code;
+                        return (
+                          <label
+                            key={dasar.id}
+                            className={`flex items-start gap-2 p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${
+                              selected
+                                ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
+                                : 'border-line bg-white/70 hover:bg-white text-ink'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name={`dasar-${m.id}`}
+                              value={dasar.code}
+                              aria-label={dasar.name}
+                              checked={selected}
+                              onChange={() => handleUpdateDasar(idx, dasar.code)}
+                              className="peer sr-only"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border peer-focus-visible:ring-2 peer-focus-visible:ring-brand-700 ${
+                                selected
+                                  ? 'border-brand-700 bg-brand-700 text-white'
+                                  : 'border-line-strong bg-white'
+                              }`}
+                            >
+                              {selected && <Check className="h-3 w-3" />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-semibold">{dasar.name}</span>
+                              <span className="mt-1 block text-[11px] text-ink-muted">
+                                {formatRupiah(dasar.fee)} • {dasar.sla_initial} HK
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
 
               {/* Item Tambahan Selector (Kelompok 3) */}
               <div className="space-y-2">
