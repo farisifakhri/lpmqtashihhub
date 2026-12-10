@@ -7,6 +7,13 @@ export const notificationApi = {
     });
   },
 
+  getUnreadCount: async () => {
+    return apiClient('/notifications/unread-count', {
+      method: 'GET',
+      silent: true,
+    });
+  },
+
   // Peta { kunci_antrean: jumlah } untuk badge merah di menu sidebar, dicakup sesuai peran user.
   getSidebarBadges: async () => {
     return apiClient('/sidebar-badges', {

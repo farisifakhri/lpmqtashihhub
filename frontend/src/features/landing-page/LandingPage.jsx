@@ -44,24 +44,6 @@ export const formatStatisticsDate = (date = new Date()) => {
   });
 };
 
-const serviceValues = [
-  {
-    title: 'Visi',
-    desc: 'Terwujudnya mushaf Al-Qur’an yang sahih dan mudah dibaca.',
-    icon: Target,
-  },
-  {
-    title: 'Misi',
-    desc: 'Menjaga kesahihan mushaf Al-Qur’an.',
-    icon: List,
-  },
-  {
-    title: 'Motto',
-    desc: 'Sahih Melayani.',
-    icon: Quote,
-  },
-];
-
 const pentashihanServices = [
   {
     title: "Pendaftaran Mushaf Al-Qur'an",
@@ -227,6 +209,19 @@ export const LandingPage = ({ initialStatistics } = {}) => {
     pentashih: initialStatistics?.pentashih ?? initialStatistics?.pentashihCount ?? null,
   }));
   const [statsDate, setStatsDate] = useState(() => new Date());
+  const [serviceContent, setServiceContent] = useState(null);
+  const [serviceContentStatus, setServiceContentStatus] = useState('loading');
+
+  const fetchServiceContent = useCallback(async () => {
+    try {
+      const response = await publicApi.getLandingPageServiceContent();
+      setServiceContent(response?.data ?? null);
+      setServiceContentStatus('loaded');
+    } catch (error) {
+      console.warn('Gagal memuat Maklumat Pelayanan:', error.message);
+      setServiceContentStatus('error');
+    }
+  }, []);
 
   const fetchStatistics = useCallback(async () => {
     try {
@@ -244,18 +239,32 @@ export const LandingPage = ({ initialStatistics } = {}) => {
     }
   }, []);
 
+  const serviceValues = useMemo(() => serviceContent ? [
+    { title: serviceContent.vision_title, desc: serviceContent.vision_content, icon: Target },
+    { title: serviceContent.mission_title, desc: serviceContent.mission_content, icon: List },
+    { title: serviceContent.motto_title, desc: serviceContent.motto_content, icon: Quote },
+  ] : [
+    { icon: Target },
+    { icon: List },
+    { icon: Quote },
+  ], [serviceContent]);
+
   useEffect(() => {
     fetchStatistics();
+    fetchServiceContent();
 
     const handleMutation = () => {
       fetchStatistics();
+      fetchServiceContent();
     };
     const handleFocus = () => {
       fetchStatistics();
+      fetchServiceContent();
     };
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         fetchStatistics();
+        fetchServiceContent();
       }
     };
 
@@ -270,7 +279,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearInterval(interval);
     };
-  }, [fetchStatistics]);
+  }, [fetchStatistics, fetchServiceContent]);
 
   const serviceStatistics = useMemo(
     () => [
@@ -660,7 +669,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
         </section>
 
         {/* Section: Informasi Pelayanan (Maklumat Pelayanan) */}
-        <section
+        {serviceContentStatus === 'loaded' && !serviceContent ? null : <section
           id="informasi-pelayanan"
           aria-label="Informasi Pelayanan"
           className="rounded-2xl sm:rounded-3xl bg-surface p-6 sm:p-8 lg:p-10 border border-line shadow-xs"
@@ -671,13 +680,16 @@ export const LandingPage = ({ initialStatistics } = {}) => {
               <div className="space-y-3">
                 <h2
                   className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-lpmq-green tracking-tight"
-                  aria-label="Informasi Pelayanan - Maklumat Pelayanan"
+                  aria-label={serviceContent ? `Informasi Pelayanan - ${serviceContent.title}` : 'Informasi Pelayanan'}
                 >
-                  Maklumat Pelayanan
-                  <span className="sr-only"> - Maklumat Pelayanan</span>
+                  {serviceContent?.title || (
+                    <span aria-label="Memuat judul Maklumat Pelayanan" className="inline-block h-8 w-56 animate-pulse rounded bg-surface-subtle" />
+                  )}
                 </h2>
                 <p className="text-xs sm:text-sm text-ink leading-relaxed">
-                  Dengan ini kami menyatakan sanggup menyelenggarakan pelayanan sesuai standar pelayanan yang telah ditetapkan. Apabila terdapat janji layanan (memberikan pelayanan secara profesional dan sepenuh hati) tegurlah dan laporkan ke unit pengaduan.
+                  {serviceContent?.statement || (
+                    <span aria-label="Memuat pernyataan pelayanan" className="block h-10 animate-pulse rounded bg-surface-subtle" />
+                  )}
                 </p>
               </div>
 
@@ -726,10 +738,10 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                     </div>
                     <div className="space-y-1">
                       <h3 className="text-base sm:text-lg font-bold text-white tracking-wide">
-                        {val.title}
+                        {val.title || <span aria-label="Memuat judul" className="inline-block h-5 w-20 animate-pulse rounded bg-white/20" />}
                       </h3>
                       <p className="text-xs sm:text-sm text-white/90 leading-snug">
-                        {val.desc}
+                        {val.desc || <span aria-label="Memuat isi" className="inline-block h-4 w-40 animate-pulse rounded bg-white/20" />}
                       </p>
                     </div>
                   </div>
@@ -737,7 +749,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
               })}
             </div>
           </div>
-        </section>
+        </section>}
 
         {/* Section 2: Layanan Pentashihan */}
         <section id="layanan-pentashihan" className="rounded-2xl bg-surface p-6 sm:p-8 border border-line space-y-6">

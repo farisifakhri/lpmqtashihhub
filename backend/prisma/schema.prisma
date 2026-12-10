@@ -78,6 +78,7 @@ model User {
   landing_page_slides_updated      LandingPageSlide[]               @relation("LandingPageSlideUpdatedBy")
   landing_page_quick_links_created LandingPageQuickLink[]           @relation("LandingPageQuickLinkCreatedBy")
   landing_page_quick_links_updated LandingPageQuickLink[]           @relation("LandingPageQuickLinkUpdatedBy")
+  landing_page_service_content_updates LandingPageServiceContent[]   @relation("LandingPageServiceContentUpdatedBy")
 
   @@map("users")
 }
@@ -1682,6 +1683,27 @@ model LandingPageQuickLink {
   @@index([display_order])
   @@index([is_published])
   @@map("landing_page_quick_links")
+}
+
+model LandingPageServiceContent {
+  id              String   @id @default("maklumat-pelayanan") @db.VarChar(40)
+  title           String   @db.VarChar(150)
+  statement       String   @db.Text
+  vision_title    String   @db.VarChar(100)
+  vision_content  String   @db.Text
+  mission_title   String   @db.VarChar(100)
+  mission_content String   @db.Text
+  motto_title     String   @db.VarChar(100)
+  motto_content   String   @db.Text
+  is_published    Boolean  @default(true)
+  updated_by_id   String?
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  updated_by User? @relation("LandingPageServiceContentUpdatedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+
+  @@index([updated_by_id])
+  @@map("landing_page_service_content")
 }
 
 // Jenis survei (IKM, IPAK, IPKP, ...) dikelola Super Admin, bukan daftar tetap di kode.
