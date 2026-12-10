@@ -155,7 +155,9 @@ const collectManuscripts = (registration, { useSavedOverrides = true } = {}, gro
   if (registration?.manuscripts && registration.manuscripts.length > 0 && !isVerifierSaved) {
     return registration.manuscripts.map((m, idx) => {
       const itemCodes = extractItemCodes(m.items);
-      const dasarCode = itemCodes.find((c) => isJenisNaskahCode(c, groups)) || 'JUZ30';
+      const dasarCode = itemCodes.find((c) => isJenisNaskahCode(c, groups))
+        || extractItemRecords(m.items).find((item) => item.role === 'DASAR')?.code
+        || 'JUZ30';
       const mediaCode = itemCodes.find((c) => isMediaCode(c, groups)) || null;
       const tambahanCodes = itemCodes.filter((c) => isTambahanCode(c, groups));
       const variants = extractRegistrationVariants(registration, m, idx);

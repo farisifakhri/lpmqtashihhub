@@ -125,7 +125,7 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
     fireEvent.click(addBtn);
 
     // Ubah naskah 2 jadi Yasin (Rp 500.000, 5 HK)
-    const yasinChoices = screen.getAllByRole('radio', { name: 'Surah Yasin dan Bacaan Tahlil' });
+    const yasinChoices = screen.getAllByRole('button', { name: 'Surah Yasin dan Bacaan Tahlil' });
     fireEvent.click(yasinChoices[1]); // Pilih Yasin pada naskah ke-2
 
     // Total Tarif Pengajuan = 1.000.000 + 500.000 = Rp 1.500.000
@@ -511,20 +511,22 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
       />
     );
 
-    const manuscriptGroups = screen.getAllByRole('radiogroup');
+    const manuscriptGroups = screen.getAllByRole('group', {
+      name: "1. Mushaf Al-Qur'an dan Bacaan Lainnya",
+    });
     await waitFor(() => {
-      expect(within(manuscriptGroups[0]).getByRole('radio', { name: 'Mushaf Pilihan A' })).toBeChecked();
-      expect(within(manuscriptGroups[1]).getByRole('radio', { name: 'Mushaf Pilihan B' })).toBeChecked();
+      expect(within(manuscriptGroups[0]).getByRole('button', { name: 'Mushaf Pilihan A' })).toHaveAttribute('aria-pressed', 'true');
+      expect(within(manuscriptGroups[1]).getByRole('button', { name: 'Mushaf Pilihan B' })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getAllByRole('checkbox', { name: 'Fitur Pilihan' })[0]).toBeChecked();
     });
 
     expect(manuscriptGroups).toHaveLength(2);
-    fireEvent.click(within(manuscriptGroups[0]).getByRole('radio', { name: 'Mushaf Pilihan B' }));
+    fireEvent.click(within(manuscriptGroups[0]).getByRole('button', { name: 'Mushaf Pilihan B' }));
 
-    expect(within(manuscriptGroups[0]).getByRole('radio', { name: 'Mushaf Pilihan B' })).toBeChecked();
-    expect(within(manuscriptGroups[0]).getByRole('radio', { name: 'Mushaf Pilihan A' })).not.toBeChecked();
-    expect(within(manuscriptGroups[1]).getByRole('radio', { name: 'Mushaf Pilihan B' })).toBeChecked();
-    expect(within(manuscriptGroups[0]).getByRole('radio', { name: 'Naskah Digital' })).toBeInTheDocument();
+    expect(within(manuscriptGroups[0]).getByRole('button', { name: 'Mushaf Pilihan B' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(manuscriptGroups[0]).getByRole('button', { name: 'Mushaf Pilihan A' })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(manuscriptGroups[1]).getByRole('button', { name: 'Mushaf Pilihan B' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByRole('button', { name: 'Naskah Digital' })).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('button', { name: /Terapkan ke Pengajuan/i }));
     await waitFor(() => expect(saveSpy).toHaveBeenCalledWith('assignment-custom', {
@@ -534,6 +536,7 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
           id: 'ms-custom-a',
           title: 'Naskah A',
           dasar: 'MUSHAF_CUSTOM_B',
+          media: null,
           tambahan: ['FEATURE_CUSTOM'],
           variants: [],
           variant_count: 1,
@@ -542,6 +545,7 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
           id: 'ms-custom-b',
           title: 'Naskah B',
           dasar: 'MUSHAF_CUSTOM_B',
+          media: null,
           tambahan: [],
           variants: [],
           variant_count: 1,
