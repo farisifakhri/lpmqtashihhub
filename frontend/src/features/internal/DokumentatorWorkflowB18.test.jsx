@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { DokumentatorArchivePage } from './DokumentatorArchivePage';
 import { SignatureCenterPage } from '@/features/signatures/SignatureCenterPage';
-import { PublisherOfficialDocsTab } from '@/features/registrations/detail/PublisherOfficialDocsTab';
+import { SttIssuedBanner } from '@/features/registrations/detail/PublisherOfficialDocsTab';
 import * as RegistrationApiModule from '@/api/registration.api';
 import * as DocumentationApiModule from '@/api/documentation.api';
 import * as VerificationApiModule from '@/api/verification.api';
@@ -354,7 +354,7 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
     });
   });
 
-  it('B18-FE-05: PublisherOfficialDocsTab menampilkan banner ucapan selamat dan tombol download STT resmi ber-QR', async () => {
+  it('B18-FE-05: SttIssuedBanner menampilkan banner ucapan selamat dan tombol download STT resmi ber-QR', async () => {
     // Rincian & tombol unduh STT tampil setelah seluruh survei terisi.
     vi.spyOn(publisherSurveyApi, 'listForRegistration').mockResolvedValue({ data: [] });
     const mockRegistration = {
@@ -377,11 +377,7 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
     };
 
     render(
-      <PublisherOfficialDocsTab
-        data={mockRegistration}
-        setPreviewFile={vi.fn()}
-        setShowReceipt={vi.fn()}
-      />
+      <SttIssuedBanner data={mockRegistration} />
     );
 
     // Banner ucapan selamat

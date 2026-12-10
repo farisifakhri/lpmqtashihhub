@@ -7,7 +7,7 @@
 import { prisma } from '../config/database.js';
 import { fail } from './workflow-utils.js';
 import { parafSigners, assignedPemarafIds, isDispensation } from './paraf.service.js';
-import { sttParafsOf, sttParafRequired, isSttParafComplete } from './official-document.service.js';
+import { sttParafsOf, sttParafRequired, isSttParafComplete, awaitingDumiPassDecision } from './official-document.service.js';
 
 const VERIFICATION_DOC_TYPES = ['SURAT_HASIL_VERIFIKASI', 'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI', 'BERITA_ACARA_VERIFIKASI'];
 const DECISION_LABELS = { PASSED: 'Lulus tashih', REVISION_REQUIRED: 'Perlu perbaikan', REJECTED: 'Ditolak' };
@@ -131,7 +131,9 @@ export async function listMyParafQueue(user) {
     if (!tu?.submitted_at) continue;
     const sttComplete = isSttParafComplete(tu) || tu.status === 'PARAF_COMPLETED';
     if (forHead ? !sttComplete : sttComplete) continue;
-    if (!['READY_FOR_STT', 'STT_ISSUED'].includes(doc.registration?.status)) continue;
+    // Dumi lolos: draf STT boleh diparaf/disahkan bersamaan dengan keputusan sidangnya (dua kartu, sekali proses).
+    const withSidang = await awaitingDumiPassDecision(prisma, doc.registration);
+    if (!withSidang && !['READY_FOR_STT', 'STT_ISSUED'].includes(doc.registration?.status)) continue;
     const parafs = sttParafsOf(tu);
     if (forHead
       ? !isWaitingForHead(user.id, true, parafs)

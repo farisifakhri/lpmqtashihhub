@@ -67,13 +67,13 @@ router.post('/registrations/batch-remind-publishers', authenticate, authorize('A
 
 // Alur Penerbitan STT & Dokumen Resmi
 router.post('/registrations/:id/official-documents', authenticate, authorize('ADMIN_INTERNAL', 'DISTRIBUTOR', 'DOKUMENTATOR', 'SUPERADMIN'), validate(documentSchema), action(req => documents.createDocument(req.params.id, req.body, req.user, req), 201));
-router.post('/official-documents/:id/submit-to-tu', authenticate, authorize('DISTRIBUTOR', 'DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(submitToTuSchema), action(req => documents.submitToTu(req.params.id, req.body, req.user, req)));
+router.post('/official-documents/:id/submit-to-tu', authenticate, authorize('DISTRIBUTOR', 'DOKUMENTATOR'), validate(submitToTuSchema), action(req => documents.submitToTu(req.params.id, req.body, req.user, req)));
 // Penunjukan ulang Pemaraf untuk draf STT (misal bila ada Pemaraf berhalangan sebelum selesai memaraf)
-router.post('/official-documents/:id/reassign-pemaraf', authenticate, authorize('DISTRIBUTOR', 'DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(reassignPemarafSchema), action(req => documents.reassignSttPemaraf(req.params.id, req.body, req.user, req)));
+router.post('/official-documents/:id/reassign-pemaraf', authenticate, authorize('DISTRIBUTOR', 'DOKUMENTATOR'), validate(reassignPemarafSchema), action(req => documents.reassignSttPemaraf(req.params.id, req.body, req.user, req)));
 // Paraf draf STT: satu paraf oleh akun berperan Pemaraf (akses Pemaraf dipetakan ke KEPALA_LPMQ; layanan menolak selain Pemaraf).
 router.post('/official-documents/:id/paraf', authenticate, authorize('KEPALA_LPMQ'), validate(parafDocumentSchema), action(req => documents.parafDocument(req.params.id, req.body, req.user, req)));
-// Jalur darurat operasional: penimpaan paraf draf STT oleh Kepala LPMQ atau Super Admin
-router.post('/official-documents/:id/paraf-override', authenticate, authorize('KEPALA_LPMQ', 'SUPERADMIN'), validate(overrideParafSchema), action(req => documents.overrideSttParaf(req.params.id, req.body, req.user, req)));
+// Jalur darurat operasional: penimpaan paraf draf STT oleh Kepala LPMQ (Super Admin hanya memantau)
+router.post('/official-documents/:id/paraf-override', authenticate, authorize('KEPALA_LPMQ'), validate(overrideParafSchema), action(req => documents.overrideSttParaf(req.params.id, req.body, req.user, req)));
 router.post('/official-documents/:id/sign', authenticate, authorize('KEPALA_LPMQ'), validate(emptyAction), action(req => documents.signDocument(req.params.id, req.user, req)));
 
 // Halaman Dokumentator & Pengarsipan Fisik (5 Eksemplar & Lokasi Arsip)

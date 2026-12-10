@@ -17,10 +17,16 @@ import {
   Calendar,
   X,
   Search,
+  PenTool,
+  Send,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button } from '@/components/ui/Button';
 import { getAssignmentHistory, getReviewProgress, groupAssignmentsByPeriod, sortByNewestAssignment } from '../distribution-view-model';
+import { showToast } from '@/components/ui/toast';
+import { documentationApi } from '@/api/documentation.api';
+import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
+import { SttDraftDialog } from '@/features/internal/components/SttDraftDialog';
 
 const formatDueDate = (dateString) => {
   if (!dateString) return '-';
@@ -320,7 +326,26 @@ export const ReviewProgressPanel = ({
   canAddMember = () => false,
   onAddMember,
   onStartAssignment,
+  // Distributor tim inti boleh menyusun draf STT begitu keputusan "dumi lolos" dikirim ke Pemaraf.
+  canDraftStt = () => false,
 }) => {
+  const [sttDraftReg, setSttDraftReg] = useState(null);
+  const [sttSubmitTarget, setSttSubmitTarget] = useState(null);
+  const [sttSaving, setSttSaving] = useState(false);
+
+  const runStt = async (action, success, after) => {
+    setSttSaving(true);
+    try {
+      await action();
+      showToast(success, 'success');
+      after();
+      await fetchDistributionData?.();
+    } catch (err) {
+      showToast(err.message || 'Gagal memproses draf STT.', 'error');
+    } finally {
+      setSttSaving(false);
+    }
+  };
   const [searchQuery, setSearchQuery] = useState('');
 
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase('id-ID');
@@ -356,6 +381,31 @@ export const ReviewProgressPanel = ({
 
   return (
     <div className="bg-white rounded-2xl border border-line/90 shadow-xs overflow-hidden">
+      {sttDraftReg && (
+        <SttDraftDialog
+          registration={sttDraftReg}
+          saving={sttSaving}
+          onClose={() => setSttDraftReg(null)}
+          onSubmit={(rows) => runStt(
+            () => documentationApi.createOfficialDocument(sttDraftReg.id, { document_type: 'SURAT_TANDA_TASHIH', stt_volumes: rows }),
+            'Draf Surat Tanda Tashih (STT) berhasil dibuat.',
+            () => setSttDraftReg(null),
+          )}
+        />
+      )}
+      <PemarafSubmitDialog
+        isOpen={Boolean(sttSubmitTarget)}
+        onClose={() => setSttSubmitTarget(null)}
+        onConfirm={(ids) => runStt(
+          () => documentationApi.submitToTu(sttSubmitTarget.id, ids.length ? { pemaraf_ids: ids } : {}),
+          'Draf STT diajukan. Pemaraf & Kepala LPMQ dapat memproses kartu sidang dan kartu STT sekaligus.',
+          () => setSttSubmitTarget(null),
+        )}
+        title="Ajukan Draf STT ke Pemaraf"
+        description="Tunjuk Pemaraf untuk draf STT ini (boleh sama dengan Pemaraf keputusan sidang). Di antrean, keputusan sidang dan STT tampil sebagai dua kartu terpisah yang bisa diparaf lalu disahkan Kepala LPMQ sekaligus."
+        objectName={sttSubmitTarget?.label}
+        loading={sttSaving}
+      />
       <div className="p-5 sm:p-6 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-ink flex items-center gap-2">
@@ -482,10 +532,14 @@ export const ReviewProgressPanel = ({
           })}
 
           {filteredInProgressRegistrations.map((reg) => {
-            const { iteration: maxIter, totalMembers, completedMembers, hasRevoked, isReadyToReview } = getReviewProgress(reg);
+            const { iteration: maxIter, currentAssignments, totalMembers, completedMembers, hasRevoked, isReadyToReview } = getReviewProgress(reg);
             const waitingParaf = Boolean(reg.distribution_paraf_pending);
             // Paraf lengkap: keputusan tinggal menunggu pengesahan Kepala LPMQ.
             const awaitingHead = waitingParaf && Boolean(reg.distribution_paraf_awaiting_head);
+            const earlyStt = waitingParaf && reg.distribution_paraf_result === 'PASSED'
+              && currentAssignments[0]?.stage === 'DUMMY' && canDraftStt(reg);
+            const sttDoc = earlyStt ? reg.official_documents?.find((d) => d.document_type === 'SURAT_TANDA_TASHIH') : null;
+            const sttSubmitted = Boolean(sttDoc?.content_snapshot?.tu_workflow?.submitted_at);
             const publisherName = reg.publisher?.legal_name || reg.publisher?.brand_name || 'Penerbit';
             const serviceTypeName = reg.fee_sla_snapshot?.service_name || reg.service_type?.name || 'Mushaf Al-Qur\'an';
 
@@ -513,7 +567,7 @@ export const ReviewProgressPanel = ({
                     {waitingParaf ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-civic-infoSoft text-civic-info border border-civic-infoLine">
                         <Clock className="w-3.5 h-3.5 text-civic-info" />
-                        {awaitingHead ? 'Paraf Lengkap · Menunggu Pengesahan Kepala LPMQ' : 'Menunggu Paraf Pemaraf'}
+                        {awaitingHead ? 'Paraf Sidang Tashih Lengkap · Menunggu Pengesahan Kepala LPMQ' : 'Paraf Sidang Tashih · Menunggu Pemaraf'}
                       </span>
                     ) : isReadyToReview ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-civic-successSoft text-civic-success border border-civic-successLine">
@@ -536,7 +590,23 @@ export const ReviewProgressPanel = ({
                   </div>
 
                   {/* Action Button */}
-                  <div className="flex items-center justify-end gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                    {earlyStt && !sttDoc && (
+                      <Button size="sm" variant="primary" onClick={() => setSttDraftReg(reg)} icon={<PenTool className="w-3.5 h-3.5" />}>
+                        Buat Draf STT
+                      </Button>
+                    )}
+                    {earlyStt && sttDoc?.status === 'DRAFT' && !sttSubmitted && (
+                      <Button size="sm" variant="primary" onClick={() => setSttSubmitTarget({ id: sttDoc.id, label: reg.registration_no || reg.title })} icon={<Send className="w-3.5 h-3.5" />}>
+                        Ajukan Draf STT ke Pemaraf
+                      </Button>
+                    )}
+                    {earlyStt && sttSubmitted && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-civic-successSoft text-civic-success border border-civic-successLine">
+                        <Check className="w-3.5 h-3.5" />
+                        Draf STT di Pemaraf · diparaf bersama keputusan sidang
+                      </span>
+                    )}
                     {waitingParaf ? (
                       <button
                         type="button"
@@ -544,7 +614,7 @@ export const ReviewProgressPanel = ({
                         className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-surface-subtle text-ink border border-line-strong inline-flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
                       >
                         <Clock className="w-4 h-4 text-ink-muted" />
-                        <span>{awaitingHead ? 'Menunggu Pengesahan · Lihat Keputusan' : 'Menunggu Paraf · Lihat Keputusan'}</span>
+                        <span>{awaitingHead ? 'Menunggu Pengesahan · Lihat Keputusan Sidang' : 'Paraf Sidang Tashih · Lihat Keputusan'}</span>
                         <ChevronRight className="w-4 h-4 text-ink-muted" />
                       </button>
                     ) : (

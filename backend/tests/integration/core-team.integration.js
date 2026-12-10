@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../src/config/database.js';
-import { configureCoreTeams, setNextCoreTeam } from '../../src/services/core-team.service.js';
+import {
+  activateCoreTeamPeriod, configureCoreTeams, createCoreTeamPeriod, deactivateCoreTeamPeriod, getCoreTeamConfig,
+  setCoreTeamMemberLeave, setNextCoreTeam,
+} from '../../src/services/core-team.service.js';
 import { submitRegistration } from '../../src/services/registration.service.js';
 import { createVerificationAssignment } from '../../src/services/verification-intake.service.js';
 import { deleteUser, updateUser } from '../../src/services/user-management.service.js';
@@ -148,7 +151,41 @@ try {
   for (const draft of resizedDrafts) resizedAssignments.push(await submitRegistration(draft.id, publisherActor));
   assert.deepEqual(resizedAssignments.map(item => item.core_team_number), [5, 1]);
   assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 2);
-  console.log('Core team rotation: concurrency, active-member skip, manual overrides, dynamic roster, wrap, and history passed.');
+  // Tombol cuti: akun nonaktif, kembali dari cuti aktif lagi. Hanya untuk anggota tim inti aktif.
+  assert.equal((await setCoreTeamMemberLeave(verifiers[0], true, adminActor)).status, 'INACTIVE');
+  assert.equal((await setCoreTeamMemberLeave(verifiers[0], false, adminActor)).status, 'ACTIVE');
+  await assert.rejects(setCoreTeamMemberLeave(verifiers[8], true, adminActor), error => error.statusCode === 400);
+
+  // Tim inti per tahun: tahun baru disiapkan tanpa mengubah rotasi berjalan, lalu diaktifkan / dinonaktifkan.
+  const before = await getCoreTeamConfig(adminActor);
+  const nextYear = before.active_year + 1;
+  await createCoreTeamPeriod(nextYear, adminActor);
+  await assert.rejects(createCoreTeamPeriod(nextYear, adminActor), error => error.statusCode === 409);
+  const newYearTeams = teams.slice(5, 8).map((team, index) => ({ ...team, team_number: index + 1 }));
+  await configureCoreTeams(newYearTeams, 'Susun tim inti tahun depan', adminActor, null, nextYear);
+  const drafted = await getCoreTeamConfig(adminActor, nextYear);
+  assert.equal(drafted.active_version, before.active_version, 'menyusun tahun depan tidak mengubah rotasi aktif');
+  assert.equal(drafted.selected_year, nextYear);
+  assert.equal(drafted.rosters.length, 3);
+  assert.deepEqual(drafted.periods.map(period => [period.year, period.is_active]).slice(-2), [[before.active_year, true], [nextYear, false]]);
+
+  await activateCoreTeamPeriod(nextYear, adminActor);
+  const newYearDraft = await prisma.registration.create({ data: {
+    registration_no: `TEST-CORE-YEAR-${randomUUID()}`, publisher_id: publisher.id, service_type_id: serviceType.id,
+    title: 'Uji tim inti tahun baru', status: 'DRAFT',
+  } });
+  const newYearReg = await submitRegistration(newYearDraft.id, publisherActor);
+  assert.equal(newYearReg.core_team_number, 1);
+  assert.equal(newYearReg.core_verifier_id, newYearTeams[0].verifier_id);
+
+  await deactivateCoreTeamPeriod(nextYear, adminActor);
+  const offDraft = await prisma.registration.create({ data: {
+    registration_no: `TEST-CORE-OFF-${randomUUID()}`, publisher_id: publisher.id, service_type_id: serviceType.id,
+    title: 'Uji tim inti nonaktif', status: 'DRAFT',
+  } });
+  assert.equal((await submitRegistration(offDraft.id, publisherActor)).core_team_number, null);
+  await activateCoreTeamPeriod(before.active_year, adminActor);
+  console.log('Core team rotation: concurrency, active-member skip, manual overrides, dynamic roster, wrap, leave, and yearly periods passed.');
 } finally {
   await prisma.$disconnect();
 }

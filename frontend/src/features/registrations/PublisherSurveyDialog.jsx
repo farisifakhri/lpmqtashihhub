@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCircle2, Clock, Lock, ShieldCheck } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Download, Eye, FileText, Lock, ShieldCheck } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { showToast } from '@/components/ui/toast';
 import { publisherSurveyApi } from '@/api/publisher-survey.api';
+import { fileApi } from '@/api/file.api';
 import {
   inputClass, SATISFACTION_LABELS, ANTI_CORRUPTION_STATEMENTS, formatDateTime,
 } from '@/features/internal/survey/survey-constants';
@@ -121,8 +122,8 @@ function SurveyForm({ survey, onSubmit, saving, respondent, withClosing = true }
       .filter(([, v]) => !filled(v)).map(([label]) => label)
     : atPage
       ? (unansweredCount ? [`${unansweredCount} pertanyaan`] : [])
-      : [['Kepuasan keseluruhan', form.overall_satisfaction], ['Rekomendasi', form.nps_score],
-        ...Object.keys(ANTI_CORRUPTION_STATEMENTS).map((key) => ['pernyataan anti-korupsi', form[key]]),
+      : [...Object.keys(ANTI_CORRUPTION_STATEMENTS).map((key) => ['pernyataan anti-korupsi', form[key]]),
+        ['Kepuasan keseluruhan', form.overall_satisfaction], ['Rekomendasi', form.nps_score],
         ['Kritik dan saran', form.feedback]]
         .filter(([, v]) => !filled(v)).map(([label]) => label)
         .reduce((acc, label) => { // gabungkan pernyataan anti-korupsi: "2 pernyataan anti-korupsi"
@@ -257,6 +258,13 @@ function SurveyForm({ survey, onSubmit, saving, respondent, withClosing = true }
           <h3 className="text-xs font-bold uppercase tracking-wider text-brand-800">Kepuasan, loyalitas, dan anti-korupsi</h3>
           <p className="text-xs text-ink-muted">Pertanyaan penutup, cukup sekali. Seberapa setuju Anda dengan pernyataan berikut?</p>
         </div>
+        {Object.entries(ANTI_CORRUPTION_STATEMENTS).map(([key, s]) => (
+          <div key={key} className="space-y-2">
+            <p className="text-sm text-ink"><span className="font-semibold">{s.aspect}:</span> {s.text}</p>
+            <ScaleRow name={`${key}-${survey.id}`} value={form[key]} onChange={(v) => set({ [key]: v })}
+              options={[[1, 'Sangat Tidak Setuju'], [2, 'Tidak Setuju'], [3, 'Netral'], [4, 'Setuju'], [5, 'Sangat Setuju']]} scale />
+          </div>
+        ))}
         <div className="space-y-2">
           <p className="text-sm text-ink">Secara keseluruhan, seberapa puas Anda terhadap layanan pentashihan?</p>
           <ScaleRow name={`puas-${survey.id}`} value={form.overall_satisfaction} onChange={(v) => set({ overall_satisfaction: v })}
@@ -268,13 +276,6 @@ function SurveyForm({ survey, onSubmit, saving, respondent, withClosing = true }
             options={Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)])} scale
             hint="1 = tidak merekomendasikan, 10 = sangat merekomendasikan" />
         </div>
-        {Object.entries(ANTI_CORRUPTION_STATEMENTS).map(([key, s]) => (
-          <div key={key} className="space-y-2">
-            <p className="text-sm text-ink"><span className="font-semibold">{s.aspect}:</span> {s.text}</p>
-            <ScaleRow name={`${key}-${survey.id}`} value={form[key]} onChange={(v) => set({ [key]: v })}
-              options={[[1, 'Sangat Tidak Setuju'], [2, 'Tidak Setuju'], [3, 'Netral'], [4, 'Setuju'], [5, 'Sangat Setuju']]} scale />
-          </div>
-        ))}
         <label className="space-y-1 text-sm block">
           <span className="font-semibold text-ink">Kritik dan saran</span>
           <textarea className={inputClass} rows={3} maxLength={2000} value={form.feedback} onChange={(e) => set({ feedback: e.target.value })} />
@@ -303,9 +304,54 @@ function SurveyForm({ survey, onSubmit, saving, respondent, withClosing = true }
 
 export const SURVEY_COMPLETED_EVENT = 'publisher-survey-completed';
 
+// Bagian yang muncul setelah survei selesai: penerbit memilih sendiri surat yang dibuka/diunduh.
+export function TashihDocumentsSection({ stt, dumiLetter }) {
+  const fail = (err) => showToast(err?.message || 'Dokumen tidak dapat dibuka.', 'danger');
+  const sttName = `${stt?.document_no || 'Surat-Tanda-Tashih'}.pdf`;
+  const dumiName = `${dumiLetter?.document_no || 'Surat-Hasil-Sidang-Tashih-Dumi'}.pdf`;
+  return (
+    <section aria-label="Dokumen Tanda Tashih" className="space-y-3">
+      <h3 className="text-base font-bold text-ink">Dokumen Tanda Tashih</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-white p-4">
+          <div className="flex items-start gap-3">
+            <FileText className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" />
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold text-ink">Surat Hasil Sidang Tashih Dumi</p>
+              <p className="text-xs text-ink-muted">{dumiLetter?.document_no ? `Nomor ${dumiLetter.document_no}` : 'Terbit bersama Surat Tanda Tashih.'}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={!dumiLetter?.id}
+              onClick={() => fileApi.viewOfficialDocument(dumiLetter.id).catch(fail)} icon={<Eye className="h-3.5 w-3.5" />}>Lihat</Button>
+            <Button type="button" variant="primary" size="sm" disabled={!dumiLetter?.id}
+              onClick={() => fileApi.downloadDocument(dumiLetter.id, dumiName).catch(fail)} icon={<Download className="h-3.5 w-3.5" />}>Unduh</Button>
+          </div>
+        </div>
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-civic-successLine bg-white p-4">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-civic-success" />
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold text-ink">Surat Tanda Tashih</p>
+              <p className="text-xs text-ink-muted">{stt?.document_no ? `Nomor ${stt.document_no}` : 'Surat Tanda Tashih resmi'}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={!stt?.id}
+              onClick={() => fileApi.viewOfficialDocument(stt.id).catch(fail)} icon={<Eye className="h-3.5 w-3.5" />}>Lihat</Button>
+            <Button type="button" variant="primary" size="sm" disabled={!stt?.id}
+              onClick={() => fileApi.downloadDocument(stt.id, sttName).catch(fail)} icon={<Download className="h-3.5 w-3.5" />}>Unduh</Button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // Pop-up survei: muncul saat penerbit menekan Unduh STT dan masih ada survei yang belum diisi.
-// Setelah seluruh survei terisi, unduhan STT diteruskan lewat onCompleted().
-export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompleted }) {
+// Setelah seluruh survei terisi, dialog berganti menjadi bagian Dokumen Tanda Tashih (tidak langsung mengunduh);
+// onCompleted() memberi tahu halaman bahwa STT sudah terbuka.
+export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompleted, stt, dumiLetter }) {
   const [surveys, setSurveys] = useState(null);
   const [active, setActive] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -335,7 +381,7 @@ export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompl
       if (!sisa.length) {
         // Banner STT dan arsip dokumen di halaman yang sama menyimpan status survei sendiri-sendiri; buka keduanya.
         window.dispatchEvent(new CustomEvent(SURVEY_COMPLETED_EVENT, { detail: registrationId }));
-        showToast('Terima kasih. Survei selesai, Surat Tanda Tashih sedang diunduh.', 'success');
+        showToast('Terima kasih. Survei selesai, dokumen tanda tashih sudah dapat dibuka.', 'success');
         onCompleted?.();
         return;
       }
@@ -354,8 +400,10 @@ export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompl
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="2xl"
-      title="Isi Survei Kepuasan Layanan"
-      description="Surat Tanda Tashih dapat diunduh setelah survei ini Anda isi. Jawaban dipakai untuk perbaikan mutu layanan.">
+      title={surveys?.length && !belum ? 'Dokumen Tanda Tashih' : 'Isi Survei Kepuasan Layanan'}
+      description={surveys?.length && !belum
+        ? 'Survei sudah terisi. Silakan buka atau unduh surat Anda.'
+        : 'Surat Tanda Tashih dapat dibuka setelah survei ini Anda isi. Jawaban dipakai untuk perbaikan mutu layanan.'}>
       {!surveys ? <p className="text-sm text-ink-muted">Memuat survei…</p> : !surveys.length ? (
         <p className="text-sm text-ink-muted">Tidak ada survei yang perlu diisi.</p>
       ) : (
@@ -383,8 +431,9 @@ export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompl
             </div>
           </div>
 
-          {/* Langkah survei: diisi berurutan, survei berikutnya terkunci sampai yang sebelumnya terkirim. */}
-          {surveys.length > 1 && (
+          {/* Langkah survei: diisi berurutan, survei berikutnya terkunci sampai yang sebelumnya terkirim.
+              Setelah semua terisi, dialog khusus menampilkan surat; daftar survei tidak ditampilkan lagi. */}
+          {belum > 0 && surveys.length > 1 && (
             <ol className="flex flex-wrap items-center gap-x-2 gap-y-2" role="tablist" aria-label="Daftar survei">
               {surveys.map((s, i) => {
                 const locked = surveys.slice(0, i).some((prev) => !prev.answered);
@@ -411,7 +460,9 @@ export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompl
             </ol>
           )}
 
-          {dipilih && (
+          {!belum && <TashihDocumentsSection stt={stt} dumiLetter={dumiLetter} />}
+
+          {belum > 0 && dipilih && (
             <div className="space-y-4">
               <div className="space-y-0.5">
                 <h3 className="text-base font-bold text-ink">{dipilih.name}</h3>

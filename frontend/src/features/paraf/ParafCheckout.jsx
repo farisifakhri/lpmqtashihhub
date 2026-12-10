@@ -82,7 +82,8 @@ export const ParafCheckout = ({ selectedItems, onClear, onFinished, mode = 'para
   const [running, setRunning] = useState(false);
 
   const start = () => {
-    setBatch(selectedItems);
+    // Keputusan sidang diproses sebelum STT, supaya STT yang dipilih bersamaan dapat langsung disahkan.
+    setBatch([...selectedItems].sort((a, b) => (a.type === 'STT') - (b.type === 'STT')));
     setResults({});
     setOpen(true);
   };

@@ -67,6 +67,21 @@ describe('ParafQueuePage (antrean paraf Pemaraf)', () => {
     expect(screen.getByRole('checkbox', { name: /REF-s1/ })).toBeChecked();
   });
 
+  it('kartu sidang & STT naskah yang sama diproses sekaligus: keputusan sidang dulu, baru STT', async () => {
+    parafApi.queue.mockResolvedValue({ data: [item('STT', 's9', 'Mushaf Dumi'), item('DISTRIBUTOR_REVIEW', 'r9', 'Mushaf Dumi')] });
+    parafApi.paraf.mockResolvedValue({ data: {} });
+    renderPage();
+    // STT sengaja dicentang lebih dulu.
+    fireEvent.click(await screen.findByRole('checkbox', { name: /REF-s9/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /REF-r9/ }));
+    const card = screen.getByRole('complementary', { name: 'Paraf dokumen terpilih' });
+    fireEvent.click(within(card).getByRole('button', { name: /Paraf Semua yang Dipilih \(2\)/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Bubuhkan Paraf \(2\)/ }));
+    await waitFor(() => expect(parafApi.paraf).toHaveBeenCalledTimes(2));
+    expect(parafApi.paraf.mock.calls.map(([it]) => it.type)).toEqual(['DISTRIBUTOR_REVIEW', 'STT']);
+  });
+
   it('Pilih Semua hanya mencakup dokumen dalam filter', async () => {
     renderPage();
     await screen.findByText('Yasin dan Tahlil');

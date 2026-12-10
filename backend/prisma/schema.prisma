@@ -129,6 +129,7 @@ model PasswordResetToken {
 model CoreTeamRoster {
   id             String   @id @default(uuid())
   version        Int
+  year           Int      @default(2026)
   team_number    Int
   verifier_id    String
   distributor_id String
@@ -146,6 +147,7 @@ model CoreTeamRotation {
   id               Int      @id @default(1)
   active_version   Int      @default(1)
   next_team_number Int      @default(1)
+  enabled          Boolean  @default(true)
   updated_at       DateTime @updatedAt
 
   @@map("core_team_rotations")

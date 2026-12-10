@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ReviewProgressPanel } from './ReviewProgressPanel';
 
+
 describe('ReviewProgressPanel Component', () => {
   const dummyInProgressReg = {
     id: 'reg-001',
@@ -258,17 +259,39 @@ describe('ReviewProgressPanel: label paraf keputusan sidang (U-08)', () => {
     <ReviewProgressPanel inProgressRegistrations={[reg]} fetchDistributionData={() => {}} setReviewDialogRegId={() => {}} />
   );
 
-  it('paraf belum lengkap: "Menunggu Paraf Pemaraf"', () => {
+  it('paraf belum lengkap: "Paraf Sidang Tashih · Menunggu Pemaraf"', () => {
     renderReg({ ...base, distribution_paraf_pending: true, distribution_paraf_awaiting_head: false });
-    expect(screen.getByText('Menunggu Paraf Pemaraf')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Menunggu Paraf · Lihat Keputusan/ })).toBeInTheDocument();
+    expect(screen.getByText('Paraf Sidang Tashih · Menunggu Pemaraf')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Paraf Sidang Tashih · Lihat Keputusan/ })).toBeInTheDocument();
   });
 
   it('paraf lengkap: menunggu pengesahan Kepala, bukan lagi "Menunggu Paraf"', () => {
     renderReg({ ...base, distribution_paraf_pending: true, distribution_paraf_awaiting_head: true });
-    expect(screen.queryByText('Menunggu Paraf Pemaraf')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Menunggu Paraf · Lihat Keputusan/)).not.toBeInTheDocument();
-    expect(screen.getByText('Paraf Lengkap · Menunggu Pengesahan Kepala LPMQ')).toBeInTheDocument();
+    expect(screen.queryByText('Paraf Sidang Tashih · Menunggu Pemaraf')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Paraf Sidang Tashih · Lihat Keputusan/)).not.toBeInTheDocument();
+    expect(screen.getByText('Paraf Sidang Tashih Lengkap · Menunggu Pengesahan Kepala LPMQ')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Menunggu Pengesahan · Lihat Keputusan/ })).toBeInTheDocument();
+  });
+
+  it('dumi lolos & menunggu paraf: distributor langsung bisa membuat lalu mengajukan draf STT dari kartu', () => {
+    const dumiReg = {
+      id: 'reg-dumi', registration_no: 'REG-DUMI-UJI-0001', title: 'Mushaf Uji Dumi', publisher: { legal_name: 'PT Uji' },
+      distribution_paraf_pending: true,
+      distribution_paraf_result: 'PASSED',
+      assignments: [{ id: 'a-d', stage: 'DUMMY', status: 'COMPLETED', iteration: 2, assignee: { name: 'Pentashih' }, reviews: [{ result: 'PASSED' }] }],
+    };
+    const props = { distLoading: false, waitingDistRegistrations: [], fetchDistributionData: vi.fn(), setReviewDialogRegId: vi.fn(), canDraftStt: () => true };
+    const { rerender, unmount } = render(<ReviewProgressPanel {...props} inProgressRegistrations={[dumiReg]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Buat Draf STT/ }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    const withDraft = { ...dumiReg, official_documents: [{ id: 'stt-1', document_type: 'SURAT_TANDA_TASHIH', status: 'DRAFT', content_snapshot: {} }] };
+    rerender(<ReviewProgressPanel {...props} inProgressRegistrations={[withDraft]} />);
+    expect(screen.getByRole('button', { name: /Ajukan Draf STT ke Pemaraf/ })).toBeInTheDocument();
+
+    // Keputusan bukan dumi lolos (mis. dikembalikan untuk perbaikan): tidak ada tombol STT.
+    unmount();
+    render(<ReviewProgressPanel {...props} inProgressRegistrations={[{ ...dumiReg, distribution_paraf_result: 'REVISION_REQUIRED' }]} />);
+    expect(screen.queryByRole('button', { name: /Draf STT/ })).toBeNull();
   });
 });

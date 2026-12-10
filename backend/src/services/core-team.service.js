@@ -21,6 +21,12 @@ const nextTeamNumber = async (tx, version, currentTeamNumber) => {
   return first?.team_number || 1;
 };
 
+// Tahun tim inti yang sedang dipakai rotasi (mis. 2026); null bila versi aktif belum punya roster.
+const activeYearOf = async (db, rotation) => (await db.coreTeamRoster.findFirst({
+  where: { version: rotation.active_version }, select: { year: true },
+}))?.year ?? null;
+const latestVersionOf = async (db, year) => (await db.coreTeamRoster.aggregate({ where: { year }, _max: { version: true } }))._max.version;
+
 export async function lockRotation(tx) {
   await tx.$queryRaw`SELECT id FROM core_team_rotations WHERE id = ${rotationId} FOR UPDATE`;
   const rotation = await tx.coreTeamRotation.findUnique({ where: { id: rotationId } });
@@ -31,6 +37,7 @@ export async function lockRotation(tx) {
 // Naskah lama tanpa tim yang ditugaskan memakai satu giliran: pointer maju +1 (urut), tidak ke tim yang dipilih.
 export async function consumeRotationTurn(tx) {
   const rotation = await lockRotation(tx);
+  if (!rotation.enabled) return;
   await tx.coreTeamRotation.update({
     where: { id: rotationId },
     data: { next_team_number: await nextTeamNumber(tx, rotation.active_version, rotation.next_team_number) },
@@ -40,13 +47,23 @@ export async function consumeRotationTurn(tx) {
 export async function allocateCoreTeam(tx, registrationId, user, req) {
   // Caller holds the registration row lock first. The same order is used by all submit requests.
   const rotation = await lockRotation(tx);
+  // Tim inti dinonaktifkan: pengajuan tetap diterima, verifikator dipilih Admin saat penugasan.
+  if (!rotation.enabled) {
+    await audit(tx, user, 'ALLOCATE_CORE_TEAM_SKIPPED', 'Registration', registrationId, {
+      reason: 'Tim inti sedang dinonaktifkan.', next_team_number: rotation.next_team_number,
+    }, req);
+    return null;
+  }
   let roster = await tx.coreTeamRoster.findUnique({
     where: { version_team_number: { version: rotation.active_version, team_number: rotation.next_team_number } },
   });
 
-  // Jika tidak ditemukan pada versi aktif saat ini, cek versi terbaru pada coreTeamRoster
+  // Jika tidak ditemukan pada versi aktif saat ini, cek versi terbaru pada tahun yang sama
+  // (tim inti tahun lain, mis. draf 2027, tidak boleh ikut aktif dengan sendirinya).
   if (!roster) {
+    const activeYear = await activeYearOf(tx, rotation);
     const latestRoster = await tx.coreTeamRoster.findFirst({
+      where: activeYear === null ? {} : { year: activeYear },
       orderBy: { version: 'desc' },
       select: { version: true },
     });
@@ -77,6 +94,7 @@ export async function allocateCoreTeam(tx, registrationId, user, req) {
         const v = rotation.active_version || 1;
         const autoTeams = Array.from({ length: teamCount }, (_, index) => ({
           version: v,
+          year: new Date().getFullYear(),
           team_number: index + 1,
           verifier_id: verifiers[index % verifiers.length].id,
           distributor_id: distributors[index % distributors.length].id,
@@ -166,7 +184,7 @@ export async function teamSnapshotForVerifier(tx, verifierId) {
 
 export async function suggestNextCoreTeam(db = prisma) {
   const rotation = await db.coreTeamRotation.findUnique({ where: { id: rotationId } });
-  if (!rotation) return null;
+  if (!rotation?.enabled) return null;
   const rosters = await db.coreTeamRoster.findMany({
     where: { version: rotation.active_version },
     orderBy: { team_number: 'asc' },
@@ -176,12 +194,24 @@ export async function suggestNextCoreTeam(db = prisma) {
   return fillInactivePositions(db, rosters, Math.max(start, 0));
 }
 
-export async function getCoreTeamConfig(user) {
+export async function getCoreTeamConfig(user, year) {
   requireRole(user, ['SUPERADMIN', 'ADMIN_INTERNAL']);
   const rotation = await prisma.coreTeamRotation.findUnique({ where: { id: rotationId } });
   if (!rotation) fail(409, 'Konfigurasi rotasi belum tersedia. Jalankan migrasi database.');
+  const activeYear = await activeYearOf(prisma, rotation);
+  const grouped = await prisma.coreTeamRoster.groupBy({ by: ['year'], _max: { version: true }, orderBy: { year: 'asc' } });
+  const periods = await Promise.all(grouped.map(async ({ year: periodYear, _max }) => {
+    const version = periodYear === activeYear ? rotation.active_version : _max.version;
+    return {
+      year: periodYear, version,
+      team_count: await prisma.coreTeamRoster.count({ where: { version } }),
+      is_active: rotation.enabled && periodYear === activeYear,
+    };
+  }));
+  const selected = periods.find(period => period.year === year)
+    || periods.find(period => period.year === activeYear) || periods.at(-1) || null;
   const rosters = await prisma.coreTeamRoster.findMany({
-    where: { version: rotation.active_version },
+    where: { version: selected?.version ?? rotation.active_version },
     include: {
       verifier: { select: { id: true, name: true, email: true, status: true } },
       distributor: { select: { id: true, name: true, email: true, status: true } },
@@ -190,7 +220,9 @@ export async function getCoreTeamConfig(user) {
     orderBy: { team_number: 'asc' },
   });
   return {
-    ...rotation, rosters,
+    ...rotation, rosters, periods,
+    active_year: activeYear,
+    selected_year: selected?.year ?? null,
     pending_assignment: await pendingVerifierAssignment(),
   };
 }
@@ -248,7 +280,7 @@ export async function listLegacyCoreTeamCases(user, { page = 1, limit = 50 } = {
   })) };
 }
 
-export async function configureCoreTeams(teams, reason, user, req) {
+export async function configureCoreTeams(teams, reason, user, req, year) {
   requireRole(user, ['SUPERADMIN']);
   const teamNumbers = teams.map(team => team.team_number).sort((a, b) => a - b);
   if (!teamNumbers.length || teamNumbers.length > 100 || teamNumbers.some((number, index) => number !== index + 1)) {
@@ -276,13 +308,20 @@ export async function configureCoreTeams(teams, reason, user, req) {
     }
     const latest = await tx.coreTeamRoster.aggregate({ _max: { version: true } });
     const version = (latest._max.version || 0) + 1;
-    await tx.coreTeamRoster.createMany({ data: teams.map(team => ({ ...team, version })) });
+    const activeYear = await activeYearOf(tx, rotation);
+    const targetYear = year ?? activeYear ?? new Date().getFullYear();
+    await tx.coreTeamRoster.createMany({ data: teams.map(team => ({ ...team, version, year: targetYear })) });
+    // Roster tahun lain (mis. menyiapkan Tim Inti 2027) disimpan tanpa mengubah rotasi yang sedang berjalan.
+    if (activeYear !== null && targetYear !== activeYear) {
+      await audit(tx, user, 'CONFIGURE_CORE_TEAMS', 'CoreTeamRotation', String(rotationId), { version, year: targetYear, reason, teams }, req);
+      return { active_version: rotation.active_version, next_team_number: rotation.next_team_number, version, year: targetYear };
+    }
     const nextExists = teams.some(team => team.team_number === rotation.next_team_number);
     const nextTeam = nextExists
       ? rotation.next_team_number
       : teams.find(team => team.team_number > rotation.next_team_number)?.team_number || teams[0].team_number;
     await tx.coreTeamRotation.update({ where: { id: rotationId }, data: { active_version: version, next_team_number: nextTeam } });
-    await audit(tx, user, 'CONFIGURE_CORE_TEAMS', 'CoreTeamRotation', String(rotationId), { version, reason, teams }, req, rotation);
+    await audit(tx, user, 'CONFIGURE_CORE_TEAMS', 'CoreTeamRotation', String(rotationId), { version, year: targetYear, reason, teams }, req, rotation);
     return { active_version: version, next_team_number: nextTeam };
   }, { isolationLevel: 'ReadCommitted' });
 }
@@ -300,6 +339,79 @@ export async function setNextCoreTeam(teamNumber, reason, user, req) {
       where: { id: rotationId }, data: { next_team_number: teamNumber },
     });
     await audit(tx, user, 'SET_NEXT_CORE_TEAM', 'CoreTeamRotation', String(rotationId), { next_team_number: teamNumber, reason }, req, rotation);
+    return updated;
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+// Membuat tim inti tahun baru (mis. 2027) dengan menyalin roster aktif sebagai titik awal; belum aktif sampai diaktifkan.
+export async function createCoreTeamPeriod(year, user, req) {
+  requireRole(user, ['SUPERADMIN']);
+  return prisma.$transaction(async tx => {
+    const rotation = await lockRotation(tx);
+    if (await tx.coreTeamRoster.count({ where: { year } })) fail(409, `Tim inti ${year} sudah ada.`);
+    const source = await tx.coreTeamRoster.findMany({ where: { version: rotation.active_version }, orderBy: { team_number: 'asc' } });
+    if (!source.length) fail(409, 'Belum ada roster tim inti untuk disalin. Simpan roster terlebih dahulu.');
+    const version = ((await tx.coreTeamRoster.aggregate({ _max: { version: true } }))._max.version || 0) + 1;
+    await tx.coreTeamRoster.createMany({ data: source.map(row => ({
+      version, year, team_number: row.team_number,
+      verifier_id: row.verifier_id, distributor_id: row.distributor_id, documenter_id: row.documenter_id,
+    })) });
+    await audit(tx, user, 'CREATE_CORE_TEAM_PERIOD', 'CoreTeamRotation', String(rotationId), { year, version, copied_from_version: rotation.active_version }, req);
+    return { year, version };
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+// Hanya satu tim inti yang aktif: mengaktifkan suatu tahun memindahkan rotasi ke roster tahun itu.
+export async function activateCoreTeamPeriod(year, user, req) {
+  requireRole(user, ['SUPERADMIN']);
+  return prisma.$transaction(async tx => {
+    const rotation = await lockRotation(tx);
+    const activeYear = await activeYearOf(tx, rotation);
+    const version = activeYear === year ? rotation.active_version : await latestVersionOf(tx, year);
+    if (!version) fail(404, `Tim inti ${year} belum dibuat.`);
+    const teams = await tx.coreTeamRoster.findMany({ where: { version }, orderBy: { team_number: 'asc' }, select: { team_number: true } });
+    // Tahun yang sama melanjutkan giliran; tahun baru mulai dari tim pertama.
+    const keepTurn = activeYear === year && teams.some(team => team.team_number === rotation.next_team_number);
+    const next_team_number = keepTurn ? rotation.next_team_number : teams[0].team_number;
+    const updated = await tx.coreTeamRotation.update({
+      where: { id: rotationId }, data: { enabled: true, active_version: version, next_team_number },
+    });
+    await audit(tx, user, 'ACTIVATE_CORE_TEAM_PERIOD', 'CoreTeamRotation', String(rotationId), { year, version, next_team_number }, req, rotation);
+    return updated;
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+export async function deactivateCoreTeamPeriod(year, user, req) {
+  requireRole(user, ['SUPERADMIN']);
+  return prisma.$transaction(async tx => {
+    const rotation = await lockRotation(tx);
+    if (!rotation.enabled || await activeYearOf(tx, rotation) !== year) fail(409, `Tim inti ${year} tidak sedang aktif.`);
+    const updated = await tx.coreTeamRotation.update({ where: { id: rotationId }, data: { enabled: false } });
+    await audit(tx, user, 'DEACTIVATE_CORE_TEAM_PERIOD', 'CoreTeamRotation', String(rotationId), { year }, req, rotation);
+    return updated;
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+// Cuti = akun dinonaktifkan; tugas baru posisinya otomatis dilanjutkan petugas posisi sama di tim berikutnya
+// (lihat fillInactivePositions). Kembali dari cuti mengaktifkan akun lagi.
+export async function setCoreTeamMemberLeave(userId, onLeave, user, req) {
+  requireRole(user, ['SUPERADMIN']);
+  return prisma.$transaction(async tx => {
+    const rotation = await lockRotation(tx);
+    const rosterRows = await tx.coreTeamRoster.findMany({ where: { version: rotation.active_version } });
+    const position = positions.find(([key]) => rosterRows.some(row => row[key] === userId));
+    if (!position) fail(400, 'Akun ini tidak ada di tim inti aktif.');
+    const account = await tx.user.findUnique({ where: { id: userId }, select: { id: true, name: true, status: true } });
+    if (!account || !['ACTIVE', 'INACTIVE'].includes(account.status)) fail(409, 'Status akun ini tidak dapat diubah dari halaman tim inti.');
+    if (onLeave) {
+      const others = rosterRows.map(row => row[position[0]]).filter(id => id !== userId);
+      if (!await tx.user.count({ where: { id: { in: others }, status: 'ACTIVE' } })) {
+        fail(409, 'Tidak ada petugas aktif lain pada posisi ini untuk melanjutkan tugas.');
+      }
+    }
+    const status = onLeave ? 'INACTIVE' : 'ACTIVE';
+    const updated = await tx.user.update({ where: { id: userId }, data: { status }, select: { id: true, name: true, status: true } });
+    await audit(tx, user, onLeave ? 'CORE_TEAM_MEMBER_LEAVE' : 'CORE_TEAM_MEMBER_RETURN', 'User', userId, { status, role: position[1] }, req, account);
     return updated;
   }, { isolationLevel: 'ReadCommitted' });
 }

@@ -22,12 +22,14 @@ const stt = {
   status: 'ISSUED', version: 1, created_at: '2026-11-06T00:00:00.000Z', content_snapshot: {},
 };
 
+const dumi = { ...stt, id: 'doc-2', document_type: 'DUMMY_RESULT_LETTER', document_no: 'SHD-REG-1' };
+
 const asPublisher = () => vi.spyOn(AuthContext, 'useOptionalAuth').mockReturnValue({ currentUser: { roles: ['PENERBIT'] } });
 
 describe('DocumentArchive: pop-up survei sebelum STT dibuka penerbit', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    vi.spyOn(registrationApi, 'getDocumentArchive').mockResolvedValue({ data: [stt] });
+    vi.spyOn(registrationApi, 'getDocumentArchive').mockResolvedValue({ data: [stt, dumi] });
     vi.spyOn(fileApi, 'downloadDocument').mockResolvedValue();
   });
 
@@ -40,6 +42,7 @@ describe('DocumentArchive: pop-up survei sebelum STT dibuka penerbit', () => {
     // Sebelum survei terisi, STT tidak bisa ditinjau dan nomornya pun tidak tampil.
     expect(screen.queryByRole('button', { name: /Lihat Dokumen PDF/ })).not.toBeInTheDocument();
     expect(screen.queryByText('STT/LPMQ/2026/001', { exact: false })).not.toBeInTheDocument();
+    expect(screen.queryByText('SHD-REG-1', { exact: false })).not.toBeInTheDocument();
     fireEvent.click(tombol);
 
     const dialog = await screen.findByRole('dialog');
@@ -88,7 +91,16 @@ describe('DocumentArchive: pop-up survei sebelum STT dibuka penerbit', () => {
     fireEvent.change(screen.getByLabelText('Kritik dan saran'), { target: { value: 'Mantap.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kirim Survei' }));
 
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('/official-documents/doc-1/pdf'), expect.anything()));
+    // Tidak langsung mengunduh: dialog berganti ke bagian Dokumen Tanda Tashih berisi kedua surat.
+    const docs = await screen.findByRole('region', { name: 'Dokumen Tanda Tashih' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fileApi.downloadDocument).not.toHaveBeenCalled();
+    expect(within(docs).getByText('Surat Hasil Sidang Tashih Dumi')).toBeInTheDocument();
+    const [unduhDumi, unduhStt] = within(docs).getAllByRole('button', { name: /Unduh/ });
+    fireEvent.click(unduhDumi);
+    await waitFor(() => expect(fileApi.downloadDocument).toHaveBeenCalledWith('doc-2', 'SHD-REG-1.pdf'));
+    fireEvent.click(unduhStt);
+    await waitFor(() => expect(fileApi.downloadDocument).toHaveBeenCalledWith('doc-1', expect.stringContaining('.pdf')));
     expect(await screen.findByRole('button', { name: /Lihat Dokumen PDF/ })).toBeInTheDocument();
   });
 

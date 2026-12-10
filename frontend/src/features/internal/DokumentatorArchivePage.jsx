@@ -132,7 +132,8 @@ export const DokumentatorArchivePage = () => {
   const userRoles = currentUser?.roles || (currentUser?.role ? [currentUser.role] : []);
   const canRecordArchive = userRoles.some((role) => ARCHIVE_RECORDER_ROLES.includes(role));
   // Sama dengan createDocument STT di backend: draf STT disusun distributor
-  const canDraftStt = userRoles.some((role) => ['DISTRIBUTOR', 'SUPERADMIN'].includes(role));
+  // Super Admin / Admin hanya memantau alur STT.
+  const canDraftStt = userRoles.includes('DISTRIBUTOR');
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedParamId = searchParams.get('id');
@@ -636,7 +637,7 @@ export const DokumentatorArchivePage = () => {
                             Buat Draf STT
                           </Button>
                         )}
-                        {sttDoc && !isTuSubmitted && sttDoc.status !== 'ISSUED' && (
+                        {canDraftStt && sttDoc && !isTuSubmitted && sttDoc.status !== 'ISSUED' && (
                           <Button
                             size="sm"
                             variant="outline"

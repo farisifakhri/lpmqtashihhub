@@ -39,6 +39,36 @@ describe('CoreTeamPage (rotasi tim inti)', () => {
     userApi.listUsers.mockImplementation(({ role }) => Promise.resolve({ data: { items: accounts[role] } }));
   });
 
+  it('menampilkan kartu tim inti per tahun, membuat tahun baru, dan mengaktifkan tahun lain', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    apiClient.mockResolvedValue({ data: {
+      active_version: 3, next_team_number: 1, rosters: roster, selected_year: 2026, active_year: 2026,
+      periods: [{ year: 2026, version: 3, team_count: 2, is_active: true }, { year: 2027, version: 4, team_count: 2, is_active: false }],
+    } });
+    render(<CoreTeamPage />);
+    expect(await screen.findByText('Tim Inti 2026')).toBeInTheDocument();
+    expect(screen.getByText('Tim Inti 2027')).toBeInTheDocument();
+    const newYear = Math.max(new Date().getFullYear(), 2027) + 1;
+    fireEvent.click(screen.getByRole('button', { name: `Buat Tim Inti ${newYear}` }));
+    await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams/periods', { method: 'POST', body: { year: newYear } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aktifkan' }));
+    await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams/periods/2027/activate', { method: 'POST', body: undefined }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kelola' }));
+    await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams?year=2027'));
+  });
+
+  it('tombol cuti menonaktifkan anggota tim inti aktif lewat endpoint cuti', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    apiClient.mockResolvedValue({ data: {
+      active_version: 3, next_team_number: 1, selected_year: 2026, active_year: 2026,
+      periods: [{ year: 2026, version: 3, team_count: 2, is_active: true }],
+      rosters: [{ ...roster[0], verifier: { id: 'v1', name: 'Andi Verifikator', status: 'ACTIVE' } }, roster[1]],
+    } });
+    render(<CoreTeamPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cuti' }));
+    await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams/members/v1/leave', { method: 'PUT', body: { on_leave: true } }));
+  });
+
   it('menampilkan antrean berikutnya ditugaskan dan menyorot timnya di tabel', async () => {
     apiClient.mockResolvedValue({ data: {
       active_version: 3, next_team_number: 1,

@@ -10,6 +10,7 @@ import { getHandoverDetail } from './handover.service.js';
 import { renderHandoverPdf } from './handover-pdf.service.js';
 import { getInternalLetterPdf } from './master-request.service.js';
 import { getPublisherCertificatePdf } from './publisher-registration.service.js';
+import { renderDraft } from './official-document.service.js';
 
 // Token sah setara izin baca surat itu saja; loader lama mensyaratkan user, jadi pakai peran internal penuh.
 const SYSTEM = { id: null, roles: ['SUPERADMIN'], publisherId: null };
@@ -33,6 +34,12 @@ const loaders = {
     if (!signed?.signed_at) fail(404, 'Surat tidak ditemukan.');
     const { content, filename } = await getInternalLetterPdf(id);
     return { bytes: content, filename };
+  },
+  'hasil-dumi': async (id) => {
+    // Hanya surat yang sudah terbit (bersama STT) yang boleh dibuka lewat QR.
+    const letter = await prisma.officialDocument.findUnique({ where: { id } });
+    if (letter?.document_type !== 'DUMMY_RESULT_LETTER' || letter.status !== 'ISSUED') fail(404, 'Surat tidak ditemukan.');
+    return { bytes: await renderDraft(letter), filename: `${letter.document_no}.pdf` };
   },
   'sertifikat-penerbit': async (id) => {
     const { content, filename } = await getPublisherCertificatePdf(id, null);

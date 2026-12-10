@@ -150,6 +150,8 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
 
     const bellBtn = screen.getByRole('button', { name: /Pemberitahuan/i });
     expect(bellBtn).toBeInTheDocument();
+    // Lonceng menampilkan jumlah notifikasi belum dibaca sebagai angka, bukan titik.
+    await waitFor(() => expect(within(bellBtn).getByText('1')).toBeInTheDocument());
 
     fireEvent.click(bellBtn);
 

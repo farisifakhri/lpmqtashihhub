@@ -2343,7 +2343,7 @@ export const listRegistrations = async ({
   const parafPending = !publisherScope && items.length > 0 && prisma.approvalParaf?.findMany
     ? new Map((await prisma.approvalParaf.findMany({
         where: { ...OPEN_DISTRIBUTION_PARAF, subject_id: { in: items.map(item => item.id) } },
-        select: { subject_id: true, signed_at: true },
+        select: { subject_id: true, signed_at: true, payload: true },
       })).map(paraf => [paraf.subject_id, paraf]))
     : new Map();
 
@@ -2375,6 +2375,7 @@ export const listRegistrations = async ({
       assigned_verifier: assignedVerifier,
       distribution_paraf_pending: parafPending.has(item.id),
       distribution_paraf_awaiting_head: Boolean(parafPending.get(item.id)?.signed_at),
+      distribution_paraf_result: parafPending.get(item.id)?.payload?.result || null,
       core_verifier: coreVerifier,
       core_distributor: coreDistributor,
       core_documenter: coreDocumenter,
