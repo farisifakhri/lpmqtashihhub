@@ -62,29 +62,8 @@ const extractItemRecords = (items = []) =>
       role: item?.role || item?.item?.role,
     }))
     .filter((item) => item.code);
+const extractItemCodes = (items = []) => extractItemRecords(items).map((item) => item.code);
 
-<<<<<<< HEAD
-const resolveSnapshotItemOverrides = (snapMs) => {
-  if (!snapMs) return { dasar: null, tambahan: null };
-  const snapItems = extractItemRecords(snapMs.items);
-  const snapCodes = snapItems.map((item) => item.code);
-  const dasar =
-    typeof snapMs.dasar === 'string' && snapMs.dasar
-      ? snapMs.dasar
-      : (
-          snapItems.find((item) => item.role === 'DASAR')?.code ||
-          snapCodes.find((code) => ITEM_DASAR_MAP[code]) ||
-          null
-        );
-  const tambahan = Array.isArray(snapMs.tambahan)
-    ? snapMs.tambahan.filter((code) => typeof code === 'string' && code)
-    : snapCodes.length > 0
-      ? snapItems
-          .filter((item) => item.role === 'TAMBAHAN' || ITEM_TAMBAHAN_MAP[item.code])
-          .map((item) => item.code)
-      : null;
-  return { dasar, tambahan };
-=======
 // Kode item -> nomor kelompok Data Induk (1 jenis naskah, 2 media, 3 fitur tambahan).
 // Urutan sumber: Data Induk, item pada pendaftaran, item pada snapshot, tabel bawaan. Item yang ditambahkan
 // admin (kodenya tidak ada di tabel bawaan) dikenali dari Data Induk atau dari item pendaftaran/snapshot.
@@ -107,7 +86,6 @@ const buildItemGroups = (registration, masterItems = []) => {
   Object.values(ITEM_DASAR_MAP).forEach((item) => put(item.code, item.group_number));
   Object.values(ITEM_TAMBAHAN_MAP).forEach((item) => put(item.code, TAMBAHAN_GROUP));
   return groups;
->>>>>>> 74724a28b07f567a1d952d312e5958837d54f49b
 };
 
 // Kelompok 1 (jenis naskah) menentukan tarif & SLA; kelompok 2 (media) dipilih terpisah dan tidak bertarif.
@@ -176,21 +154,10 @@ const collectManuscripts = (registration, { useSavedOverrides = true } = {}, gro
 
   if (registration?.manuscripts && registration.manuscripts.length > 0 && !isVerifierSaved) {
     return registration.manuscripts.map((m, idx) => {
-<<<<<<< HEAD
-      const itemRecords = extractItemRecords(m.items);
-      const dasarCode =
-        itemRecords.find((item) => item.role === 'DASAR')?.code ||
-        itemRecords.find((item) => ITEM_DASAR_MAP[item.code])?.code ||
-        'JUZ30';
-      const tambahanCodes = itemRecords
-        .filter((item) => item.code !== dasarCode && (item.role === 'TAMBAHAN' || ITEM_TAMBAHAN_MAP[item.code]))
-        .map((item) => item.code);
-=======
       const itemCodes = extractItemCodes(m.items);
       const dasarCode = itemCodes.find((c) => isJenisNaskahCode(c, groups)) || 'JUZ30';
       const mediaCode = itemCodes.find((c) => isMediaCode(c, groups)) || null;
       const tambahanCodes = itemCodes.filter((c) => isTambahanCode(c, groups));
->>>>>>> 74724a28b07f567a1d952d312e5958837d54f49b
       const variants = extractRegistrationVariants(registration, m, idx);
       return {
         id: m.id || `m-${idx + 1}`,
@@ -209,20 +176,10 @@ const collectManuscripts = (registration, { useSavedOverrides = true } = {}, gro
       const itemRecords = extractItemRecords(m.items);
       const itemCodes = itemRecords.map((item) => item.code);
       const snapMs = snapManuscripts.find((sm) => sm.manuscript_id && sm.manuscript_id === m.id) || snapManuscripts[idx];
-<<<<<<< HEAD
-      const { dasar: snapDasar, tambahan: snapTambahan } = resolveSnapshotItemOverrides(snapMs);
-      const dasarFromItems =
-        itemRecords.find((item) => item.role === 'DASAR')?.code ||
-        itemCodes.find((code) => ITEM_DASAR_MAP[code]);
-      const tambahanFromItems = itemRecords
-        .filter((item) => item.code !== dasarFromItems && (item.role === 'TAMBAHAN' || ITEM_TAMBAHAN_MAP[item.code]))
-        .map((item) => item.code);
-=======
       const { dasar: snapDasar, media: snapMedia, tambahan: snapTambahan } = resolveSnapshotItemOverrides(snapMs, groups);
       const dasarFromItems = itemCodes.find((c) => isJenisNaskahCode(c, groups));
       const mediaFromItems = itemCodes.find((c) => isMediaCode(c, groups)) || null;
       const tambahanFromItems = itemCodes.filter((c) => isTambahanCode(c, groups));
->>>>>>> 74724a28b07f567a1d952d312e5958837d54f49b
 
       const variants = extractRegistrationVariants(registration, m, idx);
       const savedCount = Number(snapMs?.variant_count);
@@ -1015,67 +972,6 @@ export const VerificationCalculatorTab = ({
                 </div>
               </div>
 
-<<<<<<< HEAD
-              {/* Item Dasar Selector: dikelompokkan dari master data */}
-              <div
-                role="radiogroup"
-                aria-label={`Item dasar naskah ${idx + 1}`}
-                className="space-y-3"
-              >
-                <p className="text-[11px] text-ink-muted">
-                  Pilih satu item dasar untuk naskah ini.
-                </p>
-                {[
-                  ["1. Mushaf Al-Qur'an dan Bacaan Lainnya", kelompok1Options],
-                  ['2. Media Digital & Audio Visual', kelompok2Options],
-                ].map(([label, options]) => options.length > 0 && (
-                  <fieldset key={label} className="space-y-2">
-                    <legend className="text-xs font-bold text-ink">{label}</legend>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                      {options.map((dasar) => {
-                        const selected = m.dasar === dasar.code;
-                        return (
-                          <label
-                            key={dasar.id}
-                            className={`flex items-start gap-2 p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${
-                              selected
-                                ? 'border-brand-700 bg-white font-bold text-brand-950 shadow-2xs ring-1 ring-brand-700'
-                                : 'border-line bg-white/70 hover:bg-white text-ink'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name={`dasar-${m.id}`}
-                              value={dasar.code}
-                              aria-label={dasar.name}
-                              checked={selected}
-                              onChange={() => handleUpdateDasar(idx, dasar.code)}
-                              className="peer sr-only"
-                            />
-                            <span
-                              aria-hidden="true"
-                              className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border peer-focus-visible:ring-2 peer-focus-visible:ring-brand-700 ${
-                                selected
-                                  ? 'border-brand-700 bg-brand-700 text-white'
-                                  : 'border-line-strong bg-white'
-                              }`}
-                            >
-                              {selected && <Check className="h-3 w-3" />}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block font-semibold">{dasar.name}</span>
-                              <span className="mt-1 block text-[11px] text-ink-muted">
-                                {formatRupiah(dasar.fee)} • {dasar.sla_initial} HK
-                              </span>
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                ))}
-              </div>
-=======
               {/* 1. Jenis naskah (Data Induk kelompok 1): menentukan tarif & SLA */}
               {renderChoiceGroup({
                 label: "1. Mushaf Al-Qur'an dan Bacaan Lainnya",
@@ -1083,7 +979,6 @@ export const VerificationCalculatorTab = ({
                 selected: m.dasar,
                 onSelect: (code) => handleUpdateDasar(idx, code),
               })}
->>>>>>> 74724a28b07f567a1d952d312e5958837d54f49b
 
               {/* 2. Fitur / konten tambahan (Data Induk kelompok 3) */}
               <div className="space-y-2">

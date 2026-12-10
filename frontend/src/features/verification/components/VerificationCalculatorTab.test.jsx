@@ -4,10 +4,7 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 import { VerificationCalculatorTab } from './VerificationCalculatorTab';
 import { verificationApi } from '@/api/verification.api';
 import { masterApi } from '@/api/master.api';
-<<<<<<< HEAD
-=======
 import { ITEM_DASAR_MAP, ITEM_TAMBAHAN_MAP } from '@/lib/item-calculator';
->>>>>>> 74724a28b07f567a1d952d312e5958837d54f49b
 
 vi.mock('@/api/verification.api', () => ({ verificationApi: { saveFeeCalculation: vi.fn() } }));
 vi.mock('@/api/master.api', () => ({ masterApi: { getJenisNaskahItems: vi.fn() } }));
