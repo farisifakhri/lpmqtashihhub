@@ -532,7 +532,7 @@ export const ReviewProgressPanel = ({
           })}
 
           {filteredInProgressRegistrations.map((reg) => {
-            const { iteration: maxIter, totalMembers, completedMembers, hasRevoked, isReadyToReview } = getReviewProgress(reg);
+            const { iteration: maxIter, currentAssignments, totalMembers, completedMembers, hasRevoked, isReadyToReview } = getReviewProgress(reg);
             const waitingParaf = Boolean(reg.distribution_paraf_pending);
             // Paraf lengkap: keputusan tinggal menunggu pengesahan Kepala LPMQ.
             const awaitingHead = waitingParaf && Boolean(reg.distribution_paraf_awaiting_head);
