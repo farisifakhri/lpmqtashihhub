@@ -214,6 +214,11 @@ describe('Badge notifikasi sidebar', () => {
     expect(await within(link).findByTestId('sidebar-pending-badge')).toHaveTextContent('3');
   });
 
+  it.each(['VERIFIKATOR', 'DISTRIBUTOR', 'DOKUMENTATOR'])('tidak menampilkan menu Kendali Operasional untuk %s', role => {
+    show(role);
+    expect(screen.queryByRole('link', { name: /Kendali Operasional/ })).toBeNull();
+  });
+
   it('menampilkan badge dinamis Kepala untuk persetujuan dan tanda tangan saja', async () => {
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       currentUser: { id: 'head-1', name: 'Kepala', role: 'KEPALA_LPMQ', roles: ['KEPALA_LPMQ'] },

@@ -236,12 +236,6 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                     title: "VERIFIKASI BERKAS",
                     items: [
                         {
-                            label: "Kendali Operasional",
-                            path: "/internal",
-                            icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
-                            end: true,
-                        },
-                        {
                             label: "Tugas Verifikasi Naskah",
                             path: "/internal/verifications",
                             badgeKey: "verification_assigned",
@@ -286,12 +280,6 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                 {
                     title: "DISTRIBUSI & SIDANG TASHIH",
                     items: [
-                        {
-                            label: "Kendali Operasional",
-                            path: "/internal",
-                            icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
-                            end: true,
-                        },
                         {
                             label: "Penerimaan Master Fisik",
                             path: "/internal/distributions/handover",
@@ -368,12 +356,6 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                 {
                     title: "DOKUMENTASI & POSDOK-Q",
                     items: [
-                        {
-                            label: "Kendali Operasional",
-                            path: "/internal",
-                            icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
-                            end: true,
-                        },
                         {
                             label: "Pengesahan & Terbit STT",
                             path: "/internal/documents",
