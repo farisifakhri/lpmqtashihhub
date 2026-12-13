@@ -18,6 +18,36 @@ const label = {
   SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI: 'SURAT PEMBERITAHUAN HASIL VERIFIKASI',
   BERITA_ACARA_VERIFIKASI: 'BERITA ACARA VERIFIKASI',
 };
+const KEPALA_TITLE = "Kepala Lajnah Pentashihan Mushaf Al-Qur'an";
+const KEPALA_NAME = 'H. Abdul Aziz Sidqi, M.Ag.';
+const KEPALA_NIP = '197106061998031006';
+
+// "9 Desember 2026 Pukul 08.21 WIB"; weekday=true -> "Rabu, 9 Desember 2026 Pukul 08.21 WIB"
+export function jakartaDateTimeLabel(value, weekday = false) {
+  const d = new Date(value);
+  const datePart = d.toLocaleDateString('id-ID', {
+    ...(weekday ? { weekday: 'long' } : {}), day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta',
+  });
+  const hm = new Date(d.getTime() + 7 * 3600000).toISOString().slice(11, 16).replace(':', '.');
+  return `${datePart} Pukul ${hm} WIB`;
+}
+
+/** Nama penerbit + distributor & dokumentator tim inti, untuk snapshot lembar disposisi. */
+export async function dispositionTeamSnapshot(tx, registrationId) {
+  const reg = await tx.registration.findUnique({
+    where: { id: registrationId },
+    select: { core_distributor_id: true, core_documenter_id: true, publisher: { select: { legal_name: true } } },
+  });
+  const ids = [reg?.core_distributor_id, reg?.core_documenter_id].filter(Boolean);
+  const users = ids.length ? await tx.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+  const nameOf = id => users.find(u => u.id === id)?.name || null;
+  return {
+    publisher_name: reg?.publisher?.legal_name || null,
+    distributor_name: nameOf(reg?.core_distributor_id),
+    documenter_name: nameOf(reg?.core_documenter_id),
+  };
+}
+
 export const fileHash = bytes => createHash('sha256').update(bytes).digest('hex');
 export const verificationUrl = token => `${ENV.PUBLIC_APP_URL?.replace(/\/$/, '')}/verify-internal/${token}`;
 
@@ -183,7 +213,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
 
   if (document.document_type === 'NOTA_DINAS_VERIFIKASI') {
     // Judul Lembar Disposisi Resmi
-    const title = 'LEMBAR DISPOSISI PENUGASAN VERIFIKASI';
+    const title = 'LEMBAR DISPOSISI PENUGASAN VERIFIKASI, DISTRIBUSI, DAN DOKUMENTASI';
     page.drawText(title, {
       x: (595 - bold.widthOfTextAtSize(title, 11)) / 2,
       y,
@@ -203,17 +233,11 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     });
     y -= 16;
 
-    const dueLabel = content.due_at
-      ? new Date(content.due_at).toLocaleDateString('id-ID', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-          timeZone: 'Asia/Jakarta',
-        })
-      : '-';
+    const dueLabel = content.due_at ? jakartaDateTimeLabel(content.due_at, true) : '-';
+    const assignedLabel = jakartaDateTimeLabel(date);
 
-    // 1. Bar Sifat & Tanggal
-    const barH = 19;
+    // 1. Bar Sifat & Tanggal (dua baris agar tanggal+jam muat)
+    const barH = 30;
     page.drawRectangle({
       x: margin,
       y: y - barH,
@@ -231,16 +255,16 @@ export async function renderVerificationPdf(document, { draft = false, approver 
       size: 7.5,
       color: darkGreen,
     });
-    page.drawText(`TANGGAL PENUGASAN: ${dateLabel}`, {
-      x: margin + 175,
-      y: y - 13,
+    page.drawText(`TANGGAL PENUGASAN : ${assignedLabel}`, {
+      x: margin + 200,
+      y: y - 12,
       font: font,
       size: 7.5,
       color: black,
     });
-    page.drawText(`TARGET SLA: ${dueLabel}`, {
-      x: margin + 355,
-      y: y - 13,
+    page.drawText(`TARGET SLA : ${dueLabel}`, {
+      x: margin + 200,
+      y: y - 24,
       font: bold,
       size: 7.5,
       color: black,
@@ -300,7 +324,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     y -= dataBoxH + 8;
 
     // 3. Disposisi Diteruskan Kepada
-    const dispBoxH = 46;
+    const dispBoxH = 70;
     page.drawRectangle({
       x: margin,
       y: y - dispBoxH,
@@ -312,13 +336,22 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     });
     drawSectionHeader('2. DISPOSISI PENUGASAN DITERUSKAN KEPADA', y, contentWidth);
 
-    page.drawText('Verifikator Ditugaskan', { x: margin + 8, y: y - 29, font: font, size: 7.5, color: darkGray });
-    page.drawText(':', { x: margin + 105, y: y - 29, font: font, size: 7.5, color: black });
-    page.drawText(safeText(content.verifier_name || '-', bold), { x: margin + 112, y: y - 29, font: bold, size: 8.5, color: darkGreen });
+    const dispRows = [
+      ['Verifikator', content.verifier_name],
+      ['Distributor', content.distributor_name],
+      ['Dokumentator', content.documenter_name],
+    ];
+    let dispY = y - 29;
+    for (const [dLabel, dName] of dispRows) {
+      page.drawText(dLabel, { x: margin + 8, y: dispY, font: font, size: 7.5, color: darkGray });
+      page.drawText(':', { x: margin + 105, y: dispY, font: font, size: 7.5, color: black });
+      page.drawText(safeText(dName || '-', bold), { x: margin + 112, y: dispY, font: bold, size: 8.5, color: darkGreen });
+      dispY -= 12;
+    }
 
-    page.drawText('Unit Kerja / Penugasan', { x: margin + 8, y: y - 41, font: font, size: 7.5, color: darkGray });
-    page.drawText(':', { x: margin + 105, y: y - 41, font: font, size: 7.5, color: black });
-    page.drawText('Tim Verifikasi Administrasi & Master Fisik Pentashihan Mushaf LPMQ', { x: margin + 112, y: y - 41, font, size: 7.5, color: black });
+    page.drawText('Unit Kerja / Penugasan', { x: margin + 8, y: dispY, font: font, size: 7.5, color: darkGray });
+    page.drawText(':', { x: margin + 105, y: dispY, font: font, size: 7.5, color: black });
+    page.drawText('Tim Verifikasi, Tim Distribusi, dan Tim Dokumentasi Naskah', { x: margin + 112, y: dispY, font, size: 7.5, color: black });
     y -= dispBoxH + 8;
 
     // 4. Petunjuk & Instruksi Kerja Verifikasi
@@ -394,21 +427,12 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     const signX = 595 - margin - 220;
     page.drawText(`Jakarta, ${dateLabel}`, { x: signX, y, font, size: 8, color: black });
     y -= 12;
-    page.drawText('Koordinator Bidang Pentashihan,', { x: signX, y, font: bold, size: 8, color: black });
+    // Disposisi diterbitkan sistem (Admin Internal/Super Admin) atas nama Kepala LPMQ.
+    page.drawText(`${KEPALA_TITLE},`, { x: signX, y, font: bold, size: 8, color: black });
+    y -= 50;
+    page.drawText(safeText(KEPALA_NAME, bold), { x: signX, y, font: bold, size: 8.5, color: black });
     y -= 10;
-    page.drawText('Lajnah Pentashihan Mushaf Al-Qur\'an', { x: signX, y, font, size: 7.5, color: black });
-    y -= 40;
-    const defaultAssignerName = 'Muhammad Zamroni Ahbab, S.S.I., M.Ag.';
-    const defaultAssignerNip = '198810302023211018';
-    const assignerName = (!content.assigned_by_name || content.assigned_by_name.includes('Admin'))
-      ? defaultAssignerName
-      : content.assigned_by_name;
-    const assignerNip = (!content.assigned_by_nip || content.assigned_by_nip.includes('0000'))
-      ? defaultAssignerNip
-      : content.assigned_by_nip;
-    page.drawText(safeText(assignerName, bold), { x: signX, y, font: bold, size: 8.5, color: black });
-    y -= 10;
-    page.drawText(`NIP. ${assignerNip}`, { x: signX, y, font, size: 7.5, color: darkGray });
+    page.drawText(`NIP. ${KEPALA_NIP}`, { x: signX, y, font, size: 7.5, color: darkGray });
 
     // Footer Catatan Resmi
     const footerY = 32;
@@ -786,8 +810,9 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     if (effectivePemarafName) {
       line(`Pemaraf           : ${effectivePemarafName}`, false, 7.5);
     }
-    line(`Pejabat Penyetuju : ${approver?.name || '-'}`, false, 7.5);
-    line(`Waktu Persetujuan : ${approvedAt?.toISOString() || '-'}`, false, 7.5);
+    const approverName = document.document_type === 'NOTA_DINAS_VERIFIKASI' ? KEPALA_NAME : approver?.name;
+    line(`Pejabat Penyetuju : ${approverName || '-'}`, false, 7.5);
+    line(`Waktu Persetujuan : ${approvedAt ? jakartaDateTimeLabel(approvedAt) : '-'}`, false, 7.5);
     const qrData = await QRCode.toDataURL(verificationUrl(document.qr_token), { errorCorrectionLevel: 'M', margin: 1, width: 256 });
     const qr = await pdf.embedPng(Buffer.from(qrData.split(',')[1], 'base64'));
     if (y < 120) newPage();
@@ -872,7 +897,9 @@ export async function publicVerification(token, candidate = null) {
   return {
     document_type: doc.document_type, document_no: doc.document_no, version: doc.version,
     status: doc.status, created_by: doc.created_by?.name || null,
-    approved_by: doc.approved_by?.name || null, approved_at: doc.approved_at,
+    // Disposisi diterbitkan sistem atas nama Kepala LPMQ, sama seperti di PDF.
+    approved_by: doc.document_type === 'NOTA_DINAS_VERIFIKASI' ? KEPALA_NAME : (doc.approved_by?.name || null),
+    approved_at: doc.approved_at,
     superseded_by_version: superseded?.version || null,
     archive_integrity: archiveMatches ? 'MATCH' : 'MISMATCH',
     checked_file_integrity: candidate ? (archiveMatches && fileHash(candidate) === archive.checksum ? 'MATCH' : 'MISMATCH') : null,
