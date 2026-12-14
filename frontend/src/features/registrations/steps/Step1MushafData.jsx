@@ -569,7 +569,7 @@ export const Step1MushafData = ({
               <label htmlFor="registration-printer-address" className="block text-xs font-bold text-ink">
                 Alamat Percetakan
               </label>
-              <p className="text-xs text-brand-700">Alamat lengkap percetakan.</p>
+              <p className="text-xs text-brand-fg">Alamat lengkap percetakan.</p>
               <textarea
                 id="registration-printer-address"
                 rows={2}
@@ -584,7 +584,7 @@ export const Step1MushafData = ({
               <label htmlFor="registration-print-plan" className="block text-xs font-bold text-ink">
                 Rencana Pencetakan
               </label>
-              <p className="text-xs text-brand-700">Perkiraan waktu cetak. Contoh: Maret 2027</p>
+              <p className="text-xs text-brand-fg">Perkiraan waktu cetak. Contoh: Maret 2027</p>
               <input
                 type="text"
                 id="registration-print-plan"
