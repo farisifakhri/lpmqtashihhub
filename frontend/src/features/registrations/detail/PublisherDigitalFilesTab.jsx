@@ -82,6 +82,8 @@ export function PublisherDigitalFilesTab({
         namaPercetakan:
             parsedMeta?.nama_percetakan ||
             "........................................",
+        alamatPercetakan: parsedMeta?.alamat_percetakan || "",
+        rencanaPencetakan: parsedMeta?.rencana_pencetakan || "",
         nomorSurat:
             parsedMeta?.nomor_surat_permohonan || "......................",
         kategori: parsedMeta?.kategori_pendaftaran ||

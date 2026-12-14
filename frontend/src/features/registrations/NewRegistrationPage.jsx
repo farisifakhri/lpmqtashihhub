@@ -206,6 +206,8 @@ export const NewRegistrationPage = () => {
   const [kategoriPendaftaran, setKategoriPendaftaran] = useState('Mushaf Baru');
   const [namaMushaf, setNamaMushaf] = useState('');
   const [namaPercetakan, setNamaPercetakan] = useState('');
+  const [alamatPercetakan, setAlamatPercetakan] = useState('');
+  const [rencanaPencetakan, setRencanaPencetakan] = useState('');
   const [penanggungJawabProduk, setPenanggungJawabProduk] = useState('');
   const [penanggungJawabWa, setPenanggungJawabWa] = useState('');
   const [penanggungJawabEmail, setPenanggungJawabEmail] = useState('');
@@ -290,6 +292,8 @@ export const NewRegistrationPage = () => {
       const primary = manus[0];
       setNamaMushaf(meta.nama_mushaf || primary?.title || reg.title || '');
       setNamaPercetakan(meta.nama_percetakan || '');
+      setAlamatPercetakan(meta.alamat_percetakan || '');
+      setRencanaPencetakan(meta.rencana_pencetakan || '');
       setPenanggungJawabProduk(meta.penanggung_jawab_produk || '');
       setPenanggungJawabWa(meta.penanggung_jawab_wa || '');
       setPenanggungJawabEmail(meta.penanggung_jawab_email || '');
@@ -409,6 +413,8 @@ export const NewRegistrationPage = () => {
       const data = JSON.parse(raw);
       if (data.namaMushaf) setNamaMushaf(data.namaMushaf);
       if (data.namaPercetakan) setNamaPercetakan(data.namaPercetakan);
+      if (data.alamatPercetakan) setAlamatPercetakan(data.alamatPercetakan);
+      if (data.rencanaPencetakan) setRencanaPencetakan(data.rencanaPencetakan);
       if (data.penanggungJawabProduk) setPenanggungJawabProduk(data.penanggungJawabProduk);
       if (data.penanggungJawabWa) setPenanggungJawabWa(data.penanggungJawabWa);
       if (data.penanggungJawabEmail) setPenanggungJawabEmail(data.penanggungJawabEmail);
@@ -458,6 +464,8 @@ export const NewRegistrationPage = () => {
           const snapshot = {
             namaMushaf,
             namaPercetakan,
+            alamatPercetakan,
+            rencanaPencetakan,
             penanggungJawabProduk,
             penanggungJawabWa,
             penanggungJawabEmail,
@@ -487,6 +495,8 @@ export const NewRegistrationPage = () => {
   }, [
     namaMushaf,
     namaPercetakan,
+    alamatPercetakan,
+    rencanaPencetakan,
     penanggungJawabProduk,
     penanggungJawabWa,
     penanggungJawabEmail,
@@ -1046,6 +1056,8 @@ export const NewRegistrationPage = () => {
         jenis_mushaf: jenisStandarMushaf,
         kategori_pendaftaran: kategoriPendaftaran,
         nama_percetakan: kategoriPendaftaran === 'Mushaf Luar Negeri' ? '' : namaPercetakan.trim(),
+        alamat_percetakan: kategoriPendaftaran === 'Mushaf Luar Negeri' ? '' : alamatPercetakan.trim(),
+        rencana_pencetakan: kategoriPendaftaran === 'Mushaf Luar Negeri' ? '' : rencanaPencetakan.trim(),
         deskripsi_mushaf: deskripsiMushaf.trim(),
         materi_tambahan: selectedMateriTambahan,
         penanggung_jawab_materi_tambahan: penanggungJawabMateri.trim(),
@@ -1311,6 +1323,10 @@ export const NewRegistrationPage = () => {
             handleSizeChange={handleSizeChange}
             namaPercetakan={namaPercetakan}
             setNamaPercetakan={setNamaPercetakan}
+            alamatPercetakan={alamatPercetakan}
+            setAlamatPercetakan={setAlamatPercetakan}
+            rencanaPencetakan={rencanaPencetakan}
+            setRencanaPencetakan={setRencanaPencetakan}
             deskripsiMushaf={deskripsiMushaf}
             setDeskripsiMushaf={setDeskripsiMushaf}
             noPendaftaranLama={noPendaftaranLama}
@@ -1435,6 +1451,8 @@ export const NewRegistrationPage = () => {
             selectedMateriTambahan={selectedMateriTambahan}
             sizes={sizes}
             namaPercetakan={namaPercetakan}
+            alamatPercetakan={alamatPercetakan}
+            rencanaPencetakan={rencanaPencetakan}
             currentUser={currentUser}
             selectedJenisNaskah={selectedJenisNaskah}
             jenisStandarMushaf={jenisStandarMushaf}
@@ -1479,6 +1497,8 @@ export const NewRegistrationPage = () => {
             penanggungJawabWa={penanggungJawabWa}
             penanggungJawabEmail={penanggungJawabEmail}
             namaPercetakan={namaPercetakan}
+            alamatPercetakan={alamatPercetakan}
+            rencanaPencetakan={rencanaPencetakan}
             deskripsiMushaf={deskripsiMushaf}
             sizes={sizes}
             selectedJenisNaskah={selectedJenisNaskah}

@@ -281,3 +281,10 @@ test('computeRegistrationSla: tahap iterasi menunggu dibaca dari surat pengembal
   assert.equal(result.target_working_days, 4);
   assert.equal(result.due_at, tashihDueAt.toISOString());
 });
+
+test('SLA calculateDueAt exactTime: Rabu 9 Des 08.21 WIB + 2 HK = Jumat 11 Des 08.20 WIB', async () => {
+  const calendarDays = ['09', '10', '11', '12'].map((d, i) => ({ date: new Date(`2026-12-${d}T00:00:00Z`), is_working_day: i < 3 }));
+  const db = { workingDay: { findMany: async ({ where }) => calendarDays.filter(d => d.date > where.date.gt) } };
+  const due = await calculateDueAt(db, new Date('2026-12-09T01:21:41Z'), 2, { exactTime: true });
+  assert.equal(due.toISOString(), '2026-12-11T01:20:41.000Z');
+});

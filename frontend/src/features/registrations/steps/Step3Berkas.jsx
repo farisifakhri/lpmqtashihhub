@@ -84,6 +84,8 @@ export const Step3Berkas = ({
   selectedMateriTambahan = [],
   sizes = [],
   namaPercetakan = '',
+  alamatPercetakan = '',
+  rencanaPencetakan = '',
   currentUser = null,
   selectedJenisNaskah = [],
   jenisStandarMushaf = '',
@@ -105,6 +107,8 @@ export const Step3Berkas = ({
     materi: Array.isArray(selectedMateriTambahan) && selectedMateriTambahan.length > 0 ? selectedMateriTambahan.join(', ') : '',
     sizes: sizes || [],
     namaPercetakan: namaPercetakan || '........................................',
+    alamatPercetakan,
+    rencanaPencetakan,
     // Isi surat mengikuti pilihan penerbit di Langkah 1-2 (kategori, jenis naskah, data perpanjangan/luar negeri).
     kategori: kategoriPendaftaran,
     jenisNaskah: selectedJenisNaskah,

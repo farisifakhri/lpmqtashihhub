@@ -13,6 +13,22 @@ export const jakartaDate = date => new Date(date.getTime() + 7 * 3600000).toISOS
 export async function calculateDueAt(db, start, days, options = {}) {
   if (!Number.isInteger(days) || days < 1) fail(409, 'Tenggat penugasan belum dapat dihitung karena durasi layanan pada pengajuan tidak lengkap. Minta administrator memeriksa data durasi layanan.');
   
+  if (options?.exactTime) {
+    // Tenggat = jam:menit penugasan pada hari kerja ke-N berikutnya, dikurangi 1 menit
+    // (contoh: 9 Des 08.21 + 2 HK -> 11 Des 08.20 WIB).
+    const firstDate = new Date(`${jakartaDate(start)}T00:00:00Z`);
+    const calendar = await db.workingDay.findMany({ where: { date: { gt: firstDate } }, orderBy: { date: 'asc' }, take: 3660 });
+    let cursor = firstDate.getTime();
+    let remaining = days;
+    const timeOfDay = (start.getTime() + 7 * 3600000) % 86400000;
+    for (const day of calendar) {
+      cursor += 86400000;
+      if (day.date.getTime() !== cursor) fail(409, 'Tenggat penugasan belum dapat dihitung karena ada tanggal yang belum tercatat pada kalender kerja. Minta administrator melengkapi seluruh tanggal, termasuk hari libur.');
+      if (day.is_working_day && --remaining === 0) return new Date(cursor - 7 * 3600000 + timeOfDay - 60000);
+    }
+    fail(409, 'Kalender kerja belum tersedia sampai akhir durasi penugasan. Minta administrator menambahkan kalender periode berikutnya, lalu ulangi penugasan.');
+  }
+
   let baseStart = start;
   const applyCutoff = Boolean(options?.applyCutoff);
   if (applyCutoff) {
