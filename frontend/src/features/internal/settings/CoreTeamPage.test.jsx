@@ -49,12 +49,17 @@ describe('CoreTeamPage (rotasi tim inti)', () => {
     expect(await screen.findByText('Tim Inti 2026')).toBeInTheDocument();
     expect(screen.getByText('Tim Inti 2027')).toBeInTheDocument();
     const newYear = Math.max(new Date().getFullYear(), 2027) + 1;
+    // Tahun baru dimulai dari tabel kosong, bukan salinan tim aktif.
+    expect(screen.getByLabelText('Verifikator tim 1')).toHaveValue('v1');
     fireEvent.click(screen.getByRole('button', { name: `Buat Tim Inti ${newYear}` }));
-    await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams/periods', { method: 'POST', body: { year: newYear } }));
+    expect(screen.getByLabelText('Verifikator tim 1')).toHaveValue('');
+    expect(screen.getAllByRole('row')).toHaveLength(10);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kelola' }).at(-1));
+    await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams?year=2027'));
+    // Mengaktifkan tahun lain memindahkan tabel ke tahun tersebut.
     fireEvent.click(screen.getByRole('button', { name: 'Aktifkan' }));
     await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams/periods/2027/activate', { method: 'POST', body: undefined }));
-    fireEvent.click(screen.getByRole('button', { name: 'Kelola' }));
-    await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams?year=2027'));
+    expect(apiClient).toHaveBeenLastCalledWith('/core-teams?year=2027');
   });
 
   it('tombol cuti menonaktifkan anggota tim inti aktif lewat endpoint cuti', async () => {

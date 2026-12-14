@@ -84,6 +84,9 @@ export function PublisherDigitalFilesTab({
             "........................................",
         alamatPercetakan: parsedMeta?.alamat_percetakan || "",
         rencanaPencetakan: parsedMeta?.rencana_pencetakan || "",
+        // Pengajuan lama bisa punya bukti tanpa flag; sama dengan logika formulir pendaftaran.
+        sudahTashihInternal: Boolean(parsedMeta?.sudah_tashih_internal || parsedMeta?.bukti_tashih_internal_file_id
+            || data?.manuscript_files?.some(f => f.type === "INTERNAL_TASHIH_PROOF")),
         nomorSurat:
             parsedMeta?.nomor_surat_permohonan || "......................",
         kategori: parsedMeta?.kategori_pendaftaran ||
