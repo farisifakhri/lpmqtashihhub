@@ -61,7 +61,7 @@ describe('DocumentArchive', () => {
       await waitFor(() => expect(screen.getByText('Tinjau dokumen')).toBeInTheDocument());
 
       // Urutan: grup Surat Pengembalian, panel Tinjau dokumen, baru grup lain.
-      expect(judulGrup()).toEqual(['Surat Pengembalian dan Catatan Hasil Tashih', 'Tinjau dokumen', 'Berita Acara Verifikasi']);
+      expect(judulGrup()).toEqual(['Surat Hasil Sidang Perbaikan', 'Tinjau dokumen', 'Berita Acara Verifikasi']);
       expect(screen.getByText(/— SRV-REG-1-2/)).toBeInTheDocument();
     });
 
@@ -69,7 +69,7 @@ describe('DocumentArchive', () => {
       vi.spyOn(registrationApi, 'getDocumentArchive').mockResolvedValue({ data: arsip });
       render(<DocumentArchive registrationId="reg-1" />);
       await waitFor(() => expect(screen.getByText('Tinjau dokumen')).toBeInTheDocument());
-      expect(judulGrup()).toEqual(['Berita Acara Verifikasi', 'Surat Pengembalian dan Catatan Hasil Tashih', 'Tinjau dokumen']);
+      expect(judulGrup()).toEqual(['Berita Acara Verifikasi', 'Surat Hasil Sidang Perbaikan', 'Tinjau dokumen']);
       expect(screen.getByText(/— BA-001/)).toBeInTheDocument();
     });
   });
