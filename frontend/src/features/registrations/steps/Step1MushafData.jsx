@@ -22,6 +22,10 @@ export const Step1MushafData = ({
   handleSizeChange,
   namaPercetakan,
   setNamaPercetakan,
+  alamatPercetakan = '',
+  setAlamatPercetakan = () => {},
+  rencanaPencetakan = '',
+  setRencanaPencetakan = () => {},
   deskripsiMushaf,
   setDeskripsiMushaf,
   // Multi-Naskah (B-01)
@@ -555,6 +559,42 @@ export const Step1MushafData = ({
               placeholder="Tulis nama percetakan"
               className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-line-strong focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 transition-all text-ink bg-white"
             />
+          </div>
+        )}
+
+        {/* 4b. Alamat & Rencana Pencetakan (dipakai di surat permohonan) */}
+        {!isLuarNegeri && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label htmlFor="registration-printer-address" className="block text-xs font-bold text-ink">
+                Alamat Percetakan
+              </label>
+              <p className="text-xs text-brand-700">Alamat lengkap percetakan.</p>
+              <textarea
+                id="registration-printer-address"
+                rows={2}
+                maxLength={500}
+                value={alamatPercetakan}
+                onChange={(e) => setAlamatPercetakan(e.target.value)}
+                placeholder="Tulis alamat percetakan"
+                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-line-strong focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 transition-all text-ink bg-white"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="registration-print-plan" className="block text-xs font-bold text-ink">
+                Rencana Pencetakan
+              </label>
+              <p className="text-xs text-brand-700">Perkiraan waktu cetak. Contoh: Maret 2027</p>
+              <input
+                type="text"
+                id="registration-print-plan"
+                maxLength={255}
+                value={rencanaPencetakan}
+                onChange={(e) => setRencanaPencetakan(e.target.value)}
+                placeholder="Tulis rencana pencetakan"
+                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-line-strong focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 transition-all text-ink bg-white"
+              />
+            </div>
           </div>
         )}
 
