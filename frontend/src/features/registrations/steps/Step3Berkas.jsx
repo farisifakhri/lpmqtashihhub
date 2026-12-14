@@ -118,6 +118,7 @@ export const Step3Berkas = ({
     negaraAsal: negaraAsalMushaf,
     penerbitAsal: penerbitAsalMushaf,
     lembagaPentashihAsal,
+    sudahTashihInternal,
   };
 
   const handleDownloadTemplate = () => {
