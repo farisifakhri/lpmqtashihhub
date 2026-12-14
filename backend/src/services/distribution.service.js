@@ -1124,7 +1124,7 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
     });
   }
 
-  // Dumi lolos: surat hasil sidang tashih dumi didraf, lalu terbit bersamaan dengan STT saat Kepala menandatangani.
+  // Dumi lolos: Surat Penerbitan Surat Tanda Tashih didraf, lalu terbit bersamaan dengan STT saat Kepala menandatangani.
   if (status === 'READY_FOR_STT' && last.stage === 'DUMMY' && tx.officialDocument?.create) {
     const existing = await tx.officialDocument.findFirst({
       where: { registration_id: id, document_type: 'DUMMY_RESULT_LETTER', status: { not: 'ISSUED' } }, select: { id: true },
@@ -1144,7 +1144,7 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
       await tx.officialDocument.create({ data: {
         registration_id: id,
         document_type: 'DUMMY_RESULT_LETTER',
-        document_no: `SHD-${reg.registration_no || id}`,
+        document_no: `PSTT-${reg.registration_no || id}`,
         version: 1,
         status: 'DRAFT',
         content_snapshot: snapshot,

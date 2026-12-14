@@ -207,7 +207,7 @@ export const deleteAddon = async (req, res, next) => {
 
 export const listDistributionTeams = async (req, res, next) => {
   try {
-    const teams = await masterService.getDistributionTeams();
+    const teams = await masterService.getDistributionTeams(req.query);
     res.status(200).json({
       success: true,
       data: teams,
@@ -217,6 +217,23 @@ export const listDistributionTeams = async (req, res, next) => {
   }
 };
 
+export const createDistributionTeam = async (req, res, next) => {
+  try {
+    const team = await masterService.createDistributionTeam(req.body, req.user, req);
+    res.status(201).json({ success: true, data: team, message: 'Kelompok tim pentashih berhasil dibuat.' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateDistributionTeam = async (req, res, next) => {
+  try {
+    const team = await masterService.updateDistributionTeam(req.params.id, req.body, req.user, req);
+    res.status(200).json({ success: true, data: team, message: 'Kelompok tim pentashih berhasil diperbarui.' });
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const listPentashihCandidates = async (req, res, next) => {
   try {
@@ -321,6 +338,8 @@ export default {
   updateAddon,
   deleteAddon,
   listDistributionTeams,
+  createDistributionTeam,
+  updateDistributionTeam,
   listPentashihCandidates,
   listJenisNaskahItems,
   createJenisNaskahItem,

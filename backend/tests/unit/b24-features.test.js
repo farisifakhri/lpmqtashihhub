@@ -53,7 +53,7 @@ test('B24-03: Validator adminEditPublisherSchema memvalidasi data dan alasan waj
 test('B24-03: Validator adminEditRegistrationSchema memvalidasi permohonan pendaftaran', () => {
   const valid = adminEditRegistrationSchema.body.safeParse({
     name: 'Penerbit Al-Huda Baru',
-    publisher_type: 'SWASTA',
+    publisher_type: 'PERUSAHAAN',
     pic_name: 'Haji Ahmad',
     pic_phone: '081199998888',
     email: 'ahmad@alhuda.co.id',

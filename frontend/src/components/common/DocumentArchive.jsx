@@ -19,11 +19,14 @@ const labels = {
   BERITA_ACARA_VERIFIKASI: 'Berita Acara Verifikasi',
   BERITA_ACARA_TASHIH: 'Berita Acara Tashih',
   SURAT_TANDA_TASHIH: 'Surat Tanda Tashih',
-  REVISION_RETURN_LETTER: 'Surat Pengembalian dan Catatan Hasil Tashih',
-  DUMMY_RESULT_LETTER: 'Surat Hasil Sidang Tashih Dumi',
+  REVISION_RETURN_LETTER: 'Surat Hasil Sidang Perbaikan',
+  DUMMY_RESULT_LETTER: 'Surat Penerbitan Surat Tanda Tashih',
 };
 
 const RETURN_LETTER = 'REVISION_RETURN_LETTER';
+const labelOf = (doc) => (doc?.document_type === RETURN_LETTER
+  ? formatDocumentType(RETURN_LETTER, doc.content_snapshot?.revision_kind)
+  : labels[doc?.document_type] || doc?.document_type);
 
 const statusBadgeClasses = {
   DRAFT: 'bg-surface-subtle text-ink border-line-strong',
@@ -211,7 +214,7 @@ export function DocumentArchive({ registrationId, focusReturnLetter = false }) {
     : 'Ringkasan isi tersedia pada dokumen PDF resmi.');
 
   const metadata = selected ? [
-    ['Jenis dokumen', labels[selected.document_type] || selected.document_type],
+    ['Jenis dokumen', labelOf(selected)],
     ['Nomor surat', selected.document_no || 'Belum diberi nomor'],
     ['Status', selected.status],
     ['Versi', selected.version],
@@ -235,7 +238,7 @@ export function DocumentArchive({ registrationId, focusReturnLetter = false }) {
             </span>
           </div>
           <p className="text-xs text-ink-muted">
-            {labels[selected.document_type] || selected.document_type} — {selected.document_no || 'Belum ada nomor surat'}
+            {labelOf(selected)} — {selected.document_no || 'Belum ada nomor surat'}
           </p>
         </div>
 
@@ -382,12 +385,12 @@ export function DocumentArchive({ registrationId, focusReturnLetter = false }) {
             <React.Fragment key={key}>
               <div className="space-y-1.5">
                 <h4 className="text-xs font-bold text-ink uppercase tracking-wider text-brand-900">
-                  {labels[versions[0].document_type] || versions[0].document_type}
+                  {labelOf(versions.reduce((latest, item) => ((item.version || 0) > (latest.version || 0) ? item : latest), versions[0]))}
                 </h4>
                 <DocumentVersionHistory
                   versions={versions.map((item) => ({
                     ...item,
-                    file_name: `${formatDocumentType(item.document_type)} · ${formatDocumentStatus(item.status)}`,
+                    file_name: `${labelOf(item)} · ${formatDocumentStatus(item.status)}`,
                   }))}
                   currentVersionId={selected?.id}
                   onSelectVersion={(item) => guarded(item, () => openDocumentPreview(item))()}
@@ -413,7 +416,7 @@ export function DocumentArchive({ registrationId, focusReturnLetter = false }) {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5 bg-surface-subtle">
               <div>
                 <h2 className="text-sm font-bold text-ink">
-                  Pratinjau Dokumen: {formatDocumentType(previewDocument.document_type)}
+                  Pratinjau Dokumen: {labelOf(previewDocument)}
                 </h2>
                 <p className="text-xs text-ink-muted">
                   Nomor: {previewDocument.document_no || 'DRAF'} · Status: {formatDocumentStatus(previewDocument.status)}
