@@ -33,16 +33,23 @@ export function jakartaDateTimeLabel(value, weekday = false) {
 }
 
 /** Nama penerbit + distributor & dokumentator tim inti, untuk snapshot lembar disposisi. */
+// Label kategori sesuai pilihan penerbit saat pendaftaran.
+export const categoryLabel = category => ({
+  EXTENSION: 'Perpanjangan Tanda Tashih',
+  FOREIGN_MANUSCRIPT: 'Tanda Tashih Mushaf Luar Negeri',
+}[category] || 'Tanda Tashih Baru');
+
 export async function dispositionTeamSnapshot(tx, registrationId) {
   const reg = await tx.registration.findUnique({
     where: { id: registrationId },
-    select: { core_distributor_id: true, core_documenter_id: true, publisher: { select: { legal_name: true } } },
+    select: { core_distributor_id: true, core_documenter_id: true, registration_category: true, registration_type: true, publisher: { select: { legal_name: true } } },
   });
   const ids = [reg?.core_distributor_id, reg?.core_documenter_id].filter(Boolean);
   const users = ids.length ? await tx.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
   const nameOf = id => users.find(u => u.id === id)?.name || null;
   return {
     publisher_name: reg?.publisher?.legal_name || null,
+    category_label: categoryLabel(reg?.registration_category || reg?.registration_type),
     distributor_name: nameOf(reg?.core_distributor_id),
     documenter_name: nameOf(reg?.core_documenter_id),
   };
@@ -307,7 +314,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     const regSpecs = [
       ['Nomor Registrasi', safeText(content.registration_no || '-', bold), 'Tanda Terima LPMQ', safeText(`${content.physical_receipt_no || '-'} (${content.volume_count || '-'} jilid)`, font)],
       ['Judul Naskah Mushaf', safeText(content.title || '-', bold), 'Status Alur', 'Terdaftar (Siap Verifikasi)'],
-      ['Nama Pemohon / Penerbit', safeText(content.publisher_name || '-', font), 'Kategori', 'Tanda Tashih Baru'],
+      ['Nama Pemohon / Penerbit', safeText(content.publisher_name || '-', font), 'Kategori', content.category_label || 'Tanda Tashih Baru'],
     ];
 
     let rowY = y - 30;
@@ -375,6 +382,27 @@ export async function renderVerificationPdf(document, { draft = false, approver 
       '[X]  5. Tuntaskan telaah dan sampaikan rekomendasi (Lolos / Perlu Perbaikan) sesuai batas waktu SLA (2 hari kerja).',
     ];
 
+    // Kotak SOP: tinggi = header + 13pt per butir.
+    const drawSopBox = (secTitle, items) => {
+      const boxH = 28 + (items.length - 1) * 13 + 8;
+      page.drawRectangle({
+        x: margin,
+        y: y - boxH,
+        width: contentWidth,
+        height: boxH,
+        color: rgb(1, 1, 1),
+        borderColor: tableBorder,
+        borderWidth: 0.5,
+      });
+      drawSectionHeader(secTitle, y, contentWidth);
+      let itemY = y - 28;
+      for (const item of items) {
+        page.drawText(item, { x: margin + 12, y: itemY, font, size: 7.5, color: black });
+        itemY -= 13;
+      }
+      y -= boxH + 8;
+    };
+
     let sopY = y - 28;
     for (const item of sops) {
       page.drawText(item, { x: margin + 12, y: sopY, font, size: 7.5, color: black });
@@ -382,13 +410,26 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     }
     y -= sopBoxH + 8;
 
+    drawSopBox('4. PETUNJUK & INSTRUKSI KERJA PENTASHIHAN MUSHAF AL-QUR\'AN (SOP PENTASHIHAN)', [
+      '[X]  1. Distributor membagikan naskah master yang lolos verifikasi kepada tim pentashih sesuai pembagian juz.',
+      '[X]  2. Pentashih menelaah rasm, harakat, tanda waqaf, dan tanda baca per juz sesuai Mushaf Standar Indonesia.',
+      '[X]  3. Catat seluruh temuan kesalahan pada lembar koreksi dan rekap hasil telaah per juz.',
+      '[X]  4. Laksanakan sidang pentashihan dan tetapkan keputusan (Lolos / Perlu Perbaikan) dalam berita acara.',
+    ]);
+
+    drawSopBox('5. PETUNJUK & INSTRUKSI KERJA DOKUMENTASI PENTASHIHAN MUSHAF AL-QUR\'AN (SOP PENTASHIHAN)', [
+      '[X]  1. Dokumentasikan proses verifikasi, distribusi, dan sidang pentashihan naskah master.',
+      '[X]  2. Arsipkan naskah master, lembar koreksi, dan berita acara hasil pentashihan secara lengkap.',
+      '[X]  3. Unggah dokumen hasil pentashihan dan perbaikan ke sistem secara tepat waktu.',
+    ]);
+
     // 5. Catatan / Arahan Khusus
     const noteText = safeText(
       content.notes
         ? (content.reassignment_reason ? `[Pengalihan Tugas: ${content.reassignment_reason}] ${content.notes}` : content.notes)
         : (content.reassignment_reason
             ? `Pengalihan Tugas: ${content.reassignment_reason}. Laksanakan telaah sesuai SOP.`
-            : 'Laksanakan verifikasi administrasi dan teknis naskah master fisik secara cermat dan seksama sesuai SOP Pentashihan Mushaf Al-Qur\'an.'),
+            : 'Laksanakan verifikasi administrasi dan teknis naskah master fisik, proses pentashihan, dan dokumentasi secara cermat dan seksama sesuai SOP Pentashihan Mushaf Al-Qur\'an.'),
       font
     );
 
@@ -402,24 +443,18 @@ export async function renderVerificationPdf(document, { draft = false, approver 
       borderColor: tableBorder,
       borderWidth: 0.5,
     });
-    drawSectionHeader('4. CATATAN / INSTRUKSI KHUSUS', y, contentWidth);
+    drawSectionHeader('6. CATATAN / INSTRUKSI KHUSUS', y, contentWidth);
 
-    page.drawText(noteText.slice(0, 240), {
-      x: margin + 12,
-      y: y - 30,
-      font: italic,
-      size: 7.5,
-      color: black,
-    });
-    if (noteText.length > 240) {
-      page.drawText(noteText.slice(240, 480), {
-        x: margin + 12,
-        y: y - 42,
-        font: italic,
-        size: 7.5,
-        color: black,
-      });
+    // Bungkus per kata sesuai lebar kotak; maks 2 baris (tinggi kotak tetap).
+    const noteLines = [''];
+    for (const word of noteText.split(/\s+/)) {
+      const cand = noteLines.at(-1) ? `${noteLines.at(-1)} ${word}` : word;
+      if (noteLines.at(-1) && italic.widthOfTextAtSize(cand, 7.5) > contentWidth - 24) noteLines.push(word);
+      else noteLines[noteLines.length - 1] = cand;
     }
+    noteLines.slice(0, 2).forEach((txt, i) => {
+      page.drawText(txt, { x: margin + 12, y: y - 30 - i * 12, font: italic, size: 7.5, color: black });
+    });
     y -= noteBoxH + 20;
 
     // Penandatangan Disposisi
