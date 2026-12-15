@@ -26,6 +26,8 @@ test('queue pagination rejects invalid offsets and bounds page size', () => {
   assert.deepEqual(queuePagination({ page: '2', limit: '20' }), { page: 2, limit: 20, skip: 20 });
   for (const value of ['NaN', '0', 'Infinity', '1.5']) assert.equal(queuePagination({ page: value }).page, 1);
   for (const status of ['DRAFT', 'COMPLETED', 'CANCELLED']) assert.equal(ACTIVE_REGISTRATION_STATUSES.includes(status), false);
+  assert.equal(ACTIVE_REGISTRATION_STATUSES.includes('REJECTED'), false);
+  assert.equal(REGISTRATION_SEGMENTS.PUBLISHER_ACTIONS.includes('REJECTED'), true);
 });
 
 test('queue positions are scoped to the filtered page and archives have no queue ticket', () => {
@@ -188,19 +190,20 @@ test('publisher queues scope revisions and unpaid bills to the authenticated pub
   assert.deepEqual(
     QUEUE_CONFIG.PENERBIT.map(({ key, tab }) => [key, tab]),
     [
-      ['publisher_revision_pending', 'Perlu Tindakan (revisi saja)'],
+      ['publisher_revision_pending', 'Perlu Tindakan (revisi, koreksi, penolakan)'],
       ['publisher_billing_unpaid', 'Menunggu Bayar (UNPAID)'],
     ],
   );
   assert.equal(revisionQueue.model, 'registration');
   assert.deepEqual(revisionWhere, {
     publisher_id: 'publisher-1',
-    status: { in: ['REVISION_REQUIRED', 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED'] },
+    status: { in: ['REVISION_REQUIRED', 'REJECTED', 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED'] },
   });
   assert.equal('revision_source' in revisionWhere, false);
   assert.equal(matchesRevision({ publisher_id: 'publisher-1', status: 'REVISION_REQUIRED', revision_source: null }), true);
   assert.equal(matchesRevision({ publisher_id: 'publisher-1', status: 'REVISION_REQUIRED', revision_source: 'OTHER' }), true);
   assert.equal(matchesRevision({ publisher_id: 'publisher-1', status: 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED' }), true);
+  assert.equal(matchesRevision({ publisher_id: 'publisher-1', status: 'REJECTED' }), true);
   const awaitingPayment = { publisher_id: 'publisher-1', status: 'AWAITING_PAYMENT', payment_status: 'UNPAID' };
   assert.equal(matchesRevision(awaitingPayment), false);
   assert.equal(matchesRevision({ publisher_id: 'publisher-2', status: 'REVISION_REQUIRED' }), false);

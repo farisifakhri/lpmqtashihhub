@@ -500,7 +500,13 @@ export async function submitLetterForSignature(id, { perihal, isi, pemaraf_ids }
     if (designated) {
       await openParafRequest(tx, 'MASTER_LETTER', id, designated, {
         requested_by_id: user.id,
-        notify: { title: `Surat persetujuan master menunggu paraf Anda: ${letterNumber}`, payload: { link: '/internal/signatures' } },
+        notify: {
+          title: `Surat persetujuan master menunggu paraf Anda: ${letterNumber}`,
+          payload: {
+            document_id: id,
+            link: `/internal/signatures?tab=NEED_MY_SIGN&document_id=${id}`,
+          },
+        },
       });
     }
     await audit(tx, user, current.status === 'DIAJUKAN' ? 'MASTER_LETTER_SUBMITTED_FOR_TTE' : 'MASTER_LETTER_REVISED',

@@ -403,9 +403,10 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
           status: 'WAITING_VERIFICATION_APPROVAL',
           publisher: { legal_name: 'PT Mushaf Nusantara' },
           manuscript_files: [],
+          payment_records: [{ billing_no: 'BILL-2026-001' }],
         },
         nota_dinas: { document_no: 'ND-001' },
-        latest_result_document: { id: 'doc-1', document_type: 'SURAT_HASIL_VERIFIKASI', status: 'SUBMITTED', content_snapshot: { decision: 'REVISION_REQUIRED' }, signatories: [{ signer_user_id: 'verifier-1', status: 'SIGNED' }] },
+        latest_result_document: { id: 'doc-1', document_type: 'SURAT_HASIL_VERIFIKASI', status: 'SUBMITTED', content_snapshot: { decision: 'PASSED', billing_no: 'BILL-2026-001' }, signatories: [{ signer_user_id: 'verifier-1', status: 'SIGNED' }] },
         berita_acara: { id: 'ba-1', document_type: 'BERITA_ACARA_VERIFIKASI', status: 'SUBMITTED', signatories: [{ signer_user_id: 'verifier-1', status: 'SIGNED' }] },
         result_documents: [],
       },
@@ -482,9 +483,10 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
           status: 'WAITING_VERIFICATION_APPROVAL',
           publisher: { legal_name: 'PT Mushaf Nusantara' },
           manuscript_files: [],
+          payment_records: [{ billing_no: 'BILL-2026-001' }],
         },
         nota_dinas: { document_no: 'ND-001' },
-        latest_result_document: { id: 'doc-1', document_type: 'SURAT_HASIL_VERIFIKASI', status: 'SUBMITTED', content_snapshot: { decision: 'REVISION_REQUIRED' }, signatories: [{ signer_user_id: 'verifier-1', status: 'SIGNED' }] },
+        latest_result_document: { id: 'doc-1', document_type: 'SURAT_HASIL_VERIFIKASI', status: 'SUBMITTED', content_snapshot: { decision: 'PASSED', billing_no: 'BILL-2026-001' }, signatories: [{ signer_user_id: 'verifier-1', status: 'SIGNED' }] },
         berita_acara: { id: 'ba-1', document_type: 'BERITA_ACARA_VERIFIKASI', status: 'SUBMITTED', signatories: [{ signer_user_id: 'verifier-1', status: 'SIGNED' }] },
         result_documents: [],
       },
@@ -589,7 +591,7 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
     });
   });
 
-  it('secara otomatis mengubah keputusan ke Ditolak/Perbaikan ketika ada butir checklist Tidak Sesuai', async () => {
+  it('secara otomatis mengubah keputusan ke Ditolak ketika ada butir checklist Tidak Sesuai', async () => {
     render(
       <MemoryRouter initialEntries={['/internal/verifications/assign-1']}>
         <Routes>
@@ -609,8 +611,8 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
       expect(screen.getByText(/Perhatian: Terdapat 1 butir checklist dinyatakan Tidak Sesuai/i)).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/Naskah Ditolak \/ Perlu Perbaikan Penerbit \(Otomatis dari Checklist\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Ditolak \/ Perbaikan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Naskah Ditolak \(Otomatis dari Checklist\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Keputusan verifikator: Ditolak/i)).toBeInTheDocument();
   });
 
   it('Pemaraf membubuhkan paraf draf hasil verifikasi (dialog bertajuk Bubuhkan Paraf dan tanpa penomoran otomatis)', async () => {

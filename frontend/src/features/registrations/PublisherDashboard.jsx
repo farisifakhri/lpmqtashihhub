@@ -292,8 +292,16 @@ export const PublisherDashboard = () => {
                         <span className="text-xs font-mono font-bold text-ink bg-surface-subtle px-2 py-0.5 rounded border border-line">
                           {registrationNoLabel(registration)}
                         </span>
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded bg-civic-warningSoft text-civic-warning">
-                          {registration.status === 'REVISION_REQUIRED' ? 'Perlu Perbaikan' : 'Menunggu Tindakan'}
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded ${
+                          registration.status === 'REJECTED'
+                            ? 'bg-civic-dangerSoft text-civic-danger'
+                            : 'bg-civic-warningSoft text-civic-warning'
+                        }`}>
+                          {registration.status === 'REJECTED'
+                            ? 'Naskah Ditolak'
+                            : registration.status === 'REVISION_REQUIRED'
+                            ? 'Perlu Perbaikan'
+                            : 'Menunggu Tindakan'}
                         </span>
                       </div>
                       <h3 className="font-bold text-sm text-ink break-words">

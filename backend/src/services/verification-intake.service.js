@@ -109,7 +109,7 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
           if (payment && distributorId) {
             const cleanRegNo = reg.registration_no ? reg.registration_no.replace(/[^A-Za-z0-9]/g, '') : reg.id.slice(0, 8);
             const receiptNo = `BAST-ADM-DIST-${cleanRegNo}-${randomUUID().slice(0, 6).toUpperCase()}`;
-            await tx.physicalManuscriptHandover.create({
+            const handover = await tx.physicalManuscriptHandover.create({
               data: {
                 registration_id: reg.id,
                 from_user_id: user.id,
@@ -145,7 +145,10 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
                 type: 'HANDOVER_PENDING',
                 title: 'Naskah Fisik Perbaikan/Dumi Menunggu Diterima di Meja Pentashihan',
                 payload: {
+                  handover_id: handover.id,
+                  registration_no: reg.registration_no,
                   message: `Naskah fisik perbaikan/dumi untuk pengajuan ${reg.registration_no} telah diterima Admin Internal dan diserahkan kepada Anda. Silakan konfirmasi penerimaan fisik.`,
+                  link: `/internal/distributions/handover?tab=PENDING&handover_id=${handover.id}`,
                 },
               },
             });

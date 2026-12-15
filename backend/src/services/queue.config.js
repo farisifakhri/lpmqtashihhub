@@ -94,10 +94,10 @@ const publisherQueues = [
     key: 'publisher_revision_pending',
     model: 'registration',
     sidebarItem: 'Permohonan Saya',
-    tab: 'Perlu Tindakan (revisi saja)',
+    tab: 'Perlu Tindakan (revisi, koreksi, penolakan)',
     buildWhere: user => ({
       publisher_id: getPublisherId(user),
-      status: { in: ['REVISION_REQUIRED', 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED'] },
+      status: { in: ['REVISION_REQUIRED', 'REJECTED', 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED'] },
     }),
   },
   {
