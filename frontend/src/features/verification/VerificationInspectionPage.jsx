@@ -188,6 +188,16 @@ export const VerificationInspectionPage = () => {
       });
       knownFileIds.add(meta.surat_permohonan_file_id);
     }
+    // Sampul & contoh halaman yang dikirim penerbit tetap tampil walau baris manuscript_files-nya tidak ada.
+    const hasType = (...types) => list.some((f) => types.includes(f.type || f.file_type));
+    if (meta.cover_file_id && !knownFileIds.has(meta.cover_file_id) && !hasType('COVER')) {
+      list.push({ id: meta.cover_file_id, file_id: meta.cover_file_id, type: 'COVER', file_name: 'Sampul-Cover', version: 1 });
+      knownFileIds.add(meta.cover_file_id);
+    }
+    if (meta.contoh_halaman_file_id && !knownFileIds.has(meta.contoh_halaman_file_id) && !hasType('SAMPLE_PAGE_1_5', 'SAMPLE_PAGE')) {
+      list.push({ id: meta.contoh_halaman_file_id, file_id: meta.contoh_halaman_file_id, type: 'SAMPLE_PAGE_1_5', file_name: 'Contoh-Halaman-1-3.pdf', version: 1 });
+      knownFileIds.add(meta.contoh_halaman_file_id);
+    }
     if (meta.bukti_tashih_file_id && !knownFileIds.has(meta.bukti_tashih_file_id)) {
       list.push({
         id: meta.bukti_tashih_file_id,
