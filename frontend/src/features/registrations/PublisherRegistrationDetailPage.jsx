@@ -66,7 +66,7 @@ export function PublisherRegistrationDetailPage() {
     const [volumeCount, setVolumeCount] = useState(30);
     const [dispatchData, setDispatchData] = useState({
         courier: "LOKET_LPMQ",
-        tracking_no: "",
+        tracking_no: "-",
         recap_file_id: null,
     });
 

@@ -33,9 +33,23 @@ describe('PublisherPhysicalMasterTab: formulir pengiriman naskah perbaikan', () 
     renderTab();
     const rekap = screen.getByText('Berkas Rekapitulasi Perbaikan Penerbit');
     const ekspedisi = screen.getByLabelText('Metode Pengantaran / Ekspedisi');
-    const keterangan = screen.getByLabelText('Keterangan Tanda Kirim (opsional)');
+    const keterangan = screen.getByLabelText('Keterangan Tanda Kirim (wajib)');
     expect(rekap.compareDocumentPosition(ekspedisi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(ekspedisi.compareDocumentPosition(keterangan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keterangan tanda kirim wajib; antar langsung berisi "-", pindah ke kurir dikosongkan untuk resi', () => {
+    const setDispatchData = vi.fn();
+    render(
+      <MemoryRouter>
+        <PublisherPhysicalMasterTab data={data} volumeCount={30} setVolumeCount={() => {}} busy={false}
+          savePhysical={() => {}} dispatchData={{ courier: 'LOKET_LPMQ', tracking_no: '-', recap_file_id: null }}
+          setDispatchData={setDispatchData} handleDispatch={(e) => e.preventDefault()} setShowShippingLabel={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText('Keterangan Tanda Kirim (wajib)')).toBeRequired();
+    fireEvent.change(screen.getByLabelText('Metode Pengantaran / Ekspedisi'), { target: { value: 'LAINNYA' } });
+    expect(setDispatchData).toHaveBeenLastCalledWith(expect.objectContaining({ courier: 'LAINNYA', tracking_no: '' }));
   });
 
   it('tombol label langsung mengunduh PDF tanpa membuka pratinjau', async () => {
