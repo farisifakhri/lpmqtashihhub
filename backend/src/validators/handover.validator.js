@@ -34,6 +34,7 @@ export const handoverQuerySchema = {
   query: z.object({
     status: z.enum(['PENDING', 'RECEIVED', 'RETURNED']).optional(),
     stage: z.enum(['VERIFICATION_TO_DISTRIBUTION']).optional(),
+    registration_id: z.string().uuid().optional(),
     search: z.string().trim().max(191).optional(),
     my_tasks: z.enum(['true', 'false']).transform(value => value === 'true').optional(),
     page: z.coerce.number().int().min(1).max(10000).default(1),

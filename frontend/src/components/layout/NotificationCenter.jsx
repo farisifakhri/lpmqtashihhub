@@ -24,31 +24,66 @@ function formatRelativeTime(isoString) {
   }
 }
 
-function resolveLink(item, isPublisher) {
-  // 1. Prioritaskan tautan langsung dari backend payload
-  if (typeof item.payload?.link === 'string' && item.payload.link.startsWith('/')) {
-    return item.payload.link;
-  }
-
+function resolveLink(item, activeRole) {
   const type = item.type;
   const regId = item.registration_id;
+  const payload = item.payload || {};
+  const query = (params) => new URLSearchParams(params).toString();
 
-  if (isPublisher) {
-    if (type?.includes('PAYMENT')) return '/publisher/billing';
+  // Buka aksi yang tepat ketika notifikasi menyertakan ID pekerjaan.
+  if ((type === 'SIGNATURE_REQUEST' || type === 'STT_READY_FOR_SIGNATURE' || type === 'PARAF_REQUIRED') && payload.document_id) {
+    return `/internal/signatures?tab=NEED_MY_SIGN&document_id=${encodeURIComponent(payload.document_id)}`;
+  }
+  if (type === 'PAYMENT_SUBMITTED' && payload.payment_id) {
+    return `/internal/payments?payment_id=${encodeURIComponent(payload.payment_id)}`;
+  }
+  if (type === 'VERIFICATION_ASSIGNMENT_REQUIRED') {
+    const params = { tab: 'NEED_ASSIGNMENT' };
+    const registrationId = payload.registration_id || regId;
+    if (registrationId) params.registration_id = registrationId;
+    if (payload.registration_no) params.search = payload.registration_no;
+    return `/internal/verifications?${query(params)}`;
+  }
+  if (type === 'HANDOVER_PENDING') {
+    return payload.handover_id
+      ? `/internal/distributions/handover?tab=PENDING&handover_id=${encodeURIComponent(payload.handover_id)}`
+      : `/internal/distributions/handover?${query({ tab: 'PENDING', ...(regId ? { registration_id: regId } : {}) })}`;
+  }
+  if (type === 'ASSIGNMENT' && activeRole === 'PENTASHIH' && payload.assignment_id) {
+    return `/internal/tashih?assignment_id=${encodeURIComponent(payload.assignment_id)}`;
+  }
+  if (type === 'APPROVAL_REQUEST' && payload.assignment_id) {
+    return `/internal/verifications/${encodeURIComponent(payload.assignment_id)}`;
+  }
+
+  // Tautan backend tetap digunakan untuk alur yang sudah memiliki tujuan khusus,
+  // misalnya persetujuan sidang distributor dan detail penugasan verifikator.
+  if (typeof payload.link === 'string' && payload.link.startsWith('/')) {
+    return payload.link;
+  }
+
+  if (type === 'SIGNATURE_REQUEST' || type === 'STT_READY_FOR_SIGNATURE' || type === 'PARAF_REQUIRED') {
+    return '/internal/signatures?tab=NEED_MY_SIGN';
+  }
+
+  if (activeRole === 'PENERBIT') {
+    if (type === 'PAYMENT_PROOF_RETURNED' && regId) {
+      return `/publisher/billing?${query({ registration_id: regId })}`;
+    }
+    if (type?.includes('PAYMENT') && regId) {
+      return `/publisher/billing?${query({ registration_id: regId })}`;
+    }
     if (regId) return `/publisher/registrations/${regId}`;
     return '/publisher/registrations';
   }
 
   // 2. Internal roles: prioritaskan assignment_id untuk deep-link pemeriksaan
-  if (item.payload?.assignment_id) {
-    return `/internal/verifications/${item.payload.assignment_id}`;
+  if (payload.assignment_id) {
+    return `/internal/verifications/${payload.assignment_id}`;
   }
 
-  if (type === 'VERIFICATION_ASSIGNMENT_REQUIRED') {
-    return '/internal/verifications?tab=NEED_ASSIGNMENT';
-  }
-  if (type === 'APPROVAL_REQUEST' || type === 'SIGNATURE_REQUEST') {
-    return '/internal/signatures';
+  if (type === 'APPROVAL_REQUEST') {
+    return '/internal/verifications?tab=WAITING_APPROVAL';
   }
   if (
     type === 'ASSIGNMENT' ||
@@ -89,8 +124,7 @@ export const NotificationCenter = () => {
   const pendingReadIdsRef = useRef(new Set());
   const { currentUser } = useAuth();
 
-  const role = currentUser?.role || '';
-  const isPublisher = role === 'PENERBIT' || currentUser?.roles?.includes('PENERBIT');
+  const activeRole = currentUser?.activeRole || currentUser?.role || currentUser?.roles?.[0] || '';
 
   const fetchNotifications = useCallback(async () => {
     if (!currentUser) return;
@@ -315,7 +349,7 @@ export const NotificationCenter = () => {
               </div>
             ) : (
               currentItems.map((item) => {
-                const link = resolveLink(item, isPublisher);
+                const link = resolveLink(item, activeRole);
                 const desc = resolveDesc(item);
                 const timeStr = formatRelativeTime(item.created_at || item.time);
                 const isUnread = !item.read_at;

@@ -145,7 +145,10 @@ export const createHandover = (registrationId, data, user, req) =>
         type: 'HANDOVER_PENDING',
         title: 'Master Fisik Menunggu Konfirmasi Diterima',
         payload: {
+          handover_id: handover.id,
+          registration_no: reg.registration_no,
           message: `Master fisik mushaf untuk pengajuan ${reg.registration_no} telah diserahkan oleh Verifikator. Silakan periksa kelengkapan naskah fisik dan konfirmasi penerimaan.`,
+          link: `/internal/distributions/handover?tab=PENDING&handover_id=${handover.id}`,
         },
       },
     });
@@ -325,6 +328,12 @@ export const returnHandover = (handoverId, data, user, req) =>
       data: { revision_source: 'PHYSICAL_HANDOVER' },
     });
 
+    const verificationAssignment = await tx.verificationAssignment.findFirst({
+      where: { registration_id: reg.id },
+      orderBy: { assigned_at: 'desc' },
+      select: { id: true },
+    });
+
     // Notifikasi ke verifikator
     await tx.notification.create({
       data: {
@@ -334,6 +343,10 @@ export const returnHandover = (handoverId, data, user, req) =>
         title: 'Master Fisik Dikembalikan Distributor',
         payload: {
           message: `Master fisik untuk ${reg.registration_no} dikembalikan oleh Distributor dengan alasan: ${data.reason.trim()}`,
+          ...(verificationAssignment ? {
+            assignment_id: verificationAssignment.id,
+            link: `/internal/verifications/${verificationAssignment.id}`,
+          } : {}),
         },
       },
     });
@@ -437,6 +450,9 @@ export const buildHandoverWhere = (query, user) => {
 
   if (query.stage) {
     where.stage = query.stage;
+  }
+  if (query.registration_id) {
+    where.registration_id = query.registration_id;
   }
 
   // Jika my_tasks aktif atau role utama Distributor

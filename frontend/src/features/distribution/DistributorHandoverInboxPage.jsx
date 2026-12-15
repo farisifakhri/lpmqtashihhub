@@ -77,6 +77,8 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
     : currentUser?.role
     ? [currentUser.role]
     : [];
+  const requestedHandoverId = searchParams.get('handover_id');
+  const requestedRegistrationId = searchParams.get('registration_id');
 
   const [hubStage, setHubStage] = useState(() => resolveHubStage(urlTab));
   useEffect(() => {
@@ -113,6 +115,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
   const [historyRefreshToken, setHistoryRefreshToken] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(false);
   const requestId = useRef(0);
+  const directHandoverOpenedRef = useRef(null);
 
   // Modal Konfirmasi Penerimaan Fisik
   const [receiveModalOpen, setReceiveModalOpen] = useState(false);
@@ -136,6 +139,27 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
   const isAdmin = isSuperAdmin || userRoles.includes('ADMIN_INTERNAL');
   const canConfirm = isDistributor;
 
+  useEffect(() => {
+    if (!requestedHandoverId || !isDistributor) return undefined;
+    let active = true;
+    handoverApi.getHandoverDetail(requestedHandoverId)
+      .then((response) => {
+        if (!active) return;
+        const handover = response?.data?.handover || response?.data;
+        if (!handover?.id || handover.status !== 'PENDING') return;
+        setSelectedHandover(handover);
+        setReceiveCondition(handover.condition || 'BAIK');
+        setReceiveVolumeCount(handover.volume_count || 30);
+        setReceiveNotes('');
+        setReceiveModalError(null);
+        setReceiveModalOpen(true);
+      })
+      .catch((err) => {
+        if (active) setError(err.message || 'Detail serah-terima tidak dapat dimuat.');
+      });
+    return () => { active = false; };
+  }, [requestedHandoverId, isDistributor]);
+
   const fetchHandovers = async () => {
     const request = ++requestId.current;
     setLoading(true);
@@ -145,6 +169,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
         page: pagination.page,
         limit: pagination.limit,
       };
+      if (requestedRegistrationId) params.registration_id = requestedRegistrationId;
       if (activeTab !== 'ALL') {
         params.status = activeTab;
       }
@@ -155,9 +180,22 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
       const res = await handoverApi.listHandovers(params);
       if (request !== requestId.current) return;
       if (res?.data) {
-        setHandovers(res.data.items || []);
+        const items = res.data.items || [];
+        setHandovers(items);
         if (res.data.pagination) {
           setPagination(res.data.pagination);
+        }
+        const directHandover = requestedRegistrationId
+          ? items.find((item) => item.registration_id === requestedRegistrationId && item.status === 'PENDING')
+          : null;
+        if (directHandover && directHandoverOpenedRef.current !== directHandover.id) {
+          directHandoverOpenedRef.current = directHandover.id;
+          setSelectedHandover(directHandover);
+          setReceiveCondition(directHandover.condition || 'BAIK');
+          setReceiveVolumeCount(directHandover.volume_count || 30);
+          setReceiveNotes('');
+          setReceiveModalError(null);
+          setReceiveModalOpen(true);
         }
       }
     } catch (err) {
@@ -170,7 +208,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
   useEffect(() => {
     fetchHandovers();
     return () => { requestId.current += 1; };
-  }, [activeTab, pagination.page, submittedSearch]);
+  }, [activeTab, pagination.page, submittedSearch, requestedRegistrationId]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
