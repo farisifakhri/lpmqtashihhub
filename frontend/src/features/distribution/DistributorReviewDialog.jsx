@@ -472,7 +472,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                       <div className="mt-3.5 p-3.5 rounded-xl border border-civic-warningLine bg-civic-warningSoft/30 space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-ink">
-                            {passDummy ? 'Pengembalian' : 'Iterasi Pengembalian'}: <strong className="font-mono text-civic-warning">{passDummy ? 'Naskah Dumi (Lulus)' : toDummy ? 'Naskah Dumi' : `Perbaikan Ke-${(registration?.revision_round || 0) + 1}`}</strong>
+                            {/* 'Iterasi' hanya untuk perbaikan; naskah lolos (lanjut dumi / dumi lulus) bukan iterasi perbaikan. */}{passDummy || toDummy ? 'Pengembalian' : 'Iterasi Pengembalian'}: <strong className="font-mono text-civic-warning">{passDummy ? 'Naskah Dumi (Lulus)' : toDummy ? 'Naskah Dumi' : `Perbaikan Ke-${(registration?.revision_round || 0) + 1}`}</strong>
                           </span>
                           <span className="text-xs text-brand-800 font-semibold px-2 py-0.5 rounded bg-brand-50 border border-brand-200">
                             {passDummy ? 'Surat Penerbitan Tanda Tashih Diparaf & Terbit Bersama STT' : 'Surat Hasil Tashih Otomatis Terbit'}

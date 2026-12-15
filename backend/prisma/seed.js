@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { readFile } from 'node:fs/promises';
+import { PENTASHIH_GROUPS_2025, matchMember } from './pentashih-groups-2025.js';
 
 const prisma = new PrismaClient();
 
@@ -550,127 +551,9 @@ async function main() {
   }
   console.log(`✅ 90 Personil Pentashih resmi LPMQ (SK 2025) berhasil diselaraskan`);
 
-  // 5b. Seed the 6 Parallel Pentashih Groups (SK Pembagian Kelompok Kerja Pentashihan - CPNS 2025)
-  const cpns2025GroupRoster = [
-    {
-      id: 'kelompok-1',
-      name: 'Kelompok 1',
-      members: [
-        'Nur Azka Inayatussahara',
-        'Ahmad Jauhari Abbas',
-        'Saiful Akmal',
-        'Aisyah',
-        'Ahmad Hariyanto',
-        'Fikri Mustofa',
-        'Ida Nur Laila Sari',
-        'Ismail Reza Anggara',
-        'Anisa Resti Damayanti',
-        'Sakinah Nst',
-        'Solihin', // Cadangan/rotasi (*)
-      ],
-    },
-    {
-      id: 'kelompok-2',
-      name: 'Kelompok 2',
-      members: [
-        'Siti Iyam Muslimah',
-        'Muhammad Syafqy Abda',
-        'Muhammad Addien Nastiar',
-        'Aufa Aqiq Filosofi',
-        'Muhamad Rizki Ridho',
-        "Muhamad A'thoillah Mubarok",
-        'Siti Nur Ismah',
-        'Firda Sholihah',
-        'Tammiya Nurfuadi',
-        'Indah Rhowdlotul Jannah',
-        'Ilhamani', // Cadangan/rotasi (*)
-      ],
-    },
-    {
-      id: 'kelompok-3',
-      name: 'Kelompok 3',
-      members: [
-        'Abdul Wahid',
-        'Septia Aisyah Rusda',
-        'Munafisah',
-        'Rafi Dinilhaq',
-        'Muhammad Ilham Mursyid',
-        'Tamama Zuhriyah',
-        'Bayu Muhammad',
-        'Vina Hidayati',
-        'Shera Diva Zahiyah',
-        'Inayah Nur Wafiq',
-      ],
-    },
-    {
-      id: 'kelompok-4',
-      name: 'Kelompok 4',
-      members: [
-        'Minnatul Maula',
-        'Muhammad Ibnu Abbas',
-        'Raziq Ahmadi',
-        'Fathy Fatullah Muchtar',
-        'Muhammad Azhar Fuadi',
-        'Mohammad Iqbal Muadzin',
-        'Iqbal Hayyis Surur',
-        'Himmah Aliyah',
-        "Ra'yal Aidin Al Fadhli",
-        'Ali Mustawa Ritonga',
-      ],
-    },
-    {
-      id: 'kelompok-5',
-      name: 'Kelompok 5',
-      members: [
-        'Ami Muftil Anami',
-        'Ahmad Akmal Mujaddid',
-        'Ali Fitriana Rahmat',
-        'Lalu Nuzul Ilham Hadi',
-        'Ayun Matsani Rizki Syauqi',
-        'Muhamad Hasin Tuba',
-        'Hairatu Saleha',
-        'Alya Izzat Mulyadi Razak',
-        'Afrokhul Banat',
-        'Alkurni Isnaeni',
-      ],
-    },
-    {
-      id: 'kelompok-6',
-      name: 'Kelompok 6',
-      members: [
-        'Fuadiyati Firdausiana',
-        'Maria Ulfah',
-        'Mohammad Adi Junanto',
-        'Salaful Amin',
-        'Meyke Alif Alviani',
-        'Muhammad Azzam',
-        'Ivva Amalia',
-        'Siti Aisyah Fatihaturrizqiyah',
-        'Syifa Nasibah Mujahidah',
-        'Haiva Satriana Zahrah Siregar',
-      ],
-    },
-  ];
-
-  // Helper normalisasi nama untuk pencocokan dengan pentashih-roster-2025.json
-  const normalizeName = (str) =>
-    str
-      .toLowerCase()
-      .replace(/\b(dr|dra|drs|h|hj)\.?\s+/gi, '')
-      .replace(/['’`]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-  for (const grp of cpns2025GroupRoster) {
-    const matchedMembers = grp.members
-      .map((targetName) => {
-        const normTarget = normalizeName(targetName);
-        return allPentashihUsers.find((u) => {
-          const normUser = normalizeName(u.name);
-          return normUser === normTarget || normUser.startsWith(normTarget) || normTarget.startsWith(normUser);
-        });
-      })
-      .filter(Boolean);
+  // 5b. 6 Kelompok Kerja Pentashihan CPNS 2025 (daftar di prisma/pentashih-groups-2025.js)
+  for (const grp of PENTASHIH_GROUPS_2025) {
+    const matchedMembers = grp.members.map(name => matchMember(name, allPentashihUsers).user).filter(Boolean);
     if (matchedMembers.length !== grp.members.length) {
       console.warn(`⚠️  ${grp.name}: ${grp.members.length - matchedMembers.length} nama tidak cocok dengan akun pentashih.`);
     }

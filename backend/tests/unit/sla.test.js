@@ -359,3 +359,14 @@ test('computeRegistrationSla: tenggat pilihan distributor tidak mengubah penilai
   assert.equal(result.sla_due_at, wib('2026-11-23T08:00').toISOString());
   assert.equal(result.sla_status, 'ON_TIME', 'lewat tenggat pilihan 17 Nov, tetapi masih dalam target 5 HK');
 });
+
+test('attachSlaDueAt: daftar sidang pentashih memakai batas SLA, bukan tenggat pilihan distributor', async () => {
+  const { attachSlaDueAt } = await import('../../src/services/sla.service.js');
+  const wib = s => new Date(`${s}+07:00`);
+  const [withMeta, legacy] = await attachSlaDueAt(fullCalendarDb(), [
+    { id: 'a', due_at: wib('2026-11-17T23:59:59.999'), due_meta: { start: wib('2026-11-16T08:00').toISOString(), sla_days: 5 } },
+    { id: 'b', due_at: wib('2026-11-20T23:59:59.999') },
+  ]);
+  assert.equal(withMeta.sla_due_at.toISOString(), wib('2026-11-23T08:00').toISOString());
+  assert.equal(legacy.sla_due_at.toISOString(), wib('2026-11-20T23:59:59.999').toISOString());
+});
