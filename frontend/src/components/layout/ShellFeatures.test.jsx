@@ -360,7 +360,7 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
     });
 
     const actionLinks = screen.getAllByRole('link', { name: /Buka Pekerjaan/i });
-    expect(actionLinks[0]).toHaveAttribute('href', '/internal/verifications/assign-xyz-789');
+    expect(actionLinks[0]).toHaveAttribute('href', '/internal/verifications/assign-xyz-789?fallback_registration_id=reg-abc-123');
     expect(actionLinks[1]).toHaveAttribute('href', '/internal/tashih');
   });
 });

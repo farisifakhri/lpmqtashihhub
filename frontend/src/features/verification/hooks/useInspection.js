@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { verificationApi } from '@/api/verification.api';
 
-export function useInspection(id, onLoaded) {
+export function useInspection(id, onLoaded, fallbackRegistrationId = null) {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -10,7 +10,15 @@ export function useInspection(id, onLoaded) {
     setLoading(true);
     setError(null);
     try {
-      const res = await verificationApi.getAssignmentDetail(id);
+      let res;
+      try {
+        res = await verificationApi.getAssignmentDetail(id);
+      } catch (primaryError) {
+        if (primaryError?.status !== 404 || !fallbackRegistrationId || fallbackRegistrationId === id) {
+          throw primaryError;
+        }
+        res = await verificationApi.getAssignmentDetail(fallbackRegistrationId);
+      }
       if (res?.data) {
         setDetail(res.data);
         await onLoaded(res.data);
@@ -24,7 +32,7 @@ export function useInspection(id, onLoaded) {
 
   useEffect(() => {
     fetchDetail();
-  }, [id]);
+  }, [id, fallbackRegistrationId]);
 
   return { detail, setDetail, loading, error, setError, fetchDetail };
 }
