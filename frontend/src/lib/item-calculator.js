@@ -511,97 +511,29 @@ export function calculateRegistrationSummary(manuscriptCalculations = []) {
 }
 
 /**
- * Normalisasi pilihan form lama (jenis_naskah, jenis_mushaf, registration_type)
- * menjadi daftar kode item resmi B-01 (§4.1 & §4.2)
- *
- * Menghindari tebakan teks parsial pada nama item.
+ * Ubah pilihan jenis naskah di form menjadi kode item Data Induk (Parameter Induk).
+ * Hanya pencocokan langsung ke Data Induk aktif, tanpa tebakan kata kunci dan tanpa kode bawaan:
+ * label "N. Nama" (kelompok N), id/UUID item, kode item, atau nama item persis. Yang tidak cocok dibuang,
+ * sehingga server memvalidasi pilihan apa adanya (mis. wajib satu jenis naskah).
  *
  * @param {Array<string>} jenisNaskahList - Pilihan checklist form
- * @param {object} [metadata]
- * @returns {Array<string>} Daftar kode item (misal ['JUZ30', 'WAQAF', 'PERKATA', 'TAJWID'])
+ * @param {{ masterItems?: Array<object> }} [metadata]
+ * @returns {Array<string>} Daftar kode item Data Induk
  */
 export function normalizeLegacyToItemCodes(jenisNaskahList = [], metadata = {}) {
   const list = Array.isArray(jenisNaskahList) ? jenisNaskahList : [];
-  const textJoined = list.join(' ').toLowerCase();
-
-  const jenisMushaf = (metadata?.jenis_mushaf || '').toLowerCase();
-
-  const itemCodes = new Set();
-  const masterItems = metadata?.masterItems || [];
-  // Jenis naskah (kelompok 1) dari Data Induk; media (kelompok 2) juga berperan DASAR tapi tidak menentukan tarif.
-  const masterJenisCodes = [];
-
+  const masterItems = (metadata?.masterItems || []).filter((item) => item?.code && (item.status === 'ACTIVE' || !item.status));
+  const norm = (value) => String(value ?? '').trim().toLowerCase();
+  const codes = new Set();
   for (const raw of list) {
-    if (typeof raw !== 'string') continue;
-    const rawName = raw.replace(/^[123]\.\s*/, '').trim().toLowerCase();
-    const matched = masterItems.find((item) => item.id === raw)
-      || masterItems.find((item) => item.name?.trim().toLowerCase() === rawName)
-      || masterItems.find((item) => item.name && raw.toLowerCase().includes(item.name.trim().toLowerCase()));
-    if (matched?.code) {
-      itemCodes.add(matched.code);
-      const group = matched.group_number ?? (matched.role === 'DASAR' ? 1 : null);
-      if (Number(group) === 1) masterJenisCodes.push(matched.code);
-    }
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const label = norm(raw);
+    const name = norm(raw.replace(/^[123]\.\s*/, ''));
+    const matched = masterItems.find((item) => norm(`${item.group_number}. ${item.name}`) === label)
+      || masterItems.find((item) => item.id === raw || item.code === raw)
+      || masterItems.find((item) => norm(item.name) === name);
+    if (matched) codes.add(matched.code);
   }
-
-  // 1. Tentukan satu Item Dasar secara deterministik; Data Induk menang bila jenis naskah sudah dipilih.
-  //    Mushaf Braille selalu memakai item BRAILLE (menggantikan jenis naskah lain agar hanya satu yang dihitung).
-  if (masterJenisCodes.length > 0 && !jenisMushaf.includes('braille')) {
-    // item dasar sudah dari Data Induk
-  } else if (jenisMushaf.includes('braille') || textJoined.includes('braille')) {
-    masterJenisCodes.forEach((code) => itemCodes.delete(code));
-    itemCodes.add('BRAILLE');
-  } else if (textJoined.includes('audio/visual') || textJoined.includes('audio visual') || textJoined.includes('rekaman')) {
-    itemCodes.add('AV');
-  } else if (textJoined.includes('2. digital') || (textJoined.includes('digital') && !textJoined.includes('cetak'))) {
-    itemCodes.add('DIGITAL');
-  } else if (textJoined.includes('surah yasin') || textJoined.includes('yasin')) {
-    itemCodes.add('YASIN');
-  } else if (textJoined.includes("majmu' syarif") || textJoined.includes('majmu')) {
-    itemCodes.add('MAJMU');
-  } else if (textJoined.includes('kaligrafi')) {
-    itemCodes.add('KALIGRAFI');
-  } else if (textJoined.includes('metode baca tulis')) {
-    itemCodes.add('METODE');
-  } else if (
-    textJoined.includes("1. juz 'amma") ||
-    textJoined.includes('1. juz-juz pilihan') ||
-    (textJoined.includes('juz') && !textJoined.includes('30 juz') && !textJoined.includes('30'))
-  ) {
-    itemCodes.add('AMMA');
-  } else {
-    // Default utama cetak adalah 30 Juz
-    itemCodes.add('JUZ30');
-  }
-
-  // 2. Tentukan Item Tambahan (Kelompok 3)
-  for (const raw of list) {
-    if (!raw || typeof raw !== 'string') continue;
-    const lower = raw.toLowerCase();
-
-    if (lower.includes('perkata')) {
-      itemCodes.add('PERKATA');
-    } else if (lower.includes('tafsir')) {
-      itemCodes.add('TAFSIR');
-    } else if (lower.includes('terjemah') && !lower.includes("juz 'amma dan terjemahnya")) {
-      itemCodes.add('TERJEMAH');
-    } else if (lower.includes('transliterasi')) {
-      itemCodes.add('TRANSLITERASI');
-    } else if (lower.includes('tajwid warna') && lower.includes('kode tajwid')) {
-      itemCodes.add('TAJWID');
-    } else if (lower.includes('tajwid warna')) {
-      itemCodes.add('TAJWID_WARNA');
-    } else if (lower.includes('kode tajwid')) {
-      itemCodes.add('TAJWID_KODE');
-    } else if (lower.includes('tajwid')) {
-      itemCodes.add('TAJWID');
-    } else if (lower.includes('waqaf') || lower.includes('ibtida')) {
-      itemCodes.add('WAQAF');
-    } else if (lower.includes('qiraat') || lower.includes("qira'at") || lower.includes('qiroat')) {
-      itemCodes.add('QIRAAT');
-    }
-  }
-
-  return Array.from(itemCodes);
+  return Array.from(codes);
 }
 

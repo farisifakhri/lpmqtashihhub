@@ -1086,11 +1086,8 @@ export const NewRegistrationPage = () => {
           : {}),
       };
 
-      const primaryItems = normalizeLegacyToItemCodes(selectedJenisNaskah, {
-        jenis_mushaf: jenisStandarMushaf,
-        kategori_pendaftaran: kategoriPendaftaran,
-        masterItems: jenisNaskahItems,
-      });
+      // Kode item diambil langsung dari Data Induk aktif; tidak ada tebakan atau kode bawaan.
+      const primaryItems = normalizeLegacyToItemCodes(selectedJenisNaskah, { masterItems: jenisNaskahItems });
 
       const validVariantsPrimary = sizes
         .filter((s) => typeof s.ukuran === 'string' && s.ukuran.trim() && isValidOplah(s.oplah))
@@ -1103,7 +1100,7 @@ export const NewRegistrationPage = () => {
         {
           seq_number: 1,
           title: namaMushaf.trim(),
-          items: primaryItems.length > 0 ? primaryItems : ['JUZ30'],
+          items: primaryItems,
           variants: validVariantsPrimary,
           metadata: {
             ...(penanggungJawabProduk.trim() ? { penanggung_jawab_produk: penanggungJawabProduk.trim() } : {}),

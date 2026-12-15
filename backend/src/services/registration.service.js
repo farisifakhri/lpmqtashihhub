@@ -1000,7 +1000,10 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           throw error;
         }
       } else {
-        itemRecords = await resolveLegacyItemsForManuscript(mTitle, data, serviceType);
+        // Tidak menebak dari teks: item naskah wajib dikirim sebagai kode Data Induk.
+        const error = new Error(`Naskah "${mTitle}" wajib memilih satu jenis naskah pada bagian Mushaf Al-Qur'an dan Bacaan Lainnya.`);
+        error.statusCode = 400;
+        throw error;
       }
 
       // Validasi peran DASAR
