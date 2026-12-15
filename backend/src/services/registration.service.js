@@ -2849,6 +2849,14 @@ export const generateReceiptPdf = async (id, user) => {
     throw error;
   }
 
+  // Nama berkas asli yang diunggah penerbit untuk bagian "Informasi Dokumen Mushaf".
+  const metaFileIds = ['surat_permohonan_file_id', 'cover_file_id', 'contoh_halaman_file_id', 'bukti_tashih_internal_file_id']
+    .map((key) => reg.foreign_metadata?.[key]).filter((value) => typeof value === 'string' && value);
+  const storedFiles = metaFileIds.length
+    ? await prisma.storedFile.findMany({ where: { id: { in: metaFileIds } }, select: { id: true, file_name: true } })
+    : [];
+  reg.uploaded_files = Object.fromEntries(storedFiles.map((file) => [file.id, file]));
+
   const buffer = await renderRegistrationReceiptPdf(reg);
   const safeRegNo = (reg.registration_no || id).replace(/[^a-zA-Z0-9_-]/g, '-');
   const filename = `Tanda-Terima-${safeRegNo}.pdf`;
