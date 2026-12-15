@@ -1,5 +1,5 @@
 import { prisma } from '../config/database.js';
-import { calculateDueAt, jakartaDate } from './sla.service.js';
+import { attachSlaDueAt, calculateDueAt, jakartaDate } from './sla.service.js';
 import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound } from './workflow-utils.js';
 import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.middleware.js';
 import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf, assertCanDispense, hasParafedPersonally, assignedPemarafIds, parafSigners, OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
@@ -828,7 +828,7 @@ export async function listMyAssignments(user, query = {}) {
     ];
   }
 
-  return prisma.assignment.findMany({
+  const assignments = await prisma.assignment.findMany({
     where,
     skip: (page - 1) * limit,
     take: limit,
@@ -869,6 +869,7 @@ export async function listMyAssignments(user, query = {}) {
     },
     orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
   });
+  return attachSlaDueAt(prisma, assignments);
 }
 
 // Rekap kelompok (TEAM) hanya menuntaskan anggota yang sudah ditugaskan saat rekap dibuat;

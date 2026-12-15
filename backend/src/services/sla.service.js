@@ -424,3 +424,17 @@ export async function computeAccountSla(db, reg, now = new Date()) {
     workdays: calendar.workdays,
   };
 }
+
+// Batas SLA tiap penugasan pentashihan = mulai tahap + (sla_days × 450) menit kerja, bukan tenggat pilihan distributor.
+// Penugasan lama tanpa due_meta memakai due_at. Satu query kalender untuk seluruh daftar.
+export async function attachSlaDueAt(db, assignments = []) {
+  const metas = assignments.map(a => ({ start: a.due_meta?.start ? new Date(a.due_meta.start) : null, days: Number(a.due_meta?.sla_days) || 0 }));
+  const starts = metas.filter(m => m.start && m.days).map(m => m.start.getTime());
+  if (!starts.length) return assignments.map(a => ({ ...a, sla_due_at: a.due_at || null }));
+  const maxDays = Math.max(...metas.map(m => m.days));
+  const calendar = await workingCalendar(db, new Date(Math.min(...starts)), new Date(Math.max(...starts) + (maxDays * 2 + 30) * 86400000));
+  return assignments.map((a, i) => ({
+    ...a,
+    sla_due_at: metas[i].start && metas[i].days ? addWorkMinutes(metas[i].start, metas[i].days * MINUTES_PER_WORKDAY, calendar.isWorkingDay) : a.due_at || null,
+  }));
+}
