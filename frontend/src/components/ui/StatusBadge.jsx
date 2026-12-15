@@ -63,6 +63,10 @@ export const StatusBadge = ({
       bgClass = 'bg-civic-dangerSoft';
       textClass = 'text-civic-danger';
       borderClass = 'border-civic-dangerLine';
+    } else if (status === 'REJECTED') {
+      bgClass = 'bg-civic-dangerSoft';
+      textClass = 'text-civic-danger font-bold';
+      borderClass = 'border-civic-dangerLine';
     } else if (status === 'REVISION_REQUIRED' || vm?.isSlaPaused) {
       bgClass = 'bg-civic-warningSoft';
       textClass = 'text-civic-warning font-bold';
@@ -103,6 +107,8 @@ export const StatusBadge = ({
       case 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED':
       case 'REVISION_REQUIRED':
         return <AlertTriangle className={iconClass} aria-hidden="true" />;
+      case 'REJECTED':
+        return <XCircle className={iconClass} aria-hidden="true" />;
       case 'WAITING_VERIFICATION_APPROVAL':
         return <Clock className={iconClass} aria-hidden="true" />;
       case 'VERIFICATION_APPROVED':

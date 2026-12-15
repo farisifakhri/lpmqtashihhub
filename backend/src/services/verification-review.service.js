@@ -556,7 +556,7 @@ export const submitVerificationDraft = (assignmentId, data, user, req) => prisma
     },
   });
 
-  const decisionLabel = data.decision === 'PASSED' ? 'Lolos Pemeriksaan' : 'Perlu Perbaikan Penerbit';
+  const decisionLabel = data.decision === 'PASSED' ? 'Lolos Pemeriksaan' : 'Naskah Ditolak';
   await move(
     tx,
     reg,
@@ -1378,7 +1378,7 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
   }
 
   const reg = doc.registration;
-  if (!['VERIFICATION_APPROVED', 'AWAITING_PAYMENT', 'REVISION_REQUIRED'].includes(reg.status)) {
+  if (!['VERIFICATION_APPROVED', 'AWAITING_PAYMENT', 'REVISION_REQUIRED', 'REJECTED'].includes(reg.status)) {
     await failDispatch(409, `Surat hasil verifikasi belum dapat dikirimkan pada status pengajuan ${reg.status}.`);
   }
 
@@ -1388,6 +1388,9 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
   }
   const recipientName = reg.publisher?.legal_name || 'Penerbit';
   const decision = doc.content_snapshot?.decision || doc.assignment?.decision || 'PASSED';
+  if (!['PASSED', 'REJECTED', 'REVISION_REQUIRED'].includes(decision)) {
+    await failDispatch(409, `Keputusan surat hasil verifikasi tidak dikenali (${decision}).`);
+  }
   let approvedPayment = null;
   if (decision === 'PASSED') {
     approvedPayment = await prisma.paymentRecord.findFirst({ where: { registration_id: reg.id }, orderBy: { created_at: 'desc' } });
@@ -1424,6 +1427,8 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
 
   const subject = decision === 'PASSED'
     ? `Hasil Verifikasi Mushaf: Naskah Memenuhi Syarat (${reg.registration_no})`
+    : decision === 'REJECTED'
+    ? `Hasil Verifikasi Mushaf: Permohonan Naskah Ditolak (${reg.registration_no})`
     : `Hasil Verifikasi Mushaf: Perbaikan Diperlukan (${reg.registration_no})`;
 
   // 1. Eksekusi pengiriman email melalui provider
@@ -1435,7 +1440,11 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
       recipientEmail,
       recipientName,
       subject,
-      template: decision === 'PASSED' ? 'VERIFICATION_PASSED' : 'VERIFICATION_REVISION',
+      template: decision === 'PASSED'
+        ? 'VERIFICATION_PASSED'
+        : decision === 'REJECTED'
+        ? 'VERIFICATION_REJECTED'
+        : 'VERIFICATION_REVISION',
       payload: {
         registration_no: reg.registration_no,
         title: reg.title,
@@ -1541,7 +1550,7 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
           },
         });
       }
-    } else {
+    } else if (decision === 'REVISION_REQUIRED') {
       await move(tx, reg, 'REVISION_REQUIRED', user, `Surat hasil verifikasi (Perlu Perbaikan) dikirimkan otomatis kepada penerbit (${recipientName})`, req);
       await tx.registration.update({
         where: { id: reg.id },
@@ -1558,6 +1567,25 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
             payload: {
               document_id: doc.id,
               notes: doc.content_snapshot?.notes,
+            },
+          },
+        });
+      }
+    } else {
+      await move(tx, reg, 'REJECTED', user, `Surat penolakan hasil verifikasi dikirimkan otomatis kepada penerbit (${recipientName})`, req);
+
+      if (reg.publisher?.user_id) {
+        await tx.notification.create({
+          data: {
+            user_id: reg.publisher.user_id,
+            registration_id: reg.id,
+            type: 'VERIFICATION_RESULT_REJECTED',
+            title: `Hasil Verifikasi: Naskah Ditolak (${reg.registration_no})`,
+            payload: {
+              document_id: doc.id,
+              notes: doc.content_snapshot?.notes,
+              link: `/publisher/registrations/${reg.id}`,
+              new_application_path: '/publisher/new-registration',
             },
           },
         });

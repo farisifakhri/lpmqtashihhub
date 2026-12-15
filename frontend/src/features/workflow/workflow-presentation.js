@@ -200,6 +200,17 @@ export const WORKFLOW_PRESENTATION = {
       actionOwner: 'LPMQ',
       nextAction: 'Arsip selesai',
     },
+    REJECTED: {
+      label: 'Naskah Ditolak',
+      phaseKey: 'VERIFICATION',
+      phaseLabel: 'Verifikasi',
+      bgClass: 'bg-civic-dangerSoft',
+      textClass: 'text-civic-danger',
+      borderClass: 'border-civic-dangerLine',
+      description: 'Permohonan ditolak pada verifikasi awal dan tidak dapat diajukan ulang.',
+      actionOwner: 'Penerbit',
+      nextAction: 'Ajukan permohonan baru',
+    },
     CANCELLED: {
       label: 'Dibatalkan',
       phaseKey: 'REGISTRATION',

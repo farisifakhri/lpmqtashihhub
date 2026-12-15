@@ -91,7 +91,7 @@ export function getInspectionViewModel(detail, currentUser, selectedFileId, chec
   const parafStatus = parafGate && latestResultDoc?.status === 'SUBMITTED'
     ? { signers: parafSigners, required: parafRequired, complete: parafSatisfied, signedByMe: alreadyParafed, assignedToMe: parafAssignedToMe, isPemaraf }
     : null;
-  const isSent = latestResultDoc?.status === 'SENT' || ['AWAITING_PAYMENT', 'PAYMENT_VERIFICATION', 'WAITING_DISTRIBUTOR_RECEIPT', 'WAITING_DISTRIBUTION', 'REVISION_REQUIRED'].includes(registration.status);
+  const isSent = latestResultDoc?.status === 'SENT' || ['AWAITING_PAYMENT', 'PAYMENT_VERIFICATION', 'WAITING_DISTRIBUTOR_RECEIPT', 'WAITING_DISTRIBUTION', 'REVISION_REQUIRED', 'REJECTED'].includes(registration.status);
   const canVerifierSend = isAssignedVerifier && (registration.status === 'VERIFICATION_APPROVED' || ['APPROVED', 'SIGNING', 'SIGNED'].includes(latestResultDoc?.status)) && !isSent && !isEmailFailed;
 
   const latestPayment = registration.payment_records?.[0];

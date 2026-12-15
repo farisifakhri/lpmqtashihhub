@@ -25,6 +25,12 @@ describe('Publisher registration history', () => {
     expect(registrationApi.listRegistrations).toHaveBeenCalledWith(expect.objectContaining({ status: 'DRAFT' }));
     expect(registrationApi.listRegistrations).not.toHaveBeenCalledWith(expect.objectContaining({ segment: 'PUBLISHER_ACTIONS' }));
   });
+  it('offers the rejected status as a filter in the action list', async () => {
+    render(<MemoryRouter initialEntries={['/publisher/registrations?view=actions']}><PublisherRegistrationsPage /></MemoryRouter>);
+    await screen.findByText('Naskah pertama');
+    fireEvent.change(screen.getByLabelText(/Filter (permohonan|pengajuan)/), { target: { value: 'REJECTED' } });
+    await waitFor(() => expect(registrationApi.listRegistrations).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'REJECTED', page: 1 })));
+  });
   it('debounces server search and resets to page one', async () => {
     render(<MemoryRouter initialEntries={['/publisher/registrations?page=2']}><PublisherRegistrationsPage /></MemoryRouter>);
     await screen.findByText('Naskah pertama');

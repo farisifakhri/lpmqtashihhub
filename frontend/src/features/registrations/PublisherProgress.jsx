@@ -68,6 +68,18 @@ function getDetailedStage(registration) {
     };
   }
 
+  if (status === 'REJECTED') {
+    return {
+      index: 2,
+      label: 'Naskah Ditolak',
+      percent: 45,
+      color: 'bg-civic-danger',
+      badgeClass: 'bg-civic-dangerSoft text-civic-danger border-civic-dangerLine',
+      description: 'Permohonan tidak dilanjutkan; penerbit dapat membuat permohonan baru',
+      isLoop: false,
+    };
+  }
+
   if (status === 'REVISION_REQUIRED') {
     const isPhysicalReturn =
       registration.revision_source === 'PHYSICAL_MASTER' ||

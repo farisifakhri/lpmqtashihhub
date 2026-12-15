@@ -80,6 +80,7 @@ export const registrationReportQuerySchema = makeQuery([
   'STT_ISSUED',
   'DOCUMENTATION_IN_PROGRESS',
   'COMPLETED',
+  'REJECTED',
   'CANCELLED',
   'PHYSICAL_HANDOVER_CORRECTION_REQUIRED',
 ]);

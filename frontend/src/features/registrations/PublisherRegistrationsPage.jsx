@@ -28,6 +28,7 @@ const STATUS_FILTER_OPTIONS = [
   ['processing', 'Sedang diproses'],
   ['DRAFT', 'Draf'],
   ['REVISION_REQUIRED', 'Perlu perbaikan'],
+  ['REJECTED', 'Ditolak'],
   ['AWAITING_PAYMENT', 'Menunggu pembayaran'],
   ['PAYMENT_VERIFICATION', 'Bukti bayar diperiksa'],
   ['COMPLETED', 'Selesai'],
