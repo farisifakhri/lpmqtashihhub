@@ -23,6 +23,26 @@ function safeText(value, font) {
   return text;
 }
 
+// Bungkus teks ke beberapa baris sesuai lebar kolom, agar data tidak pernah terpotong.
+// Kata yang lebih panjang dari satu baris (mis. nomor tanpa spasi) dipecah per karakter.
+export function wrapText(text, font, size, maxWidth) {
+  const fits = (t) => font.widthOfTextAtSize(t, size) <= maxWidth;
+  const lines = [];
+  let line = '';
+  for (const word of String(text ?? '').split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (fits(candidate)) { line = candidate; continue; }
+    if (line) lines.push(line);
+    line = '';
+    for (const ch of word) {
+      if (line && !fits(line + ch)) { lines.push(line); line = ''; }
+      line += ch;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+
 /**
  * Menggambar Kop Surat Resmi Kementerian Agama RI dengan tulisan di tengah (Centered)
  */
@@ -86,7 +106,8 @@ export function buildReceiptFields(reg) {
   const variants = manuscripts.flatMap((m) => m.variants || []);
   const sizes = variants.length ? variants : (Array.isArray(meta.sizes) ? meta.sizes : []);
   const ukuran = [...new Set(sizes.map((v) => String(v.ukuran || '').replace(/\s+/g, ' ').trim()).filter(Boolean))].join(', ');
-  const oplahTotal = sizes.reduce((sum, v) => sum + Number(v.oplah || 0), 0);
+  // Oplah dirinci per ukuran (1.000 / 1.000 / 1.000), tidak dijumlahkan.
+  const oplahPerUkuran = sizes.map((v) => Number(v.oplah || 0)).filter((n) => n > 0).map((n) => n.toLocaleString('id-ID')).join(' / ');
 
   const jenis = Array.isArray(meta.jenis_naskah) ? meta.jenis_naskah : [];
   const itemNames = [...new Set(manuscripts.flatMap((m) => (m.items || []).map((mi) => mi.item?.name).filter(Boolean)))];
@@ -110,7 +131,7 @@ export function buildReceiptFields(reg) {
       ['No. WhatsApp Penanggung Jawab', dash(meta.penanggung_jawab_wa)],
       ['Email Penanggung Jawab', dash(meta.penanggung_jawab_email)],
       ['Ukuran', dash(ukuran)],
-      ['Oplah', oplahTotal > 0 ? oplahTotal.toLocaleString('id-ID') : '-'],
+      ['Oplah', oplahPerUkuran || '-'],
       ['Jenis Naskah', dash(jenisUtama.join(', '))],
       ['Fitur / Konten Tambahan Naskah', dash(jenisGroup(jenis, 3).join(', '))],
       ['Media Penerbitan', dash(jenisGroup(jenis, 2).join(', '))],
@@ -386,22 +407,9 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   const margin = 40;
   const labelWidth = pageWidth - 2 * margin; // 515
   const labelTopY = pageHeight - 50; // 792
-  const labelHeight = 380;
-  const labelBottomY = labelTopY - labelHeight; // 412
 
   const black = rgb(0.1, 0.1, 0.1);
   const headerBg = rgb(0.96, 0.97, 0.98);
-
-  // Outer border box (label container)
-  page.drawRectangle({
-    x: margin,
-    y: labelBottomY,
-    width: labelWidth,
-    height: labelHeight,
-    borderWidth: 2,
-    borderColor: black,
-    color: rgb(1, 1, 1),
-  });
 
   // Header Logo & Text inside label
   if (logoImage) {
@@ -490,28 +498,41 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   };
   const publisherParty = {
     lines: [
-      { text: safeText(publisherName, bold).toUpperCase().slice(0, 55), bold: true },
-      { text: safeText(publisherAddress, font).slice(0, 75) },
-      { text: `U.p. ${safeText(pjNama, font)}  |  Telp/WA: ${safeText(pjWa, font)}`.slice(0, 70) },
+      { text: safeText(publisherName, bold).toUpperCase(), bold: true },
+      { text: safeText(publisherAddress, font) },
+      { text: `U.p. ${safeText(pjNama, font)}` },
+      { text: `Telp/WA: ${safeText(pjWa, font)}` },
     ],
   };
   const isOutgoingToPublisher = isDummy || isRevision;
   const recipientParty = isOutgoingToPublisher ? publisherParty : lpmqParty;
   const senderParty = isOutgoingToPublisher ? lpmqParty : publisherParty;
 
-  const drawPartyLines = (party, xText, startY) => {
+  const col1W = 100;
+  const col2W = labelWidth - col1W;
+  const textMaxW = col2W - 24;
+  const lineGap = 14;
+  // Tinggi baris mengikuti jumlah baris teks (minimal tinggi lama), jadi isi tidak keluar kotak.
+  const rowHeightFor = (lineCount, minH) => Math.max(minH, 18 + lineCount * lineGap + 6);
+  const layoutParty = (party) => party.lines.flatMap((line) => {
+    const f = line.bold ? bold : font;
+    const size = line.bold ? 8.5 : 8;
+    return wrapText(line.text, f, size, textMaxW).map((text) => ({ text, f, size }));
+  });
+
+  const drawPartyLines = (lines, xText, startY) => {
     let y = startY;
-    for (const line of party.lines) {
-      page.drawText(line.text, { x: xText, y, font: line.bold ? bold : font, size: line.bold ? 8.5 : 8, color: black });
-      y -= 14;
+    for (const line of lines) {
+      page.drawText(line.text, { x: xText, y, font: line.f, size: line.size, color: black });
+      y -= lineGap;
     }
   };
 
-  const col1W = 100;
-  const col2W = labelWidth - col1W;
+  const recipientLines = layoutParty(recipientParty);
+  const senderLines = layoutParty(senderParty);
 
   // Row 1: Penerima (Height ~ 85)
-  const row1H = 85;
+  const row1H = rowHeightFor(recipientLines.length, 85);
   const row1Y = curY - row1H;
   page.drawRectangle({
     x: margin,
@@ -533,12 +554,12 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   });
   page.drawText('Penerima', { x: margin + 12, y: curY - 20, font: bold, size: 9, color: black });
 
-  drawPartyLines(recipientParty, margin + col1W + 12, curY - 18);
+  drawPartyLines(recipientLines, margin + col1W + 12, curY - 18);
 
   curY = row1Y;
 
   // Row 2: Pengirim (Height ~ 75)
-  const row2H = 75;
+  const row2H = rowHeightFor(senderLines.length, 75);
   const row2Y = curY - row2H;
   page.drawRectangle({
     x: margin,
@@ -560,12 +581,35 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   });
   page.drawText('Pengirim', { x: margin + 12, y: curY - 20, font: bold, size: 9, color: black });
 
-  drawPartyLines(senderParty, margin + col1W + 12, curY - 18);
+  drawPartyLines(senderLines, margin + col1W + 12, curY - 18);
 
   curY = row2Y;
 
+  let itemTitle = "Mushaf Al-Qur'an";
+  let itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}`;
+  let volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Master Naskah Fisik A4 per juz)`;
+  let footerNotice = '* Tempelkan label ini secara jelas pada bagian luar kardus atau paket pengiriman fisik naskah.';
+
+  if (isDummy) {
+    itemTitle = "Naskah Dumi Cetak Akhir (Model / Mock-up Mushaf)";
+    itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Tahap: Dumi Final (Iterasi #${revisionRound})`;
+    volumeDesc = `Jumlah: ${volumeCount || 1} Eksemplar Dumi Lengkap (Sesuai Ketentuan Sidang Tashih)`;
+    footerNotice = '* Tempelkan label ini pada paket naskah dumi yang dikembalikan LPMQ kepada penerbit.';
+  } else if (isRevision) {
+    itemTitle = "Naskah Fisik Perbaikan (Koreksi Lafazh, Rasm & Tanda Baca)";
+    itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Perbaikan Ke-${revisionRound}`;
+    volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Naskah Perbaikan Dilengkapi Lembar Koreksi)`;
+    footerNotice = '* Tempelkan label ini pada paket naskah perbaikan yang dikembalikan LPMQ kepada penerbit.';
+  }
+
+  const detailLines = [
+    ...wrapText(itemTitle, bold, 8.5, textMaxW).map((text) => ({ text, f: bold, size: 8.5, color: black })),
+    ...wrapText(itemSubTitle, bold, 8.5, textMaxW).map((text) => ({ text, f: bold, size: 8.5, color: black })),
+    ...wrapText(`Nama mushaf: ${safeText(namaMushaf, font)}`, font, 8, textMaxW).map((text) => ({ text, f: font, size: 8, color: black })),
+    ...wrapText(volumeDesc, bold, 8.5, textMaxW).map((text) => ({ text, f: bold, size: 8.5, color: h3Color })),
+  ];
   // Row 3: Detail Barang (Height ~ 120)
-  const row3H = 120;
+  const row3H = Math.max(120, 18 + detailLines.length * 16 + 6);
   const row3Y = curY - row3H;
   page.drawRectangle({
     x: margin,
@@ -587,31 +631,22 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   });
   page.drawText('Detail barang', { x: margin + 12, y: curY - 20, font: bold, size: 9, color: black });
 
-  let itemTitle = "Mushaf Al-Qur'an";
-  let itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}`;
-  let volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Master Naskah Fisik A4 per juz)`;
-  let footerNotice = '* Tempelkan label ini secara jelas pada bagian luar kardus atau paket pengiriman fisik naskah.';
-
-  if (isDummy) {
-    itemTitle = "Naskah Dumi Cetak Akhir (Model / Mock-up Mushaf)";
-    itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Tahap: Dumi Final (Iterasi #${revisionRound})`;
-    volumeDesc = `Jumlah: ${volumeCount || 1} Eksemplar Dumi Lengkap (Sesuai Ketentuan Sidang Tashih)`;
-    footerNotice = '* Tempelkan label ini pada paket naskah dumi yang dikembalikan LPMQ kepada penerbit.';
-  } else if (isRevision) {
-    itemTitle = "Naskah Fisik Perbaikan (Koreksi Lafazh, Rasm & Tanda Baca)";
-    itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Perbaikan Ke-${revisionRound}`;
-    volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Naskah Perbaikan Dilengkapi Lembar Koreksi)`;
-    footerNotice = '* Tempelkan label ini pada paket naskah perbaikan yang dikembalikan LPMQ kepada penerbit.';
+  let textY = curY - 18;
+  for (const line of detailLines) {
+    page.drawText(line.text, { x: margin + col1W + 12, y: textY, font: line.f, size: line.size, color: line.color });
+    textY -= 16;
   }
 
-  let textY = curY - 18;
-  page.drawText(itemTitle, { x: margin + col1W + 12, y: textY, font: bold, size: 8.5, color: black });
-  textY -= 16;
-  page.drawText(itemSubTitle, { x: margin + col1W + 12, y: textY, font: bold, size: 8.5, color: black });
-  textY -= 16;
-  page.drawText(`Nama mushaf: ${safeText(namaMushaf, font)}`.slice(0, 65), { x: margin + col1W + 12, y: textY, font, size: 8, color: black });
-  textY -= 18;
-  page.drawText(volumeDesc, { x: margin + col1W + 12, y: textY, font: bold, size: 8.5, color: h3Color });
+  // Kotak luar label (hanya garis) digambar setelah tinggi semua baris diketahui.
+  const labelBottomY = row3Y - 34;
+  page.drawRectangle({
+    x: margin,
+    y: labelBottomY,
+    width: labelWidth,
+    height: labelTopY - labelBottomY,
+    borderWidth: 2,
+    borderColor: black,
+  });
 
   // Footer inside box
   const boxFooterY = labelBottomY + 12;
