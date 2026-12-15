@@ -722,7 +722,7 @@ export const PublisherBillingPage = () => {
                   <div className="text-xs text-ink-muted min-w-0 leading-relaxed">
                     Metode Pembayaran:{' '}
                     <span className="font-semibold text-ink">
-                      Bank (ATM / M-Banking), E-Wallet, Bank Persepsi / SIMPONI Kemenkeu
+                      Bank Persepsi / SIMPONI Kemenkeu
                     </span>
                   </div>
 
