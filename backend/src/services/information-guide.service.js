@@ -7,6 +7,7 @@ import { prisma } from '../config/database.js';
 import { fail, audit } from './workflow-utils.js';
 import { executeAntivirusScan } from './clamav.service.js';
 import { scanPdfSecurity } from './secure-document.service.js';
+import { normalizeSearch } from '../utils/search.js';
 
 export const MAX_GUIDE_DOCUMENT_SIZE = 15 * 1024 * 1024;
 export const MAX_GUIDE_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -248,10 +249,19 @@ function guideSelect(includeContent = false, includeStoragePath = false) {
 export async function listPublicInformationGuides({ page = 1, limit = 10, search = '', section = 'GUIDE' }) {
   const pageNumber = Math.max(1, Number.parseInt(page, 10) || 1);
   const pageSize = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 10));
+  const cleanSearch = normalizeSearch(search);
   const where = {
     is_published: true,
     section,
-    ...(search.trim() ? { title: { contains: search.trim() } } : {}),
+    ...(cleanSearch
+      ? {
+          OR: [
+            { title: { contains: cleanSearch } },
+            { file_name: { contains: cleanSearch } },
+            { content_html: { contains: cleanSearch } },
+          ],
+        }
+      : {}),
   };
   const [total, items] = await Promise.all([
     prisma.informationGuide.count({ where }),
@@ -276,10 +286,19 @@ export async function listPublicInformationGuides({ page = 1, limit = 10, search
 export async function listAdminInformationGuides({ page = 1, limit = 10, search = '', is_published, section = 'GUIDE' }) {
   const pageNumber = Math.max(1, Number.parseInt(page, 10) || 1);
   const pageSize = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 10));
+  const cleanSearch = normalizeSearch(search);
   const where = {
     section,
     ...(is_published === undefined ? {} : { is_published }),
-    ...(search.trim() ? { title: { contains: search.trim() } } : {}),
+    ...(cleanSearch
+      ? {
+          OR: [
+            { title: { contains: cleanSearch } },
+            { file_name: { contains: cleanSearch } },
+            { content_html: { contains: cleanSearch } },
+          ],
+        }
+      : {}),
   };
   const [total, items] = await Promise.all([
     prisma.informationGuide.count({ where }),

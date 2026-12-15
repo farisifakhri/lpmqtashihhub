@@ -5,6 +5,7 @@ import { ownedFile } from './storage.service.js';
 import { assertVerifierPaymentAccess } from './resource-policy.service.js';
 import { fail, requireRole, registration, requireStatus, requireOwner, move, audit } from './workflow-utils.js';
 import { queueItems, queuePagination } from './queue-utils.js';
+import { normalizeSearch } from '../utils/search.js';
 
 export const createPayment = (id, user, req) => prisma.$transaction(async tx => {
   requireRole(user, ['VERIFIKATOR', 'SUPERADMIN']);
@@ -284,7 +285,7 @@ export const buildPaymentWhere = (query, user) => {
     where.status = query.status;
   }
 
-  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  const cleanSearch = normalizeSearch(query.search);
   if (cleanSearch) {
     const searchOr = [
       { billing_no: { contains: cleanSearch } },
@@ -292,6 +293,9 @@ export const buildPaymentWhere = (query, user) => {
       { registration: { registration_no: { contains: cleanSearch } } },
       { registration: { title: { contains: cleanSearch } } },
       { registration: { publisher: { legal_name: { contains: cleanSearch } } } },
+      { registration: { publisher: { user: { is: { name: { contains: cleanSearch } } } } } },
+      { registration: { service_type: { name: { contains: cleanSearch } } } },
+      { registration: { official_documents: { some: { document_no: { contains: cleanSearch } } } } },
     ];
     where.AND = [...(Array.isArray(where.AND) ? where.AND : []), { OR: searchOr }];
   }

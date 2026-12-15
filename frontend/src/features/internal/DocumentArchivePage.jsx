@@ -65,9 +65,9 @@ function RegistrationArchiveList() {
           <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             className="w-full h-10 pl-9 pr-3 text-sm rounded-lg border border-line-strong bg-surface focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
-            placeholder="Cari naskah atau nomor permohonan..."
+            placeholder="Cari no. registrasi, BAST, STT, judul naskah, atau penerbit..."
             value={search}
-            onChange={event => setSearch(event.target.value)}
+            onChange={event => { setSearch(event.target.value); setPage(1); }}
           />
         </div>
 

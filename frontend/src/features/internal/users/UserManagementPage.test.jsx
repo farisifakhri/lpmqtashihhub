@@ -98,7 +98,7 @@ describe('UserManagementPage Component', () => {
     expect(screen.getByText(/Menampilkan/i)).toBeInTheDocument();
 
     // Input pencarian
-    const searchInput = screen.getByPlaceholderText(/Cari nama, email, atau NIP.../i);
+    const searchInput = screen.getByPlaceholderText(/Cari nama, nama PT\/penerbit, email, NIP\/Non-PNS, atau peran.../i);
     fireEvent.change(searchInput, { target: { value: 'Ahmad' } });
 
     // Submit form pencarian
@@ -120,6 +120,29 @@ describe('UserManagementPage Component', () => {
       expect(screen.getAllByText(/“Ahmad”/i).length).toBeGreaterThanOrEqual(1);
     });
 
+    // Pencarian PT Penerbit, Non-PNS, dan Peran dengan normalisasi spasi
+    fireEvent.change(searchInput, { target: { value: '  Pustaka   Almaida  ' } });
+    fireEvent.click(searchBtn);
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          search: 'Pustaka Almaida',
+          page: 1,
+        })
+      );
+    });
+
+    fireEvent.change(searchInput, { target: { value: 'Non-PNS' } });
+    fireEvent.click(searchBtn);
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          search: 'Non-PNS',
+          page: 1,
+        })
+      );
+    });
+
     // Reset filter
     const resetBtn = screen.getByText('Reset Semua Filter');
     fireEvent.click(resetBtn);
@@ -127,6 +150,74 @@ describe('UserManagementPage Component', () => {
     await waitFor(() => {
       expect(listSpy).toHaveBeenCalledWith(
         expect.objectContaining({
+          page: 1,
+        })
+      );
+    });
+  });
+
+  it('mereset pagination ke halaman 1 saat mencari dari halaman 2', async () => {
+    const listSpy = vi.spyOn(UserApiModule.userApi, 'listUsers').mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'user-1',
+            name: 'Ahmad Verifikator, S.Ag',
+            email: 'ahmad.verif@lpmq.kemenag.go.id',
+            nip: '198001012005011001',
+            status: 'ACTIVE',
+            roles: ['VERIFIKATOR'],
+            created_at: new Date().toISOString(),
+          },
+        ],
+        pagination: { total: 25, page: 1, limit: 10, totalPages: 3 },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <UserManagementPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Ahmad Verifikator, S.Ag')).toBeInTheDocument();
+    });
+
+    // Pindah ke halaman 2
+    listSpy.mockResolvedValueOnce({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'user-2',
+            name: 'Petugas Halaman Dua',
+            email: 'dua@lpmq.kemenag.go.id',
+            nip: null,
+            status: 'ACTIVE',
+            roles: ['PENTASHIH'],
+            created_at: new Date().toISOString(),
+          },
+        ],
+        pagination: { total: 25, page: 2, limit: 10, totalPages: 3 },
+      },
+    });
+    const nextBtn = screen.getByRole('button', { name: 'Selanjutnya' });
+    fireEvent.click(nextBtn);
+
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }));
+    });
+
+    const searchInput = screen.getByPlaceholderText(/Cari nama, nama PT\/penerbit, email, NIP\/Non-PNS, atau peran.../i);
+    fireEvent.change(searchInput, { target: { value: 'Super Admin' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cari' }));
+
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          search: 'Super Admin',
           page: 1,
         })
       );

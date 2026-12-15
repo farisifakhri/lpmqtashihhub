@@ -5,9 +5,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { matchesSearchQuery, normalizeSearchTerm } from '@/lib/search';
 import { DocumentArchivePage } from '@/features/internal/DocumentArchivePage';
 import { PentashihWorkspacePage } from '@/features/tashih/PentashihWorkspacePage';
+import { SttWorkflowPanel } from '@/features/distribution/components/SttWorkflowPanel';
+import { PublisherMasterRequestsPage } from '@/features/master-requests/PublisherMasterRequestsPage';
 import * as AuthContextModule from '@/features/auth/AuthContext';
 import { registrationApi } from '@/api/registration.api';
 import { tashihApi } from '@/api/tashih.api';
+import { masterRequestApi } from '@/api/master-request.api';
 
 describe('Search Audit: Debounce, Race Condition, Pagination Reset & Null-Safe Filtering', () => {
   beforeEach(() => {
@@ -15,7 +18,7 @@ describe('Search Audit: Debounce, Race Condition, Pagination Reset & Null-Safe F
   });
 
   it('matchesSearchQuery aman terhadap null/undefined dan mengabaikan spasi serta huruf besar/kecil', () => {
-    expect(normalizeSearchTerm('  Mushaf Standar  ')).toBe('mushaf standar');
+    expect(normalizeSearchTerm('  Mushaf   Standar  ')).toBe('mushaf standar');
     expect(normalizeSearchTerm(null)).toBe('');
     expect(matchesSearchQuery('   ', [null, undefined])).toBe(true);
     expect(matchesSearchQuery('  al-huda ', [null, undefined, 'PT Penerbit Al-Huda'])).toBe(true);
@@ -58,7 +61,7 @@ describe('Search Audit: Debounce, Race Condition, Pagination Reset & Null-Safe F
       expect(screen.getByText('Naskah Awal')).toBeInTheDocument();
     });
 
-    const input = screen.getByPlaceholderText('Cari naskah atau nomor permohonan...');
+    const input = screen.getByPlaceholderText('Cari no. registrasi, BAST, STT, judul naskah, atau penerbit...');
 
     // Ketik cepat beberapa karakter beruntun dalam <300ms -> hanya boleh mengirim 1 request
     fireEvent.change(input, { target: { value: 'm' } });
@@ -145,6 +148,88 @@ describe('Search Audit: Debounce, Race Condition, Pagination Reset & Null-Safe F
           search: 'Bahriyah',
         })
       );
+    });
+  });
+
+  it('SttWorkflowPanel memfilter berdasarkan nomor registrasi, nomor STT, dan penerbit serta memiliki tombol hapus', () => {
+    render(
+      <MemoryRouter>
+        <SttWorkflowPanel
+          distLoading={false}
+          fetchDistributionData={vi.fn()}
+          canAct={false}
+          readyRegistrations={[
+            {
+              id: 'r-1',
+              registration_no: 'REG-2026-101',
+              title: 'Mushaf Al-Huda',
+              status: 'READY_FOR_STT',
+              publisher: { legal_name: 'PT Pustaka Almaida' },
+              service_type: { name: 'Mushaf Standar' },
+              official_documents: [{ id: 'd-1', document_type: 'SURAT_TANDA_TASHIH', document_no: 'STT-99/2026', status: 'DRAFT' }],
+            },
+            {
+              id: 'r-2',
+              registration_no: 'REG-2026-102',
+              title: 'Mushaf An-Nur',
+              status: 'STT_ISSUED',
+              publisher: { legal_name: 'CV Cahaya Ilahi' },
+              service_type: { name: 'Mushaf Pojok' },
+              official_documents: [{ id: 'd-2', document_type: 'SURAT_TANDA_TASHIH', document_no: 'STT-88/2026', status: 'ISSUED' }],
+            },
+          ]}
+        />
+      </MemoryRouter>
+    );
+
+    const searchInput = screen.getByLabelText('Cari pengajuan STT dan TU');
+    fireEvent.change(searchInput, { target: { value: 'Almaida' } });
+    expect(screen.getByText('Mushaf Al-Huda')).toBeInTheDocument();
+    expect(screen.queryByText('Mushaf An-Nur')).not.toBeInTheDocument();
+
+    fireEvent.change(searchInput, { target: { value: 'STT-88' } });
+    expect(screen.getByText('Mushaf An-Nur')).toBeInTheDocument();
+    expect(screen.queryByText('Mushaf Al-Huda')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Hapus pencarian STT'));
+    expect(screen.getByText('Mushaf Al-Huda')).toBeInTheDocument();
+    expect(screen.getByText('Mushaf An-Nur')).toBeInTheDocument();
+  });
+
+  it('PublisherMasterRequestsPage mengirim kata kunci pencarian ke API dan mendukung hapus pencarian', async () => {
+    const listMineSpy = vi.spyOn(masterRequestApi, 'listMine').mockResolvedValue({
+      data: [
+        {
+          id: 'mr-1',
+          request_code: 'PMQ-2026-01',
+          status: 'DIAJUKAN',
+          mushaf_type_label: 'Al-Qur\'an Standar Usmani',
+          created_at: new Date().toISOString(),
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter>
+        <PublisherMasterRequestsPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('PMQ-2026-01')).toBeInTheDocument();
+    });
+
+    const input = screen.getByLabelText('Cari permohonan master mushaf');
+    fireEvent.change(input, { target: { value: '  PMQ-2026   Usmani  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cari' }));
+
+    await waitFor(() => {
+      expect(listMineSpy).toHaveBeenCalledWith({ search: 'PMQ-2026 Usmani' });
+    });
+
+    fireEvent.click(screen.getByLabelText('Hapus pencarian permohonan master'));
+    await waitFor(() => {
+      expect(listMineSpy).toHaveBeenLastCalledWith();
     });
   });
 });

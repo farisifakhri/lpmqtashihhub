@@ -348,7 +348,7 @@ export const ReviewProgressPanel = ({
   };
   const [searchQuery, setSearchQuery] = useState('');
 
-  const normalizedSearch = searchQuery.trim().toLocaleLowerCase('id-ID');
+  const normalizedSearch = searchQuery.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
   const [filteredWaitingRegistrations, filteredInProgressRegistrations] = useMemo(() => {
     const filterRegistrations = (registrations) => registrations.filter((reg) => {
       if (!normalizedSearch) return true;
@@ -357,12 +357,17 @@ export const ReviewProgressPanel = ({
         reg.registration_no,
         reg.title,
         reg.publisher?.legal_name,
+        reg.publisher?.brand_name,
         reg.service_type?.name,
         reg.fee_sla_snapshot?.service_name,
+        ...(reg.manuscripts || []).map((item) => item.title),
+        ...(reg.physical_handovers || []).map((handover) => handover.receipt_no),
+        ...(reg.official_documents || []).map((doc) => doc.document_no),
         ...currentAssignments.flatMap((assignment) => [
           assignment.assignee?.name,
           assignment.assignee?.nip,
           assignment.assignee?.email,
+          assignment.team?.name,
         ]),
       ];
       return searchableValues.some((value) =>
@@ -418,15 +423,25 @@ export const ReviewProgressPanel = ({
         </div>
         <div className="flex w-full sm:w-auto items-center gap-2">
           <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" aria-hidden="true" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" aria-hidden="true" />
             <input
               type="search"
               aria-label="Cari distribusi sidang pentashih"
-              placeholder="Cari nomor, judul, penerbit, atau pentashih..."
+              placeholder="Cari nomor, BAST, STT, judul, penerbit, atau pentashih..."
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              className="w-full rounded-xl border border-line bg-white py-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
+              className="w-full rounded-xl border border-line bg-white py-2 pl-9 pr-8 text-sm text-ink placeholder:text-ink-muted focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian sidang"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink p-0.5 cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
           <Button
             variant="outline"

@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { getMatchingPublisherTypes, getPhoneSearchVariants, normalizeSearch } from '../utils/search.js';
 
 const ACTIVE_VERIFICATION_ASSIGNMENT_STATUSES = [
   'ASSIGNED',
@@ -27,13 +28,20 @@ export function buildAdminPublisherRegistrationWhere({ status, search } = {}) {
   if (status) {
     where.status = status;
   }
-  if (search && search.trim()) {
-    const query = search.trim();
+  const query = normalizeSearch(search);
+  if (query) {
+    const matchingTypes = getMatchingPublisherTypes(query);
     where.OR = [
       { name: { contains: query } },
       { registration_code: { contains: query } },
       { email: { contains: query } },
       { npwp: { contains: query } },
+      { nib: { contains: query } },
+      { pic_name: { contains: query } },
+      ...getPhoneSearchVariants(query).map((variant) => ({ pic_phone: { contains: variant } })),
+      { address: { contains: query } },
+      { nomor_induk_penerbit: { contains: query } },
+      ...(matchingTypes.length > 0 ? [{ publisher_type: { in: matchingTypes } }] : []),
     ];
   }
 
@@ -87,12 +95,16 @@ export function buildUnassignedVerificationWhere({ search } = {}) {
     },
   };
 
-  const cleanSearch = typeof search === 'string' ? search.trim() : '';
+  const cleanSearch = normalizeSearch(search);
   if (cleanSearch) {
     where.OR = [
       { registration_no: { contains: cleanSearch } },
       { title: { contains: cleanSearch } },
       { publisher: { legal_name: { contains: cleanSearch } } },
+      { publisher: { user: { name: { contains: cleanSearch } } } },
+      { service_type: { name: { contains: cleanSearch } } },
+      { physical_master_intake: { is: { receipt_no: { contains: cleanSearch } } } },
+      { manuscripts: { some: { title: { contains: cleanSearch } } } },
     ];
   }
 
@@ -121,7 +133,7 @@ export function buildVerificationAssignmentsWhere(query = {}, user, { scopeToVer
       ],
     };
   }
-  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  const cleanSearch = normalizeSearch(query.search);
   if (cleanSearch) {
     where.registration = {
       ...(where.registration || {}),
@@ -129,6 +141,13 @@ export function buildVerificationAssignmentsWhere(query = {}, user, { scopeToVer
         { registration_no: { contains: cleanSearch } },
         { title: { contains: cleanSearch } },
         { publisher: { legal_name: { contains: cleanSearch } } },
+        { publisher: { user: { name: { contains: cleanSearch } } } },
+        { service_type: { name: { contains: cleanSearch } } },
+        { physical_master_intake: { is: { receipt_no: { contains: cleanSearch } } } },
+        { physical_handovers: { some: { receipt_no: { contains: cleanSearch } } } },
+        { official_documents: { some: { document_no: { contains: cleanSearch } } } },
+        { verification_documents: { some: { document_no: { contains: cleanSearch } } } },
+        { verification_assignments: { some: { verifier: { name: { contains: cleanSearch } } } } },
       ] }],
     };
   }

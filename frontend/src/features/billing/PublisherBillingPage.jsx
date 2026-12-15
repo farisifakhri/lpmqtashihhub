@@ -655,15 +655,15 @@ export const PublisherBillingPage = () => {
                 </div>
 
                 {/* Card Action Footer */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-line">
-                  <div className="text-xs text-ink-muted">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-line">
+                  <div className="text-xs text-ink-muted min-w-0 leading-relaxed">
                     Metode Pembayaran:{' '}
                     <span className="font-semibold text-ink">
-                      Bank Persepsi / SIMPONI Kemenag
+                      Bank (ATM / M-Banking), E-Wallet, Bank Persepsi / SIMFONI Kemenag
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0 justify-end">
                     {verDoc && (
                       <Button
                         variant="outline"

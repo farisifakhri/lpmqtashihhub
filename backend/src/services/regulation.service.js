@@ -5,6 +5,7 @@ import { prisma } from '../config/database.js';
 import { fail, audit } from './workflow-utils.js';
 import { executeAntivirusScan } from './clamav.service.js';
 import { REGULATION_CATEGORIES } from '../validators/regulation.validator.js';
+import { normalizeSearch } from '../utils/search.js';
 
 export const MAX_REGULATION_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
 
@@ -101,11 +102,13 @@ export async function listPublicRegulations({ page = 1, limit = 10, category, se
     where.category = category;
   }
 
-  if (search && search.trim()) {
-    const cleanSearch = search.trim();
+  const cleanSearch = normalizeSearch(search);
+  if (cleanSearch) {
     where.OR = [
       { title: { contains: cleanSearch } },
       { document_number: { contains: cleanSearch } },
+      { file_name: { contains: cleanSearch } },
+      { category: { contains: cleanSearch } },
     ];
   }
 
@@ -159,11 +162,13 @@ export async function listAdminRegulations({ page = 1, limit = 10, category, sea
     where.category = category;
   }
 
-  if (search && search.trim()) {
-    const cleanSearch = search.trim();
+  const cleanSearch = normalizeSearch(search);
+  if (cleanSearch) {
     where.OR = [
       { title: { contains: cleanSearch } },
       { document_number: { contains: cleanSearch } },
+      { file_name: { contains: cleanSearch } },
+      { category: { contains: cleanSearch } },
     ];
   }
 
