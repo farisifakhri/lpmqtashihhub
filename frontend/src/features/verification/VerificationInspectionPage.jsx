@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { verificationApi } from '@/api/verification.api';
 import { getAuthToken } from '@/api/client';
@@ -70,6 +70,8 @@ export const VerificationInspectionPage = () => {
   const { id } = useParams(); // assignmentId
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const fallbackRegistrationId = searchParams.get('fallback_registration_id');
   const { currentUser } = useAuth();
 
   const [actionLoading, setActionLoading] = useState(false);
@@ -160,7 +162,7 @@ export const VerificationInspectionPage = () => {
     }
     if (data.latest_result_document?.document_no) setResultDocumentNo(data.latest_result_document.document_no);
     if (data.berita_acara?.document_no) setMinutesDocumentNo(data.berita_acara.document_no);
-  });
+  }, fallbackRegistrationId);
   const assignmentId = detail?.assignment?.id || id;
   useEffect(() => {
     if (!detail?.registration || new URLSearchParams(location.search).get('handover') !== '1') return;
@@ -683,13 +685,24 @@ export const VerificationInspectionPage = () => {
   }
 
   if (error && !detail) {
+    const assignmentNotFound = error?.status === 404;
     return (
       <div className="max-w-3xl mx-auto py-12">
         <ErrorState
-          title="Gagal Membuka Pemeriksaan"
-          message={error}
-          onRetry={fetchDetail}
+          title={assignmentNotFound ? 'Penugasan Tidak Lagi Tersedia' : 'Gagal Membuka Pemeriksaan'}
+          message={assignmentNotFound
+            ? 'Penugasan ini mungkin sudah berubah atau dicabut. Buka antrean verifikasi untuk memilih penugasan terbaru.'
+            : error.message || error}
+          savedStatus={assignmentNotFound ? null : undefined}
+          onRetry={assignmentNotFound ? undefined : fetchDetail}
         />
+        {assignmentNotFound && (
+          <div className="mt-3 flex justify-end">
+            <Button variant="primary" size="sm" onClick={() => navigate('/internal/verifications')}>
+              Kembali ke Antrean Verifikasi
+            </Button>
+          </div>
+        )}
       </div>
     );
   }

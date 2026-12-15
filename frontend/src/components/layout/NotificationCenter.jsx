@@ -37,6 +37,10 @@ function resolveLink(item, activeRole) {
   const regId = item.registration_id;
   const payload = item.payload || {};
   const query = (params) => new URLSearchParams(params).toString();
+  const verificationDetailLink = (assignmentId) => {
+    const path = `/internal/verifications/${encodeURIComponent(assignmentId)}`;
+    return regId ? `${path}?fallback_registration_id=${encodeURIComponent(regId)}` : path;
+  };
 
   // Buka aksi yang tepat ketika notifikasi menyertakan ID pekerjaan.
   if ((type === 'SIGNATURE_REQUEST' || type === 'STT_READY_FOR_SIGNATURE' || type === 'PARAF_REQUIRED') && payload.document_id) {
@@ -61,12 +65,18 @@ function resolveLink(item, activeRole) {
     return `/internal/tashih?assignment_id=${encodeURIComponent(payload.assignment_id)}`;
   }
   if (type === 'APPROVAL_REQUEST' && payload.assignment_id) {
-    return `/internal/verifications/${encodeURIComponent(payload.assignment_id)}`;
+    return verificationDetailLink(payload.assignment_id);
   }
 
   // Tautan backend tetap digunakan untuk alur yang sudah memiliki tujuan khusus,
   // misalnya persetujuan sidang distributor dan detail penugasan verifikator.
   if (typeof payload.link === 'string' && payload.link.startsWith('/')) {
+    if (regId && payload.link.startsWith('/internal/verifications/')) {
+      const [path, search = ''] = payload.link.split('?');
+      const params = new URLSearchParams(search);
+      params.set('fallback_registration_id', regId);
+      return `${path}?${params.toString()}`;
+    }
     return payload.link;
   }
 
@@ -87,7 +97,7 @@ function resolveLink(item, activeRole) {
 
   // 2. Internal roles: prioritaskan assignment_id untuk deep-link pemeriksaan
   if (payload.assignment_id) {
-    return `/internal/verifications/${payload.assignment_id}`;
+    return verificationDetailLink(payload.assignment_id);
   }
 
   if (type === 'APPROVAL_REQUEST') {
