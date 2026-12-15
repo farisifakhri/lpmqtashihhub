@@ -32,6 +32,7 @@ main() {
   npm ci
   npx prisma migrate deploy
   npx prisma generate
+  npm run seed:faq
 
   echo "🎨 [3/5] Membangun Frontend..."
   cd "$APP_DIR/frontend"

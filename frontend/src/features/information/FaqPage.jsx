@@ -201,7 +201,7 @@ export function FaqPage() {
                               onClick={() => setExpandedId(isExpanded ? null : faq.id)}
                               className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800 transition-colors hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                             >
-                              {isExpanded ? 'Tutup Jawaban' : 'Lihat Jawaban'}
+                              {isExpanded ? 'Tutup' : 'Lihat'}
                               {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                             </button>
                           </td>
@@ -216,7 +216,6 @@ export function FaqPage() {
                               <div className="min-h-0 overflow-hidden">
                                 <div className="px-5 py-5 sm:px-8">
                                   <div className="border-l-2 border-brand-600 pl-4">
-                                    <p className="mb-2 text-xs font-bold uppercase tracking-wide text-brand-fg">Jawaban</p>
                                     <FaqAnswer answer={faq.answer} />
                                   </div>
                                 </div>

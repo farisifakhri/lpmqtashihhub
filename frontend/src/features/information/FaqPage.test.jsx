@@ -48,11 +48,12 @@ describe('FaqPage', () => {
     const answerRow = document.getElementById('faq-answer-faq-1');
     expect(answerRow).toHaveAttribute('aria-hidden', 'true');
     expect(answerRow.querySelector('.grid')).toHaveClass('grid-rows-[0fr]', 'opacity-0');
-    fireEvent.click(screen.getByRole('button', { name: 'Lihat Jawaban' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat' }));
     expect(await screen.findByText('Daftarkan akun terlebih dahulu.')).toBeInTheDocument();
+    expect(screen.queryByText('Jawaban', { selector: 'p' })).not.toBeInTheDocument();
     expect(answerRow).toHaveAttribute('aria-hidden', 'false');
     expect(answerRow.querySelector('.grid')).toHaveClass('grid-rows-[1fr]', 'opacity-100');
-    fireEvent.click(screen.getByRole('button', { name: 'Tutup Jawaban' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
     await waitFor(() => expect(answerRow).toHaveAttribute('aria-hidden', 'true'));
     expect(answerRow.querySelector('.grid')).toHaveClass('grid-rows-[0fr]', 'opacity-0');
   });
