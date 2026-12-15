@@ -5,7 +5,7 @@ import { audit, fail, move, registration, requireRole, requireStatus } from './w
 import { assertAttachmentFileOwnership } from './resource-policy.service.js';
 import { computeDocumentHash, signVerificationDocument, assertDocumentFullySigned } from './verification-signing.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
-import { calculateDueAt, countWorkingDays, determineVerificationSlaOutcome } from './sla.service.js';
+import { calculateDueAt, countWorkingDays, determineVerificationSlaOutcome, workingCalendar } from './sla.service.js';
 import { ITEM_DASAR_MAP, ITEM_TAMBAHAN_MAP, MEDIA_GROUP, calculateItemTarifAndSla, calculateRegistrationSummary, normalizeVariants } from '../utils/item-calculator.js';
 import { archiveVerificationPdf, cleanupGeneratedFiles, dispositionTeamSnapshot, readVerifiedPdf, renderVerificationPdf } from './verification-document-pdf.service.js';
 import { getNextDispositionNumber, getNextDocumentNumber } from './document-number.service.js';
@@ -672,6 +672,8 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
   const rawOverdue = dueAt && now.getTime() > dueAt.getTime();
   const isOverdue = ['ASSIGNED', 'IN_PROGRESS'].includes(assignment.status) && rawOverdue;
   const remainingMs = dueAt ? Math.max(0, dueAt.getTime() - now.getTime()) : null;
+  const slaStartedAt = assignment.started_at || assignment.assigned_at;
+  const slaCalendar = slaStartedAt ? await workingCalendar(prisma, slaStartedAt, new Date(Math.max(now.getTime(), dueAt ? dueAt.getTime() : 0))) : null;
 
   let currentStageOwner = 'NONE';
   let verifierPerformance = 'ON_TRACK';
@@ -767,6 +769,11 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
         is_overdue: Boolean(isOverdue),
         remaining_ms: remainingMs,
         duration_target: '2 hari kerja',
+        started_at: slaStartedAt,
+        completed_at: assignment.completed_at,
+        target_minutes: 900,
+        holidays: slaCalendar?.holidays || [],
+        workdays: slaCalendar?.workdays || [],
         review_submitted_at: assignment.review_submitted_at,
         current_stage_owner: currentStageOwner,
         verifier_performance: verifierPerformance,
@@ -916,7 +923,7 @@ try { return await prisma.$transaction(async tx => {
   });
   await audit(tx, user, 'REVOKE_FOR_REASSIGNMENT', 'VerificationAssignment', assignment.id, revokedAssignment, req);
 
-  const dueAt = await calculateDueAt(tx, assignedAt, 2, { exactTime: true });
+  const dueAt = await calculateDueAt(tx, assignedAt, 2);
   const team = await dispositionTeamSnapshot(tx, reg.id);
 
   const previousNota = await tx.verificationDocument.findFirst({

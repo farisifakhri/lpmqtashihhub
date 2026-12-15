@@ -159,7 +159,6 @@ export function PublisherRegistrationCard({ registration }) {
             <SlaIndicator
               dueAt={verificationDueAt}
               targetDuration="2 hari kerja"
-              totalTargetHours={48}
               showProgress={false}
               isPaused={status === 'REVISION_REQUIRED'}
             />

@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Lock, MinusCircle, Timer } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { dateTimeLabel, durationLabel } from './publisher-status';
+import { SlaIndicator } from '@/components/ui/SlaIndicator';
+import { dateTimeLabel } from './publisher-status';
 
 // Badge status SLA verifikasi (token semantik design system lewat varian Badge).
 const STATUS_STYLE = {
@@ -23,20 +24,7 @@ const STEP_STYLE = {
  * Ringkasan SLA verifikasi untuk penerbit: status ketepatan waktu (terkunci saat pengesahan
  * Kepala LPMQ) dan posisi berkas sampai Serah Terima ke Distributor.
  */
-// Jam berjalan per menit agar sisa waktu SLA bisa dipantau tanpa muat ulang.
-function useNow(active) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return undefined;
-    const t = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(t);
-  }, [active]);
-  return now;
-}
-
 export function VerificationSlaPanel({ sla, compact = false }) {
-  const live = Boolean(sla && sla.status !== 'NOT_STARTED' && !sla.locked && sla.due_at);
-  const now = useNow(live);
   if (!sla || sla.status === 'NOT_STARTED') return null;
   const style = STATUS_STYLE[sla.status] || STATUS_STYLE.IN_PROGRESS;
   const steps = sla.progress?.steps || [];
@@ -64,7 +52,7 @@ export function VerificationSlaPanel({ sla, compact = false }) {
           <>
             <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
-              Batas waktu {dateTimeLabel(sla.due_at)} ({sla.target_working_days} hari kerja). Hitungan berhenti saat disahkan Kepala LPMQ.
+              Batas waktu {dateTimeLabel(sla.due_at)} ({sla.target_working_days} hari kerja = {sla.target_minutes ?? sla.target_working_days * 450} menit kerja). Hitungan berhenti saat disahkan Kepala LPMQ.
             </span>
           </>
         )}
@@ -77,16 +65,22 @@ export function VerificationSlaPanel({ sla, compact = false }) {
         {sla.due_at && (
           <div><dt className="inline text-ink-muted">Batas: </dt><dd className="inline font-mono text-ink">{dateTimeLabel(sla.due_at)}</dd></div>
         )}
-        {live && (
-          <div className="sm:col-span-2" data-testid="sla-countdown">
-            {new Date(sla.due_at).getTime() >= now ? (
-              <span className="font-semibold text-ink">Sisa waktu: {durationLabel(new Date(sla.due_at).getTime() - now)}</span>
-            ) : (
-              <span className="font-semibold text-civic-danger">Lewat batas: {durationLabel(now - new Date(sla.due_at).getTime())}</span>
-            )}
-          </div>
-        )}
       </dl>
+
+      {sla.due_at && (
+        <div data-testid="sla-countdown">
+          <SlaIndicator
+            dueAt={sla.due_at}
+            startAt={sla.started_at}
+            completedAt={sla.locked ? sla.cutoff_at : null}
+            targetMinutes={sla.target_minutes}
+            outcome={sla.outcome}
+            holidays={sla.holidays}
+            workdays={sla.workdays}
+            targetDuration={`${sla.target_working_days} hari kerja`}
+          />
+        </div>
+      )}
 
       {sla.progress?.current_label && (
         <p className="text-xs text-ink">

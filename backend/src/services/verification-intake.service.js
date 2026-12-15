@@ -261,7 +261,7 @@ export const createVerificationAssignment = async (id, data, user, req) => {
       }
       const assignedAt = new Date();
       const notaNo = await getNextDispositionNumber(tx, assignedAt);
-      const dueAt = await calculateDueAt(tx, assignedAt, 2, { exactTime: true });
+      const dueAt = await calculateDueAt(tx, assignedAt, 2);
       const team = await dispositionTeamSnapshot(tx, id);
       const previousNota = await tx.verificationDocument.findFirst({
         where: { registration_id: id, document_type: 'NOTA_DINAS_VERIFIKASI' },

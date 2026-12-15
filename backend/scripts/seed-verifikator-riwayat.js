@@ -179,7 +179,7 @@ for (const [i, stage] of STAGES.entries()) {
       handed_over_at: day(2), status: stage.bast,
       received_at: stage.bast === 'RECEIVED' ? day(1) : null,
       // Sama seperti penerimaan asli: tenggat tashih dihitung dari SLA perdana dengan kalender hari kerja.
-      tashih_due_at: stage.bast === 'RECEIVED' ? await calculateDueAt(prisma, day(1), SLA_SNAPSHOT.sla_initial_days, { applyCutoff: true }) : null,
+      tashih_due_at: stage.bast === 'RECEIVED' ? await calculateDueAt(prisma, day(1), SLA_SNAPSHOT.sla_initial_days) : null,
     } });
   }
   console.log(`${REG_NO}  [${stage.title}]  ->  /internal/verifications/${assignment.id}`);

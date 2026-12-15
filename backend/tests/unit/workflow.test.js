@@ -34,14 +34,16 @@ test('active pentashih assignment grants read access but not manuscript writes',
   await assert.rejects(assertManuscriptAccess({ id: 'r' }, user, true, db), error => error.statusCode === 403);
 });
 
-test('SLA uses complete master calendar including holidays and Jakarta end of day', async () => {
+test('SLA uses complete master calendar including holidays, counted in working minutes', async () => {
   const db = { workingDay: { findMany: async () => [
+    { date: new Date('2026-09-10Z'), is_working_day: true },
     { date: new Date('2026-09-11Z'), is_working_day: false },
     { date: new Date('2026-09-12Z'), is_working_day: true },
     { date: new Date('2026-09-13Z'), is_working_day: true },
   ] } };
   const due = await calculateDueAt(db, new Date('2026-09-10T08:00:00Z'), 2);
-  assert.equal(due.toISOString(), '2026-09-13T16:59:59.999Z');
+  // Kamis 15.00–16.00 (60) + 12 Sep (450) + 13 Sep 390 menit = 15.00 WIB
+  assert.equal(due.toISOString(), '2026-09-13T08:00:00.000Z');
   assert.equal(jakartaDate(new Date('2026-09-10T18:00:00Z')), '2026-09-11');
   await assert.rejects(calculateDueAt({ workingDay: { findMany: async () => [{ date: new Date('2026-09-12Z'), is_working_day: true }] } }, new Date('2026-09-10Z'), 1), error => error.statusCode === 409);
 });

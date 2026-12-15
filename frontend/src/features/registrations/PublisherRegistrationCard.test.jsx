@@ -35,7 +35,7 @@ describe('PublisherRegistrationCard SLA verifikasi', () => {
   it('menampilkan sisa waktu SLA saat verifikator sudah ditugaskan', () => {
     card({ verification_assignments: [{ due_at: inHours(30) }] });
     expect(screen.getByText('SLA Verifikasi')).toBeInTheDocument();
-    expect(screen.getByText(/Sisa 1 hari/)).toBeInTheDocument();
+    expect(screen.getByText(/isa \d+ jam \d+ menit \d+ detik kerja/)).toBeInTheDocument();
   });
 
   it('tetap menampilkan SLA saat menunggu pengesahan Kepala', () => {
@@ -50,12 +50,13 @@ describe('PublisherRegistrationCard SLA verifikasi', () => {
 
   it('menandai SLA terlewati', () => {
     card({ status: 'VERIFICATION_ASSIGNED', verification_assignments: [{ due_at: inHours(-5) }] });
-    expect(screen.getByText(/Terlambat 5 jam/)).toBeInTheDocument();
+    expect(screen.getByText(/^Terlambat .*kerja \(SLA 2 hari kerja terlewati\)$/)).toBeInTheDocument();
   });
 
-  it('menulis keterlambatan panjang dalam hari dan jam', () => {
+  it('menulis keterlambatan panjang dalam jam kerja', () => {
     card({ verification_assignments: [{ due_at: inHours(-(14 * 24 + 9)) }] });
-    expect(screen.getByText(/Terlambat 14 hari 9 jam/)).toBeInTheDocument();
+    // 14 hari kalender >= 9 hari kerja = 67 jam 30 menit kerja ke atas
+    expect(screen.getByText(/^Terlambat (6[7-9]|[7-9]\d) jam .*kerja/)).toBeInTheDocument();
   });
 
   it('menjeda SLA saat menunggu perbaikan penerbit', () => {
