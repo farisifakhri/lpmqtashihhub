@@ -84,6 +84,70 @@ describe('Redesign UI/UX Reusable Components', () => {
     expect(screen.getByText(/Jeda SLA · Menunggu Penerbit/i)).toBeInTheDocument();
   });
 
+  it('SlaIndicator menampilkan satuan menit pada sisa waktu >= 1 hari, jam+menit, < 1 jam, dan terlambat', () => {
+    vi.useFakeTimers();
+    try {
+      const base = new Date('2026-12-15T01:00:00.000Z');
+      vi.setSystemTime(base);
+
+      // >= 1 hari dengan jam & menit
+      const oneDayPlus = new Date(base.getTime() + ((24 + 23) * 60 + 45) * 60_000).toISOString();
+      const { rerender } = render(<SlaIndicator dueAt={oneDayPlus} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Sisa 1 hari 23 jam 45 menit (hari kerja)')).toBeInTheDocument();
+
+      // >= 1 hari tepat (jam=0, menit=0 -> hilangkan bagian jam/menit)
+      const exactTwoDays = new Date(base.getTime() + 48 * 60 * 60_000).toISOString();
+      rerender(<SlaIndicator dueAt={exactTwoDays} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Sisa 2 hari (hari kerja)')).toBeInTheDocument();
+
+      // < 1 hari & >= 12 jam -> normal jam + menit
+      const normalHours = new Date(base.getTime() + (15 * 60 + 30) * 60_000).toISOString();
+      rerender(<SlaIndicator dueAt={normalHours} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Sisa 15 jam 30 menit (hari kerja)')).toBeInTheDocument();
+
+      // < 12 jam & >= 1 jam -> warning jam + menit
+      const warningHours = new Date(base.getTime() + (5 * 60 + 20) * 60_000).toISOString();
+      rerender(<SlaIndicator dueAt={warningHours} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Mendekati batas: Sisa 5 jam 20 menit (hari kerja)')).toBeInTheDocument();
+
+      // < 1 jam -> warning hanya menit (bukan 0 jam)
+      const underOneHour = new Date(base.getTime() + 42 * 60_000).toISOString();
+      rerender(<SlaIndicator dueAt={underOneHour} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Mendekati batas: Sisa 42 menit (hari kerja)')).toBeInTheDocument();
+
+      // < 60 detik
+      const underOneMinute = new Date(base.getTime() + 25_000).toISOString();
+      rerender(<SlaIndicator dueAt={underOneMinute} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Mendekati batas: Sisa < 1 menit (hari kerja)')).toBeInTheDocument();
+
+      // Mendukung remainingMs langsung
+      rerender(<SlaIndicator remainingMs={35 * 60_000} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Mendekati batas: Sisa 35 menit (hari kerja)')).toBeInTheDocument();
+
+      // Terlambat >= 1 hari
+      const overdueDays = new Date(base.getTime() - ((2 * 24 + 3) * 60 + 10) * 60_000).toISOString();
+      rerender(<SlaIndicator dueAt={overdueDays} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Terlambat 2 hari 3 jam 10 menit (SLA 2 hari kerja terlewati)')).toBeInTheDocument();
+
+      // Terlambat < 1 hari & >= 1 jam
+      const overdueHours = new Date(base.getTime() - (4 * 60 + 15) * 60_000).toISOString();
+      rerender(<SlaIndicator dueAt={overdueHours} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Terlambat 4 jam 15 menit (SLA 2 hari kerja terlewati)')).toBeInTheDocument();
+
+      // Terlambat < 1 jam
+      const overdueMinutes = new Date(base.getTime() - 25 * 60_000).toISOString();
+      rerender(<SlaIndicator dueAt={overdueMinutes} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Terlambat 25 menit (SLA 2 hari kerja terlewati)')).toBeInTheDocument();
+
+      // Terlambat < 60 detik
+      const overdueSeconds = new Date(base.getTime() - 20_000).toISOString();
+      rerender(<SlaIndicator dueAt={overdueSeconds} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Terlambat < 1 menit (SLA 2 hari kerja terlewati)')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('WorkflowTimeline merender 8 fase proses resmi LPMQ', () => {
     render(<WorkflowTimeline currentStatus="IN_VERIFICATION" />);
 

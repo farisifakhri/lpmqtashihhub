@@ -54,14 +54,14 @@ test('integration tests cannot use the shared application database', () => {
   assert.equal(assertIsolatedTestDatabase('mysql://root@localhost/lpmq_fifo_123_test'), 'lpmq_fifo_123_test');
 });
 
-test('admin roles share the same queue items and PENANDATANGAN has no queue config', () => {
-  assert.deepEqual(
-    QUEUE_CONFIG.ADMIN_INTERNAL.map(({ key, tab }) => [key, tab]),
-    QUEUE_CONFIG.SUPERADMIN.map(({ key, tab }) => [key, tab]),
-  );
+test('admin roles keep operational queues, SUPERADMIN includes payment verification, and PENANDATANGAN has no queue config', () => {
   assert.deepEqual(
     QUEUE_CONFIG.ADMIN_INTERNAL.map(({ key }) => key),
     ['publisher_registration_pending', 'master_intake_pending', 'verification_assignment_pending'],
+  );
+  assert.deepEqual(
+    QUEUE_CONFIG.SUPERADMIN.map(({ key }) => key),
+    ['publisher_registration_pending', 'master_intake_pending', 'verification_assignment_pending', 'payment_verification_pending'],
   );
   assert.equal(QUEUE_CONFIG.PENANDATANGAN, undefined);
 });
@@ -166,7 +166,10 @@ test('payment verification count is scoped to the token user and does not change
     },
   });
   assert.equal(QUEUE_CONFIG.ADMIN_INTERNAL.some(({ key }) => key === 'payment_verification_pending'), false);
-  assert.equal(QUEUE_CONFIG.SUPERADMIN.some(({ key }) => key === 'payment_verification_pending'), false);
+  const superadminPaymentQueue = QUEUE_CONFIG.SUPERADMIN.find(({ key }) => key === 'payment_verification_pending');
+  assert.ok(superadminPaymentQueue);
+  assert.equal(superadminPaymentQueue.model, 'paymentRecord');
+  assert.deepEqual(superadminPaymentQueue.buildWhere({ id: 'sa-1', roles: ['SUPERADMIN'] }), { status: 'PAID' });
 });
 
 test('publisher queues scope revisions and unpaid bills to the authenticated publisher', () => {

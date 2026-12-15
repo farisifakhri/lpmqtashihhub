@@ -624,6 +624,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                     {
                         label: "4. Pembayaran PNBP",
                         path: "/internal/payments",
+                        countKey: "payment_verification_pending",
                         icon: <CreditCard className="w-4 h-4 shrink-0" />,
                         description: "Setoran PNBP SIMPONI & validasi bayar",
                     },

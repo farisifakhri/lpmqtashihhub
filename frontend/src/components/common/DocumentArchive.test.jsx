@@ -16,6 +16,7 @@ describe('DocumentArchive', () => {
     expect(screen.getByText('Nomor surat')).toBeInTheDocument();
     expect(screen.getByText('Petugas Admin')).toBeInTheDocument();
     expect(screen.getByText(/Penugasan verifikasi naskah Mushaf Uji/)).toBeInTheDocument();
+    expect(screen.getByText(/Batas penyelesaian: 1 Oktober 2026 Pukul 23\.59 WIB\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lihat Dokumen PDF' })).toBeInTheDocument();
     expect(screen.queryByText(/"verifier_name"/)).not.toBeInTheDocument();
   });
