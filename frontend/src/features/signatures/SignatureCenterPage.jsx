@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { verificationApi } from '@/api/verification.api';
@@ -48,6 +48,8 @@ export const SignatureCenterPage = () => {
   const isSuperadmin = currentUser?.roles?.includes('SUPERADMIN') || currentUser?.role === 'SUPERADMIN';
 
   const tabParam = searchParams.get('tab') || 'NEED_MY_SIGN';
+  const requestedDocumentId = searchParams.get('document_id');
+  const directDocumentOpenedRef = useRef(null);
   const [activeTab, setActiveTab] = useState(tabParam);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterDocType, setFilterDocType] = useState('ALL');
@@ -386,6 +388,21 @@ export const SignatureCenterPage = () => {
       return true;
     });
   }, [allDocuments, activeTab, filterDocType, searchQuery]);
+
+  useEffect(() => {
+    if (!requestedDocumentId || loading || directDocumentOpenedRef.current === requestedDocumentId) return;
+    const document = allDocuments.find((item) => item.id === requestedDocumentId);
+    if (!document?.canUserSign || document.status === 'SIGNED') return;
+
+    directDocumentOpenedRef.current = requestedDocumentId;
+    if (document.canUserParaf) {
+      setActionError(null);
+      setParafDialog({ doc: document });
+    } else {
+      setActionError(null);
+      setSignDialogDoc(document);
+    }
+  }, [requestedDocumentId, loading, allDocuments]);
 
   // Statistics counts
   const stats = useMemo(() => {

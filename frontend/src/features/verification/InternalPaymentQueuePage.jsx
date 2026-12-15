@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { paymentApi } from '@/api/payment.api';
 import { invalidateQueueCounts } from '@/api/queue.api';
@@ -38,6 +38,8 @@ import {
 
 export const InternalPaymentQueuePage = () => {
   const { currentUser } = useAuth();
+  const [searchParams] = useSearchParams();
+  const requestedPaymentId = searchParams.get('payment_id');
 
   const [payments, setPayments] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
@@ -77,6 +79,10 @@ export const InternalPaymentQueuePage = () => {
     return () => { active = false; };
   }, [selectedPaymentId]);
 
+  useEffect(() => {
+    if (requestedPaymentId) setSelectedPaymentId(requestedPaymentId);
+  }, [requestedPaymentId]);
+
   // Confirmation dialog for verifying payment
   const [verifyConfirmOpen, setVerifyConfirmOpen] = useState(false);
   const [verifyError, setVerifyError] = useState(null);
@@ -114,6 +120,7 @@ export const InternalPaymentQueuePage = () => {
         // Auto select first item if none selected or not in list
         if (items.length > 0) {
           setSelectedPaymentId((prev) => {
+            if (requestedPaymentId) return requestedPaymentId;
             const exists = items.some((i) => i.id === prev);
             return exists ? prev : items[0].id;
           });
@@ -133,7 +140,7 @@ export const InternalPaymentQueuePage = () => {
     return () => {
       requestId.current += 1;
     };
-  }, [activeTab, pagination.page, submittedSearch]);
+  }, [activeTab, pagination.page, submittedSearch, requestedPaymentId]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();

@@ -533,7 +533,7 @@ export const createAssignments = (id, data, user) => prisma.$transaction(async t
         override_reason: due_meta.override_reason,
       });
     }
-    await tx.notification.create({ data: { user_id: assignee_id, registration_id: id, type: 'ASSIGNMENT', title: 'Penugasan pentashihan baru', payload: { assignment_id: assignment.id, link: '/internal/tashih' } } });
+    await tx.notification.create({ data: { user_id: assignee_id, registration_id: id, type: 'ASSIGNMENT', title: 'Penugasan pentashihan baru', payload: { assignment_id: assignment.id, link: `/internal/tashih?assignment_id=${assignment.id}` } } });
   }
 
   if (due_meta?.override_reason) {

@@ -57,6 +57,8 @@ export const VerifikatorInboxPage = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { currentUser } = useAuth();
+  const requestedRegistrationId = searchParams.get('registration_id');
+  const initialSearchQuery = searchParams.get('search') || '';
   const userRoles = accessRoles(currentUser?.roles || (currentUser?.role ? [currentUser.role] : []), currentUser?.activeRole || currentUser?.role);
   const isHead = userRoles.includes('KEPALA_LPMQ') || currentUser?.role === 'KEPALA_LPMQ';
   const isVerifier = userRoles.includes('VERIFIKATOR') || currentUser?.role === 'VERIFIKATOR';
@@ -80,15 +82,26 @@ export const VerifikatorInboxPage = () => {
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [assignmentSubView, setAssignmentSubView] = useState('UNASSIGNED');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [startingId, setStartingId] = useState(null);
-  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState(initialSearchQuery);
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [targetRegistrationForAssign, setTargetRegistrationForAssign] = useState(null);
   const [revokeDialogOpen, setRevokeDialogOpen] = useState(false);
   const [reassignDialogOpen, setReassignDialogOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState(null);
   const requestId = useRef(0);
+  const directAssignmentDialogOpenedRef = useRef(null);
+
+  useEffect(() => {
+    if (!requestedRegistrationId) return;
+    directAssignmentDialogOpenedRef.current = null;
+    setActiveTab('NEED_ASSIGNMENT');
+    setAssignmentSubView('UNASSIGNED');
+    setSearchQuery(initialSearchQuery);
+    setSubmittedSearch(initialSearchQuery);
+    setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+  }, [requestedRegistrationId, initialSearchQuery]);
 
   const fetchAssignments = async () => {
     const request = ++requestId.current;
@@ -123,7 +136,15 @@ export const VerifikatorInboxPage = () => {
               setPagination(res.data.pagination);
             }
             if (normalized.length > 0) {
-              setSelectedId((prev) => (prev && normalized.some((n) => n.id === prev) ? prev : normalized[0].id));
+              const directRegistration = requestedRegistrationId
+                ? normalized.find((item) => item.id === requestedRegistrationId)
+                : null;
+              setSelectedId((prev) => directRegistration?.id || (prev && normalized.some((n) => n.id === prev) ? prev : normalized[0].id));
+              if (directRegistration && directAssignmentDialogOpenedRef.current !== requestedRegistrationId) {
+                directAssignmentDialogOpenedRef.current = requestedRegistrationId;
+                setTargetRegistrationForAssign(directRegistration.registration);
+                setAssignDialogOpen(true);
+              }
             } else {
               setSelectedId(null);
             }
@@ -218,7 +239,7 @@ export const VerifikatorInboxPage = () => {
   useEffect(() => {
     fetchAssignments();
     return () => { requestId.current += 1; };
-  }, [activeTab, pagination.page, submittedSearch, assignmentSubView]);
+  }, [activeTab, pagination.page, submittedSearch, assignmentSubView, requestedRegistrationId]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();

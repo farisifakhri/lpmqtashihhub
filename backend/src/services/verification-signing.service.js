@@ -183,7 +183,7 @@ export async function signVerificationDocument(documentId, user, req) {
             document_type: doc.document_type,
             registration_no: doc.registration?.registration_no,
             sign_order: nextSignatory.sign_order,
-            link: doc.assignment_id ? `/internal/verifications/${doc.assignment_id}` : '/internal/verifications',
+            link: `/internal/signatures?tab=NEED_MY_SIGN&document_id=${doc.id}`,
           },
         },
       });

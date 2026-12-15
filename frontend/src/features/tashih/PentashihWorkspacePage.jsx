@@ -19,6 +19,7 @@ export const PentashihWorkspacePage = () => {
   const { currentUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawUrlTab = searchParams.get('tab');
+  const requestedAssignmentId = searchParams.get('assignment_id');
   const initialTab = rawUrlTab === 'REVISION' ? 'REVISION' : (rawUrlTab === 'COMPLETED' ? 'COMPLETED' : 'ACTIVE');
   const [activeTab, setActiveTab] = useState(initialTab);
   const [page, setPage] = useState(1);
@@ -55,6 +56,7 @@ export const PentashihWorkspacePage = () => {
   // Review Dialog State
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState(null);
+  const directAssignmentOpenedRef = useRef(null);
   const [reviewResult, setReviewResult] = useState('PASSED'); // 'PASSED' | 'REVISION_REQUIRED'
   const [reviewNotes, setReviewNotes] = useState('');
   const [juzItems, setJuzItems] = useState([]);
@@ -176,6 +178,20 @@ export const PentashihWorkspacePage = () => {
     setModalError(null);
     setReviewModalOpen(true);
   };
+
+  useEffect(() => {
+    if (!requestedAssignmentId || loading || directAssignmentOpenedRef.current === requestedAssignmentId) return;
+    const assignment = assignments.find((item) => item.id === requestedAssignmentId);
+    if (!assignment) return;
+
+    directAssignmentOpenedRef.current = requestedAssignmentId;
+    if (isRevisionItem(assignment) && activeTab !== 'REVISION') {
+      setActiveTab('REVISION');
+      setPage(1);
+      setSearchParams({ tab: 'REVISION', assignment_id: requestedAssignmentId });
+    }
+    openReviewModal(assignment);
+  }, [requestedAssignmentId, assignments, loading]);
 
   const closeReviewModal = () => {
     if (submitting) return;
