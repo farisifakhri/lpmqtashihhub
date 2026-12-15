@@ -15,7 +15,6 @@ import { resolvePublisherShippingAddress } from './publisher-address.service.js'
 import { computeRegistrationSla } from './sla.service.js';
 import { normalizeSearch } from '../utils/search.js';
 import { attachVerificationSla } from './verification-sla.service.js';
-import { allocateCoreTeam } from './core-team.service.js';
 export {
   SLA_INITIAL_CAP_DAYS,
 } from '../utils/item-calculator.js';
@@ -1901,8 +1900,6 @@ export const submitRegistration = async (id, user, req) => {
       conflictError.statusCode = 409;
       throw conflictError;
     }
-
-    if (!current.core_team_number) await allocateCoreTeam(tx, id, user, req);
 
     await tx.statusHistory.create({
       data: {

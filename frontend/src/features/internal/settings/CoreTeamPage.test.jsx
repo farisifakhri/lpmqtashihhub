@@ -81,7 +81,7 @@ describe('CoreTeamPage (rotasi tim inti)', () => {
       pending_assignment: [{ registration_no: 'REG-4', team_number: 2, team_version: 3, team_year: 2026, verifier_name: 'Jauhari' }],
     } });
     render(<CoreTeamPage />);
-    expect(await screen.findByText('Giliran naskah baru')).toBeInTheDocument();
+    expect(await screen.findByText('Giliran penugasan berikutnya')).toBeInTheDocument();
     expect(screen.getByText('Berikutnya ditugaskan (REG-4)')).toBeInTheDocument();
     expect(screen.getAllByText('Tim Inti 2026 · Tim 2').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Jauhari').length).toBeGreaterThan(0);
@@ -94,7 +94,7 @@ describe('CoreTeamPage (rotasi tim inti)', () => {
       pending_assignment: [{ registration_no: 'REG-4', team_number: 2, team_version: 3, team_year: 2026, verifier_name: 'Jauhari' }],
     } });
     render(<CoreTeamPage />);
-    expect(await screen.findByText('Giliran naskah baru')).toBeInTheDocument();
+    expect(await screen.findByText('Giliran penugasan berikutnya')).toBeInTheDocument();
     expect(screen.getAllByText('Tim Inti 2026 · Tim 2').length).toBeGreaterThan(0);
     expect(screen.queryByText('Berikutnya ditugaskan (REG-4)')).not.toBeInTheDocument();
   });

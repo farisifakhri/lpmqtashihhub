@@ -240,7 +240,7 @@ export async function getCoreTeamConfig(user, year) {
 }
 
 // Naskah yang master fisiknya sudah diterima dan tinggal dipilihkan verifikator, urut tanggal diterima.
-// Tim/verifikatornya sudah melekat sejak naskah dikirim, jadi sistem sudah tahu siapa verifikatornya.
+// Naskah yang sudah punya tim memakai timnya; yang belum diberi perkiraan tim sesuai giliran berikutnya.
 export async function pendingVerifierAssignment(take = 10, db = prisma) {
   const regs = await db.registration.findMany({
     where: {
@@ -260,16 +260,44 @@ export async function pendingVerifierAssignment(take = 10, db = prisma) {
   const names = new Map((await db.user.findMany({
     where: { id: { in: regs.map(r => r.core_verifier_id).filter(Boolean) } }, select: { id: true, name: true },
   })).map(u => [u.id, u.name]));
-  return regs.map(r => ({
-    registration_no: r.registration_no, title: r.title, team_number: r.core_team_number,
-    team_version: r.core_team_version, team_year: years.get(r.core_team_version) ?? null,
-    verifier_name: names.get(r.core_verifier_id) || null, received_at: r.physical_master_intake?.received_at || null,
-  }));
+  // Naskah tanpa tim mendapat tim saat ditugaskan; perkiraannya mengikuti giliran berurutan sesuai antrean.
+  const predicted = await predictTeams(db, regs.filter(r => !r.core_team_number).length);
+  for (const team of predicted) {
+    if (team?.core_verifier_id && !names.has(team.core_verifier_id)) {
+      const account = await db.user.findUnique({ where: { id: team.core_verifier_id }, select: { name: true } });
+      names.set(team.core_verifier_id, account?.name || null);
+    }
+  }
+  const activeYear = predicted.length ? await activeYearOf(db, await db.coreTeamRotation.findUnique({ where: { id: rotationId } })) : null;
+  let next = 0;
+  return regs.map(r => {
+    const team = r.core_team_number ? r : (predicted[next++] || {});
+    return {
+      registration_no: r.registration_no, title: r.title, team_number: team.core_team_number ?? null,
+      team_version: team.core_team_version ?? null,
+      team_year: r.core_team_number ? years.get(r.core_team_version) ?? null : (team.core_team_number ? activeYear : null),
+      verifier_name: names.get(team.core_verifier_id) || null, received_at: r.physical_master_intake?.received_at || null,
+    };
+  });
+}
+
+// Perkiraan tim untuk `count` penugasan berikutnya, urut dari giliran saat ini (berputar setelah tim terakhir).
+async function predictTeams(db, count) {
+  if (!count) return [];
+  const rotation = await db.coreTeamRotation.findUnique({ where: { id: rotationId } });
+  if (!rotation?.enabled) return [];
+  const rosters = await db.coreTeamRoster.findMany({ where: { version: rotation.active_version }, orderBy: { team_number: 'asc' } });
+  if (!rosters.length) return [];
+  const start = Math.max(rosters.findIndex(roster => roster.team_number >= rotation.next_team_number), 0);
+  const teams = [];
+  for (let k = 0; k < count; k++) teams.push(await fillInactivePositions(db, rosters, (start + k) % rosters.length));
+  return teams;
 }
 
 export async function listLegacyCoreTeamCases(user, { page = 1, limit = 50 } = {}) {
   requireRole(user, ['SUPERADMIN']);
-  const where = { core_team_number: null, status: { not: 'DRAFT' } };
+  // Naskah baru memang belum punya tim sampai ditugaskan; yang dianggap lama hanya yang sudah ditugaskan tanpa tim.
+  const where = { core_team_number: null, status: { not: 'DRAFT' }, verification_assignments: { some: {} } };
   const [total, registrations] = await Promise.all([prisma.registration.count({ where }), prisma.registration.findMany({
     where,
     select: {
@@ -379,15 +407,15 @@ export async function activateCoreTeamPeriod(year, user, req) {
     await tx.coreTeamRotation.update({
       where: { id: rotationId }, data: { enabled: true, active_version: version, next_team_number },
     });
-    const reallocated = await reallocateOtherYearPending(tx, year, user, req);
+    const reallocated = await reallocateOtherYearPending(tx, year);
     await audit(tx, user, 'ACTIVATE_CORE_TEAM_PERIOD', 'CoreTeamRotation', String(rotationId), { year, version, next_team_number, reallocated }, req, rotation);
     return tx.coreTeamRotation.findUnique({ where: { id: rotationId } });
   }, { isolationLevel: 'ReadCommitted' });
 }
 
-// Naskah yang belum ditugaskan verifikator tetapi timnya dari roster tahun lain ikut giliran rotasi tahun yang
-// diaktifkan (urut masuk antrean). Naskah yang sudah punya verifikator tetap pada timnya.
-async function reallocateOtherYearPending(tx, year, user, req) {
+// Naskah yang belum ditugaskan verifikator tetapi timnya dari roster tahun lain dilepas dari tim itu; timnya
+// dipilih dari tahun yang diaktifkan saat verifikator ditugaskan. Naskah yang sudah punya verifikator tetap pada timnya.
+async function reallocateOtherYearPending(tx, year) {
   const versions = (await tx.coreTeamRoster.findMany({ where: { year }, distinct: ['version'], select: { version: true } }))
     .map(row => row.version);
   const regs = await tx.registration.findMany({
@@ -399,7 +427,10 @@ async function reallocateOtherYearPending(tx, year, user, req) {
     orderBy: { stage_entered_at: 'asc' },
     select: { id: true },
   });
-  for (const reg of regs) await allocateCoreTeam(tx, reg.id, user, req);
+  await tx.registration.updateMany({
+    where: { id: { in: regs.map(reg => reg.id) } },
+    data: { core_team_number: null, core_team_version: null, core_verifier_id: null, core_distributor_id: null, core_documenter_id: null },
+  });
   return regs.length;
 }
 
