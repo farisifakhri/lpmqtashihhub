@@ -994,6 +994,12 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           error.statusCode = 400;
           throw error;
         }
+        const media = itemRecords.filter((it) => it.group_number === MEDIA_GROUP);
+        if (media.length > 1) {
+          const error = new Error(`Naskah "${mTitle}" hanya boleh memiliki satu media penerbitan (dipilih: ${media.map((it) => it.name).join(', ')}).`);
+          error.statusCode = 400;
+          throw error;
+        }
       } else {
         itemRecords = await resolveLegacyItemsForManuscript(mTitle, data, serviceType);
       }

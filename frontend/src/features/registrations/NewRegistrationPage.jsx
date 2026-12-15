@@ -662,13 +662,15 @@ export const NewRegistrationPage = () => {
   };
 
 
-  // Toggle Checkbox Jenis Naskah. Bagian 1 (jenis naskah) hanya satu pilihan karena menentukan tarif & SLA;
-  // fitur tambahan dan media penerbitan boleh lebih dari satu.
+  // Toggle Checkbox Jenis Naskah. Bagian 1 (jenis naskah, penentu tarif & SLA) dan bagian media penerbitan ("2. ")
+  // hanya satu pilihan; fitur tambahan boleh lebih dari satu.
   const toggleJenisNaskah = (item) => {
     clearFieldError('jenisNaskah');
     setSelectedJenisNaskah((prev) => {
       const willInclude = !prev.includes(item);
-      const kept = willInclude && isJenisNaskahUtama(item) ? prev.filter((i) => !isJenisNaskahUtama(i)) : prev;
+      const prefix = item.slice(0, 3);
+      const singleChoice = prefix === '1. ' || prefix === '2. ';
+      const kept = willInclude && singleChoice ? prev.filter((i) => !i.startsWith(prefix)) : prev;
       const next = willInclude ? [...kept, item] : prev.filter((i) => i !== item);
       const luarNegeri = "1. Mushaf Al-Qur'an Luar Negeri";
       if (next.includes(luarNegeri)) {
@@ -1323,10 +1325,6 @@ export const NewRegistrationPage = () => {
             handleSizeChange={handleSizeChange}
             namaPercetakan={namaPercetakan}
             setNamaPercetakan={setNamaPercetakan}
-            alamatPercetakan={alamatPercetakan}
-            setAlamatPercetakan={setAlamatPercetakan}
-            rencanaPencetakan={rencanaPencetakan}
-            setRencanaPencetakan={setRencanaPencetakan}
             deskripsiMushaf={deskripsiMushaf}
             setDeskripsiMushaf={setDeskripsiMushaf}
             noPendaftaranLama={noPendaftaranLama}
