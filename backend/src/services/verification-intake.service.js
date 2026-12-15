@@ -10,6 +10,7 @@ import {
 import { calculateDueAt } from './sla.service.js';
 import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
 import { consumeRotationTurn, teamSnapshotForVerifier } from './core-team.service.js';
+import { getNipSearchVariants, normalizeSearch } from '../utils/search.js';
 
 const transactionOptions = { isolationLevel: 'ReadCommitted' };
 
@@ -108,7 +109,7 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
           if (payment && distributorId) {
             const cleanRegNo = reg.registration_no ? reg.registration_no.replace(/[^A-Za-z0-9]/g, '') : reg.id.slice(0, 8);
             const receiptNo = `BAST-ADM-DIST-${cleanRegNo}-${randomUUID().slice(0, 6).toUpperCase()}`;
-            await tx.physicalManuscriptHandover.create({
+            const handover = await tx.physicalManuscriptHandover.create({
               data: {
                 registration_id: reg.id,
                 from_user_id: user.id,
@@ -144,7 +145,10 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
                 type: 'HANDOVER_PENDING',
                 title: 'Naskah Fisik Perbaikan/Dumi Menunggu Diterima di Meja Pentashihan',
                 payload: {
+                  handover_id: handover.id,
+                  registration_no: reg.registration_no,
                   message: `Naskah fisik perbaikan/dumi untuk pengajuan ${reg.registration_no} telah diterima Admin Internal dan diserahkan kepada Anda. Silakan konfirmasi penerimaan fisik.`,
+                  link: `/internal/distributions/handover?tab=PENDING&handover_id=${handover.id}`,
                 },
               },
             });
@@ -411,7 +415,7 @@ export const buildVerificationAssignmentWhere = (query, user) => {
       ],
     };
   }
-  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  const cleanSearch = normalizeSearch(query.search);
   if (cleanSearch) {
     where.registration = {
       ...(where.registration || {}),
@@ -419,6 +423,13 @@ export const buildVerificationAssignmentWhere = (query, user) => {
         { registration_no: { contains: cleanSearch } },
         { title: { contains: cleanSearch } },
         { publisher: { legal_name: { contains: cleanSearch } } },
+        { publisher: { user: { is: { name: { contains: cleanSearch } } } } },
+        { service_type: { name: { contains: cleanSearch } } },
+        { physical_master_intake: { is: { receipt_no: { contains: cleanSearch } } } },
+        { physical_handovers: { some: { receipt_no: { contains: cleanSearch } } } },
+        { official_documents: { some: { document_no: { contains: cleanSearch } } } },
+        { verification_documents: { some: { document_no: { contains: cleanSearch } } } },
+        { verification_assignments: { some: { verifier: { name: { contains: cleanSearch } } } } },
       ] }],
     };
   }
@@ -535,13 +546,14 @@ export const listVerifiers = async (queryOrUser, maybeUser) => {
     ],
   };
 
-  const cleanVerifierSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  const cleanVerifierSearch = normalizeSearch(query.search);
   if (cleanVerifierSearch) {
     where.AND = [
       {
         OR: [
           { name: { contains: cleanVerifierSearch } },
-          { nip: { contains: cleanVerifierSearch } },
+          { email: { contains: cleanVerifierSearch } },
+          ...getNipSearchVariants(cleanVerifierSearch).map((variant) => ({ nip: { contains: variant } })),
         ],
       },
     ];

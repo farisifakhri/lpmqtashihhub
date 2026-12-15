@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   FileCheck2,
   RefreshCw,
@@ -11,6 +11,8 @@ import {
   FileText,
   UserCheck,
   Sparkles,
+  Search,
+  X,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Link } from 'react-router-dom';
@@ -19,6 +21,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { documentationApi } from '@/api/documentation.api';
 import { fileApi } from '@/api/file.api';
 import { sttParafProgress } from '@/lib/stt-paraf';
+import { matchesSearchQuery } from '@/lib/search';
 import { showToast } from '@/components/ui/toast';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
 
@@ -31,6 +34,26 @@ export const SttWorkflowPanel = ({
 }) => {
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [sttSubmitTarget, setSttSubmitTarget] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredRegistrations = useMemo(() => {
+    const list = Array.isArray(readyRegistrations) ? readyRegistrations : [];
+    if (!searchQuery.trim()) return list;
+    return list.filter((reg) =>
+      matchesSearchQuery(searchQuery, [
+        reg.registration_no,
+        reg.title,
+        reg.status,
+        reg.publisher?.legal_name,
+        reg.publisher?.brand_name,
+        reg.service_type?.name,
+        reg.fee_sla_snapshot?.service_name,
+        ...(reg.manuscripts || []).map((item) => item.title),
+        ...(reg.official_documents || []).flatMap((doc) => [doc.document_no, doc.status]),
+        ...(reg.physical_handovers || []).map((handover) => handover.receipt_no),
+      ])
+    );
+  }, [readyRegistrations, searchQuery]);
 
   const handleSubmitToTu = async (regId, documentId, pemarafIds = []) => {
     setActionLoadingId(regId);
@@ -68,15 +91,38 @@ export const SttWorkflowPanel = ({
             Pantau status penetapan Surat Tanda Tashih (STT) naskah lolos sidang: penyusunan draf oleh Dokumentator, paraf oleh Pemaraf, dan pengesahan TTE Kepala LPMQ.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={fetchDistributionData}
-          disabled={distLoading}
-          icon={<RefreshCw className={`w-3.5 h-3.5 ${distLoading ? 'animate-spin' : ''}`} />}
-        >
-          Segarkan
-        </Button>
+        <div className="flex w-full sm:w-auto items-center gap-2">
+          <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Cari pengajuan STT dan TU"
+              placeholder="Cari nomor registrasi, STT, judul, atau penerbit..."
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              className="w-full rounded-xl border border-line bg-white py-2 pl-9 pr-8 text-sm text-ink placeholder:text-ink-muted focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian STT"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink p-0.5 cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchDistributionData}
+            disabled={distLoading}
+            icon={<RefreshCw className={`w-3.5 h-3.5 ${distLoading ? 'animate-spin' : ''}`} />}
+          >
+            Segarkan
+          </Button>
+        </div>
       </div>
 
       {distLoading ? (
@@ -94,9 +140,19 @@ export const SttWorkflowPanel = ({
             Naskah yang telah menyelesaikan seluruh tahapan sidang pentashihan dan dinyatakan lolos akan tampil di sini.
           </p>
         </div>
+      ) : filteredRegistrations.length === 0 ? (
+        <div className="py-16 text-center text-ink-muted max-w-sm mx-auto">
+          <div className="w-12 h-12 rounded-full bg-surface-subtle text-ink-muted flex items-center justify-center mx-auto mb-2.5">
+            <Search className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <p className="text-sm font-bold text-ink">Tidak ada pengajuan STT yang cocok</p>
+          <p className="text-xs text-ink-muted mt-1">
+            Coba kata kunci nomor registrasi, nomor STT, judul mushaf, atau nama penerbit lainnya.
+          </p>
+        </div>
       ) : (
         <div className="divide-y divide-line">
-          {readyRegistrations.map((reg) => {
+          {filteredRegistrations.map((reg) => {
             const docs = reg.official_documents || [];
             const sttDoc = docs.find((d) => d.document_type === 'SURAT_TANDA_TASHIH') || null;
             const tuWorkflow = sttDoc?.content_snapshot?.tu_workflow || null;

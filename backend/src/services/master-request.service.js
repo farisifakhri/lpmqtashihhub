@@ -13,6 +13,7 @@ import { fail, audit } from './workflow-utils.js';
 import { emailProvider } from './email-provider.service.js';
 import { resolveRegion } from './region.service.js';
 import { getNextDocumentNumber } from './document-number.service.js';
+import { getPhoneSearchVariants, normalizeSearch } from '../utils/search.js';
 import { renderMasterLetterPdf } from './master-letter-pdf.service.js';
 import {
   saveSecurePublisherDocument,
@@ -257,10 +258,26 @@ const publisherSelect = {
   updated_at: true,
 };
 
-export async function listPublisherMasterRequests(user) {
+export async function listPublisherMasterRequests(user, { search } = {}) {
   const publisherId = requireVerifiedPublisher(user);
+  const cleanSearch = normalizeSearch(search);
   return prisma.masterMushafRequest.findMany({
-    where: { publisher_id: publisherId },
+    where: {
+      publisher_id: publisherId,
+      ...(cleanSearch
+        ? {
+            OR: [
+              { request_code: { contains: cleanSearch } },
+              { applicant_name: { contains: cleanSearch } },
+              { institution: { contains: cleanSearch } },
+              { mushaf_type_label: { contains: cleanSearch } },
+              { intended_use: { contains: cleanSearch } },
+              { letter_number: { contains: cleanSearch } },
+              { letter_subject: { contains: cleanSearch } },
+            ],
+          }
+        : {}),
+    },
     select: publisherSelect,
     orderBy: { created_at: 'desc' },
     take: 100,
@@ -315,7 +332,7 @@ const summarySelect = {
 };
 
 export async function listAdminMasterRequests({ page = 1, limit = 10, status, search } = {}) {
-  const cleanSearch = typeof search === 'string' ? search.trim() : '';
+  const cleanSearch = normalizeSearch(search);
   const where = {
     ...(status ? { status } : {}),
     ...(cleanSearch
@@ -325,7 +342,13 @@ export async function listAdminMasterRequests({ page = 1, limit = 10, status, se
             { applicant_name: { contains: cleanSearch } },
             { institution: { contains: cleanSearch } },
             { email: { contains: cleanSearch } },
+            ...getPhoneSearchVariants(cleanSearch).map((variant) => ({ phone: { contains: variant } })),
+            { province_name: { contains: cleanSearch } },
+            { regency_name: { contains: cleanSearch } },
+            { mushaf_type_label: { contains: cleanSearch } },
             { letter_number: { contains: cleanSearch } },
+            { letter_subject: { contains: cleanSearch } },
+            { publisher: { is: { legal_name: { contains: cleanSearch } } } },
           ],
         }
       : {}),
@@ -477,7 +500,13 @@ export async function submitLetterForSignature(id, { perihal, isi, pemaraf_ids }
     if (designated) {
       await openParafRequest(tx, 'MASTER_LETTER', id, designated, {
         requested_by_id: user.id,
-        notify: { title: `Surat persetujuan master menunggu paraf Anda: ${letterNumber}`, payload: { link: '/internal/signatures' } },
+        notify: {
+          title: `Surat persetujuan master menunggu paraf Anda: ${letterNumber}`,
+          payload: {
+            document_id: id,
+            link: `/internal/signatures?tab=NEED_MY_SIGN&document_id=${id}`,
+          },
+        },
       });
     }
     await audit(tx, user, current.status === 'DIAJUKAN' ? 'MASTER_LETTER_SUBMITTED_FOR_TTE' : 'MASTER_LETTER_REVISED',

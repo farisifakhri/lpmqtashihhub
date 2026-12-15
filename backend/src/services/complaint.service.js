@@ -13,6 +13,7 @@ import path from 'node:path';
 import { prisma } from '../config/database.js';
 import { fail, audit } from './workflow-utils.js';
 import { emailProvider } from './email-provider.service.js';
+import { getPhoneSearchVariants, normalizeSearch } from '../utils/search.js';
 import { resolveRegion } from './region.service.js';
 import { verifyCaptcha } from './captcha.service.js';
 import { executeAntivirusScan } from './clamav.service.js';
@@ -406,7 +407,7 @@ const listSelect = {
 };
 
 export async function listComplaints({ type, page = 1, limit = 10, status, search } = {}, assignee = null) {
-  const cleanSearch = typeof search === 'string' ? search.trim() : '';
+  const cleanSearch = normalizeSearch(search);
   const base = { type, ...assignedTo(assignee) };
   const where = { ...base };
   if (status) where.status = status;
@@ -415,6 +416,11 @@ export async function listComplaints({ type, page = 1, limit = 10, status, searc
       { complaint_code: { contains: cleanSearch } },
       { reporter_name: { contains: cleanSearch } },
       { email: { contains: cleanSearch } },
+      ...getPhoneSearchVariants(cleanSearch).map((variant) => ({ phone: { contains: variant } })),
+      { province_name: { contains: cleanSearch } },
+      { regency_name: { contains: cleanSearch } },
+      { description: { contains: cleanSearch } },
+      { assignees: { some: { user: { name: { contains: cleanSearch } } } } },
       ...(type === 'KESALAHAN_CETAK'
         ? [{ publisher_name: { contains: cleanSearch } }, { mushaf_name: { contains: cleanSearch } }, { tashih_number: { contains: cleanSearch } }]
         : [{ registration_number: { contains: cleanSearch } }, { registrant_publisher: { contains: cleanSearch } }]),

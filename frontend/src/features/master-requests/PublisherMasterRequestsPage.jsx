@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Check, CheckCircle2, FileSignature, Loader2, Plus, RefreshCw, XCircle } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, FileSignature, Loader2, Plus, RefreshCw, Search, X, XCircle } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { showToast } from '@/components/ui/toast';
 import { masterRequestApi } from '@/api/master-request.api';
@@ -37,22 +37,27 @@ export const PublisherMasterRequestsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [openingId, setOpeningId] = useState(null);
+  const [searchInput, setSearchInput] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
   const submitted = location.state?.submitted;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (searchValue = submittedSearch) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await masterRequestApi.listMine();
+      const clean = String(searchValue || '').trim().replace(/\s+/g, ' ');
+      const res = clean
+        ? await masterRequestApi.listMine({ search: clean })
+        : await masterRequestApi.listMine();
       setItems(res?.data || []);
     } catch (err) {
       setError(err?.message || 'Daftar permohonan master belum dapat dimuat.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [submittedSearch]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(submittedSearch); }, [load, submittedSearch]);
 
   const openLetter = async (item) => {
     setOpeningId(item.id);
@@ -100,9 +105,60 @@ export const PublisherMasterRequestsPage = () => {
         </div>
       )}
 
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const next = searchInput.trim().replace(/\s+/g, ' ');
+          if (next === submittedSearch) load(next);
+          else setSubmittedSearch(next);
+        }}
+        className="flex flex-col gap-2 sm:flex-row sm:items-center"
+      >
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Cari permohonan master mushaf"
+            value={searchInput}
+            onChange={(event) => {
+              const next = event.target.value;
+              setSearchInput(next);
+              if (!next.trim() && submittedSearch) setSubmittedSearch('');
+            }}
+            placeholder="Cari kode permohonan, nama pemohon, jenis master, atau nomor surat..."
+            className="w-full rounded-xl border border-line-strong bg-surface py-2 pl-9 pr-8 text-xs text-ink placeholder:text-ink-muted focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              aria-label="Hapus pencarian permohonan master"
+              onClick={() => {
+                setSearchInput('');
+                setSubmittedSearch('');
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-ink-muted hover:text-ink cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <button
+          type="submit"
+          className="rounded-xl border border-line-strong bg-surface px-4 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle cursor-pointer"
+        >
+          Cari
+        </button>
+      </form>
+
       {loading ? (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-line bg-surface py-16 text-sm text-ink-muted">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memuat permohonan...
+        </div>
+      ) : items.length === 0 && !error && submittedSearch ? (
+        <div className="rounded-xl border border-dashed border-line bg-surface px-6 py-14 text-center">
+          <Search className="mx-auto h-8 w-8 text-ink-muted" aria-hidden="true" />
+          <p className="mt-3 text-sm font-semibold text-ink">Tidak ada permohonan yang cocok</p>
+          <p className="mt-1 text-xs text-ink-muted">Coba kata kunci lain atau hapus pencarian untuk melihat semua permohonan.</p>
         </div>
       ) : items.length === 0 && !error ? (
         <div className="rounded-xl border border-dashed border-line bg-surface px-6 py-14 text-center">

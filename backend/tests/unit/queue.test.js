@@ -69,18 +69,16 @@ test('admin roles share the same queue items and PENANDATANGAN has no queue conf
 });
 
 test('queue list and count filters select the documented admin tabs', () => {
-  assert.deepEqual(
-    buildAdminPublisherRegistrationWhere({ status: 'DIAJUKAN', search: '  Mushaf  ' }),
-    {
-      status: 'DIAJUKAN',
-      OR: [
-        { name: { contains: 'Mushaf' } },
-        { registration_code: { contains: 'Mushaf' } },
-        { email: { contains: 'Mushaf' } },
-        { npwp: { contains: 'Mushaf' } },
-      ],
-    },
-  );
+  const pubRegWhere = buildAdminPublisherRegistrationWhere({ status: 'DIAJUKAN', search: '  Mushaf  ' });
+  assert.equal(pubRegWhere.status, 'DIAJUKAN');
+  assert.ok(pubRegWhere.OR.some((c) => c.name?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.registration_code?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.email?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.npwp?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.nib?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.pic_name?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.pic_phone?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.address?.contains === 'Mushaf'));
 
   const intakeWhere = buildMasterIntakeQueueWhere();
   assert.deepEqual(intakeWhere.OR.map(({ status, revision_source }) => [status, revision_source]), [

@@ -245,12 +245,21 @@ export const DokumentatorArchivePage = () => {
     return registrations.filter((reg) => {
       // Search
       if (searchQuery.trim()) {
-        const q = searchQuery.trim().toLowerCase();
-        const matchNo = String(reg.registration_no || '').toLowerCase().includes(q);
-        const matchTitle = String(reg.title || '').toLowerCase().includes(q);
-        const matchPub = String(reg.publisher?.legal_name || '').toLowerCase().includes(q);
-        const matchDoc = (reg.official_documents || []).some((doc) => String(doc?.document_no || '').toLowerCase().includes(q));
-        if (!matchNo && !matchTitle && !matchPub && !matchDoc) return false;
+        const q = searchQuery.trim().replace(/\s+/g, ' ').toLowerCase();
+        const searchable = [
+          reg.registration_no,
+          reg.title,
+          reg.publisher?.legal_name,
+          reg.publisher?.user?.name,
+          reg.service_type?.name,
+          reg.physical_master_intake?.receipt_no,
+          ...(reg.manuscripts || []).map((m) => m.title),
+          ...(reg.official_documents || []).map((doc) => doc?.document_no),
+          ...(reg.verification_documents || []).map((doc) => doc?.document_no),
+          ...(reg.physical_handovers || []).map((handover) => handover?.receipt_no),
+          ...(reg.payment_records || []).map((payment) => payment?.billing_no),
+        ];
+        if (!searchable.some((val) => String(val || '').toLowerCase().includes(q))) return false;
       }
 
       // Year Filter
@@ -404,7 +413,7 @@ export const DokumentatorArchivePage = () => {
                 <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Cari nomor registrasi atau judul..."
+                  placeholder="Cari no. registrasi, STT, BAST, judul, atau penerbit..."
                   aria-label="Cari naskah"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}

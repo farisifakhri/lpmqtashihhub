@@ -1,5 +1,6 @@
 import { prisma } from '../config/database.js';
 import { audit, fail } from './workflow-utils.js';
+import { normalizeSearch } from '../utils/search.js';
 
 const publicFaqSelect = {
   id: true,
@@ -24,7 +25,7 @@ function getPagination(page, limit) {
 }
 
 function buildFaqWhere({ search = '', category, is_published } = {}, publicOnly = false) {
-  const trimmedSearch = search.trim();
+  const trimmedSearch = normalizeSearch(search);
   return {
     ...(publicOnly ? { is_published: true } : is_published === undefined ? {} : { is_published }),
     ...(category ? { category } : {}),

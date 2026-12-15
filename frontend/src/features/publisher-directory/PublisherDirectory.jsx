@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, Eye, MapPin, Search } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, Eye, MapPin, Search, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 
 const TABS = [
@@ -149,7 +149,7 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
         {tab === 'search' && (
           <form
             className="flex flex-col gap-2 sm:flex-row"
-            onSubmit={(event) => { event.preventDefault(); setSearch(searchInput.trim()); setPage(1); }}
+            onSubmit={(event) => { event.preventDefault(); setSearch(searchInput.trim().replace(/\s+/g, ' ')); setPage(1); }}
           >
             <label htmlFor="directory-search" className="sr-only">Kata kunci penerbit</label>
             <div className="relative flex-1">
@@ -166,9 +166,25 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
                     setPage(1);
                   }
                 }}
-                placeholder="Nama penerbit, alamat, penanggung jawab, email, telepon, atau nomor induk"
-                className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-3 text-sm text-ink focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
+                placeholder={showSensitive
+                  ? 'Cari nama PT/lembaga, penanggung jawab, email, telepon, NPWP, NIB, atau nomor induk...'
+                  : 'Nama penerbit, alamat, jenis badan hukum, atau nomor induk'}
+                className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-8 text-sm text-ink focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
               />
+              {searchInput && (
+                <button
+                  type="button"
+                  aria-label="Hapus kata kunci direktori"
+                  onClick={() => {
+                    setSearchInput('');
+                    setSearch('');
+                    setPage(1);
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink p-0.5 cursor-pointer"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
             </div>
             <button type="submit" className="rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
               Cari

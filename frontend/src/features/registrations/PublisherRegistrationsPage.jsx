@@ -200,7 +200,7 @@ export function PublisherRegistrationsPage({
               aria-label="Cari judul atau nomor permohonan"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari judul atau nomor permohonan…"
+              placeholder="Cari no. registrasi, STT, BAST, tagihan, judul mushaf, atau jenis..."
               className="w-full rounded-lg border border-line-strong py-2 pl-9 pr-3 text-xs bg-canvas focus:bg-surface focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none transition-all"
             />
           </div>
