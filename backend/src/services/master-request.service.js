@@ -609,15 +609,24 @@ export async function signMasterLetter(id, user, req) {
   await requireParaf(prisma, 'MASTER_LETTER', id);
   const signedAt = new Date();
   const signatureHash = computeLetterHash(current, user.id, signedAt);
-  await prisma.$transaction(async (tx) => {
+  // Setelah TTE Kepala, surat langsung terkirim ke penerbit tanpa langkah kirim manual oleh admin.
+  const updated = await prisma.$transaction(async (tx) => {
     await transition(tx, id, 'MENUNGGU_TTE', {
-      status: 'DITANDATANGANI',
+      status: 'DIKIRIM',
       signed_at: signedAt,
       signed_by_id: user.id,
       signature_hash: signatureHash,
+      sent_at: signedAt,
+      sent_by_id: user.id,
+      processed_at: signedAt,
+      processed_by_id: user.id,
     });
     await audit(tx, user, 'MASTER_LETTER_SIGNED', 'MasterMushafRequest', id,
       { letter_number: current.letter_number, signature_hash: signatureHash }, req, { status: current.status });
+    await audit(tx, user, 'MASTER_LETTER_SENT_TO_PUBLISHER', 'MasterMushafRequest', id,
+      { letter_number: current.letter_number, publisher_id: current.publisher_id, otomatis: true }, req, { status: 'DITANDATANGANI' });
+    return tx.masterMushafRequest.findUnique({ where: { id }, include: withPublisher });
   });
-  return { id, status: 'DITANDATANGANI', letter_number: current.letter_number, signed_at: signedAt };
+  await notifyPublisher(updated, 'DIKIRIM');
+  return { id, status: 'DIKIRIM', letter_number: current.letter_number, signed_at: signedAt };
 }

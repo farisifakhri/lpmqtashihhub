@@ -346,8 +346,9 @@ export function PublisherStatusAlerts({
         </section>
       )}
 
-      {/* 6b. Revision Required from Tashih (R-08, BR-24) */}
-      {['REVISION_REQUIRED', 'WAITING_PUBLISHER_REVISION'].includes(data.status) && (
+      {/* 6b. Revision Required from Tashih (R-08, BR-24). Pengembalian dari verifikasi/master fisik punya panelnya sendiri. */}
+      {['REVISION_REQUIRED', 'WAITING_PUBLISHER_REVISION'].includes(data.status)
+        && (data.revision_source === 'TASHIH_REVISION' || (!data.revision_source && returnLetter)) && (
         <section className="rounded-xl border border-civic-warningLine bg-civic-warningSoft/70 p-5 space-y-3 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-civic-warningLine pb-3">
             <div className="flex items-center gap-2.5">

@@ -555,7 +555,13 @@ export function PublisherPhysicalMasterTab({
                     id="dispatch-courier"
                     disabled={busy}
                     value={dispatchData.courier}
-                    onChange={(e) => setDispatchData({ ...dispatchData, courier: e.target.value })}
+                    onChange={(e) => {
+                      const courier = e.target.value;
+                      const current = dispatchData.tracking_no.trim();
+                      // Antar langsung tidak punya resi: keterangan otomatis "-"; pindah ke kurir mengosongkannya untuk diisi resi.
+                      const tracking_no = courier === 'LOKET_LPMQ' ? (current || '-') : (current === '-' ? '' : dispatchData.tracking_no);
+                      setDispatchData({ ...dispatchData, courier, tracking_no });
+                    }}
                     className="w-full rounded-lg border border-line-strong p-2 text-xs bg-white"
                   >
                     <option value="LOKET_LPMQ">Antar Langsung ke LPMQ TMII</option>
@@ -569,13 +575,13 @@ export function PublisherPhysicalMasterTab({
 
                 <div>
                   <label htmlFor="dispatch-tracking-no" className="block text-xs font-bold text-ink mb-1">
-                    {dispatchData.courier === 'LOKET_LPMQ' ? 'Keterangan Tanda Kirim (opsional)' : 'Nomor Resi Pengiriman (wajib)'}
+                    {dispatchData.courier === 'LOKET_LPMQ' ? 'Keterangan Tanda Kirim (wajib)' : 'Nomor Resi Pengiriman (wajib)'}
                   </label>
                   <input
                     id="dispatch-tracking-no"
                     type="text"
                     disabled={busy}
-                    required={dispatchData.courier !== 'LOKET_LPMQ'}
+                    required
                     value={dispatchData.tracking_no}
                     onChange={(e) => setDispatchData({ ...dispatchData, tracking_no: e.target.value })}
                     placeholder={dispatchData.courier === 'LOKET_LPMQ' ? 'Contoh: Diserahkan Staf PT' : 'Contoh: JNE12345678'}

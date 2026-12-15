@@ -201,6 +201,41 @@ export const getUserDetail = async (id, currentUser) => {
   };
 };
 
+const FIELD_LABELS = {
+  name: 'nama',
+  email: 'email',
+  whatsapp_number: 'nomor WhatsApp',
+  nip: 'NIP',
+  status: 'status akun',
+  password: 'kata sandi direset',
+  roles: 'peran akses',
+  publisher: 'data penerbit',
+};
+
+const actorLabel = (currentUser) => (currentUser.roles?.includes('SUPERADMIN') ? 'Super Admin' : 'Admin Internal');
+
+// Daftar label field yang benar-benar berubah (tanpa nilai, agar kata sandi tidak bocor ke notifikasi).
+export const changedAccountFields = (before, data, updateFields) => {
+  const changed = [];
+  for (const key of ['name', 'email', 'whatsapp_number', 'nip', 'status']) {
+    if (key in updateFields && (updateFields[key] ?? null) !== (before[key] ?? null)) changed.push(key);
+  }
+  if (updateFields.password_hash) changed.push('password');
+  if (Array.isArray(data.roles)) {
+    const old = (before.roles || []).map((r) => r.role.code).sort().join(',');
+    if ([...data.roles].sort().join(',') !== old) changed.push('roles');
+  }
+  if (data.publisher) {
+    const p = before.publisher || {};
+    const n = data.publisher;
+    if (n.legal_name !== p.legal_name || (n.entity_type || 'PT') !== p.entity_type
+      || (n.address || null) !== (p.address ?? null) || (n.phone || null) !== (p.phone ?? null)) {
+      changed.push('publisher');
+    }
+  }
+  return changed.map((k) => FIELD_LABELS[k]);
+};
+
 export const createUser = async (data, currentUser, req) => {
   requireRole(currentUser, ['SUPERADMIN', 'ADMIN_INTERNAL']);
 
@@ -282,6 +317,15 @@ export const createUser = async (data, currentUser, req) => {
       status: newUser.status,
     }, req);
 
+    await tx.notification.create({
+      data: {
+        user_id: newUser.id,
+        type: 'ACCOUNT_CREATED',
+        title: `Akun Anda dibuat oleh ${actorLabel(currentUser)}`,
+        payload: { notes: 'Silakan ganti kata sandi awal Anda setelah masuk.' },
+      },
+    });
+
     return newUser;
   });
 
@@ -295,6 +339,7 @@ export const updateUser = async (id, data, currentUser, req) => {
     where: { id },
     include: {
       roles: { include: { role: true } },
+      publisher: true,
       publisher_registration: { select: { status: true } },
     },
   });
@@ -385,6 +430,8 @@ export const updateUser = async (id, data, currentUser, req) => {
     updateFields.password_changed_at = new Date();
   }
 
+  const changedLabels = changedAccountFields(user, data, updateFields);
+
   await prisma.$transaction(async (tx) => {
     if (Object.keys(updateFields).length > 0) {
       await tx.user.update({
@@ -437,6 +484,17 @@ export const updateUser = async (id, data, currentUser, req) => {
       updated_fields: Object.keys(updateFields),
       roles: data.roles,
     }, req);
+
+    if (changedLabels.length && id !== currentUser.id) {
+      await tx.notification.create({
+        data: {
+          user_id: id,
+          type: 'ACCOUNT_UPDATED',
+          title: `Data akun Anda diperbarui oleh ${actorLabel(currentUser)}`,
+          payload: { notes: `Perubahan: ${changedLabels.join(', ')}.` },
+        },
+      });
+    }
   });
 
   return getUserDetail(id, currentUser);

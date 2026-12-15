@@ -380,7 +380,7 @@ const pending = {
 const admin = { id: 'admin-1', roles: ['ADMIN_INTERNAL'] };
 const kepala = { id: 'kepala-1', roles: ['KEPALA_LPMQ'] };
 
-test('alur lengkap: admin ajukan surat -> Kepala TTE -> admin kirim ke penerbit', async () => {
+test('alur lengkap: admin ajukan surat -> Kepala TTE -> otomatis terkirim ke penerbit', async () => {
   const { state, delegates } = fakeStore(pending);
   await withDelegates(delegates, async () => {
     const afterSubmit = await submitLetterForSignature('req-1', { perihal: 'Persetujuan Master', isi: 'Master dikirim melalui surel resmi.' }, admin);
@@ -397,13 +397,13 @@ test('alur lengkap: admin ajukan surat -> Kepala TTE -> admin kirim ke penerbit'
     // Admin belum boleh mengirim sebelum ditandatangani
     await assert.rejects(sendLetterToPublisher('req-1', admin), (err) => err.statusCode === 409);
 
+    // TTE Kepala langsung mengirim surat ke penerbit
     const signed = await signMasterLetter('req-1', kepala);
-    assert.equal(signed.status, 'DITANDATANGANI');
-    assert.equal(state.row.signed_by_id, 'kepala-1');
-    assert.match(state.row.signature_hash, /^[a-f0-9]{64}$/);
-
-    await sendLetterToPublisher('req-1', admin);
+    assert.equal(signed.status, 'DIKIRIM');
     assert.equal(state.row.status, 'DIKIRIM');
+    assert.equal(state.row.signed_by_id, 'kepala-1');
+    assert.equal(state.row.sent_by_id, 'kepala-1');
+    assert.match(state.row.signature_hash, /^[a-f0-9]{64}$/);
     assert.equal(state.notifications.at(-1).user_id, 'user-pen-1');
     assert.equal(state.notifications.at(-1).type, 'MASTER_REQUEST_DIKIRIM');
   });

@@ -21,4 +21,11 @@ export const publisherAction = registration => {
   return null;
 };
 export const dateLabel = value => value ? new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) : 'Belum tersedia';
+export const dateTimeLabel = value => value ? `${new Date(value).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).replace(/\./g, ':')} WIB` : 'Belum tersedia';
+// Selisih menit jadi "1 hari 3 jam 5 menit" (kalender, bukan hari kerja).
+export const durationLabel = ms => {
+  const total = Math.max(0, Math.floor(ms / 60000));
+  const d = Math.floor(total / 1440); const h = Math.floor((total % 1440) / 60); const m = total % 60;
+  return [d && `${d} hari`, h && `${h} jam`, `${m} menit`].filter(Boolean).join(' ');
+};
 export const downloadAvailable = document => document.status === 'ISSUED' && document.file_id && (!document.valid_until || new Date(document.valid_until) >= new Date());

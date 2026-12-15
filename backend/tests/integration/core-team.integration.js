@@ -173,8 +173,15 @@ try {
     title: 'Uji tim inti tahun baru', status: 'DRAFT',
   } });
   const newYearReg = await submitRegistration(newYearDraft.id, publisherActor);
-  assert.equal(newYearReg.core_team_number, 1);
-  assert.equal(newYearReg.core_verifier_id, newYearTeams[0].verifier_id);
+  const nextVersion = drafted.periods.find(period => period.year === nextYear).version;
+  // Naskah tanpa verifikator dari roster tahun lain ikut dialokasikan ulang ke tahun yang diaktifkan.
+  const stalePending = (version) => prisma.registration.count({ where: {
+    status: 'READY_FOR_VERIFICATION', core_team_version: { not: null, notIn: [version] },
+    verification_assignments: { none: { status: { not: 'REVOKED' } } },
+  } });
+  assert.equal(await stalePending(nextVersion), 0);
+  assert.equal(newYearReg.core_team_version, nextVersion);
+  assert.equal(newYearReg.core_verifier_id, newYearTeams[newYearReg.core_team_number - 1].verifier_id);
 
   await deactivateCoreTeamPeriod(nextYear, adminActor);
   const offDraft = await prisma.registration.create({ data: {
@@ -182,7 +189,15 @@ try {
     title: 'Uji tim inti nonaktif', status: 'DRAFT',
   } });
   assert.equal((await submitRegistration(offDraft.id, publisherActor)).core_team_number, null);
+  // Tahun lama diaktifkan lagi: giliran lanjut setelah tim terakhir tahun itu (tim 1 -> tim 2), bukan reset ke tim 1,
+  // dan naskah tanpa verifikator yang tadi memakai roster tahun depan kembali ikut rotasi tahun ini.
+  const lastBefore = await prisma.auditLog.findFirst({ where: { action: 'ALLOCATE_CORE_TEAM' }, orderBy: { created_at: 'desc' } });
   await activateCoreTeamPeriod(before.active_year, adminActor);
+  assert.equal(await stalePending(before.active_version), 0);
+  const firstBack = await prisma.auditLog.findFirst({
+    where: { action: 'ALLOCATE_CORE_TEAM', created_at: { gt: lastBefore.created_at } }, orderBy: { created_at: 'asc' },
+  });
+  assert.equal(firstBack.after_json.core_team_number, 2);
   console.log('Core team rotation: concurrency, active-member skip, manual overrides, dynamic roster, wrap, leave, and yearly periods passed.');
 } finally {
   await prisma.$disconnect();

@@ -183,6 +183,9 @@ export const dispatchPhysicalSchema = {
     // Dikirim lewat kurir/ekspedisi: nomor resi wajib sebagai bukti pengiriman. Antar langsung ke loket tidak.
     (body) => !body.courier || body.courier === 'LOKET_LPMQ' || Boolean(body.tracking_no?.trim()),
     { message: 'Nomor resi wajib diisi bila naskah dikirim lewat kurir/ekspedisi.', path: ['tracking_no'] },
+  ).transform(
+    // Keterangan tanda kirim selalu tercatat; antar langsung yang dikosongkan diisi "-".
+    (body) => (body.courier === 'LOKET_LPMQ' && !body.tracking_no?.trim() ? { ...body, tracking_no: '-' } : body),
   ),
 };
 

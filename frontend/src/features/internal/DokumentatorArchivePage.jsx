@@ -29,6 +29,7 @@ import { TashihLoader } from '@/components/ui/TashihLoader';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
 import { DokumentatorHistoryModal } from './components/DokumentatorHistoryModal';
 import { SttDraftDialog } from './components/SttDraftDialog';
+import { layananLabel } from '@/lib/glossary';
 
 const archiveHref = (id) => `/internal/archive?id=${encodeURIComponent(id)}`;
 
@@ -613,7 +614,7 @@ export const DokumentatorArchivePage = () => {
                           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-muted min-w-0">
                             <Building2 className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">
-                              {item.publisher?.legal_name || 'Penerbit'} · {item.service_type?.name || 'Tashih Standar'}
+                              {item.publisher?.legal_name || 'Penerbit'} · {layananLabel(item, 'Tashih Standar')}
                             </span>
                           </div>
                         </div>
@@ -734,7 +735,7 @@ export const DokumentatorArchivePage = () => {
                       <span>•</span>
                       <span className="inline-flex items-center gap-1">
                         <BookOpen className="w-3.5 h-3.5 text-ink-muted" />
-                        {detail.service_type?.name || 'Layanan Tashih'}
+                        {layananLabel(detail, 'Layanan Tashih')}
                       </span>
                     </div>
                   </div>

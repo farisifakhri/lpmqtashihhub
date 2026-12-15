@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MushafContentReviewTable } from './MushafContentReviewTable';
+import { MushafContentReviewTable, splitValues } from './MushafContentReviewTable';
 
 describe('MushafContentReviewTable (REV-16)', () => {
   const mockRegistration = {
@@ -119,5 +119,15 @@ describe('MushafContentReviewTable (REV-16)', () => {
     sesuaiButtons.forEach((btn) => {
       expect(btn).toBeDisabled();
     });
+  });
+});
+
+describe('splitValues', () => {
+  it('memecah koma & pemisah |, tapi koma di dalam kurung tetap utuh', () => {
+    expect(splitValues("Mushaf Juz (Juz Amma, Yasin Tahlil, dll), Terjemah, Cetak")).toEqual([
+      'Mushaf Juz (Juz Amma, Yasin Tahlil, dll)', 'Terjemah', 'Cetak',
+    ]);
+    expect(splitValues('PJ: Ahmad | Percetakan: CV Maju')).toEqual(['PJ: Ahmad', 'Percetakan: CV Maju']);
+    expect(splitValues('')).toEqual([]);
   });
 });

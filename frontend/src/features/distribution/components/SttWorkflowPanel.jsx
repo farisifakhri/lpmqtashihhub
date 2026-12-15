@@ -24,6 +24,7 @@ import { sttParafProgress } from '@/lib/stt-paraf';
 import { matchesSearchQuery } from '@/lib/search';
 import { showToast } from '@/components/ui/toast';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
+import { layananLabel } from '@/lib/glossary';
 
 export const SttWorkflowPanel = ({
   distLoading,
@@ -189,7 +190,7 @@ export const SttWorkflowPanel = ({
                         {reg.publisher?.legal_name || 'Penerbit Terdaftar'}
                       </span>
                       {' • '}
-                      <span>{reg.service_type?.name}</span>
+                      <span>{layananLabel(reg)}</span>
                     </p>
                   </div>
 

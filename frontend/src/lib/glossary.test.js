@@ -3,6 +3,7 @@ import {
   formatDocumentType,
   formatDocumentStatus,
   formatRegistrationStatus,
+  layananLabel,
   formatHandoverStatus,
   formatRevisionKind,
   formatStage,
@@ -55,3 +56,12 @@ describe('Glosarium & Formatters Narasi Resmi (B-12)', () => {
   });
 });
 
+
+describe('layananLabel', () => {
+  it('mengutamakan layanan hasil kalkulasi, lalu nama jenis layanan, lalu fallback', () => {
+    const service_type = { name: "Mushaf Al-Qur'an 30 Juz" };
+    expect(layananLabel({ service_type, fee_sla_snapshot: { layanan_display: "Al-Qur'an 30 Juz (+ Qiraat)" } })).toBe("Al-Qur'an 30 Juz (+ Qiraat)");
+    expect(layananLabel({ service_type })).toBe("Mushaf Al-Qur'an 30 Juz");
+    expect(layananLabel(null, 'Mushaf Standar')).toBe('Mushaf Standar');
+  });
+});

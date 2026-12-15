@@ -13,7 +13,7 @@ import { PrivateFileViewer } from '@/components/common/PrivateFileViewer';
 import { ConfirmationSummaryDialog } from '@/components/common/ConfirmationSummaryDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { formatHandoverStatus } from '@/lib/glossary';
+import { formatHandoverStatus, layananLabel } from '@/lib/glossary';
 import {
   CreditCard,
   Search,
@@ -493,7 +493,7 @@ export const InternalPaymentQueuePage = () => {
           <div className="p-3 bg-canvas rounded-lg border border-line space-y-1">
             <span className="text-ink-muted block text-xs">Layanan Pentashihan:</span>
             <strong className="text-ink block font-semibold">
-              {selectedPayment.registration?.service_type?.name || 'Mushaf Standar'}
+              {layananLabel(selectedPayment.registration, 'Mushaf Standar')}
             </strong>
             <p className="text-ink-muted text-xs">
               Registrasi: {selectedPayment.registration?.registration_no || '-'}
