@@ -44,3 +44,9 @@ test('buildReceiptFields tidak mengarang nilai saat isian kosong', () => {
   for (const [, value] of f.dataMushaf) assert.ok(!/CORDOBA|Gramedia|Usman|10\.000|21,0/.test(value), value);
   assert.equal(Object.fromEntries(f.dataMushaf)['Nama Percetakan'], '-');
 });
+
+test('buildReceiptFields merinci oplah per ukuran, tidak dijumlahkan', () => {
+  const multi = { ...reg, manuscripts: [{ title: 'AL-Quran', items: [], variants: [{ ukuran: '21 x 29', oplah: 1000 }, { ukuran: '15 x 21', oplah: 1000 }, { ukuran: '10 x 14', oplah: 1000 }] }] };
+  const data = Object.fromEntries(buildReceiptFields(multi).dataMushaf);
+  assert.equal(data['Oplah'], '1.000 / 1.000 / 1.000');
+});

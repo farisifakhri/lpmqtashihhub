@@ -29,6 +29,9 @@ import { verificationApi } from '@/api/verification.api';
 import { masterApi } from '@/api/master.api';
 import { PnbpBreakdown } from '@/components/verification/PnbpBreakdown';
 
+const formatOplahPerUkuran = (variants = []) =>
+  variants.map((v) => (Number(v.oplah) || 0).toLocaleString('id-ID')).join(' / ') || '0';
+
 const formatUkuranLabel = (ukuran) => {
   const raw = typeof ukuran === 'string' ? ukuran.trim() : '';
   if (!raw) return 'Ukuran tidak dicantumkan';
@@ -495,9 +498,8 @@ export const VerificationCalculatorTab = ({
     );
   }, [simulatedManuscripts]);
 
-  const totalRegisteredOplah = useMemo(() => {
-    return allRegisteredVariants.reduce((sum, v) => sum + (Number(v.oplah) || 0), 0);
-  }, [allRegisteredVariants]);
+  // Oplah dirinci per ukuran (1.000 / 1.000 / 1.000), tidak dijumlahkan.
+  const registeredOplahPerUkuran = useMemo(() => formatOplahPerUkuran(allRegisteredVariants), [allRegisteredVariants]);
 
   // Billing SIMPONI memakai snapshot tersimpan; tandai bila angka kalkulator berbeda darinya.
   const savedSnap = registration?.fee_sla_snapshot;
@@ -886,7 +888,7 @@ export const VerificationCalculatorTab = ({
               data-testid="registered-variants-totals"
               className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-100 text-brand-900 border border-brand-200"
             >
-              {allRegisteredVariants.length} Ukuran &bull; Total Oplah: {totalRegisteredOplah.toLocaleString('id-ID')} eks
+              {allRegisteredVariants.length} Ukuran &bull; Oplah: {registeredOplahPerUkuran} eks
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -1062,7 +1064,7 @@ export const VerificationCalculatorTab = ({
                     </label>
                     <p className="text-[11px] text-ink-muted">
                       {m.variants?.length > 0
-                        ? `${m.variants.length} varian ukuran terdaftar (Total Oplah: ${m.variants.reduce((s, v) => s + (Number(v.oplah) || 0), 0).toLocaleString('id-ID')} eks)`
+                        ? `${m.variants.length} varian ukuran terdaftar (Oplah: ${formatOplahPerUkuran(m.variants)} eks)`
                         : 'Belum ada rincian ukuran & oplah dari pendaftaran (pengali bawaan: 1 ukuran).'}
                     </p>
                   </div>

@@ -186,7 +186,7 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
       '1 Tanda Tashih (per ukuran naskah)'
     );
     expect(screen.getByTestId('registered-variants-totals')).toHaveTextContent(
-      '1 Ukuran • Total Oplah: 500 eks'
+      '1 Ukuran • Oplah: 500 eks'
     );
     expect(screen.getByText(/1\. 30 x 20 cm/i)).toBeInTheDocument();
     expect(screen.getByText('500 eks')).toBeInTheDocument();
@@ -223,7 +223,7 @@ describe('B-01 Sesi 3: Verifier Workbench Calculator Tab (U-14)', () => {
       /3 ukuran × Rp\s*2\.000\.000/i
     );
     expect(screen.getByTestId('registered-variants-totals')).toHaveTextContent(
-      '3 Ukuran • Total Oplah: 1.000 eks'
+      '3 Ukuran • Oplah: 500 / 200 / 300 eks'
     );
     expect(screen.getByText(/1\. 30 x 20 cm/i)).toBeInTheDocument();
     expect(screen.getByText(/2\. 30 x 25 cm/i)).toBeInTheDocument();
