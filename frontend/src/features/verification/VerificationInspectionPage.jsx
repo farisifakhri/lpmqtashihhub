@@ -164,7 +164,7 @@ export const VerificationInspectionPage = () => {
       notes: '',
     }))
   );
-  const [decision, setDecision] = useState('PASSED'); // 'PASSED' | 'REVISION_REQUIRED'
+  const [decision, setDecision] = useState('PASSED');
   const [notes, setNotes] = useState('');
   const [letterText, setLetterText] = useState('');
   const [billingNo, setBillingNo] = useState('');
@@ -190,9 +190,10 @@ export const VerificationInspectionPage = () => {
 
     const draft = getInspectionDraft(data, CHECKLIST_DEFINITIONS);
     if (draft.checklist) setChecklist(draft.checklist);
-    if (draft.decision) setDecision(draft.decision);
+    const isLegacyRevisionDraft = draft.decision === 'REVISION_REQUIRED';
+    if (draft.decision) setDecision(isLegacyRevisionDraft ? 'REJECTED' : draft.decision);
     if (draft.notes) setNotes(draft.notes);
-    if (draft.letterText) setLetterText(draft.letterText);
+    if (draft.letterText && !isLegacyRevisionDraft) setLetterText(draft.letterText);
     if (data.latest_result_document?.content_snapshot?.billing_no) setBillingNo(data.latest_result_document.content_snapshot.billing_no);
     setBillingFileId(data.latest_result_document?.content_snapshot?.billing_file_id || '');
     if (data.latest_result_document?.content_snapshot?.mushaf_content_review) {
@@ -276,7 +277,7 @@ export const VerificationInspectionPage = () => {
       .map((item, index) => {
         const def = CHECKLIST_DEFINITIONS.find((d) => d.code === item.code);
         const cleanTitle = def?.title ? def.title.replace(/^\d+\.\s*/, '') : item.code;
-        return (index + 1) + '. ' + cleanTitle + ': ' + (item.notes || 'perlu diperbaiki');
+        return (index + 1) + '. ' + cleanTitle + ': ' + (item.notes || 'tidak sesuai');
       })
       .join('\n');
 
@@ -286,9 +287,9 @@ export const VerificationInspectionPage = () => {
       );
     } else {
       setLetterText(
-        'Sehubungan dengan permohonan tanda tashih naskah ' + title + ' dari ' + publisher + ' dengan nomor registrasi ' + regNo + ', kami sampaikan bahwa naskah tersebut belum lolos verifikasi (dikembalikan untuk perbaikan).\n\nAspek yang perlu diperbaiki:\n' +
-        (findings || '1. Lengkapi rincian ketidaksesuaian pada catatan pemeriksaan.') +
-        '\n\nMaster mushaf dikembalikan kepada penerbit untuk diperbaiki. Setelah seluruh catatan dipenuhi, penerbit dapat mengajukan kembali naskah melalui portal layanan LPMQ.'
+        'Sehubungan dengan permohonan tanda tashih naskah ' + title + ' dari ' + publisher + ' dengan nomor registrasi ' + regNo + ', kami sampaikan bahwa permohonan tersebut ditolak berdasarkan hasil verifikasi awal.\n\nButir yang tidak sesuai:\n' +
+        (findings || '1. Cantumkan rincian butir yang tidak sesuai berdasarkan checklist pemeriksaan.') +
+        '\n\nPermohonan ini tidak dilanjutkan. Penerbit dapat mengajukan permohonan baru melalui portal layanan LPMQ.'
       );
     }
   };
@@ -317,7 +318,7 @@ export const VerificationInspectionPage = () => {
     setChecklist(nextChecklist);
 
     const hasTidakSesuai = nextChecklist.some((item) => item.result === 'TIDAK_SESUAI');
-    const targetDecision = hasTidakSesuai ? 'REVISION_REQUIRED' : 'PASSED';
+    const targetDecision = hasTidakSesuai ? 'REJECTED' : 'PASSED';
 
     if (targetDecision !== decision || (hasTidakSesuai && field === 'notes')) {
       setDecision(targetDecision);
@@ -329,7 +330,7 @@ export const VerificationInspectionPage = () => {
           .map((i) => {
             const def = CHECKLIST_DEFINITIONS.find((d) => d.code === i.code);
             const cleanTitle = def?.title ? def.title.replace(/^\d+\.\s*/, '') : i.code;
-            return cleanTitle + ': ' + (i.notes || 'Perlu perbaikan');
+            return cleanTitle + ': ' + (i.notes || 'Tidak sesuai');
           })
           .join('; ');
         if (autoNotes) {
@@ -372,14 +373,14 @@ export const VerificationInspectionPage = () => {
         errors.decision =
           'Keputusan Lolos Verifikasi memerlukan seluruh butir checklist Sesuai atau Tidak Berlaku.';
       }
-    } else if (decision === 'REVISION_REQUIRED') {
+    } else if (decision === 'REJECTED') {
       const hasTidakSesuai = checklist.some((i) => i.result === 'TIDAK_SESUAI');
       if (!hasTidakSesuai) {
         errors.decision =
-          'Keputusan Perlu Perbaikan memerlukan minimal 1 butir checklist yang Tidak Sesuai.';
+          'Keputusan penolakan memerlukan minimal 1 butir checklist yang Tidak Sesuai.';
       }
       if (!notes || !notes.trim()) {
-        errors.notes = 'Alasan perbaikan penerbit wajib diisi secara menyeluruh.';
+        errors.notes = 'Alasan penolakan wajib diisi secara menyeluruh.';
       }
     }
 
@@ -460,7 +461,9 @@ export const VerificationInspectionPage = () => {
       invalidateQueueCounts();
       setSubmitConfirmOpen(false);
       setIsDirty(false);
-      setSuccessMessage('Surat hasil telah ditandatangani internal oleh Verifikator dan diajukan bersama kode billing kepada Kepala LPMQ.');
+      setSuccessMessage(decision === 'PASSED'
+        ? 'Surat hasil telah ditandatangani internal oleh Verifikator dan diajukan bersama kode billing kepada Kepala LPMQ.'
+        : 'Draf surat penolakan telah ditandatangani internal oleh Verifikator dan diajukan kepada Kepala LPMQ.');
       await fetchDetail();
     } catch (err) {
       // Tampilkan di dalam dialog: error halaman tertutup dialog sehingga tombol terlihat tidak bereaksi.
@@ -778,7 +781,7 @@ export const VerificationInspectionPage = () => {
     if (checklist.some((item) => item.result === 'TIDAK_SESUAI' && !item.notes?.trim())) return openWorkbenchTab('checklist');
     if (decision === 'PASSED' && (billingNo || '').trim().length < 3) return openWorkbenchTab('hasil', 'verification-billing-no');
     if (decision === 'PASSED' && !billingFileId) return openWorkbenchTab('hasil', 'verification-billing-file');
-    if ((decision === 'REVISION_REQUIRED' && !notes?.trim()) || (letterText || '').trim().length < 20) return openWorkbenchTab('hasil');
+    if ((decision === 'REJECTED' && !notes?.trim()) || (letterText || '').trim().length < 20) return openWorkbenchTab('hasil');
     return handleOpenSubmitConfirm();
   };
 
@@ -1256,7 +1259,7 @@ export const VerificationInspectionPage = () => {
                   ? 'bg-brand-50 text-brand-800 border border-brand-200'
                   : 'bg-civic-dangerSoft text-civic-danger border border-civic-dangerLine'
               }`}>
-                {decision === 'PASSED' ? 'Lolos' : 'Ditolak / Perbaikan'}
+                {decision === 'PASSED' ? 'Lolos' : 'Ditolak'}
               </span>
             </button>
           </div>

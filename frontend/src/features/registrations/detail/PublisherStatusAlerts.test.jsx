@@ -29,6 +29,27 @@ describe('PublisherStatusAlerts: kotak Surat Pengembalian Naskah', () => {
     expect(tab).not.toHaveBeenCalled();
   });
 
+  describe('PublisherStatusAlerts: penolakan verifikasi awal', () => {
+    it('menjelaskan penolakan terminal dan membuka arsip surat resmi', () => {
+      const handleTabChange = vi.fn();
+      render(
+        <MemoryRouter>
+          <PublisherStatusAlerts
+            data={{ id: 'reg-rejected', status: 'REJECTED', official_documents: [] }}
+            action={{ label: 'Ajukan Permohonan Baru', path: '/publisher/new-registration' }}
+            editable={false}
+            handleTabChange={handleTabChange}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(screen.getByRole('status', { name: 'Permohonan ditolak' })).toHaveTextContent('tidak dapat diajukan ulang');
+      fireEvent.click(screen.getByRole('button', { name: 'Lihat surat penolakan dan Berita Acara' }));
+      expect(handleTabChange).toHaveBeenCalledWith('dokumen', 'official');
+      expect(screen.getByRole('link', { name: 'Ajukan Permohonan Baru' })).toHaveAttribute('href', '/publisher/new-registration');
+    });
+  });
+
   it('tidak menampilkan kotak surat bila surat belum ada', () => {
     renderAlerts([]);
     expect(screen.queryByRole('region', { name: 'Surat Pengembalian Naskah' })).toBeNull();

@@ -27,7 +27,7 @@ export const WORKFLOW_PHASES = [
     steps: ['Penugasan', 'Pemeriksaan', 'Persetujuan hasil', 'Kirim hasil'],
     branches: [
       { when: 'draf dikembalikan', outcome: 'Perbaiki draf hasil' },
-      { when: 'naskah perlu revisi', outcome: 'Perbaikan penerbit' },
+      { when: 'naskah tidak sesuai', outcome: 'REJECTED' },
     ],
   },
   {

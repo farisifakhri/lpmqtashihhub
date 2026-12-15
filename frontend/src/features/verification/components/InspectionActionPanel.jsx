@@ -135,26 +135,26 @@ export const InspectionActionPanel = ({
                   <span>Kode Billing & Berkas PDF Belum Lengkap</span>
                 </span>
               )}
-              {decision === 'REVISION_REQUIRED' && (
+              {decision === 'REJECTED' && (
                 <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-civic-danger bg-civic-dangerSoft border border-civic-dangerLine shadow-2xs">
                   <AlertTriangle className="w-3.5 h-3.5 text-civic-danger shrink-0" />
-                  <span>Draf Ditolak (Pengembalian Naskah)</span>
+                  <span>Keputusan verifikator: Ditolak</span>
                 </span>
               )}
               <Button
-                variant={decision === 'REVISION_REQUIRED' ? 'outline' : 'primary'}
+                variant={decision === 'REJECTED' ? 'outline' : 'primary'}
                 onClick={handleOpenSubmitConfirm}
                 disabled={actionLoading}
                 className={clsx(
                   "text-xs",
-                  decision === 'REVISION_REQUIRED' && "border-civic-dangerLine text-civic-danger hover:bg-civic-dangerSoft font-bold"
+                  decision === 'REJECTED' && "border-civic-dangerLine text-civic-danger hover:bg-civic-dangerSoft font-bold"
                 )}
               >
                 <Send className="w-3.5 h-3.5 mr-1.5" />
                 {actionLoading
                   ? 'Mengajukan...'
-                  : decision === 'REVISION_REQUIRED'
-                  ? 'Ajukan Pengembalian Naskah ke Kepala LPMQ'
+                  : decision === 'REJECTED'
+                  ? 'Ajukan Penolakan ke Kepala LPMQ'
                   : 'Ajukan Draf ke Kepala LPMQ'}
               </Button>
             </div>
@@ -216,7 +216,7 @@ export const InspectionActionPanel = ({
                 title={!isAllFullySigned ? 'Perlu konfirmasi tanda tangan internal sebelum dikirim ke penerbit' : undefined}
               >
                 <Send className="w-3.5 h-3.5 mr-1.5" />
-                Kirim Surat Resmi ke Penerbit
+                {decision === 'REJECTED' ? 'Kirim Surat Penolakan ke Penerbit' : 'Kirim Surat Resmi ke Penerbit'}
               </Button>
             </div>
           ) : null
@@ -231,10 +231,10 @@ export const InspectionActionPanel = ({
           setSubmitConfirmOpen(false);
         }}
         onConfirm={handleConfirmSubmitToHead}
-        title={decision === 'PASSED' ? "Ajukan Draf Hasil Verifikasi" : "Ajukan Draf Pengembalian Naskah"}
+        title={decision === 'PASSED' ? "Ajukan Draf Hasil Verifikasi" : "Ajukan Draf Penolakan Naskah"}
         description={decision === 'PASSED'
           ? "Periksa ringkasan hasil evaluasi berkas dan naskah sebelum diajukan secara resmi kepada Kepala LPMQ."
-          : "Periksa catatan kekurangan naskah sebelum diajukan ke Kepala LPMQ untuk pengesahan surat pengembalian ke penerbit."}
+          : "Periksa catatan ketidaksesuaian sebelum draf surat penolakan diajukan kepada Kepala LPMQ untuk disahkan."}
         objectName={`Naskah: ${registration.title || '-'}`}
         nextActor="Kepala LPMQ"
         statusChange="IN_PROGRESS -> WAITING_APPROVAL"
@@ -245,7 +245,7 @@ export const InspectionActionPanel = ({
           { label: 'Hasil Checklist', value: `${sesuaiCount} Sesuai, ${tidakSesuaiCount} Tidak Sesuai` },
           {
             label: 'Keputusan Verifikator',
-            value: decision === 'PASSED' ? 'Lolos Verifikasi' : 'Perlu Perbaikan Penerbit (Ditolak / Dikembalikan)',
+            value: decision === 'PASSED' ? 'Lolos Verifikasi' : 'Naskah Ditolak',
           },
           ...(decision === 'PASSED'
             ? [
@@ -257,9 +257,9 @@ export const InspectionActionPanel = ({
         impactMessage={
           decision === 'PASSED'
             ? 'Kode billing wajib terbit dan dicantumkan. Saat diajukan, Verifikator menandatangani isi draf secara internal sebelum Kepala LPMQ menyetujui.'
-            : 'Surat resmi pengembalian naskah dan catatan kekurangan akan dikirim ke Kepala LPMQ untuk pengesahan sebelum diteruskan kepada penerbit untuk revisi.'
+            : 'Surat penolakan dan Berita Acara akan dikirim kepada Kepala LPMQ untuk disahkan sebelum diteruskan kepada penerbit. Permohonan yang ditolak tidak dapat diajukan ulang; penerbit perlu membuat permohonan baru.'
         }
-        confirmLabel={decision === 'PASSED' ? 'Ajukan Draf Lolos' : 'Ajukan Pengembalian Naskah'}
+        confirmLabel={decision === 'PASSED' ? 'Ajukan Draf Lolos' : 'Ajukan Penolakan'}
         confirmVariant={decision === 'PASSED' ? 'primary' : 'gold'}
         loading={actionLoading}
         confirmDisabled={!pemarafSelectionValid(pemarafAvailable, pemarafIds)}
@@ -285,15 +285,19 @@ export const InspectionActionPanel = ({
           setApproveConfirmOpen(false);
         }}
         onConfirm={handleConfirmApprove}
-        title={canPemarafSign ? "Bubuhkan Paraf Dokumen Verifikasi" : "Sahkan Surat Hasil Verifikasi"}
+        title={canPemarafSign ? "Bubuhkan Paraf Dokumen Verifikasi" : decision === 'REJECTED' ? "Sahkan Surat Penolakan Naskah" : "Sahkan Surat Hasil Verifikasi"}
         description={canPemarafSign
           ? "Periksa draf hasil verifikasi sebelum membubuhkan paraf resmi. Setelah seluruh Pemaraf memaraf, dokumen akan diteruskan ke Kepala LPMQ untuk disahkan."
+          : decision === 'REJECTED'
+          ? "Periksa hasil checklist dan alasan penolakan. Setelah disahkan, surat penolakan dikirim kepada penerbit dan permohonan ditutup."
           : "Periksa tanda tangan internal Verifikator dan kode billing yang sudah dicatat, lalu tetapkan nomor resmi dan sahkan surat."}
         objectName={`Surat Hasil Verifikasi (${registration.registration_no || '-'})`}
-        nextActor={canPemarafSign ? "Pemaraf / Kepala LPMQ" : "Penerbit (Terkirim Otomatis)"}
+        nextActor={canPemarafSign ? "Pemaraf / Kepala LPMQ" : decision === 'REJECTED' ? "Penerbit (Surat Penolakan)" : "Penerbit (Terkirim Otomatis)"}
         statusChange={canPemarafSign ? "SUBMITTED (Paraf Dicatat)" : "SUBMITTED -> SIGNED & SENT (Terkirim Otomatis ke Penerbit)"}
         irreversibleConsequence={canPemarafSign
           ? "Paraf Anda akan dicatat secara permanen pada log audit dan dokumen sistem."
+          : decision === 'REJECTED'
+          ? "Setelah disahkan, surat penolakan resmi akan dikirimkan kepada penerbit dan status permohonan menjadi Ditolak. Penerbit harus membuat permohonan baru."
           : "Setelah disahkan, surat hasil resmi dan tagihan PNBP akan langsung dikirimkan ke penerbit secara otomatis, nomor dokumen dikunci, dan tagihan PNBP resmi diterbitkan."}
         confirmLabel={canPemarafSign ? "Bubuhkan Paraf" : "Sahkan dan Terbitkan PDF"}
         confirmVariant="primary"

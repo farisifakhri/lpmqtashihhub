@@ -396,6 +396,31 @@ export function PublisherStatusAlerts({
         </section>
       )}
 
+      {data.status === 'REJECTED' && (
+        <section
+          role="status"
+          aria-label="Permohonan ditolak"
+          className="rounded-xl border border-civic-dangerLine bg-civic-dangerSoft/60 p-5 space-y-3"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-civic-danger shrink-0 mt-0.5" />
+            <div>
+              <h2 className="font-bold text-ink text-sm">Permohonan Ditolak pada Verifikasi Awal</h2>
+              <p className="text-xs text-ink-muted mt-1">
+                Permohonan ini tidak dapat diajukan ulang. Baca surat penolakan dan Berita Acara pada tab Dokumen & Berkas sebelum membuat permohonan baru.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleTabChange('dokumen', 'official')}
+            className="text-xs font-bold text-brand-800 hover:underline cursor-pointer"
+          >
+            Lihat surat penolakan dan Berita Acara
+          </button>
+        </section>
+      )}
+
       {action && !editable && (
         <Link
           to={action.path}

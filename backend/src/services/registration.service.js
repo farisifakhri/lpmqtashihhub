@@ -192,10 +192,6 @@ export const TRANSITION_POLICY = {
     },
   },
   IN_VERIFICATION: {
-    REVISION_REQUIRED: {
-      allowedRoles: ['VERIFIKATOR', 'SUPERADMIN'],
-      description: 'Verifikator meminta revisi kelengkapan dokumen / naskah',
-    },
     WAITING_VERIFICATION_APPROVAL: {
       allowedRoles: ['VERIFIKATOR', 'SUPERADMIN'],
       description: 'Verifikasi selesai, menunggu persetujuan verifikasi',
@@ -245,6 +241,11 @@ export const TRANSITION_POLICY = {
       allowedRoles: ['VERIFIKATOR'],
       domainAction: true,
       description: 'Verifikator mengirim surat hasil verifikasi (perlu perbaikan) kepada penerbit',
+    },
+    REJECTED: {
+      allowedRoles: ['VERIFIKATOR'],
+      domainAction: true,
+      description: 'Verifikator mengirim surat penolakan hasil verifikasi kepada penerbit',
     },
     PAYMENT_VERIFICATION: {
       allowedRoles: ['PENERBIT', 'SUPERADMIN'],
@@ -324,6 +325,7 @@ export const TRANSITION_POLICY = {
     },
   },
   COMPLETED: {},
+  REJECTED: {},
   CANCELLED: {},
 };
 

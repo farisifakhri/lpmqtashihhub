@@ -589,7 +589,7 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
     });
   });
 
-  it('secara otomatis mengubah keputusan ke Ditolak/Perbaikan ketika ada butir checklist Tidak Sesuai', async () => {
+  it('secara otomatis mengubah keputusan ke Ditolak ketika ada butir checklist Tidak Sesuai', async () => {
     render(
       <MemoryRouter initialEntries={['/internal/verifications/assign-1']}>
         <Routes>
@@ -609,8 +609,8 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
       expect(screen.getByText(/Perhatian: Terdapat 1 butir checklist dinyatakan Tidak Sesuai/i)).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/Naskah Ditolak \/ Perlu Perbaikan Penerbit \(Otomatis dari Checklist\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Ditolak \/ Perbaikan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Naskah Ditolak \(Otomatis dari Checklist\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Keputusan verifikator: Ditolak/i)).toBeInTheDocument();
   });
 
   it('Pemaraf membubuhkan paraf draf hasil verifikasi (dialog bertajuk Bubuhkan Paraf dan tanpa penomoran otomatis)', async () => {

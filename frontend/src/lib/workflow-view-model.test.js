@@ -20,6 +20,14 @@ describe('Centralized Workflow View Model', () => {
     expect(vm.canUserAct).toBe(true);
   });
 
+  it('treats a rejected initial verification as terminal and directs the publisher to start a new application', () => {
+    const vm = getWorkflowViewModel({ id: 'reg-rejected', status: 'REJECTED' }, { role: 'PENERBIT' });
+    expect(vm.statusLabel).toBe('Naskah Ditolak');
+    expect(vm.nextActionLabel).toBe('Ajukan permohonan baru');
+    expect(vm.nextActionPath).toBe('/publisher/new-registration');
+    expect(vm.isSlaPaused).toBe(false);
+  });
+
   it('maps READY_FOR_VERIFICATION with physical intake missing as a blocker for Head of LPMQ', () => {
     const reg = {
       id: 'reg-456',

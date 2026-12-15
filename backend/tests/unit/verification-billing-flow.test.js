@@ -13,13 +13,28 @@ test('surat lolos wajib memiliki kode billing sebelum diajukan', () => {
   assert.equal(verificationDraftSchema.body.safeParse({ ...base, billing_no: 'SIMPONI-001' }).success, true);
 });
 
-test('kode billing tidak diterima untuk surat yang meminta perbaikan', () => {
+test('penolakan awal memerlukan catatan dan butir tidak sesuai, tanpa kode billing', () => {
+  const payload = {
+    decision: 'REJECTED',
+    checklist: checklist.map((item, index) => index ? item : { ...item, result: 'TIDAK_SESUAI', notes: 'Perbaiki naskah.' }),
+    notes: 'Naskah ditolak berdasarkan catatan pemeriksaan.',
+    letter_text: 'Permohonan naskah ditolak berdasarkan hasil verifikasi.',
+  };
+  assert.equal(verificationDraftSchema.body.safeParse(payload).success, true);
+  assert.equal(verificationDraftSchema.body.safeParse({ ...payload, billing_no: 'SIMPONI-001' }).success, false);
+  assert.equal(verificationDraftSchema.body.safeParse({ ...payload, notes: '' }).success, false);
+  assert.equal(verificationDraftSchema.body.safeParse({
+    ...payload,
+    checklist: checklist.map(item => ({ ...item })),
+  }).success, false);
+});
+
+test('keputusan perbaikan tidak lagi dapat diajukan pada verifikasi awal', () => {
   const payload = {
     decision: 'REVISION_REQUIRED',
-    checklist: checklist.map((item, index) => index ? item : { ...item, result: 'TIDAK_SESUAI', notes: 'Perbaiki naskah.' }),
-    notes: 'Perbaiki naskah sebelum diajukan kembali.',
-    letter_text: 'Naskah perlu diperbaiki sebelum pentashihan.',
-    billing_no: 'SIMPONI-001',
+    checklist: checklist.map((item, index) => index ? item : { ...item, result: 'TIDAK_SESUAI', notes: 'Catatan lama.' }),
+    notes: 'Catatan perbaikan yang sudah diajukan.',
+    letter_text: 'Surat perbaikan lama tetap dapat diproses.',
   };
   assert.equal(verificationDraftSchema.body.safeParse(payload).success, false);
 });

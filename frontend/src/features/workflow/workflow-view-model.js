@@ -56,6 +56,15 @@ export const STATUS_DEFINITIONS = {
     nextActionLabel: 'Unggah berkas perbaikan',
     actionPath: id => `/publisher/registrations/${id}`,
   },
+  REJECTED: {
+    phase: 'VERIFICATION',
+    statusLabel: 'Naskah Ditolak',
+    statusDescription: 'Permohonan ditolak pada verifikasi awal dan tidak dapat diajukan ulang.',
+    ownerRole: 'PENERBIT',
+    ownerRoleLabel: 'Penerbit',
+    nextActionLabel: 'Ajukan permohonan baru',
+    actionPath: () => '/publisher/new-registration',
+  },
   WAITING_VERIFICATION_APPROVAL: {
     phase: 'VERIFICATION',
     statusLabel: 'Menunggu Persetujuan Kepala',

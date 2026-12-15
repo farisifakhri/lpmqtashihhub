@@ -214,6 +214,7 @@ export const transitionStatusSchema = {
       'STT_ISSUED',
       'DOCUMENTATION_IN_PROGRESS',
       'COMPLETED',
+      'REJECTED',
       'CANCELLED',
     ]),
     notes: z.string().optional(),
