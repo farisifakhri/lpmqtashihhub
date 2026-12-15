@@ -90,3 +90,19 @@ describe('PublisherStatusAlerts: kotak Surat Hasil Sidang', () => {
     expect(screen.getByRole('button', { name: /Unduh Surat Hasil Sidang Dumi/ })).toBeInTheDocument();
   });
 });
+
+describe('PublisherStatusAlerts: panel Pengembalian Naskah hanya untuk revisi sidang', () => {
+  const renderWith = (data) => render(
+    <MemoryRouter><PublisherStatusAlerts data={{ id: 'reg-1', status: 'REVISION_REQUIRED', official_documents: [], ...data }} handleTabChange={vi.fn()} /></MemoryRouter>,
+  );
+
+  it('tidak tampil saat dikembalikan verifikator', () => {
+    renderWith({ revision_source: 'VERIFICATION' });
+    expect(screen.queryByText(/Pengembalian Naskah: Perbaikan Ke-/)).toBeNull();
+  });
+
+  it('tampil saat revisi hasil sidang tashih', () => {
+    renderWith({ revision_source: 'TASHIH_REVISION' });
+    expect(screen.getByText(/Pengembalian Naskah: Perbaikan Ke-1/)).toBeInTheDocument();
+  });
+});
