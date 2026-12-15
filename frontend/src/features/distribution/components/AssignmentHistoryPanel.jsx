@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { History, RefreshCw, Search, FileText, BookOpen } from 'lucide-react';
+import { History, RefreshCw, Search, FileText, BookOpen, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { registrationApi } from '@/api/registration.api';
@@ -61,7 +61,7 @@ export const AssignmentHistoryPanel = ({
   const handleSearchSubmit = (event) => {
     event.preventDefault();
     setPage(1);
-    setSubmittedSearch(searchQuery.trim());
+    setSubmittedSearch(searchQuery.trim().replace(/\s+/g, ' '));
   };
 
   const toggle = (regId) => setExpanded((prev) => ({ ...prev, [regId]: !prev[regId] }));
@@ -78,19 +78,33 @@ export const AssignmentHistoryPanel = ({
         </div>
         <div className="flex w-full sm:w-auto items-center gap-2">
           <form onSubmit={handleSearchSubmit} className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" aria-hidden="true" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" aria-hidden="true" />
             <input
               type="search"
               aria-label="Cari riwayat penugasan sidang"
-              placeholder="Cari nomor registrasi, judul, atau penerbit..."
+              placeholder="Cari nomor registrasi, BAST, STT, judul, atau penerbit..."
               value={searchQuery}
               onChange={(event) => {
                 const next = event.target.value;
                 setSearchQuery(next);
                 if (!next.trim() && submittedSearch) { setPage(1); setSubmittedSearch(''); }
               }}
-              className="w-full rounded-xl border border-line bg-white py-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
+              className="w-full rounded-xl border border-line bg-white py-2 pl-9 pr-8 text-sm text-ink placeholder:text-ink-muted focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian riwayat"
+                onClick={() => {
+                  setSearchQuery('');
+                  setPage(1);
+                  setSubmittedSearch('');
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink p-0.5 cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
           </form>
           <Button
             variant="outline"

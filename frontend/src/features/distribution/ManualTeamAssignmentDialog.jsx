@@ -156,12 +156,17 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
     if (alreadyAssignedIds.size) pool = pool.filter((p) => !alreadyAssignedIds.has(p.id));
 
     if (!searchQuery.trim()) return pool;
-    const q = searchQuery.trim().toLowerCase();
-    return pool.filter((p) =>
-      String(p.name || '').toLowerCase().includes(q) ||
-      String(p.nip || '').toLowerCase().includes(q) ||
-      String(p.email || '').toLowerCase().includes(q)
-    );
+    const raw = searchQuery.trim().replace(/\s+/g, ' ').toLowerCase();
+    const compactTerm = raw.replace(/[\s-]+/g, '');
+    return pool.filter((p) => {
+      const compactNip = String(p.nip || '').replace(/[\s-]+/g, '').toLowerCase();
+      return (
+        String(p.name || '').toLowerCase().includes(raw) ||
+        String(p.nip || '').toLowerCase().includes(raw) ||
+        (compactTerm && compactNip.includes(compactTerm)) ||
+        String(p.email || '').toLowerCase().includes(raw)
+      );
+    });
   }, [assignmentMode, team, allCandidates, searchQuery, alreadyAssignedIds]);
 
   const ready = ['WAITING_DISTRIBUTION', 'TASHIH_IN_PROGRESS'].includes(registration?.status) &&

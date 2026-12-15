@@ -121,6 +121,9 @@ describe('AssignVerificationDialog Component', () => {
     const notaInput = await screen.findByDisplayValue('ND.001/LPMQ.01/TP.26/11/2026');
     expect(notaInput).toHaveValue('ND.001/LPMQ.01/TP.26/11/2026');
     expect(notaInput).toHaveAttribute('readonly');
+    expect(screen.getByText(/26 November 2026, 12\.00 WIB/)).toBeInTheDocument();
+    expect(screen.getByText(/Waktu Penugasan:/)).toBeInTheDocument();
+    expect(screen.getByText(/2 Hari Kerja \(Asia\/Jakarta\) · sesuai jam penugasan WIB/)).toBeInTheDocument();
   });
 
   it('mengirim payload penugasan ke backend dan memanggil onSuccess ketika form valid', async () => {

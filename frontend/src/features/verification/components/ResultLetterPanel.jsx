@@ -48,15 +48,15 @@ export const ResultLetterPanel = ({
         <div className="space-y-4 border-b border-line pb-7">
           <h4 className="text-sm font-semibold text-ink">Keputusan pemeriksaan</h4>
 
-          {/* Informative banner if automatically rejected due to checklist */}
+          {/* Informative banner if rejected by the checklist */}
           {currentTidakSesuai > 0 && (
             <div className="p-3.5 bg-civic-dangerSoft border border-civic-dangerLine rounded-xl text-xs text-civic-danger space-y-1 shadow-2xs">
               <div className="flex items-center gap-2 font-bold">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-civic-danger" />
-                <span>Naskah Ditolak / Perlu Perbaikan Penerbit (Otomatis dari Checklist)</span>
+                <span>Naskah Ditolak (Otomatis dari Checklist)</span>
               </div>
               <p className="text-ink-muted leading-relaxed">
-                Terdapat <strong>{currentTidakSesuai} butir checklist</strong> yang Tidak Sesuai. Sesuai SOP Pentashihan LPMQ, naskah tidak dapat diloloskan dan otomatis diputuskan untuk <strong>dikembalikan kepada penerbit</strong> guna diperbaiki. Tagihan PNBP ditiadakan sampai naskah revisi dinyatakan lolos.
+                Terdapat <strong>{currentTidakSesuai} butir checklist</strong> yang Tidak Sesuai. Naskah tidak dapat diloloskan dan otomatis diputuskan <strong>ditolak</strong>. Penerbit dapat membaca surat dan catatan penolakan, lalu membuat permohonan baru. Tagihan PNBP tidak diterbitkan.
               </p>
             </div>
           )}
@@ -100,28 +100,28 @@ export const ResultLetterPanel = ({
             <label
               className={clsx(
                 "p-3 rounded-xl border-2 cursor-pointer transition-all flex items-start gap-2.5",
-                decision === 'REVISION_REQUIRED'
-                  ? "border-civic-warning bg-civic-warningSoft/40 shadow-2xs"
-                  : "border-line bg-white hover:border-civic-warningLine",
+                decision === 'REJECTED'
+                  ? "border-civic-danger bg-civic-dangerSoft/40 shadow-2xs"
+                  : "border-line bg-white hover:border-civic-dangerLine",
                 isReadOnly && "pointer-events-none opacity-80"
               )}
             >
               <input
                 type="radio"
                 name="verification_decision"
-                value="REVISION_REQUIRED"
-                checked={decision === 'REVISION_REQUIRED'}
-                onChange={() => handleSelectDecision('REVISION_REQUIRED')}
+                value="REJECTED"
+                checked={decision === 'REJECTED'}
+                onChange={() => handleSelectDecision('REJECTED')}
                 disabled={isReadOnly}
                 className="mt-0.5"
               />
               <div className="text-xs">
                 <strong className="font-bold text-ink flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 text-civic-warning" />
-                  Perlu Perbaikan Penerbit (Ditolak / Dikembalikan)
+                  <AlertTriangle className="w-3.5 h-3.5 text-civic-danger" />
+                  Naskah Ditolak
                 </strong>
                 <p className="text-ink-muted text-xs mt-0.5 leading-relaxed">
-                  Naskah dikembalikan kepada pemohon untuk dilengkapi atau diperbaiki sesuai catatan kekurangan.
+                  Permohonan tidak dilanjutkan. Penerbit dapat membaca surat penolakan dan membuat permohonan baru.
                 </p>
               </div>
             </label>
@@ -358,15 +358,15 @@ export const ResultLetterPanel = ({
             </div>
           )}
 
-          {/* Banner for REVISION_REQUIRED (No PNBP) */}
-          {decision === 'REVISION_REQUIRED' && (
+          {/* Rejected decisions do not issue PNBP billing. */}
+          {decision === 'REJECTED' && (
             <div className="p-3 bg-surface-subtle border border-line rounded-xl text-xs space-y-1 text-ink-muted">
               <span className="font-bold text-ink flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-civic-warning" />
-                Status PNBP: Tidak Diterbitkan Tagihan (Naskah Dikembalikan)
+                <FileText className="w-4 h-4 text-civic-danger" />
+                Status PNBP: Tidak Diterbitkan Tagihan (Permohonan Ditolak)
               </span>
               <p className="leading-relaxed">
-                Naskah yang belum lolos verifikasi tidak dikenakan tagihan PNBP. Surat resmi pengembalian naskah dan Berita Acara Verifikasi akan diterbitkan kepada pemohon agar naskah diperbaiki sesuai catatan di bawah.
+                Permohonan yang ditolak tidak dikenakan tagihan PNBP. Surat penolakan dan Berita Acara Verifikasi akan disahkan sebelum dikirimkan kepada penerbit.
               </p>
             </div>
           )}
@@ -375,10 +375,10 @@ export const ResultLetterPanel = ({
           <div className="space-y-1 text-xs">
             <label className="font-semibold text-ink flex items-center justify-between">
               <span>
-                {decision === 'REVISION_REQUIRED'
+                {decision === 'REJECTED'
                   ? 'Catatan Kesimpulan / Alasan Penolakan Naskah:'
                   : 'Catatan Kesimpulan / Alasan Keputusan:'}
-                {decision === 'REVISION_REQUIRED' && (
+                {decision === 'REJECTED' && (
                   <span className="text-civic-danger ml-1 font-bold">*Wajib</span>
                 )}
               </span>
@@ -393,8 +393,8 @@ export const ResultLetterPanel = ({
               }}
               disabled={isReadOnly}
               placeholder={
-                decision === 'REVISION_REQUIRED'
-                  ? 'Tuliskan rincian kekurangan yang wajib diperbaiki penerbit...'
+                decision === 'REJECTED'
+                  ? 'Tuliskan alasan penolakan dan rincian butir yang tidak sesuai...'
                   : 'Catatan tambahan jika diperlukan (opsional)...'
               }
               className={clsx(
@@ -518,7 +518,7 @@ export const ResultLetterPanel = ({
                 <p>Nomor: <span className="text-ink-muted">Diisi saat persetujuan</span></p>
                 <p>Sifat: Biasa</p>
                 <p>Lampiran: {decision === 'PASSED' && billingFileId ? '1 berkas billing PNBP' : '-'}</p>
-                <p>Hal: {decision === 'PASSED' ? 'Hasil verifikasi dan pemberitahuan PNBP' : 'Hasil verifikasi - Naskah dikembalikan untuk perbaikan'}</p>
+                <p>Hal: {decision === 'PASSED' ? 'Hasil verifikasi dan pemberitahuan PNBP' : 'Penolakan permohonan naskah berdasarkan hasil verifikasi'}</p>
               </div>
               <p>Yth. Pimpinan {publisher?.legal_name || 'Penerbit'}</p>
               <p>di {publisher?.address || 'alamat terdaftar'}</p>

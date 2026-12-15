@@ -3,6 +3,7 @@ import { prisma } from '../config/database.js';
 import { fail, requireRole, registration, requireStatus, move, audit } from './workflow-utils.js';
 import { queueItems, queuePagination } from './queue-utils.js';
 import { calculateDueAt } from './sla.service.js';
+import { normalizeSearch } from '../utils/search.js';
 
 /**
  * Menandai setiap serah terima dengan jenis naskah fisiknya agar Distributor tahu sidang apa yang menyusul:
@@ -144,7 +145,10 @@ export const createHandover = (registrationId, data, user, req) =>
         type: 'HANDOVER_PENDING',
         title: 'Master Fisik Menunggu Konfirmasi Diterima',
         payload: {
+          handover_id: handover.id,
+          registration_no: reg.registration_no,
           message: `Master fisik mushaf untuk pengajuan ${reg.registration_no} telah diserahkan oleh Verifikator. Silakan periksa kelengkapan naskah fisik dan konfirmasi penerimaan.`,
+          link: `/internal/distributions/handover?tab=PENDING&handover_id=${handover.id}`,
         },
       },
     });
@@ -324,6 +328,12 @@ export const returnHandover = (handoverId, data, user, req) =>
       data: { revision_source: 'PHYSICAL_HANDOVER' },
     });
 
+    const verificationAssignment = await tx.verificationAssignment.findFirst({
+      where: { registration_id: reg.id },
+      orderBy: { assigned_at: 'desc' },
+      select: { id: true },
+    });
+
     // Notifikasi ke verifikator
     await tx.notification.create({
       data: {
@@ -333,6 +343,10 @@ export const returnHandover = (handoverId, data, user, req) =>
         title: 'Master Fisik Dikembalikan Distributor',
         payload: {
           message: `Master fisik untuk ${reg.registration_no} dikembalikan oleh Distributor dengan alasan: ${data.reason.trim()}`,
+          ...(verificationAssignment ? {
+            assignment_id: verificationAssignment.id,
+            link: `/internal/verifications/${verificationAssignment.id}`,
+          } : {}),
         },
       },
     });
@@ -437,6 +451,9 @@ export const buildHandoverWhere = (query, user) => {
   if (query.stage) {
     where.stage = query.stage;
   }
+  if (query.registration_id) {
+    where.registration_id = query.registration_id;
+  }
 
   // Jika my_tasks aktif atau role utama Distributor
   if (query.my_tasks === true || query.my_tasks === 'true') {
@@ -447,13 +464,18 @@ export const buildHandoverWhere = (query, user) => {
     }
   }
 
-  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  const cleanSearch = normalizeSearch(query.search);
   if (cleanSearch) {
     const searchOr = [
       { receipt_no: { contains: cleanSearch } },
       { registration: { registration_no: { contains: cleanSearch } } },
       { registration: { title: { contains: cleanSearch } } },
       { registration: { publisher: { legal_name: { contains: cleanSearch } } } },
+      { registration: { service_type: { name: { contains: cleanSearch } } } },
+      { registration: { manuscripts: { some: { title: { contains: cleanSearch } } } } },
+      { registration: { official_documents: { some: { document_no: { contains: cleanSearch } } } } },
+      { from_user: { name: { contains: cleanSearch } } },
+      { to_user: { is: { name: { contains: cleanSearch } } } },
     ];
     where.AND = [...(Array.isArray(where.AND) ? where.AND : []), { OR: searchOr }];
   }

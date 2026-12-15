@@ -26,6 +26,8 @@ test('queue pagination rejects invalid offsets and bounds page size', () => {
   assert.deepEqual(queuePagination({ page: '2', limit: '20' }), { page: 2, limit: 20, skip: 20 });
   for (const value of ['NaN', '0', 'Infinity', '1.5']) assert.equal(queuePagination({ page: value }).page, 1);
   for (const status of ['DRAFT', 'COMPLETED', 'CANCELLED']) assert.equal(ACTIVE_REGISTRATION_STATUSES.includes(status), false);
+  assert.equal(ACTIVE_REGISTRATION_STATUSES.includes('REJECTED'), false);
+  assert.equal(REGISTRATION_SEGMENTS.PUBLISHER_ACTIONS.includes('REJECTED'), true);
 });
 
 test('queue positions are scoped to the filtered page and archives have no queue ticket', () => {
@@ -54,31 +56,29 @@ test('integration tests cannot use the shared application database', () => {
   assert.equal(assertIsolatedTestDatabase('mysql://root@localhost/lpmq_fifo_123_test'), 'lpmq_fifo_123_test');
 });
 
-test('admin roles share the same queue items and PENANDATANGAN has no queue config', () => {
-  assert.deepEqual(
-    QUEUE_CONFIG.ADMIN_INTERNAL.map(({ key, tab }) => [key, tab]),
-    QUEUE_CONFIG.SUPERADMIN.map(({ key, tab }) => [key, tab]),
-  );
+test('admin roles keep operational queues, SUPERADMIN includes payment verification, and PENANDATANGAN has no queue config', () => {
   assert.deepEqual(
     QUEUE_CONFIG.ADMIN_INTERNAL.map(({ key }) => key),
     ['publisher_registration_pending', 'master_intake_pending', 'verification_assignment_pending'],
+  );
+  assert.deepEqual(
+    QUEUE_CONFIG.SUPERADMIN.map(({ key }) => key),
+    ['publisher_registration_pending', 'master_intake_pending', 'verification_assignment_pending', 'payment_verification_pending'],
   );
   assert.equal(QUEUE_CONFIG.PENANDATANGAN, undefined);
 });
 
 test('queue list and count filters select the documented admin tabs', () => {
-  assert.deepEqual(
-    buildAdminPublisherRegistrationWhere({ status: 'DIAJUKAN', search: '  Mushaf  ' }),
-    {
-      status: 'DIAJUKAN',
-      OR: [
-        { name: { contains: 'Mushaf' } },
-        { registration_code: { contains: 'Mushaf' } },
-        { email: { contains: 'Mushaf' } },
-        { npwp: { contains: 'Mushaf' } },
-      ],
-    },
-  );
+  const pubRegWhere = buildAdminPublisherRegistrationWhere({ status: 'DIAJUKAN', search: '  Mushaf  ' });
+  assert.equal(pubRegWhere.status, 'DIAJUKAN');
+  assert.ok(pubRegWhere.OR.some((c) => c.name?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.registration_code?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.email?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.npwp?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.nib?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.pic_name?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.pic_phone?.contains === 'Mushaf'));
+  assert.ok(pubRegWhere.OR.some((c) => c.address?.contains === 'Mushaf'));
 
   const intakeWhere = buildMasterIntakeQueueWhere();
   assert.deepEqual(intakeWhere.OR.map(({ status, revision_source }) => [status, revision_source]), [
@@ -168,7 +168,10 @@ test('payment verification count is scoped to the token user and does not change
     },
   });
   assert.equal(QUEUE_CONFIG.ADMIN_INTERNAL.some(({ key }) => key === 'payment_verification_pending'), false);
-  assert.equal(QUEUE_CONFIG.SUPERADMIN.some(({ key }) => key === 'payment_verification_pending'), false);
+  const superadminPaymentQueue = QUEUE_CONFIG.SUPERADMIN.find(({ key }) => key === 'payment_verification_pending');
+  assert.ok(superadminPaymentQueue);
+  assert.equal(superadminPaymentQueue.model, 'paymentRecord');
+  assert.deepEqual(superadminPaymentQueue.buildWhere({ id: 'sa-1', roles: ['SUPERADMIN'] }), { status: 'PAID' });
 });
 
 test('publisher queues scope revisions and unpaid bills to the authenticated publisher', () => {
@@ -187,19 +190,20 @@ test('publisher queues scope revisions and unpaid bills to the authenticated pub
   assert.deepEqual(
     QUEUE_CONFIG.PENERBIT.map(({ key, tab }) => [key, tab]),
     [
-      ['publisher_revision_pending', 'Perlu Tindakan (revisi saja)'],
+      ['publisher_revision_pending', 'Perlu Tindakan (revisi, koreksi, penolakan)'],
       ['publisher_billing_unpaid', 'Menunggu Bayar (UNPAID)'],
     ],
   );
   assert.equal(revisionQueue.model, 'registration');
   assert.deepEqual(revisionWhere, {
     publisher_id: 'publisher-1',
-    status: { in: ['REVISION_REQUIRED', 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED'] },
+    status: { in: ['REVISION_REQUIRED', 'REJECTED', 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED'] },
   });
   assert.equal('revision_source' in revisionWhere, false);
   assert.equal(matchesRevision({ publisher_id: 'publisher-1', status: 'REVISION_REQUIRED', revision_source: null }), true);
   assert.equal(matchesRevision({ publisher_id: 'publisher-1', status: 'REVISION_REQUIRED', revision_source: 'OTHER' }), true);
   assert.equal(matchesRevision({ publisher_id: 'publisher-1', status: 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED' }), true);
+  assert.equal(matchesRevision({ publisher_id: 'publisher-1', status: 'REJECTED' }), true);
   const awaitingPayment = { publisher_id: 'publisher-1', status: 'AWAITING_PAYMENT', payment_status: 'UNPAID' };
   assert.equal(matchesRevision(awaitingPayment), false);
   assert.equal(matchesRevision({ publisher_id: 'publisher-2', status: 'REVISION_REQUIRED' }), false);

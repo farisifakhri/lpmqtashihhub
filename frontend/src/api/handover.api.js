@@ -30,6 +30,7 @@ export const handoverApi = {
     const query = new URLSearchParams();
     if (params.status) query.append('status', params.status);
     if (params.stage) query.append('stage', params.stage);
+    if (params.registration_id) query.append('registration_id', params.registration_id);
     if (params.search && String(params.search).trim()) query.append('search', String(params.search).trim());
     if (params.my_tasks !== undefined) query.append('my_tasks', params.my_tasks);
     if (params.page) query.append('page', params.page);

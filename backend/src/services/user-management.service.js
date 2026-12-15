@@ -6,6 +6,13 @@ import { emailProvider } from './email-provider.service.js';
 import { whatsAppProvider } from './whatsapp-provider.service.js';
 import { ENV } from '../config/env.js';
 import { reconcileParafsForUser } from './official-document.service.js';
+import {
+  getMatchingRoleCodes,
+  getNipSearchVariants,
+  getPhoneSearchVariants,
+  isNonPnsSearchQuery,
+  normalizeSearch,
+} from '../utils/search.js';
 
 export const ALL_ROLE_CODES = [
   'SUPERADMIN',
@@ -44,13 +51,43 @@ export const listUsers = async (query, currentUser) => {
     }],
   };
 
-  if (query.search) {
-    const s = query.search.trim();
-    where.AND.push({ OR: [
-      { name: { contains: s } },
-      { email: { contains: s } },
-      { nip: { contains: s } },
-    ] });
+  const cleanSearch = normalizeSearch(query.search);
+  if (cleanSearch) {
+    const searchOr = [
+      { name: { contains: cleanSearch } },
+      { email: { contains: cleanSearch } },
+      ...getNipSearchVariants(cleanSearch).map((variant) => ({ nip: { contains: variant } })),
+      ...getPhoneSearchVariants(cleanSearch).map((variant) => ({ whatsapp_number: { contains: variant } })),
+      {
+        publisher: {
+          is: {
+            OR: [
+              { legal_name: { contains: cleanSearch } },
+              { entity_type: { contains: cleanSearch } },
+            ],
+          },
+        },
+      },
+      { roles: { some: { role: { name: { contains: cleanSearch } } } } },
+    ];
+
+    const matchingRoles = getMatchingRoleCodes(cleanSearch);
+    if (matchingRoles.length > 0) {
+      searchOr.push({
+        roles: { some: { role: { code: { in: matchingRoles } } } },
+      });
+    }
+
+    if (isNonPnsSearchQuery(cleanSearch)) {
+      searchOr.push({
+        AND: [
+          { OR: [{ nip: null }, { nip: '' }] },
+          { publisher: { is: null } },
+        ],
+      });
+    }
+
+    where.AND.push({ OR: searchOr });
   }
 
   if (query.status) {

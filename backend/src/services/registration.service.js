@@ -13,6 +13,7 @@ import { sendWhatsAppNotification } from './whatsapp-provider.service.js';
 import { renderRegistrationReceiptPdf, renderShippingLabelPdf } from './registration-receipt-pdf.service.js';
 import { resolvePublisherShippingAddress } from './publisher-address.service.js';
 import { computeRegistrationSla } from './sla.service.js';
+import { normalizeSearch } from '../utils/search.js';
 import { attachVerificationSla } from './verification-sla.service.js';
 import { allocateCoreTeam } from './core-team.service.js';
 export {
@@ -192,10 +193,6 @@ export const TRANSITION_POLICY = {
     },
   },
   IN_VERIFICATION: {
-    REVISION_REQUIRED: {
-      allowedRoles: ['VERIFIKATOR', 'SUPERADMIN'],
-      description: 'Verifikator meminta revisi kelengkapan dokumen / naskah',
-    },
     WAITING_VERIFICATION_APPROVAL: {
       allowedRoles: ['VERIFIKATOR', 'SUPERADMIN'],
       description: 'Verifikasi selesai, menunggu persetujuan verifikasi',
@@ -245,6 +242,11 @@ export const TRANSITION_POLICY = {
       allowedRoles: ['VERIFIKATOR'],
       domainAction: true,
       description: 'Verifikator mengirim surat hasil verifikasi (perlu perbaikan) kepada penerbit',
+    },
+    REJECTED: {
+      allowedRoles: ['VERIFIKATOR'],
+      domainAction: true,
+      description: 'Verifikator mengirim surat penolakan hasil verifikasi kepada penerbit',
     },
     PAYMENT_VERIFICATION: {
       allowedRoles: ['PENERBIT', 'SUPERADMIN'],
@@ -324,6 +326,7 @@ export const TRANSITION_POLICY = {
     },
   },
   COMPLETED: {},
+  REJECTED: {},
   CANCELLED: {},
 };
 
@@ -2237,15 +2240,26 @@ export const listRegistrations = async ({
     where.status = { in: ACTIVE_REGISTRATION_STATUSES };
   }
 
-  const cleanSearch = typeof search === 'string' ? search.trim() : '';
+  const cleanSearch = normalizeSearch(search);
   if (cleanSearch) {
     where.AND = [{ OR: [
       { registration_no: { contains: cleanSearch } },
       { title: { contains: cleanSearch } },
       { publisher: { legal_name: { contains: cleanSearch } } },
+      { publisher: { user: { is: { name: { contains: cleanSearch } } } } },
+      { service_type: { name: { contains: cleanSearch } } },
       { manuscripts: { some: { title: { contains: cleanSearch } } } },
       { official_documents: { some: { document_no: { contains: cleanSearch } } } },
-      ...(!publisherScope ? [{ verification_assignments: { some: { verifier: { name: { contains: cleanSearch } } } } }] : []),
+      { physical_master_intake: { is: { receipt_no: { contains: cleanSearch } } } },
+      { physical_handovers: { some: { receipt_no: { contains: cleanSearch } } } },
+      { payment_records: { some: { billing_no: { contains: cleanSearch } } } },
+      { verification_documents: { some: { document_no: { contains: cleanSearch } } } },
+      ...(!publisherScope ? [
+        { verification_assignments: { some: { verifier: { name: { contains: cleanSearch } } } } },
+        { assignments: { some: { assignee: { name: { contains: cleanSearch } } } } },
+        { assignments: { some: { team: { is: { name: { contains: cleanSearch } } } } } },
+        { physical_handovers: { some: { to_user: { is: { name: { contains: cleanSearch } } } } } },
+      ] : []),
     ] }];
   }
 

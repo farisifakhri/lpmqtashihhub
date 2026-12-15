@@ -49,6 +49,7 @@ export function PublisherDetailHeader({
       s === 'REVISION_REQUIRED' &&
       Array.isArray(data.assignments) &&
       data.assignments.length > 0;
+    const isRejected = s === 'REJECTED';
     const isVerificationRevision = s === 'REVISION_REQUIRED' && !isTashihRevision;
 
     // 1. Permohonan
@@ -89,6 +90,9 @@ export function PublisherDetailHeader({
     if (p2Done) {
       p2StatusText = 'Lolos Verifikasi';
       p2Desc = 'Administrasi & fisik dinyatakan sah';
+    } else if (isRejected) {
+      p2StatusText = 'Naskah Ditolak';
+      p2Desc = 'Permohonan tidak dilanjutkan; penerbit dapat membuat permohonan baru';
     } else if (isVerificationRevision) {
       p2StatusText = 'Perlu Perbaikan';
       p2Desc = 'Periksa catatan verifikator';
@@ -109,7 +113,7 @@ export function PublisherDetailHeader({
       id: 2,
       name: '2. Verifikasi Naskah Fisik',
       icon: PackageCheck,
-      state: p2Done ? 'DONE' : isVerificationRevision ? 'REVISION' : p2Active ? 'CURRENT' : 'WAITING',
+      state: p2Done ? 'DONE' : isRejected || isVerificationRevision ? 'REVISION' : p2Active ? 'CURRENT' : 'WAITING',
       statusText: p2StatusText,
       desc: p2Desc,
     };

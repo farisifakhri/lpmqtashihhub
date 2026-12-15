@@ -39,6 +39,7 @@ const STATUS_LABELS = {
   VERIFICATION_ASSIGNED: 'Menunggu verifikator',
   IN_VERIFICATION: 'Sedang diverifikasi',
   REVISION_REQUIRED: 'Perlu perbaikan',
+  REJECTED: 'Naskah ditolak',
   WAITING_VERIFICATION_APPROVAL: 'Menunggu persetujuan',
   VERIFICATION_APPROVED: 'Verifikasi disetujui',
   AWAITING_PAYMENT: 'Menunggu pembayaran',

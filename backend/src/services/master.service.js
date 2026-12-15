@@ -1,5 +1,6 @@
 import { prisma } from '../config/database.js';
 import { fail, audit } from './workflow-utils.js';
+import { getNipSearchVariants, normalizeSearch } from '../utils/search.js';
 
 // -------------------------------------------------------------
 // 1. KATEGORI MUSHAF (MUSHAF CATEGORIES)
@@ -115,7 +116,7 @@ export const getServiceTypes = async (filters = {}) => {
   let categoryId = typeof filters === 'string' ? filters : filters.category_id || filters.categoryId;
   const status = typeof filters === 'object' ? filters.status : null;
   const includeInactive = typeof filters === 'object' && (filters.include_inactive === true || filters.include_inactive === 'true');
-  const search = typeof filters === 'object' && typeof filters.search === 'string' ? filters.search.trim() : '';
+  const search = typeof filters === 'object' ? normalizeSearch(filters.search) : '';
   const serviceKind = typeof filters === 'object' ? filters.service_kind : null;
 
   const where = {};
@@ -134,7 +135,11 @@ export const getServiceTypes = async (filters = {}) => {
   }
 
   if (search) {
-    where.name = { contains: search };
+    where.OR = [
+      { name: { contains: search } },
+      { description: { contains: search } },
+      { category: { name: { contains: search } } },
+    ];
   }
 
   return await prisma.serviceType.findMany({
@@ -467,12 +472,13 @@ export const getPentashihCandidates = async ({ search, team_id } = {}) => {
     },
   };
 
-  if (search && search.trim()) {
-    const q = search.trim();
+  const q = normalizeSearch(search);
+  if (q) {
     where.OR = [
       { name: { contains: q } },
-      { nip: { contains: q } },
+      ...getNipSearchVariants(q).map((variant) => ({ nip: { contains: variant } })),
       { email: { contains: q } },
+      { team_memberships: { some: { team: { name: { contains: q } } } } },
     ];
   }
 

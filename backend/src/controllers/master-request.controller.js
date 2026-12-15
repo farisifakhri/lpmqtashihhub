@@ -43,7 +43,7 @@ export const createRequest = handle(async (req, res) => {
   });
 });
 export const listMine = handle(async (req, res) =>
-  res.json({ success: true, data: await masterRequestService.listPublisherMasterRequests(req.user) }));
+  res.json({ success: true, data: await masterRequestService.listPublisherMasterRequests(req.user, req.query) }));
 export const getMine = handle(async (req, res) =>
   res.json({ success: true, data: await masterRequestService.getPublisherMasterRequest(req.params.id, req.user) }));
 export const getMyLetter = handle(async (req, res) =>

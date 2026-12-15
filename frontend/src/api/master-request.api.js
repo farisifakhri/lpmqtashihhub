@@ -38,7 +38,14 @@ export const masterRequestApi = {
 
   // ---- Penerbit ----
   submit: (formData) => apiClient('/publisher/master-requests', { method: 'POST', body: formData }),
-  listMine: () => apiClient('/publisher/master-requests'),
+  listMine: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params?.search && String(params.search).trim()) {
+      query.append('search', String(params.search).trim());
+    }
+    const qs = query.toString();
+    return apiClient(`/publisher/master-requests${qs ? `?${qs}` : ''}`);
+  },
   getMine: (id) => apiClient(`/publisher/master-requests/${enc(id)}`),
   openMyLetter: (id) => openProtectedPdf(`/publisher/master-requests/${enc(id)}/letter`),
 

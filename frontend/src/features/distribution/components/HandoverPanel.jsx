@@ -149,7 +149,7 @@ export const HandoverPanel = ({
                   setPagination(prev => ({ ...prev, page: 1 }));
                 }
               }}
-              placeholder="Cari BAST, no reg, judul..."
+              placeholder="Cari nomor BAST, no. registrasi, judul, atau pengirim..."
               className="w-full text-xs pl-9 pr-8 py-2 rounded-xl border border-line-strong focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700"
             />
             {searchQuery && (

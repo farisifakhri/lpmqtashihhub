@@ -88,7 +88,7 @@ const checklistItem = z.object({
 export const verificationDraftSchema = {
   params: idParams,
   body: z.object({
-    decision: z.enum(['PASSED', 'REVISION_REQUIRED']),
+    decision: z.enum(['PASSED', 'REJECTED']),
     checklist: z.array(checklistItem).min(4).max(8),
     notes: z.string().trim().max(2000).optional(),
     letter_text: z.string().trim().min(20).max(10000),
@@ -103,10 +103,10 @@ export const verificationDraftSchema = {
     if (new Set(codes).size !== data.checklist.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['checklist'], message: 'Seluruh butir checklist harus diisi masing-masing satu kali tanpa duplikasi.' });
     if (data.decision === 'PASSED' && data.checklist.some(item => item.result === 'TIDAK_SESUAI')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['decision'], message: 'Hasil lolos memerlukan seluruh butir checklist sesuai atau tidak berlaku.' });
     if (data.decision === 'PASSED' && !data.billing_no) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['billing_no'], message: 'Kode billing PNBP wajib diisi sebelum surat lolos diajukan.' });
-    if (data.decision === 'REVISION_REQUIRED' && data.billing_no) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['billing_no'], message: 'Kode billing hanya untuk surat yang lolos verifikasi.' });
-    if (data.decision === 'REVISION_REQUIRED' && data.billing_file_id) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['billing_file_id'], message: 'Lampiran billing hanya untuk surat yang lolos verifikasi.' });
-    if (data.decision === 'REVISION_REQUIRED' && !data.checklist.some(item => item.result === 'TIDAK_SESUAI')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['decision'], message: 'Perbaikan penerbit memerlukan minimal satu butir tidak sesuai.' });
-    if (data.decision === 'REVISION_REQUIRED' && !data.notes) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['notes'], message: 'Alasan perbaikan penerbit wajib diisi.' });
+    if (data.decision === 'REJECTED' && data.billing_no) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['billing_no'], message: 'Kode billing hanya untuk surat yang lolos verifikasi.' });
+    if (data.decision === 'REJECTED' && data.billing_file_id) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['billing_file_id'], message: 'Lampiran billing hanya untuk surat yang lolos verifikasi.' });
+    if (data.decision === 'REJECTED' && !data.checklist.some(item => item.result === 'TIDAK_SESUAI')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['decision'], message: 'Penolakan memerlukan minimal satu butir tidak sesuai.' });
+    if (data.decision === 'REJECTED' && !data.notes) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['notes'], message: 'Alasan penolakan wajib diisi.' });
     if (new Set(data.attachment_file_ids).size !== data.attachment_file_ids.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['attachment_file_ids'], message: 'Lampiran yang sama tidak boleh dipilih dua kali.' });
   }),
 };
@@ -137,7 +137,7 @@ export const saveChecklistSchema = {
   params: idParams,
   body: z.object({
     checklist: z.array(checklistItem).min(1).max(8).optional(),
-    decision: z.enum(['PASSED', 'REVISION_REQUIRED']).optional(),
+    decision: z.enum(['PASSED', 'REJECTED', 'REVISION_REQUIRED']).optional(),
     notes: z.string().trim().max(2000).optional(),
     letter_text: z.string().trim().max(10000).optional(),
     billing_no: z.string().trim().max(191).optional(),

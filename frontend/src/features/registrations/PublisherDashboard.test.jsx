@@ -30,6 +30,15 @@ describe('Publisher dashboard', () => {
     expect(link).toHaveAttribute('href', '/publisher/registrations/rev-1');
     expect(screen.getByText(/Menampilkan 5 dari 9/)).toBeInTheDocument();
   });
+  it('shows rejected initial verification as an action with a link to the new application', async () => {
+    registrationApi.listRegistrations.mockImplementation(async params => params.segment
+      ? { data: [{ id: 'rejected-1', title: 'Naskah ditolak', registration_no: 'REG-02', status: 'REJECTED' }], pagination: { total: 1 } }
+      : { data: [], pagination: { total: 0 }, summary: { by_status: { REJECTED: 1 }, issued_stt: 0 } });
+    show();
+    const actions = screen.getByRole('region', { name: 'Perlu tindakan' });
+    expect(await within(actions).findByText('Naskah Ditolak')).toBeInTheDocument();
+    expect(within(actions).getByRole('link', { name: 'Ajukan Permohonan Baru' })).toHaveAttribute('href', '/publisher/new-registration');
+  });
   it('provides a first-registration empty state', async () => {
     registrationApi.listRegistrations.mockResolvedValue({ data: [], pagination: { total: 0 }, summary: { by_status: {}, issued_stt: 0 } });
     show();

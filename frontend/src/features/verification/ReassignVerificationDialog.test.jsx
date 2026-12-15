@@ -101,6 +101,8 @@ describe('ReassignVerificationDialog Component', () => {
     const notaInput = await screen.findByDisplayValue('ND.002/LPMQ.01/TP.26/11/2026');
     expect(notaInput).toHaveValue('ND.002/LPMQ.01/TP.26/11/2026');
     expect(notaInput).toHaveAttribute('readonly');
+    expect(screen.getByText(/per 26 November 2026, 12\.00 WIB/)).toBeInTheDocument();
+    expect(screen.getByText(/dihitung tepat sejak waktu penugasan ulang \(26 November 2026, 12\.00 WIB\)/)).toBeInTheDocument();
 
     // Input reason
     const reasonInput = screen.getByLabelText(/Alasan Pengalihan Tugas/i);

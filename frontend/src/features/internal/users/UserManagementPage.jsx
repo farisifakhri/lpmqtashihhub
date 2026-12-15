@@ -118,7 +118,7 @@ export const UserManagementPage = () => {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    const query = search.trim();
+    const query = search.trim().replace(/\s+/g, ' ');
     if (pagination.page !== 1) {
       setSubmittedSearch(query);
       setPagination((prev) => ({ ...prev, page: 1 }));
@@ -370,20 +370,19 @@ export const UserManagementPage = () => {
                     if (pagination.page !== 1) setPagination((prev) => ({ ...prev, page: 1 }));
                   }
                 }}
-                placeholder="Cari nama, email, atau NIP..."
+                placeholder="Cari nama, nama PT/penerbit, email, NIP/Non-PNS, atau peran..."
                 className="w-full pl-9 pr-8 py-2 text-xs rounded-lg border border-line-strong focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700"
               />
               {search && (
                 <button
                   type="button"
+                  aria-label="Hapus kata kunci pencarian"
                   onClick={() => {
                     setSearch('');
                     if (submittedSearch) {
                       setSubmittedSearch('');
                       if (pagination.page !== 1) {
                         setPagination((p) => ({ ...p, page: 1 }));
-                      } else {
-                        fetchUsers({ page: 1, search: '' });
                       }
                     }
                   }}

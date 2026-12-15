@@ -3,7 +3,7 @@ import { logAudit } from './audit.service.js';
 import { forbidPemaraf } from '../utils/pemaraf.js';
 import { getPublisherCertificatePdf } from './publisher-registration.service.js';
 import { detectProvince, PROVINCE_NAMES, UNKNOWN_PROVINCE } from '../utils/province.js';
-import { normalizeSearch } from '../utils/search.js';
+import { getMatchingPublisherTypes, getPhoneSearchVariants, normalizeSearch } from '../utils/search.js';
 
 export const getProfile = async (publisherId) => {
   const publisher = await prisma.publisher.findUnique({
@@ -108,11 +108,29 @@ export const listPublishers = async ({ status, search, page = 1, limit = 10 }) =
     where.verification_status = status;
   }
   if (cleanSearch) {
+    const matchingTypes = getMatchingPublisherTypes(cleanSearch);
     where.OR = [
       { legal_name: { contains: cleanSearch } },
-      { user: { name: { contains: cleanSearch } } },
-      { user: { email: { contains: cleanSearch } } },
+      { user: { is: { name: { contains: cleanSearch } } } },
+      { user: { is: { email: { contains: cleanSearch } } } },
       { nomor_induk_penerbit: { contains: cleanSearch } },
+      { npwp: { contains: cleanSearch } },
+      { nib: { contains: cleanSearch } },
+      { address: { contains: cleanSearch } },
+      { entity_type: { contains: cleanSearch } },
+      ...getPhoneSearchVariants(cleanSearch).map((variant) => ({ phone: { contains: variant } })),
+      ...(matchingTypes.length > 0 ? [{ entity_type: { in: matchingTypes } }] : []),
+      {
+        registration_submission: {
+          is: {
+            OR: [
+              { pic_name: { contains: cleanSearch } },
+              ...getPhoneSearchVariants(cleanSearch).map((variant) => ({ pic_phone: { contains: variant } })),
+              { registration_code: { contains: cleanSearch } },
+            ],
+          },
+        },
+      },
     ];
   }
 
@@ -323,8 +341,8 @@ export const getPublisherDirectory = async ({ letter, province, search, page = 1
     (!letter || row.letter === letter)
     && (!province || row.province === province)
     && (!keyword || (isPublic
-      ? [row.name, row.address, row.nomor_induk_penerbit]
-      : [row.name, row.address, row.pic_name, row.email, row.phone, row.nomor_induk_penerbit])
+      ? [row.name, row.address, row.nomor_induk_penerbit, row.entity_type, row.province]
+      : [row.name, row.address, row.pic_name, row.email, row.phone, row.nomor_induk_penerbit, row.npwp, row.nib, row.entity_type, row.province])
       .some((value) => String(value || '').toLowerCase().includes(keyword))));
 
   const start = (page - 1) * limit;

@@ -19,6 +19,7 @@ export const PentashihWorkspacePage = () => {
   const { currentUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawUrlTab = searchParams.get('tab');
+  const requestedAssignmentId = searchParams.get('assignment_id');
   const initialTab = rawUrlTab === 'REVISION' ? 'REVISION' : (rawUrlTab === 'COMPLETED' ? 'COMPLETED' : 'ACTIVE');
   const [activeTab, setActiveTab] = useState(initialTab);
   const [page, setPage] = useState(1);
@@ -55,6 +56,7 @@ export const PentashihWorkspacePage = () => {
   // Review Dialog State
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState(null);
+  const directAssignmentOpenedRef = useRef(null);
   const [reviewResult, setReviewResult] = useState('PASSED'); // 'PASSED' | 'REVISION_REQUIRED'
   const [reviewNotes, setReviewNotes] = useState('');
   const [juzItems, setJuzItems] = useState([]);
@@ -109,14 +111,21 @@ export const PentashihWorkspacePage = () => {
       source = completedAssignments;
     }
 
-    if (!searchQuery.trim()) return source;
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!q) return source;
     return source.filter((item) => {
-      const regNo = String(item.registration?.registration_no || '').toLowerCase();
-      const title = String(item.registration?.title || '').toLowerCase();
-      const publisher = String(item.registration?.publisher?.legal_name || '').toLowerCase();
-      const teamName = String(item.team?.name || '').toLowerCase();
-      return regNo.includes(q) || title.includes(q) || publisher.includes(q) || teamName.includes(q);
+      const reg = item.registration || {};
+      const values = [
+        reg.registration_no,
+        reg.title,
+        reg.publisher?.legal_name,
+        reg.service_type?.name,
+        item.team?.name,
+        ...(reg.manuscripts || []).map((m) => m.title),
+        ...(reg.official_documents || []).map((doc) => doc.document_no),
+        ...(reg.physical_handovers || []).map((handover) => handover.receipt_no),
+      ];
+      return values.some((val) => String(val || '').toLowerCase().includes(q));
     });
   }, [initialActiveAssignments, revisionAssignments, completedAssignments, activeTab, searchQuery]);
 
@@ -169,6 +178,20 @@ export const PentashihWorkspacePage = () => {
     setModalError(null);
     setReviewModalOpen(true);
   };
+
+  useEffect(() => {
+    if (!requestedAssignmentId || loading || directAssignmentOpenedRef.current === requestedAssignmentId) return;
+    const assignment = assignments.find((item) => item.id === requestedAssignmentId);
+    if (!assignment) return;
+
+    directAssignmentOpenedRef.current = requestedAssignmentId;
+    if (isRevisionItem(assignment) && activeTab !== 'REVISION') {
+      setActiveTab('REVISION');
+      setPage(1);
+      setSearchParams({ tab: 'REVISION', assignment_id: requestedAssignmentId });
+    }
+    openReviewModal(assignment);
+  }, [requestedAssignmentId, assignments, loading]);
 
   const closeReviewModal = () => {
     if (submitting) return;

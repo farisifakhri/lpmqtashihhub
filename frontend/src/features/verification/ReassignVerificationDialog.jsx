@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, UserCheck, AlertCircle, AlertTriangle, ShieldCheck, Clock, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { verificationApi } from '@/api/verification.api';
+import { formatJakartaDateTime } from '@/lib/jakarta-time';
 
 export const ReassignVerificationDialog = ({ assignment, onClose, onSuccess }) => {
   const [verifiers, setVerifiers] = useState([]);
@@ -60,11 +61,15 @@ export const ReassignVerificationDialog = ({ assignment, onClose, onSuccess }) =
   }, [currentVerifierId]);
 
   const filteredVerifiers = verifiers.filter((v) => {
-    if (!verifierSearch.trim()) return true;
-    const term = verifierSearch.toLowerCase();
+    const rawTerm = verifierSearch.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!rawTerm) return true;
+    const compactTerm = rawTerm.replace(/[\s-]+/g, '');
+    const compactNip = String(v.nip || '').replace(/[\s-]+/g, '').toLowerCase();
     return (
-      v.name?.toLowerCase().includes(term) ||
-      (v.nip && String(v.nip).includes(term))
+      v.name?.toLowerCase().includes(rawTerm) ||
+      (v.nip && String(v.nip).toLowerCase().includes(rawTerm)) ||
+      (compactTerm && compactNip.includes(compactTerm)) ||
+      v.email?.toLowerCase().includes(rawTerm)
     );
   });
 
@@ -163,7 +168,7 @@ export const ReassignVerificationDialog = ({ assignment, onClose, onSuccess }) =
           <div>
             <strong>Ketentuan Alur Reassignment:</strong>
             <p className="mt-0.5 text-civic-info">
-              Penugasan lama akan dicabut secara audit (<code>REVOKED</code>). Verifikator pengganti akan menerima penugasan baru dengan Disposisi baru dan target SLA 2 hari kerja dihitung dari hari ini.
+              Penugasan lama akan dicabut secara audit (<code>REVOKED</code>). Verifikator pengganti akan menerima penugasan baru dengan Disposisi baru dan target SLA 2 hari kerja dihitung tepat sejak waktu penugasan ulang ({formatJakartaDateTime(previewIssuedAt || Date.now(), { month: 'long' })}).
             </p>
           </div>
         </div>
@@ -245,7 +250,7 @@ export const ReassignVerificationDialog = ({ assignment, onClose, onSuccess }) =
             <p className="mt-1.5 text-xs text-ink-muted">
               {previewUnavailable
                 ? 'Pratinjau nomor tidak tersedia. Sistem tetap menentukan nomor resmi saat diterbitkan.'
-                : `Pratinjau${previewIssuedAt ? ` per ${new Date(previewIssuedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })}` : ''}; nomor final ditetapkan sistem saat diterbitkan.`}
+                : `Pratinjau${previewIssuedAt ? ` per ${formatJakartaDateTime(previewIssuedAt, { month: 'long' })}` : ''}; nomor final ditetapkan sistem saat diterbitkan.`}
             </p>
           </div>
 

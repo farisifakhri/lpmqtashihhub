@@ -8,6 +8,7 @@ import {
   AlertCircle,
   FileCheck,
   Award,
+  XCircle,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { publisherAction, dateLabel } from './publisher-status';
@@ -43,6 +44,7 @@ export function isTashihRevision(registration) {
 export function PublisherRegistrationCard({ registration }) {
   const action = publisherAction(registration);
   const status = registration.status;
+  const isRejected = status === 'REJECTED';
 
   if (status === 'DRAFT') {
     return (
@@ -95,7 +97,9 @@ export function PublisherRegistrationCard({ registration }) {
   const isPhase3Done = ['READY_FOR_STT', ...STT_DONE_STATUSES].includes(status);
   const isPhase3Active = TASHIH_PHASE_STATUSES.includes(status) || tashihRevision;
   const phase3Title = tashihRevision ? '3. Pengembalian Naskah' : '3. Proses Pentashihan Naskah';
-  const phase3Text = isPhase3Done
+  const phase3Text = isRejected
+    ? 'Tidak dilanjutkan'
+    : isPhase3Done
     ? 'Selesai'
     : tashihRevision
     ? 'Perlu Perbaikan'
@@ -189,7 +193,9 @@ export function PublisherRegistrationCard({ registration }) {
 
           {/* Tahap 2 */}
           <li className={`p-2 rounded-lg border flex flex-col justify-between ${
-            isPhase2Done
+            isRejected
+              ? 'bg-civic-dangerSoft/70 border-civic-dangerLine text-civic-danger font-semibold'
+              : isPhase2Done
               ? 'bg-brand-50/70 border-brand-200 text-brand-900'
               : isPhase2Active
               ? 'bg-civic-warningSoft/70 border-civic-warningLine text-civic-warning font-semibold'
@@ -197,7 +203,9 @@ export function PublisherRegistrationCard({ registration }) {
           }`}>
             <div className="flex items-start justify-between gap-1">
               <span className="font-bold">2. Verifikasi Fisik</span>
-              {isPhase2Done ? (
+              {isRejected ? (
+                <XCircle className="w-3.5 h-3.5 text-civic-danger shrink-0" />
+              ) : isPhase2Done ? (
                 <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
               ) : isPhase2Active ? (
                 <Clock className="w-3.5 h-3.5 text-civic-warning shrink-0" />
@@ -206,7 +214,9 @@ export function PublisherRegistrationCard({ registration }) {
               )}
             </div>
             <span className="text-xs mt-0.5 truncate">
-              {isPhase2Done
+              {isRejected
+                ? 'Ditolak'
+                : isPhase2Done
                 ? 'Lolos'
                 : verificationRevision
                 ? 'Perlu Revisi'

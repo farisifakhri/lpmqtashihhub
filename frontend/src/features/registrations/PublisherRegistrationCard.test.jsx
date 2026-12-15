@@ -154,6 +154,13 @@ describe('PublisherRegistrationCard pelacak 4 tahap', () => {
     expect(screen.getByText('3. Proses Pentashihan Naskah')).toBeInTheDocument();
   });
 
+  it('menampilkan penolakan verifikasi sebagai status terminal dan mengarahkan ke permohonan baru', () => {
+    card({ status: 'REJECTED' });
+    expect(screen.getByText('Naskah Ditolak')).toBeInTheDocument();
+    expect(screen.getByText('Ditolak')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ajukan Permohonan Baru' })).toHaveAttribute('href', '/publisher/new-registration');
+  });
+
   it('pembayaran PNBP berada di tahap pentashihan', () => {
     card({ status: 'AWAITING_PAYMENT' });
     expect(tahap()[2]).toBe('3. Proses Pentashihan NaskahMenunggu Bayar');

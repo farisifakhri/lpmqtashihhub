@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { verificationApi } from '@/api/verification.api';
@@ -48,6 +48,8 @@ export const SignatureCenterPage = () => {
   const isSuperadmin = currentUser?.roles?.includes('SUPERADMIN') || currentUser?.role === 'SUPERADMIN';
 
   const tabParam = searchParams.get('tab') || 'NEED_MY_SIGN';
+  const requestedDocumentId = searchParams.get('document_id');
+  const directDocumentOpenedRef = useRef(null);
   const [activeTab, setActiveTab] = useState(tabParam);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterDocType, setFilterDocType] = useState('ALL');
@@ -369,17 +371,38 @@ export const SignatureCenterPage = () => {
 
       // Search Query
       if (searchQuery.trim()) {
-        const query = searchQuery.trim().toLowerCase();
-        const matchNo = String(doc.document_no || '').toLowerCase().includes(query);
-        const matchReg = String(doc.registration_no || '').toLowerCase().includes(query);
-        const matchTitle = String(doc.manuscript_title || '').toLowerCase().includes(query);
-        const matchPub = String(doc.publisher_name || '').toLowerCase().includes(query);
-        return matchNo || matchReg || matchTitle || matchPub;
+        const query = searchQuery.trim().replace(/\s+/g, ' ').toLowerCase();
+        const fields = [
+          doc.document_no,
+          doc.registration_no,
+          doc.manuscript_title,
+          doc.publisher_name,
+          formatDocumentType(doc.document_type),
+          formatDocumentStatus(doc.status),
+          doc.requester_name,
+          doc.signer_name,
+        ];
+        return fields.some((value) => String(value || '').toLowerCase().includes(query));
       }
 
       return true;
     });
   }, [allDocuments, activeTab, filterDocType, searchQuery]);
+
+  useEffect(() => {
+    if (!requestedDocumentId || loading || directDocumentOpenedRef.current === requestedDocumentId) return;
+    const document = allDocuments.find((item) => item.id === requestedDocumentId);
+    if (!document?.canUserSign || document.status === 'SIGNED') return;
+
+    directDocumentOpenedRef.current = requestedDocumentId;
+    if (document.canUserParaf) {
+      setActionError(null);
+      setParafDialog({ doc: document });
+    } else {
+      setActionError(null);
+      setSignDialogDoc(document);
+    }
+  }, [requestedDocumentId, loading, allDocuments]);
 
   // Statistics counts
   const stats = useMemo(() => {
@@ -697,7 +720,7 @@ export const SignatureCenterPage = () => {
             <SearchField
               value={searchQuery}
               onChange={setSearchQuery}
-              placeholder="Cari nomor surat, naskah, atau penerbit..."
+              placeholder="Cari nomor surat/STT, no. reg, naskah, penerbit, atau jenis dokumen..."
             />
           </div>
 

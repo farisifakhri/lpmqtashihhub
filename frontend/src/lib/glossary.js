@@ -55,6 +55,7 @@ export const REGISTRATION_STATUS_LABELS = {
   VERIFICATION_ASSIGNED: 'Verifikator Ditugaskan',
   IN_VERIFICATION: 'Sedang Diverifikasi',
   REVISION_REQUIRED: 'Perlu Perbaikan Berkas',
+  REJECTED: 'Naskah Ditolak',
   WAITING_VERIFICATION_APPROVAL: 'Menunggu Persetujuan Kepala',
   VERIFICATION_APPROVED: 'Siap Dikirim',
   AWAITING_PAYMENT: 'Menunggu Pembayaran PNBP',

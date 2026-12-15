@@ -263,6 +263,33 @@ describe('Badge notifikasi sidebar', () => {
     countsSpy.mockRestore();
   });
 
+  it('menu 4. Pembayaran PNBP SUPERADMIN merender badge merah saat count > 0 dan menyembunyikannya saat 0', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      currentUser: { id: 'sa-1', name: 'Super Admin', role: 'SUPERADMIN', roles: ['SUPERADMIN'] },
+    });
+    const countsSpy = vi.spyOn(QueueCounts, 'useQueueCounts').mockReturnValue({
+      counts: { payment_verification_pending: 3 },
+      error: null,
+    });
+    const { rerender, unmount } = render(<MemoryRouter><Sidebar /></MemoryRouter>);
+
+    await waitFor(() => expect(notificationApi.getSidebarBadges).toHaveBeenCalled());
+    const paymentLink = screen.getByRole('link', { name: /4\. Pembayaran PNBP/ });
+    const badge = within(paymentLink).getByTestId('sidebar-pending-badge');
+    expect(badge).toHaveTextContent('3');
+    expect(badge.className).toContain('bg-civic-danger');
+
+    countsSpy.mockReturnValue({
+      counts: { payment_verification_pending: 0 },
+      error: null,
+    });
+    rerender(<MemoryRouter><Sidebar /></MemoryRouter>);
+
+    expect(within(screen.getByRole('link', { name: /4\. Pembayaran PNBP/ })).queryByTestId('sidebar-pending-badge')).toBeNull();
+    unmount();
+    countsSpy.mockRestore();
+  });
+
   it('memuat ulang badge setelah ada perubahan data', async () => {
     mockBadges({ verification_assigned: 2 });
     show('VERIFIKATOR');

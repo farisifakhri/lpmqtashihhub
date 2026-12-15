@@ -651,7 +651,10 @@ export const reconcileParafsForUser = async (tx, userId) => {
     await tx.notification.createMany({ data: heads.map(head => ({
       user_id: head.id, registration_id: doc.registration_id, type: 'STT_READY_FOR_SIGNATURE',
       title: `Draf STT telah selesai diparaf & siap disahkan: ${doc.registration?.registration_no || doc.document_no}`,
-      payload: { link: '/internal/signatures' },
+      payload: {
+        document_id: doc.id,
+        link: `/internal/signatures?tab=NEED_MY_SIGN&document_id=${doc.id}`,
+      },
     })) });
   }
 };
@@ -719,7 +722,10 @@ export const submitToTu = (documentId, data, user, req) => prisma.$transaction(a
     registration_id: doc.registration_id,
     type: 'PARAF_REQUIRED',
     title: `Draf STT menunggu paraf Anda: ${doc.registration?.registration_no || doc.document_no}`,
-    payload: { link: '/internal/signatures' },
+    payload: {
+      document_id: doc.id,
+      link: `/internal/signatures?tab=NEED_MY_SIGN&document_id=${doc.id}`,
+    },
   })) });
 
   await audit(tx, user, 'SUBMIT_STT_TO_PEMARAF', 'OfficialDocument', doc.id, snapshot, req);
@@ -786,7 +792,10 @@ export const parafDocument = (documentId, data, user, req) => prisma.$transactio
           registration_id: doc.registration_id,
           type: 'STT_READY_FOR_SIGNATURE',
           title: `Draf STT telah selesai diparaf & siap disahkan: ${doc.registration?.registration_no || doc.document_no}`,
-          payload: { link: '/internal/signatures' },
+          payload: {
+            document_id: doc.id,
+            link: `/internal/signatures?tab=NEED_MY_SIGN&document_id=${doc.id}`,
+          },
         })),
       });
     }
@@ -841,7 +850,10 @@ export const reassignSttPemaraf = (documentId, data, user, req) => prisma.$trans
         registration_id: doc.registration_id,
         type: 'PARAF_REQUIRED',
         title: `Draf STT dialihkan untuk paraf Anda: ${doc.registration?.registration_no || doc.document_no}`,
-        payload: { link: '/internal/signatures' },
+        payload: {
+          document_id: doc.id,
+          link: `/internal/signatures?tab=NEED_MY_SIGN&document_id=${doc.id}`,
+        },
       })),
     });
   }
@@ -922,7 +934,10 @@ export const overrideSttParaf = (documentId, data, user, req) => prisma.$transac
         registration_id: doc.registration_id,
         type: 'STT_READY_FOR_SIGNATURE',
         title: `Draf STT (Dispensasi Super Admin) siap disahkan: ${doc.registration?.registration_no || doc.document_no}`,
-        payload: { link: '/internal/signatures' },
+        payload: {
+          document_id: doc.id,
+          link: `/internal/signatures?tab=NEED_MY_SIGN&document_id=${doc.id}`,
+        },
       })),
     });
   }

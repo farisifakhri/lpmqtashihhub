@@ -259,5 +259,115 @@ describe('VerifikatorInboxPage Component', () => {
       expect(screen.getByRole('button', { name: /Menunggu Persetujuan/i })).toBeInTheDocument();
     });
   });
+
+  it('untuk peran SUPERADMIN: formatWaitingTime menampilkan menit, jam+menit, dan hari+jam+menit', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: {
+        id: 'superadmin-1',
+        name: 'Superadmin LPMQ',
+        role: 'SUPERADMIN',
+        roles: ['SUPERADMIN'],
+      },
+    });
+
+    const nowMs = new Date('2026-12-15T05:00:00.000Z').getTime();
+    const dateNowSpy = vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+
+    try {
+      vi.spyOn(VerificationApiModule.verificationApi, 'listUnassignedRegistrations').mockResolvedValue({
+        success: true,
+        data: {
+          items: [
+            {
+              id: 'reg-wait-1',
+              registration_no: 'REG-WAIT-1',
+              title: 'Mushaf Menunggu 18 Menit',
+              status: 'READY_FOR_VERIFICATION',
+              publisher: { legal_name: 'Penerbit A' },
+              physical_master_intake: { status: 'RECEIVED', received_at: new Date(nowMs - 18 * 60_000).toISOString() },
+            },
+            {
+              id: 'reg-wait-2',
+              registration_no: 'REG-WAIT-2',
+              title: 'Mushaf Menunggu 1 Jam 20 Menit',
+              status: 'READY_FOR_VERIFICATION',
+              publisher: { legal_name: 'Penerbit B' },
+              physical_master_intake: { status: 'RECEIVED', received_at: new Date(nowMs - 80 * 60_000).toISOString() },
+            },
+            {
+              id: 'reg-wait-3',
+              registration_no: 'REG-WAIT-3',
+              title: 'Mushaf Menunggu 1 Hari 2 Jam 15 Menit',
+              status: 'READY_FOR_VERIFICATION',
+              publisher: { legal_name: 'Penerbit C' },
+              physical_master_intake: { status: 'RECEIVED', received_at: new Date(nowMs - ((26 * 60 + 15) * 60_000)).toISOString() },
+            },
+          ],
+          pagination: { total: 3, page: 1, limit: 20, totalPages: 1 },
+        },
+      });
+
+      render(<MemoryRouter><VerifikatorInboxPage /></MemoryRouter>);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Menunggu:\s*18 menit/i)).toBeInTheDocument();
+        expect(screen.getByText(/Menunggu:\s*1 jam 20 menit/i)).toBeInTheDocument();
+        expect(screen.getByText(/Menunggu:\s*1 hari 2 jam 15 menit/i)).toBeInTheDocument();
+      });
+    } finally {
+      dateNowSpy.mockRestore();
+    }
+  });
+
+  it('kartu penugasan admin menampilkan jam dan menit WIB pada tanggal Ditugaskan dan SLA', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: {
+        id: 'admin-1',
+        name: 'Admin Internal LPMQ',
+        role: 'ADMIN_INTERNAL',
+        roles: ['ADMIN_INTERNAL'],
+      },
+    });
+
+    vi.spyOn(VerificationApiModule.verificationApi, 'listUnassignedRegistrations').mockResolvedValue({
+      success: true,
+      data: {
+        items: [],
+        pagination: { total: 0, page: 1, limit: 20, totalPages: 1 },
+      },
+    });
+
+    vi.spyOn(VerificationApiModule.verificationApi, 'listAssignments').mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 'assign-wib-1',
+            status: 'ASSIGNED',
+            assigned_at: '2026-12-15T01:21:00.000Z',
+            due_at: '2026-12-17T01:21:00.000Z',
+            registration: {
+              id: 'reg-wib-1',
+              registration_no: 'REG-WIB-001',
+              title: 'Mushaf Presisi WIB',
+              status: 'VERIFICATION_ASSIGNED',
+              publisher: { legal_name: 'PT Mushaf Nusantara' },
+            },
+          },
+        ],
+        pagination: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      },
+    });
+
+    render(<MemoryRouter><VerifikatorInboxPage /></MemoryRouter>);
+
+    const assignedSubTabBtn = await screen.findByRole('button', { name: /Sudah Ditugaskan \/ Riwayat Penugasan/i });
+    fireEvent.click(assignedSubTabBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Ditugaskan:\s*15 Des 2026, 08\.21 WIB/i)).toBeInTheDocument();
+      expect(screen.getByText(/SLA:\s*17 Des 2026, 08\.21 WIB/i)).toBeInTheDocument();
+    });
+  });
 });
 

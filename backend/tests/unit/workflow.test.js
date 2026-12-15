@@ -62,6 +62,8 @@ test('SOP verification separates assignment, approval, sending and physical rece
   assert.equal(policy.WAITING_VERIFICATION_APPROVAL.AWAITING_PAYMENT, undefined);
   assert.deepEqual(policy.WAITING_VERIFICATION_APPROVAL.VERIFICATION_APPROVED.allowedRoles, ['KEPALA_LPMQ']);
   assert.deepEqual(policy.VERIFICATION_APPROVED.AWAITING_PAYMENT.allowedRoles, ['VERIFIKATOR']);
+  assert.deepEqual(policy.VERIFICATION_APPROVED.REJECTED.allowedRoles, ['VERIFIKATOR']);
+  assert.deepEqual(policy.REJECTED, {});
   assert.equal(policy.PAYMENT_VERIFICATION.WAITING_DISTRIBUTION, undefined);
   assert.deepEqual(policy.PAYMENT_VERIFICATION.WAITING_DISTRIBUTOR_RECEIPT.allowedRoles, ['VERIFIKATOR']);
   assert.deepEqual(policy.WAITING_DISTRIBUTOR_RECEIPT.WAITING_DISTRIBUTION.allowedRoles, ['DISTRIBUTOR']);

@@ -102,6 +102,26 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       const found = res.data.items.find((u) => u.id === createdUserId);
       assert.ok(found);
       assert.equal(found.email, testEmail);
+
+      // Pencarian berdasarkan label peran bahasa Indonesia
+      const byRole = await expect(`/users?search=${encodeURIComponent('Verifikator')}`, adminToken, 'GET');
+      assert.ok(byRole.data.items.some((u) => u.id === createdUserId));
+    });
+
+    await test('User Management: SUPERADMIN dapat mencari akun Non-PNS (tanpa NIP) dan penerbit by nama PT', async () => {
+      const nonPnsEmail = `test.nonpns.${Date.now()}@lpmq.kemenag.go.id`;
+      const createdNonPns = await expect('/users', adminToken, 'POST', {
+        name: 'Petugas Non PNS Uji',
+        email: nonPnsEmail,
+        password: 'password123',
+        roles: ['PENTASHIH'],
+      }, 201);
+      try {
+        const resNonPns = await expect(`/users?search=${encodeURIComponent('Non-PNS')}`, adminToken, 'GET');
+        assert.ok(resNonPns.data.items.some((u) => u.id === createdNonPns.data.id));
+      } finally {
+        await call(`/users/${createdNonPns.data.id}?force=true`, adminToken, 'DELETE');
+      }
     });
 
     // 7. Update User

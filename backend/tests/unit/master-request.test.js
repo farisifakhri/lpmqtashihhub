@@ -308,7 +308,8 @@ test('daftar admin menghitung jumlah per status dan memfilter pencarian', async 
     masterMushafRequest: {
       count: async ({ where }) => {
         assert.equal(where.status, 'MENUNGGU_TTE');
-        assert.equal(where.OR.length, 5);
+        assert.ok(where.OR.some((c) => c.request_code?.contains === 'Budi'));
+        assert.ok(where.OR.some((c) => c.publisher?.is?.legal_name?.contains === 'Budi'));
         return 1;
       },
       findMany: async ({ skip, take }) => {

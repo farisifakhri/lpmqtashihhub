@@ -502,7 +502,11 @@ export async function renderVerificationPdf(document, { draft = false, approver 
       ['Nomor', document.document_no || 'Belum diberi nomor'],
       ['Sifat', 'Biasa'],
       ['Lampiran', content.billing_file_id ? '1 (satu) berkas billing SIMPONI' : '-'],
-      ['Hal', content.decision === 'PASSED' ? 'Pemberitahuan Hasil Verifikasi Lolos & Billing PNBP' : 'Pemberitahuan Hasil Verifikasi (Perlu Perbaikan)'],
+      ['Hal', content.decision === 'PASSED'
+        ? 'Pemberitahuan Hasil Verifikasi Lolos & Billing PNBP'
+        : content.decision === 'REJECTED'
+        ? 'Pemberitahuan Penolakan Permohonan Naskah'
+        : 'Pemberitahuan Hasil Verifikasi (Perlu Perbaikan)'],
     ];
 
     for (const [lLabel, lVal] of letterMetas) {

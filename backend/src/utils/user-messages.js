@@ -10,6 +10,7 @@ const statusLabels = {
   WAITING_DISTRIBUTION: 'Menunggu distribusi', TASHIH_IN_PROGRESS: 'Sedang ditashih',
   READY_FOR_STT: 'Siap untuk penetapan STT', STT_ISSUED: 'STT telah terbit',
   DOCUMENTATION_IN_PROGRESS: 'Sedang didokumentasikan', COMPLETED: 'Selesai', CANCELLED: 'Dibatalkan',
+  REJECTED: 'Naskah ditolak pada verifikasi awal',
   PHYSICAL_HANDOVER_CORRECTION_REQUIRED: 'Perlu perbaikan master fisik dari serah-terima',
 };
 export const statusLabel = status => statusLabels[status] || 'Tidak dikenali';
