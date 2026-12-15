@@ -111,7 +111,7 @@ describe('SignatureCenterPage Component', () => {
       data: { success: true },
     });
     masterRequestApi.listForSignature.mockResolvedValue({ data: mockMasterLetters });
-    masterRequestApi.sign.mockResolvedValue({ data: { status: 'DITANDATANGANI' } });
+    masterRequestApi.sign.mockResolvedValue({ data: { status: 'DIKIRIM' } });
     masterRequestApi.openSignatureLetter.mockResolvedValue();
   });
 
@@ -203,6 +203,6 @@ describe('SignatureCenterPage Component', () => {
 
     await waitFor(() => expect(masterRequestApi.sign).toHaveBeenCalledWith('mreq-1'));
     expect(verificationApi.signDocument).not.toHaveBeenCalled();
-    expect(await screen.findByText(/dikembalikan ke Admin/i)).toBeInTheDocument();
+    expect(await screen.findByText(/langsung dikirim ke penerbit/i)).toBeInTheDocument();
   });
 });
