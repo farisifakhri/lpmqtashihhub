@@ -6,7 +6,7 @@ import { invalidateQueueCounts } from '@/api/queue.api';
 import { getAuthToken } from '@/api/client';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
-import { formatRegistrationStatus } from '@/lib/glossary';
+import { formatRegistrationStatus, layananLabel } from '@/lib/glossary';
 import {
   CreditCard,
   Search,
@@ -32,6 +32,69 @@ import {
 } from 'lucide-react';
 
 const BILLING_TABS = ['ALL', 'UNPAID', 'PAID', 'VERIFIED'];
+
+// Kanal pembayaran kode billing SIMPONI (jaringan MPN G3 Kemenkeu).
+const PAYMENT_CHANNELS = [
+  {
+    title: 'Perbankan (Bank Persepsi)',
+    intro: 'Lebih dari 80 bank yang ditunjuk pemerintah, seperti BRI, Mandiri, BNI, BTN, BCA, BSI, CIMB Niaga, dan Bank Daerah.',
+    items: [
+      ['Teller Bank', 'Datang ke kantor cabang terdekat dengan membawa cetakan atau nomor Kode Billing SIMPONI.'],
+      ['ATM', 'Pilih menu Pembayaran/Penerimaan Negara > MPN/PNBP, lalu masukkan 15 digit Kode Billing.'],
+      ['Mobile & Internet Banking', 'Pilih menu Penerimaan Negara / MPN G3 / Bayar Pajak & PNBP di aplikasi bank Anda.'],
+      ['EDC', 'Tersedia di loket instansi pemerintah tertentu, memakai kartu debit/kredit berlogo GPN, Visa, atau Mastercard.'],
+    ],
+  },
+  {
+    title: 'PT Pos Indonesia (Pos Persepsi)',
+    items: [
+      ['Loket Kantor Pos', 'Bayar tunai atau nontunai di loket Kantor Pos seluruh Indonesia dengan menyebutkan 15 digit Kode Billing.'],
+      ['Aplikasi Pospay', 'Pilih menu pembayaran penerimaan negara.'],
+    ],
+  },
+  {
+    title: 'Dompet Digital & E-Commerce (Lembaga Persepsi Lainnya)',
+    items: [
+      ['E-Wallet', 'DANA, OVO, GoPay, LinkAja, dan ShopeePay, melalui menu Penerimaan Negara atau Bayar Pajak/PNBP.'],
+      ['Marketplace', 'Tokopedia, Bukalapak, Blibli, dan Shopee.'],
+      ['Gerai Ritel', 'Indomaret dan Alfamart, dengan menunjukkan kode billing ke kasir.'],
+    ],
+  },
+];
+
+const PaymentMethodGuide = () => (
+  <details className="rounded-xl border border-line bg-canvas px-4 py-3 text-xs text-ink">
+    <summary className="cursor-pointer font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+      Lihat cara membayar dengan Kode Billing SIMPONI
+    </summary>
+    <div className="mt-3 space-y-3">
+      <p className="text-ink-muted">
+        Kode billing SIMPONI (Sistem Informasi PNBP Online) Kementerian Keuangan dapat dibayar melalui kanal yang
+        tergabung dalam jaringan MPN G3 (Modul Penerimaan Negara Generasi 3):
+      </p>
+      <ol className="list-decimal space-y-3 pl-5">
+        {PAYMENT_CHANNELS.map(channel => (
+          <li key={channel.title}>
+            <p className="font-semibold">{channel.title}</p>
+            {channel.intro && <p className="text-ink-muted">{channel.intro}</p>}
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              {channel.items.map(([label, text]) => (
+                <li key={label}><span className="font-semibold">{label}:</span> {text}</li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      <div className="rounded-lg border border-civic-warningLine bg-civic-warningSoft p-3">
+        <p className="font-semibold text-civic-warning">Perhatikan saat membayar</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-ink">
+          <li>Pastikan 15 digit Kode Billing masih berlaku. Umumnya berlaku 7 hari sejak diterbitkan, kecuali diatur khusus oleh instansi penerbit.</li>
+          <li>Simpan Bukti Penerimaan Negara (BPN) atau struk yang mencantumkan NTPN (Nomor Transaksi Penerimaan Negara) sebagai bukti sah pelunasan PNBP.</li>
+        </ul>
+      </div>
+    </div>
+  </details>
+);
 
 export const PublisherBillingPage = () => {
   const { currentUser } = useAuth();
@@ -630,7 +693,7 @@ export const PublisherBillingPage = () => {
                   <div className="space-y-1">
                     <p className="text-ink-muted font-medium">Judul Naskah Mushaf</p>
                     <p className="font-bold text-ink text-sm">{reg.title || 'Naskah Mushaf'}</p>
-                    <p className="text-ink-muted">{reg.service_type?.name || 'Pentashihan Reguler'}</p>
+                    <p className="text-ink-muted">{layananLabel(reg, 'Pentashihan Reguler')}</p>
                   </div>
 
                   <div className="space-y-1">
@@ -659,7 +722,7 @@ export const PublisherBillingPage = () => {
                   <div className="text-xs text-ink-muted">
                     Metode Pembayaran:{' '}
                     <span className="font-semibold text-ink">
-                      Bank Persepsi / SIMPONI Kemenag
+                      Bank Persepsi / SIMPONI Kemenkeu
                     </span>
                   </div>
 
@@ -713,6 +776,7 @@ export const PublisherBillingPage = () => {
                     )}
                   </div>
                 </div>
+                {isUnpaid && <PaymentMethodGuide />}
               </div>
             );
           })}

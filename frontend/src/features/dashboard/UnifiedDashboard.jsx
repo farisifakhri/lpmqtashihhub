@@ -40,6 +40,7 @@ import { RegistrationDetailDialog } from '@/components/common/RegistrationDetail
 import { ManualTeamAssignmentDialog } from '@/features/distribution/ManualTeamAssignmentDialog';
 import { AssignVerificationDialog } from '@/features/verification/AssignVerificationDialog';
 import { registrationNoLabel } from '@/lib/registration-number';
+import { layananLabel } from '@/lib/glossary';
 
 export const UnifiedDashboard = () => {
   const { currentUser } = useAuth();
@@ -830,7 +831,7 @@ export const UnifiedDashboard = () => {
                     </td>
                     <td className="py-4 px-6 text-xs text-ink-muted">
                       <span className="font-semibold text-ink block">
-                        {item.service_type?.name || item.serviceType || 'Tashih Reguler'}
+                        {layananLabel(item, item.serviceType || 'Tashih Reguler')}
                       </span>
                       <span className="text-xs text-ink-muted">
                         {item.service_type?.category?.name || 'Mushaf Cetak'}

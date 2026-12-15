@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, ShieldCheck, Stamp } from 'lucide-react';
 import { accessRoles, checkIsPemaraf } from '@/lib/roles';
 import { approvalStageText } from '../inspection-view-model';
 import { ParafCheckout, ParafSelectBox, parafKey } from '@/features/paraf/ParafCheckout';
+import { layananLabel } from '@/lib/glossary';
 
 const RESULT_DOC_TYPES = ['SURAT_HASIL_VERIFIKASI', 'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI', 'BERITA_ACARA_VERIFIKASI'];
 const formatDate = (value) => (value
@@ -168,7 +169,7 @@ export const VerificationApprovalTable = ({ assignments, currentUser, onRefresh 
                       <span className="block text-xs font-semibold text-brand-800">{reg.publisher?.legal_name || 'Penerbit Terdaftar'}</span>
                     </td>
                     <td className="px-6 py-4 align-top text-xs">
-                      <span className="block font-semibold text-ink">{reg.service_type?.name || 'Tashih Reguler'}</span>
+                      <span className="block font-semibold text-ink">{layananLabel(reg, 'Tashih Reguler')}</span>
                       <span className="text-ink-muted">{reg.service_type?.category?.name || 'Mushaf Cetak'}</span>
                     </td>
                     <td className="px-6 py-4 align-top text-xs">

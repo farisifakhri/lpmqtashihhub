@@ -13,7 +13,7 @@ import { clsx } from 'clsx';
 import { waitingLabel } from './QueueOverview';
 import { WorkflowPhaseStatus } from './WorkflowPhaseStatus';
 import { DocumentArchive } from './DocumentArchive';
-import { formatRegistrationStatus } from '@/lib/glossary';
+import { formatRegistrationStatus, layananLabel } from '@/lib/glossary';
 import { accessRoles } from '@/lib/roles';
 import { registrationNoLabel } from '@/lib/registration-number';
 
@@ -163,7 +163,7 @@ export function RegistrationDetailDialog({ id, onClose }) {
                   </span>
                 )}
               </div>
-              <p className="text-xs text-ink-muted">{data.service_type?.name}</p>
+              <p className="text-xs text-ink-muted">{layananLabel(data)}</p>
               {data.apk_url && (
                 <p className="text-xs text-ink-muted flex items-center gap-1.5 pt-1">
                   <span>Tautan Aplikasi:</span>

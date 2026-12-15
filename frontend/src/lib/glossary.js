@@ -246,3 +246,8 @@ export function formatUserStatus(status) {
   return USER_STATUS_LABELS[status] || String(status).replace(/_/g, ' ');
 }
 
+
+// Label layanan yang konsisten di semua halaman: hasil kalkulasi (mis. "Al-Qur'an 30 Juz (+ Qiraat)") lebih dulu,
+// lalu nama jenis layanan saat pengajuan.
+export const layananLabel = (reg, fallback = '-') =>
+  reg?.fee_sla_snapshot?.layanan_display || reg?.fee_sla_snapshot?.service_name || reg?.service_type?.name || fallback;

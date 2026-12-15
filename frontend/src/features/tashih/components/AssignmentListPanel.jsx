@@ -4,6 +4,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Clock, CheckCircle2, ShieldCheck, Search, RefreshCw, AlertCircle, BookOpen, FileText, Calendar, AlertTriangle } from 'lucide-react';
 import { clsx } from 'clsx';
 import { formatJuzCoverage } from '../utils/formatJuzCoverage';
+import { layananLabel } from '@/lib/glossary';
 
 export const AssignmentListPanel = ({
   activeCount, completedCount, currentUser, page, activeTab, setActiveTab,
@@ -227,7 +228,7 @@ export const AssignmentListPanel = ({
                           {reg?.publisher?.legal_name || 'Penerbit'}
                         </span>
                         <span>•</span>
-                        <span>{reg?.service_type?.name || 'Layanan Mushaf'}</span>
+                        <span>{layananLabel(reg, 'Layanan Mushaf')}</span>
                       </p>
                     </div>
 

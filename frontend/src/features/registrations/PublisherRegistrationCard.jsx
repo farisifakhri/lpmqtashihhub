@@ -15,6 +15,7 @@ import { SlaBreakdown } from '@/components/ui/SlaBreakdown';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { VerificationSlaPanel } from './VerificationSlaPanel';
 import { registrationNoLabel } from '@/lib/registration-number';
+import { layananLabel } from '@/lib/glossary';
 
 // Tahap yang dihitung SLA verifikasi (2 HK sejak verifikator ditugaskan).
 const VERIFICATION_SLA_STATUSES = ['VERIFICATION_ASSIGNED', 'IN_VERIFICATION', 'WAITING_VERIFICATION_APPROVAL'];
@@ -57,7 +58,7 @@ export function PublisherRegistrationCard({ registration }) {
             <h3 className="font-bold text-ink text-base line-clamp-2">
               <Link to={`/publisher/registrations/${registration.id}`}>{registration.title}</Link>
             </h3>
-            <p className="text-xs text-ink-muted mt-1">{registration.foreign_metadata?.nama_mushaf || registration.service_type?.name || 'Permohonan Tanda Tashih'}</p>
+            <p className="text-xs text-ink-muted mt-1">{registration.foreign_metadata?.nama_mushaf || layananLabel(registration, 'Permohonan Tanda Tashih')}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-3">
@@ -131,7 +132,7 @@ export function PublisherRegistrationCard({ registration }) {
           </h3>
           <div className="flex flex-wrap items-center gap-2 mt-1">
             <span className="text-xs font-medium text-ink-muted">
-              {registration.service_type?.name || 'Reguler'}
+              {layananLabel(registration, 'Reguler')}
             </span>
             {registration.foreign_metadata?.nama_mushaf && (
               <span className="text-xs text-ink-muted bg-surface-subtle border border-line px-2 py-0.2 rounded-md">

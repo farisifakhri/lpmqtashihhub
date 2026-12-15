@@ -30,6 +30,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { PemarafPicker, pemarafSelectionValid } from '@/components/common/PemarafPicker';
 import { checkIsPemaraf } from '@/lib/roles';
 import { ReturnDistributionForm } from './ReturnDistributionForm';
+import { layananLabel } from '@/lib/glossary';
 
 export function groupJuzItems(items = [], generalNote = '') {
   if (!items || items.length === 0) return [];
@@ -602,7 +603,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                 <div className="font-bold text-sm text-ink">{registration.title}</div>
                 <div className="text-xs text-ink-muted">
                   Penerbit: <strong>{registration.publisher?.legal_name}</strong> •{' '}
-                  Layanan: <strong>{registration.service_type?.name}</strong>
+                  Layanan: <strong>{layananLabel(registration)}</strong>
                 </div>
               </div>
 

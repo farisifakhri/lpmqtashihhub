@@ -5,6 +5,7 @@ import { PrivateFileViewer } from '@/components/common/PrivateFileViewer';
 import { Button } from '@/components/ui/Button';
 import { jenisNaskahName } from '@/lib/item-calculator';
 import { FileText, Building2, Clock, PackageCheck, Calendar, History, Copy, Check, Eye, Download, ExternalLink, BookOpen, Layers, FileCode, AlertCircle, Calculator, CreditCard } from 'lucide-react';
+import { layananLabel } from '@/lib/glossary';
 
 export const InspectionReferencePanels = ({
   activeMobileTab, registration, publisher, notaDinas, assignment, formatDate,
@@ -97,7 +98,7 @@ export const InspectionReferencePanels = ({
             <div className="border-t border-line pt-2.5 space-y-1">
               <span className="text-ink-muted block text-xs">Layanan & Kategori</span>
               <span className="font-medium text-ink block">
-                {registration.service_type?.name || 'Mushaf Standar'}
+                {layananLabel(registration, 'Mushaf Standar')}
               </span>
               <span className="text-ink-muted text-xs block">
                 {registration.service_type?.category?.name || 'Mushaf Cetak'}
@@ -169,7 +170,7 @@ export const InspectionReferencePanels = ({
                   <div>
                     <span className="text-ink-muted text-xs block">Layanan Pentashihan:</span>
                     <span className="font-bold text-brand-950 block mt-0.5">
-                      {registration.fee_sla_snapshot?.layanan_display || registration.fee_sla_snapshot?.service_name || registration.service_type?.name || "Mushaf Standar 30 Juz"}
+                      {layananLabel(registration, 'Mushaf Standar 30 Juz')}
                     </span>
                   </div>
 

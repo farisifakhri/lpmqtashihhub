@@ -6,6 +6,7 @@ import { invalidateQueueCounts } from '@/api/queue.api';
 import { masterApi } from '@/api/master.api';
 import { getAssignmentStage } from './distribution-view-model';
 import { useOptionalAuth } from '@/features/auth/AuthContext';
+import { layananLabel } from '@/lib/glossary';
 
 // Periode penugasan: pilih tahun, lalu salah satu dari 12 bulan, lalu masuk ke Pekan 1-5 bulan itu.
 const CURRENT_YEAR = new Date().getFullYear();
@@ -410,7 +411,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
               </div>
               <p className="font-bold text-ink text-sm">{registration.title}</p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-muted text-xs pt-1.5 border-t border-line/60">
-                <span>Layanan: <strong className="text-ink font-semibold">{registration.fee_sla_snapshot?.service_name || registration.service_type?.name || 'Mushaf Standar 30 Juz'}</strong></span>
+                <span>Layanan: <strong className="text-ink font-semibold">{layananLabel(registration, 'Mushaf Standar 30 Juz')}</strong></span>
                 <span>Tahap: <strong className="text-brand-900 font-semibold">{stage}</strong></span>
                 <span>· Tenggat dihitung server dari kalender hari kerja resmi Kemenag RI</span>
               </div>

@@ -320,6 +320,7 @@ export const listPayments = async (query, user) => {
             title: true,
             status: true,
             stage_entered_at: true,
+            fee_sla_snapshot: true,
             publisher: { select: { id: true, legal_name: true } },
             service_type: { select: { id: true, name: true } },
             verification_assignments: {

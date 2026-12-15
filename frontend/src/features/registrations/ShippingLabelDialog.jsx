@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { registrationApi } from '@/api/registration.api';
 import kemenagLogo from '@/assets/kemenag.png';
 import lpmqLogo from '@/assets/lpmq.png';
+import { layananLabel } from '@/lib/glossary';
 
 export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) => {
   const printRef = useRef(null);
@@ -41,7 +42,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
   const pjWa = meta.penanggung_jawab_wa || meta.no_telp || meta.no_wa || meta.telepon || publisher.phone || publisher.contact_phone || '-';
   const pjEmail = meta.penanggung_jawab_email || meta.email || publisher.email || publisher.contact_email || '-';
   const volumeCount = registration.physical_master_intake?.volume_count || registration.physical_volume_count || (registration.physical_master?.volume_count) || 30;
-  const jenisMushaf = registration.service_type?.name || meta.jenis_mushaf || "Mushaf Al-Qur'an Standar Usmani";
+  const jenisMushaf = layananLabel(registration, meta.jenis_mushaf || "Mushaf Al-Qur'an Standar Usmani");
   const kategori = registration.service_type?.category?.name || meta.kategori_pendaftaran || registration.registration_category || 'Tanda Tashih Baru';
 
   // Arah kiriman mengikuti varian, sama seperti renderShippingLabelPdf di backend:

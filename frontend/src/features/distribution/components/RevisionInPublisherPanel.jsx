@@ -3,6 +3,7 @@ import { RotateCcw, RefreshCw, Search, FileText, Clock, Truck, PackageCheck, Bel
 import { Button } from '@/components/ui/Button';
 import { registrationApi } from '@/api/registration.api';
 import { reminderState, cooldownLabel } from '../reminder-cooldown';
+import { layananLabel } from '@/lib/glossary';
 
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
 
@@ -274,7 +275,7 @@ export const RevisionInPublisherPanel = () => {
                       {reg.publisher?.legal_name || reg.publisher?.brand_name || 'Penerbit'}
                     </span>
                     {' • '}
-                    <span>{reg.fee_sla_snapshot?.service_name || reg.service_type?.name || "Mushaf Al-Qur'an"}</span>
+                    <span>{layananLabel(reg, "Mushaf Al-Qur'an")}</span>
                   </p>
                 </div>
 

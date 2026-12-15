@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import { Button } from '@/components/ui/Button';
 import { fileApi } from '@/api/file.api';
 import { showToast } from '@/components/ui/toast';
-import { formatFileType } from '@/lib/glossary';
+import { formatFileType, layananLabel } from '@/lib/glossary';
 import { formatJuzCoverage } from '../utils/formatJuzCoverage';
 import { latestManuscriptFiles } from '@/lib/manuscript-files';
 
@@ -173,7 +173,7 @@ export const ReviewForm = ({
                 <div className="text-xs text-ink-muted flex flex-wrap gap-y-1 gap-x-3">
                   <span>Penerbit: <strong>{selectedAssignment.registration?.publisher?.legal_name}</strong></span>
                   <span>•</span>
-                  <span>Layanan: <strong>{selectedAssignment.registration?.service_type?.name}</strong></span>
+                  <span>Layanan: <strong>{layananLabel(selectedAssignment.registration)}</strong></span>
                 </div>
               </div>
 

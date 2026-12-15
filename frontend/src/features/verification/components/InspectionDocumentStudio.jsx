@@ -20,6 +20,7 @@ import {
 import { PrivateFileViewer } from '@/components/common/PrivateFileViewer';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { Button } from '@/components/ui/Button';
+import { layananLabel } from '@/lib/glossary';
 
 export function InspectionDocumentStudio({
   allFiles = [],
@@ -339,7 +340,7 @@ export function InspectionDocumentStudio({
                   <div className="pt-1 text-[11px] text-ink-muted flex items-center gap-1.5">
                     <span>Layanan:</span>
                     <strong className="text-brand-900 font-semibold">
-                      {registration.service_type?.name || 'Mushaf Standar'}
+                      {layananLabel(registration, 'Mushaf Standar')}
                     </strong>
                   </div>
                 </div>

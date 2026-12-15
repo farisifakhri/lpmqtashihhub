@@ -12,14 +12,15 @@ import { sttParafsOf, sttParafRequired, isSttParafComplete, awaitingDumiPassDeci
 const VERIFICATION_DOC_TYPES = ['SURAT_HASIL_VERIFIKASI', 'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI', 'BERITA_ACARA_VERIFIKASI'];
 const DECISION_LABELS = { PASSED: 'Lulus tashih', REVISION_REQUIRED: 'Perlu perbaikan', REJECTED: 'Ditolak' };
 const regSelect = {
-  id: true, registration_no: true, title: true, status: true, created_at: true,
+  id: true, registration_no: true, title: true, status: true, created_at: true, fee_sla_snapshot: true,
   publisher: { select: { legal_name: true } },
   service_type: { select: { name: true, category: { select: { name: true } } } },
 };
 // Kolom bersama untuk item berbasis pengajuan naskah (referensi, naskah, profil layanan).
 const regFields = (reg) => ({
   reference: reg?.registration_no, title: reg?.title, publisher: reg?.publisher?.legal_name || null, submitted_at: reg?.created_at,
-  service: { name: reg?.service_type?.name || null, category: reg?.service_type?.category?.name || null },
+  // layanan_display memuat item tambahan hasil kalkulasi (mis. "+ Qiraat").
+  service: { name: reg?.fee_sla_snapshot?.layanan_display || reg?.service_type?.name || null, category: reg?.service_type?.category?.name || null },
 });
 
 /** Pemaraf ini ditunjuk (atau dokumen lama tanpa penunjukan) dan belum memaraf. */

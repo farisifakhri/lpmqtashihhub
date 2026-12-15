@@ -27,6 +27,7 @@ import { showToast } from '@/components/ui/toast';
 import { documentationApi } from '@/api/documentation.api';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
 import { SttDraftDialog } from '@/features/internal/components/SttDraftDialog';
+import { layananLabel } from '@/lib/glossary';
 
 const formatDueDate = (dateString) => {
   if (!dateString) return '-';
@@ -359,6 +360,7 @@ export const ReviewProgressPanel = ({
         reg.publisher?.legal_name,
         reg.service_type?.name,
         reg.fee_sla_snapshot?.service_name,
+        reg.fee_sla_snapshot?.layanan_display,
         ...currentAssignments.flatMap((assignment) => [
           assignment.assignee?.name,
           assignment.assignee?.nip,
@@ -467,7 +469,7 @@ export const ReviewProgressPanel = ({
         <div className="p-4 sm:p-6 space-y-4 bg-canvas">
           {filteredWaitingRegistrations.map((reg) => {
             const publisherName = reg.publisher?.legal_name || reg.publisher?.brand_name || 'Penerbit';
-            const serviceTypeName = reg.fee_sla_snapshot?.service_name || reg.service_type?.name || 'Mushaf Al-Qur\'an';
+            const serviceTypeName = layananLabel(reg, "Mushaf Al-Qur'an");
 
             return (
               <div
@@ -541,7 +543,7 @@ export const ReviewProgressPanel = ({
             const sttDoc = earlyStt ? reg.official_documents?.find((d) => d.document_type === 'SURAT_TANDA_TASHIH') : null;
             const sttSubmitted = Boolean(sttDoc?.content_snapshot?.tu_workflow?.submitted_at);
             const publisherName = reg.publisher?.legal_name || reg.publisher?.brand_name || 'Penerbit';
-            const serviceTypeName = reg.fee_sla_snapshot?.service_name || reg.service_type?.name || 'Mushaf Al-Qur\'an';
+            const serviceTypeName = layananLabel(reg, "Mushaf Al-Qur'an");
 
             return (
               <div

@@ -123,7 +123,7 @@ export const ParafQueuePage = () => {
         <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/20">
           <RoleIcon className="h-3.5 w-3.5" aria-hidden="true" /> {ui.roleLabel} · {currentUser?.name}
         </p>
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">{ui.heading}</h1>
+        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">{ui.heading}</h1>
         <p className="mt-1 max-w-2xl text-sm text-white/75">{ui.lead}</p>
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">

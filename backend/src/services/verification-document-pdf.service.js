@@ -545,7 +545,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
         borderWidth: 0.8,
       });
 
-      page.drawText('INFORMASI PEMBAYARAN PNBP (SIMPONI KEMENAG RI)', {
+      page.drawText('INFORMASI PEMBAYARAN PNBP (SIMPONI KEMENKEU RI)', {
         x: margin + 10,
         y: boxStartY - 14,
         font: bold,

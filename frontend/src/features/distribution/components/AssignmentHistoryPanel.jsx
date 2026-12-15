@@ -5,6 +5,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { registrationApi } from '@/api/registration.api';
 import { getAssignmentHistory } from '../distribution-view-model';
 import { AssignmentHistoryAccordion } from './AssignmentHistoryAccordion';
+import { layananLabel } from '@/lib/glossary';
 
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
 
@@ -131,7 +132,7 @@ export const AssignmentHistoryPanel = ({
           {items.map((reg) => {
             const history = getAssignmentHistory(reg);
             const publisherName = reg.publisher?.legal_name || reg.publisher?.brand_name || 'Penerbit';
-            const serviceTypeName = reg.fee_sla_snapshot?.service_name || reg.service_type?.name || 'Mushaf Al-Qur\'an';
+            const serviceTypeName = layananLabel(reg, "Mushaf Al-Qur'an");
 
             return (
               <div

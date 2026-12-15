@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { TashihLoader } from '@/components/ui/TashihLoader';
 import { DokumentatorDocumentsPanel } from './components/DokumentatorDocumentsPanel';
 import { DokumentatorArchiveForm } from './components/DokumentatorArchiveForm';
+import { layananLabel } from '@/lib/glossary';
 
 // Sama dengan authorize POST /registrations/:id/documentation di backend
 const ARCHIVE_RECORDER_ROLES = ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'];
@@ -130,7 +131,7 @@ const ArchiveDetail = ({ id, canRecordArchive, onBack, onSaved }) => {
               <MetaItem label="Jenis Pendaftaran">{jenisLabel(reg)}</MetaItem>
               <MetaItem label="Penerbit">{detail.publisher?.legal_name}</MetaItem>
               <MetaItem label="Email Penerbit">{detail.publisher?.user?.email}</MetaItem>
-              <MetaItem label="Layanan">{detail.service_type?.name}</MetaItem>
+              <MetaItem label="Layanan">{layananLabel(detail)}</MetaItem>
               <MetaItem label="Tanggal Pendaftaran">{fmtDate(reg.created_at)}</MetaItem>
               <MetaItem label="Masuk Tahap Saat Ini">{fmtDate(reg.stage_entered_at)}</MetaItem>
               <MetaItem label="Master Fisik">
