@@ -2,8 +2,29 @@ import React from 'react';
 import { Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { clsx } from 'clsx';
 
+function formatDurationWithMinutes(absMs) {
+  if (absMs < 60_000) return '< 1 menit';
+
+  const totalMinutes = Math.floor(absMs / 60_000);
+  const days = Math.floor(totalMinutes / (24 * 60));
+  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+  const minutes = totalMinutes % 60;
+
+  if (days >= 1) {
+    if (hours === 0 && minutes === 0) return `${days} hari`;
+    return `${days} hari ${hours} jam ${minutes} menit`;
+  }
+
+  if (hours >= 1) {
+    return `${hours} jam ${minutes} menit`;
+  }
+
+  return `${minutes} menit`;
+}
+
 export const SlaIndicator = ({
   dueAt,
+  remainingMs,
   targetDuration = '2 hari kerja',
   dayType = 'HARI_KERJA', // 'HARI_KERJA' | 'HARI_KALENDER'
   className,
@@ -22,18 +43,21 @@ export const SlaIndicator = ({
       </div>
     );
   }
-  if (!dueAt) return null;
 
-  const now = new Date();
-  const due = new Date(dueAt);
-  const diffMs = due.getTime() - now.getTime();
+  let diffMs;
+  if (typeof remainingMs === 'number' && Number.isFinite(remainingMs)) {
+    diffMs = remainingMs;
+  } else {
+    if (!dueAt) return null;
+    const dueTime = new Date(dueAt).getTime();
+    if (!Number.isFinite(dueTime)) return null;
+    diffMs = dueTime - Date.now();
+  }
+
   const isOverdue = diffMs < 0;
+  const hoursRemaining = Math.max(0, Math.floor(diffMs / 3_600_000));
 
-  const hoursRemaining = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)));
-  const daysRemaining = Math.floor(hoursRemaining / 24);
-  const remainingHoursInDay = hoursRemaining % 24;
-
-  const totalTargetMs = totalTargetHours * 60 * 60 * 1000;
+  const totalTargetMs = totalTargetHours * 3_600_000;
   const remainingPercent = Math.max(0, Math.min(100, Math.round((diffMs / totalTargetMs) * 100)));
 
   const dayTypeLabel = dayType === 'HARI_KALENDER' ? 'hari kalender' : 'hari kerja';
@@ -43,18 +67,16 @@ export const SlaIndicator = ({
 
   if (isOverdue) {
     statusType = 'overdue';
-    const hoursOverdue = Math.floor(-diffMs / (1000 * 60 * 60)); // floor dari angka negatif melebihkan 1 jam
-    const overdueText = hoursOverdue >= 24 ? `${Math.floor(hoursOverdue / 24)} hari ${hoursOverdue % 24} jam` : `${hoursOverdue} jam`;
+    const overdueText = formatDurationWithMinutes(-diffMs);
     labelText = `Terlambat ${overdueText} (SLA ${targetDuration} terlewati)`;
   } else if (hoursRemaining < 12) {
     statusType = 'warning';
-    labelText = `Mendekati batas: Sisa ${hoursRemaining} jam (${dayTypeLabel})`;
+    const remainingText = formatDurationWithMinutes(diffMs);
+    labelText = `Mendekati batas: Sisa ${remainingText} (${dayTypeLabel})`;
   } else {
     statusType = 'normal';
-    labelText =
-      daysRemaining > 0
-        ? `Sisa ${daysRemaining} hari ${remainingHoursInDay} jam (${dayTypeLabel})`
-        : `Sisa ${hoursRemaining} jam (${dayTypeLabel})`;
+    const remainingText = formatDurationWithMinutes(diffMs);
+    labelText = `Sisa ${remainingText} (${dayTypeLabel})`;
   }
 
   const badgeStyles = {
@@ -74,7 +96,7 @@ export const SlaIndicator = ({
       <div className="flex items-center gap-2">
         <span
           className={clsx(
-            'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shadow-2xs',
+            'inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shadow-2xs max-w-full leading-snug',
             badgeStyles[statusType]
           )}
         >

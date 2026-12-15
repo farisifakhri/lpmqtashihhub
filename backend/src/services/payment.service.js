@@ -50,20 +50,55 @@ export const confirmPayment = (id, data, user, req) => prisma.$transaction(async
   await move(tx, reg, 'PAYMENT_VERIFICATION', user, 'Bukti pembayaran manual diterima', req);
   await audit(tx, user, 'CONFIRM_PAYMENT', 'PaymentRecord', id, updated, req);
 
-  // Kirim notifikasi ke verifikator naskah
-  const assignment = await tx.verificationAssignment.findFirst({
-    where: { registration_id: reg.id },
-    orderBy: { assigned_at: 'desc' },
-  });
-  if (assignment?.verifier_id) {
-    await tx.notification.create({
-      data: {
-        user_id: assignment.verifier_id,
+  // Kirim notifikasi ke semua SUPERADMIN aktif dan verifikator naskah terkait (deduplikasi multi-role).
+  const [assignment, publisher, superadmins] = await Promise.all([
+    tx.verificationAssignment.findFirst({
+      where: { registration_id: reg.id },
+      orderBy: { assigned_at: 'desc' },
+      select: { verifier_id: true },
+    }),
+    tx.publisher.findUnique({
+      where: { id: reg.publisher_id },
+      select: { legal_name: true },
+    }),
+    tx.user.findMany({
+      where: { status: 'ACTIVE', roles: { some: { role: { code: 'SUPERADMIN' } } } },
+      select: { id: true },
+    }),
+  ]);
+
+  const recipientIds = [...new Set([
+    ...superadmins.map(u => u.id),
+    assignment?.verifier_id,
+  ].filter(Boolean))];
+
+  if (recipientIds.length > 0) {
+    const numericAmount = Number(updated.amount ?? 0);
+    const formattedAmount = Number.isFinite(numericAmount)
+      ? `Rp ${numericAmount.toLocaleString('id-ID')}`
+      : 'Rp 0';
+    const publisherName = publisher?.legal_name || 'Penerbit';
+    const manuscriptTitle = reg.title || reg.registration_no || '-';
+    const detailMessage = `${publisherName} mengunggah bukti setor & NTPN (${data.external_ref}) untuk tagihan ${updated.billing_no} naskah "${manuscriptTitle}" sebesar ${formattedAmount}.`;
+
+    await tx.notification.createMany({
+      data: recipientIds.map(user_id => ({
+        user_id,
         registration_id: reg.id,
         type: 'PAYMENT_SUBMITTED',
-        title: `Konfirmasi Pembayaran Diterima: ${reg.registration_no}`,
-        payload: { payment_id: id, registration_no: reg.registration_no, external_ref: data.external_ref },
-      },
+        title: `Konfirmasi Pembayaran PNBP Baru: ${reg.registration_no || updated.billing_no}`,
+        payload: {
+          payment_id: id,
+          billing_no: updated.billing_no,
+          registration_no: reg.registration_no,
+          title: reg.title || null,
+          publisher_name: publisher?.legal_name || null,
+          amount: numericAmount,
+          external_ref: data.external_ref,
+          notes: detailMessage,
+          link: '/internal/payments',
+        },
+      })),
     });
   }
 

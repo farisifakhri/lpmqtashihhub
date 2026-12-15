@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { paymentApi } from '@/api/payment.api';
+import { DATA_MUTATED_EVENT } from '@/api/client';
 import { invalidateQueueCounts } from '@/api/queue.api';
 import { fileApi } from '@/api/file.api';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -208,6 +209,7 @@ export const InternalPaymentQueuePage = () => {
       current?.id === paymentId ? { ...current, ...verifiedPayment } : current
     ));
     invalidateQueueCounts();
+    window.dispatchEvent(new CustomEvent(DATA_MUTATED_EVENT));
     setSuccessMessage(
       `Pembayaran untuk nomor billing ${billingNo} berhasil diverifikasi sah (LUNAS). Naskah siap diserahkan ke Distributor.`
     );
@@ -267,6 +269,7 @@ export const InternalPaymentQueuePage = () => {
     try {
       await paymentApi.returnPayment(selectedPayment.id, { reason: rejectReason.trim() });
       invalidateQueueCounts();
+    window.dispatchEvent(new CustomEvent(DATA_MUTATED_EVENT));
       setSuccessMessage(
         `Bukti pembayaran untuk billing ${selectedPayment.billing_no} berhasil ditolak dan status dikembalikan ke UNPAID.`
       );

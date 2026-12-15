@@ -10,6 +10,7 @@ import { DocumentVersionHistory } from './DocumentVersionHistory';
 import { PrivateFileViewer } from './PrivateFileViewer';
 import { Button } from '@/components/ui/Button';
 import { formatDocumentType, formatDocumentStatus } from '@/lib/glossary';
+import { formatJakartaDateTime } from '@/lib/jakarta-time';
 
 const labels = {
   SURAT_PERMOHONAN: 'Surat Permohonan Tanda Tashih',
@@ -210,7 +211,7 @@ export function DocumentArchive({ registrationId, focusReturnLetter = false }) {
   const selected = documents.find((item) => item.id === selectedId) || issuedStt || latestReturnLetter || documents[0];
   const snapshot = selected?.content_snapshot || {};
   const text = snapshot.letter_text || snapshot.notes || (selected?.document_type === 'NOTA_DINAS_VERIFIKASI'
-    ? `Penugasan verifikasi naskah ${snapshot.title || '-'} kepada ${snapshot.verifier_name || 'verifikator'}. Batas penyelesaian: ${snapshot.due_at ? new Date(snapshot.due_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) : '-'}.`
+    ? `Penugasan verifikasi naskah ${snapshot.title || '-'} kepada ${snapshot.verifier_name || 'verifikator'}. Batas penyelesaian: ${formatJakartaDateTime(snapshot.due_at, { month: 'long', withPukul: true }) || '-'}.`
     : 'Ringkasan isi tersedia pada dokumen PDF resmi.');
 
   const metadata = selected ? [
