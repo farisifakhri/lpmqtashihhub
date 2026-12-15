@@ -157,3 +157,25 @@ export const reorderJenisNaskahItemsSchema = {
     ordered_ids: z.array(z.string().uuid('ID item tidak valid')).min(1).max(100),
   }),
 };
+
+const distributionTeamBody = z.object({
+  name: z.string().trim().min(3, 'Nama kelompok minimal 3 karakter').max(150),
+  decree_no: z.string().trim().min(1, 'Nomor SK wajib diisi').max(100),
+  year: z.coerce.number().int().min(2000).max(2100),
+  leader_user_id: z.string().uuid('Ketua tidak valid').nullable().optional(),
+  active_from: z.coerce.date({ errorMap: () => ({ message: 'Tanggal mulai aktif tidak valid' }) }),
+  active_to: z.coerce.date().nullable().optional(),
+  status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
+  member_ids: z.array(z.string().uuid('ID anggota tidak valid')).max(200).optional(),
+});
+const activeRange = (data) => !data.active_to || !data.active_from || data.active_to >= data.active_from;
+const rangeMessage = { message: 'Tanggal akhir aktif tidak boleh sebelum tanggal mulai', path: ['active_to'] };
+
+export const createDistributionTeamSchema = {
+  body: distributionTeamBody.refine(activeRange, rangeMessage),
+};
+
+export const updateDistributionTeamSchema = {
+  params: z.object({ id: z.string().uuid('ID tidak valid atau bukan format UUID') }),
+  body: distributionTeamBody.partial().refine(activeRange, rangeMessage),
+};

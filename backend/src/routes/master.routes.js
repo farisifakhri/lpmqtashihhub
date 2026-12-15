@@ -15,6 +15,8 @@ import {
   createJenisNaskahItemSchema,
   updateJenisNaskahItemSchema,
   reorderJenisNaskahItemsSchema,
+  createDistributionTeamSchema,
+  updateDistributionTeamSchema,
 } from '../validators/master.validator.js';
 
 const router = Router();
@@ -49,7 +51,9 @@ router.delete('/addons/:id', authenticate, authorize('SUPERADMIN'), validate(idP
 // -------------------------------------------------------------
 // 4. TIM DISTRIBUSI (DISTRIBUTION TEAMS)
 // -------------------------------------------------------------
-router.get('/distribution-teams', authenticate, masterController.listDistributionTeams);
+router.get('/distribution-teams', authenticate, validate(masterListQuerySchema), masterController.listDistributionTeams);
+router.post('/distribution-teams', authenticate, authorize('SUPERADMIN'), validate(createDistributionTeamSchema), masterController.createDistributionTeam);
+router.put('/distribution-teams/:id', authenticate, authorize('SUPERADMIN'), validate(updateDistributionTeamSchema), masterController.updateDistributionTeam);
 router.get('/pentashih-candidates', authenticate, authorize('ADMIN_INTERNAL', 'DISTRIBUTOR', 'SUPERADMIN'), validate(masterListQuerySchema), masterController.listPentashihCandidates);
 
 

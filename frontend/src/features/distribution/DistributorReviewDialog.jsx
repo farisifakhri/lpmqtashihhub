@@ -474,7 +474,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                             {passDummy ? 'Pengembalian' : 'Iterasi Pengembalian'}: <strong className="font-mono text-civic-warning">{passDummy ? 'Naskah Dumi (Lulus)' : toDummy ? 'Naskah Dumi' : `Perbaikan Ke-${(registration?.revision_round || 0) + 1}`}</strong>
                           </span>
                           <span className="text-xs text-brand-800 font-semibold px-2 py-0.5 rounded bg-brand-50 border border-brand-200">
-                            {passDummy ? 'Surat Hasil Sidang Dumi Terbit Bersama STT' : 'Surat Hasil Tashih Otomatis Terbit'}
+                            {passDummy ? 'Surat Penerbitan Tanda Tashih Diparaf & Terbit Bersama STT' : 'Surat Hasil Tashih Otomatis Terbit'}
                           </span>
                         </div>
 
@@ -586,7 +586,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                       className="w-full p-3 text-xs bg-canvas/70 border border-line-strong rounded-xl outline-none focus:bg-white focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 transition-all font-mono leading-relaxed"
                     />
                     <p className="text-xs text-ink-muted mt-1">
-                      Catatan ini dicantumkan langsung pada Surat Pengembalian dan Catatan Hasil Tashih resmi LPMQ untuk penerbit.
+                      Catatan ini dicantumkan langsung pada Surat Hasil Sidang (Dumi/Perbaikan) resmi LPMQ untuk penerbit.
                     </p>
                   </div>
                 </div>

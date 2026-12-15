@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../config/database.js';
-import { archiveVerificationPdf, cleanupGeneratedFiles } from './verification-document-pdf.service.js';
+import { archiveVerificationPdf, cleanupGeneratedFiles, dispositionTeamSnapshot } from './verification-document-pdf.service.js';
 import { audit, fail, move, registration, requireOwner, requireRole, requireStatus } from './workflow-utils.js';
 import { queueItems } from './queue-utils.js';
 import { parafProgress } from './paraf.service.js';
@@ -254,7 +254,8 @@ export const createVerificationAssignment = async (id, data, user, req) => {
       }
       const assignedAt = new Date();
       const notaNo = await getNextDispositionNumber(tx, assignedAt);
-      const dueAt = await calculateDueAt(tx, assignedAt, 2, { applyCutoff: true });
+      const dueAt = await calculateDueAt(tx, assignedAt, 2, { exactTime: true });
+      const team = await dispositionTeamSnapshot(tx, id);
       const previousNota = await tx.verificationDocument.findFirst({
         where: { registration_id: id, document_type: 'NOTA_DINAS_VERIFIKASI' },
         orderBy: { version: 'desc' },
@@ -284,6 +285,7 @@ export const createVerificationAssignment = async (id, data, user, req) => {
           title: reg.title,
           verifier_id: verifier.id,
           verifier_name: verifier.name,
+          ...team,
           assigned_by_id: user.id,
           assigned_by_name: user.name,
           physical_receipt_no: intake.receipt_no,

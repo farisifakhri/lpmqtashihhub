@@ -343,24 +343,6 @@ export async function setNextCoreTeam(teamNumber, reason, user, req) {
   }, { isolationLevel: 'ReadCommitted' });
 }
 
-// Membuat tim inti tahun baru (mis. 2027) dengan menyalin roster aktif sebagai titik awal; belum aktif sampai diaktifkan.
-export async function createCoreTeamPeriod(year, user, req) {
-  requireRole(user, ['SUPERADMIN']);
-  return prisma.$transaction(async tx => {
-    const rotation = await lockRotation(tx);
-    if (await tx.coreTeamRoster.count({ where: { year } })) fail(409, `Tim inti ${year} sudah ada.`);
-    const source = await tx.coreTeamRoster.findMany({ where: { version: rotation.active_version }, orderBy: { team_number: 'asc' } });
-    if (!source.length) fail(409, 'Belum ada roster tim inti untuk disalin. Simpan roster terlebih dahulu.');
-    const version = ((await tx.coreTeamRoster.aggregate({ _max: { version: true } }))._max.version || 0) + 1;
-    await tx.coreTeamRoster.createMany({ data: source.map(row => ({
-      version, year, team_number: row.team_number,
-      verifier_id: row.verifier_id, distributor_id: row.distributor_id, documenter_id: row.documenter_id,
-    })) });
-    await audit(tx, user, 'CREATE_CORE_TEAM_PERIOD', 'CoreTeamRotation', String(rotationId), { year, version, copied_from_version: rotation.active_version }, req);
-    return { year, version };
-  }, { isolationLevel: 'ReadCommitted' });
-}
-
 // Hanya satu tim inti yang aktif: mengaktifkan suatu tahun memindahkan rotasi ke roster tahun itu.
 export async function activateCoreTeamPeriod(year, user, req) {
   requireRole(user, ['SUPERADMIN']);

@@ -30,6 +30,8 @@ export const manuscriptMetadataSchema = z
     sudah_tashih_internal: z.boolean().optional().nullable(),
     bukti_tashih_internal_file_id: z.string().max(100).optional().nullable(),
     nama_percetakan: z.string().trim().max(255).optional().nullable(),
+    alamat_percetakan: z.string().trim().max(500).optional().nullable(),
+    rencana_pencetakan: z.string().trim().max(255).optional().nullable(),
     jenis_mushaf: z.string().trim().max(100).optional().nullable(),
     kategori_pendaftaran: z.string().trim().max(100).optional().nullable(),
     sizes: z.array(draftSizeRowSchema).max(10).optional().nullable(),

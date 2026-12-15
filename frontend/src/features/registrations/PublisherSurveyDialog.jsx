@@ -308,7 +308,7 @@ export const SURVEY_COMPLETED_EVENT = 'publisher-survey-completed';
 export function TashihDocumentsSection({ stt, dumiLetter }) {
   const fail = (err) => showToast(err?.message || 'Dokumen tidak dapat dibuka.', 'danger');
   const sttName = `${stt?.document_no || 'Surat-Tanda-Tashih'}.pdf`;
-  const dumiName = `${dumiLetter?.document_no || 'Surat-Hasil-Sidang-Tashih-Dumi'}.pdf`;
+  const dumiName = `${dumiLetter?.document_no || 'Surat-Penerbitan-Surat-Tanda-Tashih'}.pdf`;
   return (
     <section aria-label="Dokumen Tanda Tashih" className="space-y-3">
       <h3 className="text-base font-bold text-ink">Dokumen Tanda Tashih</h3>
@@ -317,7 +317,7 @@ export function TashihDocumentsSection({ stt, dumiLetter }) {
           <div className="flex items-start gap-3">
             <FileText className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" />
             <div className="space-y-0.5">
-              <p className="text-sm font-bold text-ink">Surat Hasil Sidang Tashih Dumi</p>
+              <p className="text-sm font-bold text-ink">Surat Penerbitan Surat Tanda Tashih</p>
               <p className="text-xs text-ink-muted">{dumiLetter?.document_no ? `Nomor ${dumiLetter.document_no}` : 'Terbit bersama Surat Tanda Tashih.'}</p>
             </div>
           </div>

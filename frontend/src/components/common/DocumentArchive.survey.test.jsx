@@ -95,7 +95,7 @@ describe('DocumentArchive: pop-up survei sebelum STT dibuka penerbit', () => {
     const docs = await screen.findByRole('region', { name: 'Dokumen Tanda Tashih' });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(fileApi.downloadDocument).not.toHaveBeenCalled();
-    expect(within(docs).getByText('Surat Hasil Sidang Tashih Dumi')).toBeInTheDocument();
+    expect(within(docs).getByText('Surat Penerbitan Surat Tanda Tashih')).toBeInTheDocument();
     const [unduhDumi, unduhStt] = within(docs).getAllByRole('button', { name: /Unduh/ });
     fireEvent.click(unduhDumi);
     await waitFor(() => expect(fileApi.downloadDocument).toHaveBeenCalledWith('doc-2', 'SHD-REG-1.pdf'));

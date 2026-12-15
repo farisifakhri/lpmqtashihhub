@@ -4,7 +4,7 @@ import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
-  activateCoreTeamPeriod, configureCoreTeams, createCoreTeamPeriod, deactivateCoreTeamPeriod, getCoreTeamConfig,
+  activateCoreTeamPeriod, configureCoreTeams, deactivateCoreTeamPeriod, getCoreTeamConfig,
   listLegacyCoreTeamCases, setCoreTeamMemberLeave, setNextCoreTeam, suggestNextCoreTeam,
 } from '../services/core-team.service.js';
 
@@ -27,7 +27,6 @@ const rosterSchema = { body: z.object({
 }).strict() };
 const configQuerySchema = { query: z.object({ year: year.optional() }).strict() };
 const periodSchema = { params: z.object({ year }).strict() };
-const createPeriodSchema = { body: z.object({ year }).strict() };
 const leaveSchema = { params: z.object({ userId: uuid }).strict(), body: z.object({ on_leave: z.boolean() }).strict() };
 const pointerSchema = { body: z.object({
   next_team_number: z.number().int().min(1).max(100),
@@ -51,8 +50,6 @@ router.get('/next-suggestion', authenticate, authorize('ADMIN_INTERNAL', 'SUPERA
 router.get('/legacy', authenticate, authorize('SUPERADMIN'), validate(legacyQuerySchema), action(req => listLegacyCoreTeamCases(req.user, req.query)));
 router.put('/roster', authenticate, authorize('SUPERADMIN'), validate(rosterSchema),
   action(req => configureCoreTeams(req.body.teams, req.body.reason, req.user, req, req.body.year)));
-router.post('/periods', authenticate, authorize('SUPERADMIN'), validate(createPeriodSchema),
-  action(req => createCoreTeamPeriod(req.body.year, req.user, req), 201));
 router.post('/periods/:year/activate', authenticate, authorize('SUPERADMIN'), validate(periodSchema),
   action(req => activateCoreTeamPeriod(req.params.year, req.user, req)));
 router.post('/periods/:year/deactivate', authenticate, authorize('SUPERADMIN'), validate(periodSchema),

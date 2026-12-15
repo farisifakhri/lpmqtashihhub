@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../src/config/database.js';
 import {
-  activateCoreTeamPeriod, configureCoreTeams, createCoreTeamPeriod, deactivateCoreTeamPeriod, getCoreTeamConfig,
+  activateCoreTeamPeriod, configureCoreTeams, deactivateCoreTeamPeriod, getCoreTeamConfig,
   setCoreTeamMemberLeave, setNextCoreTeam,
 } from '../../src/services/core-team.service.js';
 import { submitRegistration } from '../../src/services/registration.service.js';
@@ -159,8 +159,6 @@ try {
   // Tim inti per tahun: tahun baru disiapkan tanpa mengubah rotasi berjalan, lalu diaktifkan / dinonaktifkan.
   const before = await getCoreTeamConfig(adminActor);
   const nextYear = before.active_year + 1;
-  await createCoreTeamPeriod(nextYear, adminActor);
-  await assert.rejects(createCoreTeamPeriod(nextYear, adminActor), error => error.statusCode === 409);
   const newYearTeams = teams.slice(5, 8).map((team, index) => ({ ...team, team_number: index + 1 }));
   await configureCoreTeams(newYearTeams, 'Susun tim inti tahun depan', adminActor, null, nextYear);
   const drafted = await getCoreTeamConfig(adminActor, nextYear);

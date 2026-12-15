@@ -136,7 +136,7 @@ export const decisionPublisherRegistrationSchema = {
 export const adminEditRegistrationSchema = {
   body: z.object({
     name: z.string().trim().min(3, 'Nama penerbit minimal 3 karakter').max(255).optional(),
-    publisher_type: z.enum(['SWASTA', 'INSTANSI_PEMERINTAH', 'YAYASAN_LEMBAGA', 'PERORANGAN']).optional(),
+    publisher_type: z.enum(PUBLISHER_TYPES).optional(),
     address: z.string().trim().max(500).optional(),
     pic_name: z.string().trim().max(255).optional(),
     pic_phone: z.string().trim().max(50).optional(),

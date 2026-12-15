@@ -22,6 +22,8 @@ export function CoreTeamPage() {
   const [actionErrorPath, setActionErrorPath] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  // Tahun baru yang sedang disusun dari kosong; baru tercatat di server saat roster pertamanya disimpan.
+  const [draftYear, setDraftYear] = useState(null);
   // Tahun tim inti yang sedang dikelola (kartu terpilih); null = tahun yang aktif.
   const yearRef = useRef(null);
   const configPath = () => (yearRef.current ? `/core-teams?year=${yearRef.current}` : '/core-teams');
@@ -30,14 +32,13 @@ export function CoreTeamPage() {
     const response = await apiClient(configPath());
     setConfig(response.data);
     yearRef.current = response.data.selected_year ?? null;
-    if (response.data.rosters?.length) {
-      setTeams(response.data.rosters.map(row => ({
-        team_number: row.team_number,
-        verifier_id: row.verifier_id,
-        distributor_id: row.distributor_id,
-        documenter_id: row.documenter_id,
-      })));
-    }
+    setDraftYear(null);
+    setTeams(response.data.rosters?.length ? response.data.rosters.map(row => ({
+      team_number: row.team_number,
+      verifier_id: row.verifier_id,
+      distributor_id: row.distributor_id,
+      documenter_id: row.documenter_id,
+    })) : emptyTeams());
   };
 
   // Antrean penugasan ikut berubah saat Admin menugaskan verifikator di tab lain. Hanya config yang disegarkan,
@@ -69,7 +70,8 @@ export function CoreTeamPage() {
   const takenIds = new Set(teams.flatMap(team => fields.map(([key]) => team[key]).filter(Boolean)));
   // Anggota roster yang nonaktif (mis. cuti) tidak ada di daftar akun aktif; diambil dari roster tersimpan
   // agar tetap tampil di posisinya dan ditandai nonaktif.
-  const inactiveMembers = (config?.rosters || [])
+  const savedRosters = draftYear ? [] : config?.rosters || [];
+  const inactiveMembers = savedRosters
     .flatMap(row => [row.verifier, row.distributor, row.documenter])
     .filter(account => account && account.status !== 'ACTIVE');
   const accountById = new Map([...Object.values(users).flat(), ...inactiveMembers].map(account => [account.id, account]));
@@ -100,13 +102,16 @@ export function CoreTeamPage() {
   };
 
   const periods = config?.periods || [];
-  const selectedYear = config?.selected_year ?? null;
+  const selectedYear = draftYear ?? config?.selected_year ?? null;
   const selectedPeriod = periods.find(period => period.year === selectedYear);
   const isActivePeriod = Boolean(selectedPeriod?.is_active);
   const newYear = Math.max(new Date().getFullYear(), ...periods.map(period => period.year)) + 1;
   const openYear = (year) => { yearRef.current = year; setMessage(''); setActionError(''); reload().catch(err => setError(err.message)); };
+  const openDraft = () => { yearRef.current = newYear; setDraftYear(newYear); setTeams(emptyTeams()); setReason(''); setMessage(''); setActionError(''); };
+  // Setelah mengaktifkan, tabel ikut pindah ke tahun yang diaktifkan.
+  const activate = (year) => { yearRef.current = year; save(`/core-teams/periods/${year}/activate`, undefined, { method: 'POST', success: `Tim Inti ${year} aktif dipakai rotasi.` }); };
   // Status akun anggota yang tersimpan di roster tahun terpilih (untuk tombol cuti).
-  const savedStatus = new Map((config?.rosters || []).flatMap(row => [row.verifier, row.distributor, row.documenter])
+  const savedStatus = new Map(savedRosters.flatMap(row => [row.verifier, row.distributor, row.documenter])
     .filter(Boolean).map(account => [account.id, account.status]));
   const toggleLeave = (account, onLeave) => {
     const question = onLeave
@@ -145,7 +150,7 @@ export function CoreTeamPage() {
     </section>
     <section className="border rounded-xl p-4 space-y-3">
       <h2 className="font-semibold">Tim inti per tahun</h2>
-      <p className="text-sm text-ink-muted">Hanya satu tim inti yang aktif dipakai rotasi. Tim tahun baru disalin dari tim aktif, lalu disusun dan diaktifkan.</p>
+      <p className="text-sm text-ink-muted">Hanya satu tim inti yang aktif dipakai rotasi. Tim tahun baru dimulai kosong: susun anggotanya, simpan, lalu aktifkan.</p>
       {actionErrorPath.startsWith('/core-teams/periods') && actionError && <p role="alert" className="text-sm text-civic-danger">{actionError}</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {periods.map(period => <div key={period.year} className={`rounded-xl border p-4 space-y-2 ${period.year === selectedYear ? 'border-brand-700 ring-1 ring-brand-700' : ''}`}>
@@ -158,20 +163,20 @@ export function CoreTeamPage() {
             <button type="button" disabled={busy || period.year === selectedYear} onClick={() => openYear(period.year)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">{period.year === selectedYear ? 'Sedang dikelola' : 'Kelola'}</button>
             {period.is_active
               ? <button type="button" disabled={busy} onClick={() => window.confirm(`Nonaktifkan Tim Inti ${period.year}? Naskah baru tidak mendapat tim otomatis sampai ada tim inti yang diaktifkan.`) && save(`/core-teams/periods/${period.year}/deactivate`, undefined, { method: 'POST', success: `Tim Inti ${period.year} dinonaktifkan.` })} className="rounded border border-civic-danger px-3 py-1.5 text-sm text-civic-danger disabled:opacity-50">Nonaktifkan</button>
-              : <button type="button" disabled={busy} onClick={() => window.confirm(`Aktifkan Tim Inti ${period.year}? Naskah baru berikutnya memakai tim inti ini.`) && save(`/core-teams/periods/${period.year}/activate`, undefined, { method: 'POST', success: `Tim Inti ${period.year} aktif dipakai rotasi.` })} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
+              : <button type="button" disabled={busy} onClick={() => window.confirm(`Aktifkan Tim Inti ${period.year}? Naskah baru berikutnya memakai tim inti ini.`) && activate(period.year)} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
           </div>
         </div>)}
-        <div className="rounded-xl border border-dashed p-4 space-y-2 flex flex-col justify-between">
+        <div className={`rounded-xl border border-dashed p-4 space-y-2 flex flex-col justify-between ${draftYear ? 'border-brand-700 ring-1 ring-brand-700' : ''}`}>
           <div>
             <h3 className="font-semibold">Tim Inti {newYear}</h3>
-            <p className="text-xs text-ink-muted">Belum dibuat. Dibuat dari salinan tim inti yang aktif.</p>
+            <p className="text-xs text-ink-muted">{draftYear ? 'Sedang disusun. Tersimpan setelah roster disimpan.' : 'Belum dibuat. Dimulai dari tabel kosong.'}</p>
           </div>
-          <button type="button" disabled={busy || !periods.length} onClick={() => save('/core-teams/periods', { year: newYear }, { method: 'POST', success: `Tim Inti ${newYear} dibuat. Pilih Kelola untuk menyusun timnya.` })} className="self-start rounded border px-3 py-1.5 text-sm disabled:opacity-50">Buat Tim Inti {newYear}</button>
+          <button type="button" disabled={busy || Boolean(draftYear)} onClick={openDraft} className="self-start rounded border px-3 py-1.5 text-sm disabled:opacity-50">{draftYear ? 'Sedang disusun' : `Buat Tim Inti ${newYear}`}</button>
         </div>
       </div>
     </section>
     <section className="border rounded-xl p-4 space-y-3">
-      <h2 className="font-semibold">Tim inti{selectedYear ? ` ${selectedYear}` : ''}{selectedPeriod && !isActivePeriod && <span className="ml-2 text-xs font-normal text-ink-muted">(nonaktif — menyimpan tidak mengubah rotasi yang berjalan)</span>}</h2>
+      <h2 className="font-semibold">Tim inti{selectedYear ? ` ${selectedYear}` : ''}{(draftYear || (selectedPeriod && !isActivePeriod)) && <span className="ml-2 text-xs font-normal text-ink-muted">(nonaktif — menyimpan tidak mengubah rotasi yang berjalan)</span>}</h2>
       <p className="text-sm text-ink-muted">Cocokkan setiap posisi dengan akun aktif. Jumlah tim mengikuti roster yang disimpan.</p>
       <div className="flex gap-2">
         <button type="button" disabled={busy || teams.length >= 100} onClick={addTeam} className="rounded border px-3 py-2 disabled:opacity-50">Tambah tim</button>

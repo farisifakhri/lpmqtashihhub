@@ -554,7 +554,7 @@ async function main() {
   const cpns2025GroupRoster = [
     {
       id: 'kelompok-1',
-      name: 'Kelompok Pentashihan I',
+      name: 'Kelompok 1',
       members: [
         'Nur Azka Inayatussahara',
         'Ahmad Jauhari Abbas',
@@ -571,7 +571,7 @@ async function main() {
     },
     {
       id: 'kelompok-2',
-      name: 'Kelompok Pentashihan II',
+      name: 'Kelompok 2',
       members: [
         'Siti Iyam Muslimah',
         'Muhammad Syafqy Abda',
@@ -588,7 +588,7 @@ async function main() {
     },
     {
       id: 'kelompok-3',
-      name: 'Kelompok Pentashihan III',
+      name: 'Kelompok 3',
       members: [
         'Abdul Wahid',
         'Septia Aisyah Rusda',
@@ -604,7 +604,7 @@ async function main() {
     },
     {
       id: 'kelompok-4',
-      name: 'Kelompok Pentashihan IV',
+      name: 'Kelompok 4',
       members: [
         'Minnatul Maula',
         'Muhammad Ibnu Abbas',
@@ -620,7 +620,7 @@ async function main() {
     },
     {
       id: 'kelompok-5',
-      name: 'Kelompok Pentashihan V',
+      name: 'Kelompok 5',
       members: [
         'Ami Muftil Anami',
         'Ahmad Akmal Mujaddid',
@@ -636,7 +636,7 @@ async function main() {
     },
     {
       id: 'kelompok-6',
-      name: 'Kelompok Pentashihan VI',
+      name: 'Kelompok 6',
       members: [
         'Fuadiyati Firdausiana',
         'Maria Ulfah',
@@ -671,16 +671,18 @@ async function main() {
         });
       })
       .filter(Boolean);
+    if (matchedMembers.length !== grp.members.length) {
+      console.warn(`⚠️  ${grp.name}: ${grp.members.length - matchedMembers.length} nama tidak cocok dengan akun pentashih.`);
+    }
 
-    const leaderUser = matchedMembers[0] || allPentashihUsers[0];
-
+    // Penanggung jawab (PJ) kelompok bukan anggota dan tidak dijadikan ketua; daftar PDF tidak menetapkan ketua.
     const distTeam = await prisma.distributionTeam.upsert({
       where: { id: grp.id },
       update: {
         name: grp.name,
         decree_no: 'SK-LPMQ/01/2025',
         year: 2025,
-        leader_user_id: leaderUser?.id,
+        leader_user_id: null,
         active_from: new Date('2025-01-01'),
         status: 'ACTIVE',
       },
@@ -689,7 +691,7 @@ async function main() {
         name: grp.name,
         decree_no: 'SK-LPMQ/01/2025',
         year: 2025,
-        leader_user_id: leaderUser?.id,
+        leader_user_id: null,
         active_from: new Date('2025-01-01'),
         status: 'ACTIVE',
       },
@@ -709,78 +711,23 @@ async function main() {
           },
         },
         update: {
-          role_in_team: memberUser.id === leaderUser?.id ? 'KETUA_KELOMPOK' : 'PENTASHIH',
+          role_in_team: 'PENTASHIH',
           status: 'ACTIVE',
         },
         create: {
           team_id: grp.id,
           user_id: memberUser.id,
-          role_in_team: memberUser.id === leaderUser?.id ? 'KETUA_KELOMPOK' : 'PENTASHIH',
+          role_in_team: 'PENTASHIH',
           status: 'ACTIVE',
         },
       });
     }
   }
 
-  // Pertahankan alias default untuk arsip riwayat lama (status INACTIVE agar tidak muncul di form baru)
-  const distributorUser = await prisma.user.findUnique({ where: { email: 'distributor@lpmq.kemenag.go.id' } });
-  const pentashihUser = await prisma.user.findUnique({ where: { email: 'pentashih@lpmq.kemenag.go.id' } });
-  const defaultTeam = await prisma.distributionTeam.upsert({
-    where: { id: 'team-pentashihan-2026-default' },
-    update: {
-      name: 'Tim Pentashihan Reguler 2026 (Legacy)',
-      decree_no: 'SK-LPMQ/01/2026',
-      year: 2026,
-      leader_user_id: distributorUser?.id,
-      active_from: new Date('2026-01-01'),
-      status: 'INACTIVE',
-    },
-    create: {
-      id: 'team-pentashihan-2026-default',
-      name: 'Tim Pentashihan Reguler 2026 (Legacy)',
-      decree_no: 'SK-LPMQ/01/2026',
-      year: 2026,
-      leader_user_id: distributorUser?.id,
-      active_from: new Date('2026-01-01'),
-      status: 'INACTIVE',
-    },
-  });
-
-  if (pentashihUser) {
-    await prisma.teamMember.upsert({
-      where: {
-        team_id_user_id: {
-          team_id: defaultTeam.id,
-          user_id: pentashihUser.id,
-        },
-      },
-      update: {},
-      create: {
-        team_id: defaultTeam.id,
-        user_id: pentashihUser.id,
-        role_in_team: 'PENTASHIH',
-        status: 'ACTIVE',
-      },
-    });
-
-    // Pastikan akun demo pentashih (pentashih@lpmq.kemenag.go.id) juga aktif di Kelompok 1 untuk pengujian alur penugasan & demo
-    await prisma.teamMember.upsert({
-      where: {
-        team_id_user_id: {
-          team_id: 'kelompok-1',
-          user_id: pentashihUser.id,
-        },
-      },
-      update: { role_in_team: 'PENTASHIH', status: 'ACTIVE' },
-      create: {
-        team_id: 'kelompok-1',
-        user_id: pentashihUser.id,
-        role_in_team: 'PENTASHIH',
-        status: 'ACTIVE',
-      },
-    });
-  }
-  console.log('✅ 6 Kelompok Utama & Default Distribution Team seeded');
+  // Tim contoh lama "Tim Pentashihan Reguler 2026 (Legacy)" tidak ada di SK pembagian kelompok; dihapus
+  // hanya bila belum pernah dipakai penugasan agar riwayat tidak putus.
+  await prisma.distributionTeam.deleteMany({ where: { id: 'team-pentashihan-2026-default', assignments: { none: {} } } });
+  console.log('✅ 6 Kelompok Pentashihan (CPNS 2025) seeded');
 
   // 7. Working Days (Official Calendar for SLA - SKB 3 Menteri 2026)
   const officialHolidays2026 = {

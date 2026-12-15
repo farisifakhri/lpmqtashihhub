@@ -7,7 +7,7 @@ import { computeDocumentHash, signVerificationDocument, assertDocumentFullySigne
 import { sendOutboxEmail } from './email-provider.service.js';
 import { calculateDueAt, countWorkingDays, determineVerificationSlaOutcome } from './sla.service.js';
 import { ITEM_DASAR_MAP, ITEM_TAMBAHAN_MAP, MEDIA_GROUP, calculateItemTarifAndSla, calculateRegistrationSummary, normalizeVariants } from '../utils/item-calculator.js';
-import { archiveVerificationPdf, cleanupGeneratedFiles, readVerifiedPdf, renderVerificationPdf } from './verification-document-pdf.service.js';
+import { archiveVerificationPdf, cleanupGeneratedFiles, dispositionTeamSnapshot, readVerifiedPdf, renderVerificationPdf } from './verification-document-pdf.service.js';
 import { getNextDispositionNumber, getNextDocumentNumber } from './document-number.service.js';
 import { forbidPemaraf } from '../utils/pemaraf.js';
 
@@ -916,7 +916,8 @@ try { return await prisma.$transaction(async tx => {
   });
   await audit(tx, user, 'REVOKE_FOR_REASSIGNMENT', 'VerificationAssignment', assignment.id, revokedAssignment, req);
 
-  const dueAt = await calculateDueAt(tx, assignedAt, 2, { applyCutoff: true });
+  const dueAt = await calculateDueAt(tx, assignedAt, 2, { exactTime: true });
+  const team = await dispositionTeamSnapshot(tx, reg.id);
 
   const previousNota = await tx.verificationDocument.findFirst({
     where: { registration_id: reg.id, document_type: 'NOTA_DINAS_VERIFIKASI' },
@@ -952,6 +953,7 @@ try { return await prisma.$transaction(async tx => {
         title: reg.title,
         verifier_id: newVerifier.id,
         verifier_name: newVerifier.name,
+        ...team,
         assigned_by_id: user.id,
         assigned_by_name: user.name,
         physical_receipt_no: intake?.receipt_no || null,

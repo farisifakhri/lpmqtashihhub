@@ -16,8 +16,8 @@ export const DOCUMENT_TYPE_LABELS = {
   BERITA_ACARA_VERIFIKASI: 'Berita Acara Verifikasi Berkas',
   BERITA_ACARA_TASHIH: 'Berita Acara Pentashihan',
   SURAT_TANDA_TASHIH: 'Surat Tanda Tashih (STT)',
-  REVISION_RETURN_LETTER: 'Surat Pengembalian Naskah Perbaikan',
-  DUMMY_RESULT_LETTER: 'Surat Hasil Sidang Tashih Dumi',
+  REVISION_RETURN_LETTER: 'Surat Hasil Sidang Perbaikan',
+  DUMMY_RESULT_LETTER: 'Surat Penerbitan Surat Tanda Tashih',
   DECREE_OF_ASSIGNMENT: 'Surat Penugasan Tim Pentashih',
   SURAT_TUGAS: 'Surat Tugas Verifikasi',
   TANDA_TERIMA_FISIK: 'Tanda Terima Master Fisik',
@@ -160,8 +160,10 @@ export const USER_STATUS_LABELS = {
 /**
  * Format jenis dokumen resmi ke teks bahasa Indonesia yang ramah pengguna.
  */
-export function formatDocumentType(type) {
+// Surat hasil sidang dibedakan menurut jenis naskah yang dikembalikan (content_snapshot.revision_kind).
+export function formatDocumentType(type, revisionKind) {
   if (!type) return '-';
+  if (type === 'REVISION_RETURN_LETTER' && revisionKind === 'NASKAH_DUMI') return 'Surat Hasil Sidang Dumi';
   return DOCUMENT_TYPE_LABELS[type] || String(type).replace(/_/g, ' ');
 }
 

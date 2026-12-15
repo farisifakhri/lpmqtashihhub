@@ -31,6 +31,7 @@ export async function runMasterTests({ test, prisma, base, loginAs, adminToken, 
   let createdCatId = null;
   let createdServiceId = null;
   let createdAddonId = null;
+  let createdTeamId = null;
 
   try {
     // 1. RBAC Tests: Non-authenticated & Non-admin
@@ -170,7 +171,30 @@ export async function runMasterTests({ test, prisma, base, loginAs, adminToken, 
       assert.equal(res.data.status, 'INACTIVE');
     });
 
+    await test('Kelompok tim pentashih: SUPERADMIN membuat, mengganti anggota, dan menonaktifkan', async () => {
+      const pentashih = await prisma.user.findFirst({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'PENTASHIH' } } } } });
+      assert.ok(pentashih, 'seed harus punya akun PENTASHIH aktif');
+      const nonPentashih = await prisma.user.findFirst({ where: { roles: { none: { role: { code: 'PENTASHIH' } } } } });
+      const body = { name: 'Kelompok Uji Integrasi', decree_no: 'SK-UJI-1', year: 2027, active_from: '2027-01-01', member_ids: [pentashih.id] };
+      assert.equal((await call('/master/distribution-teams', publisherToken, 'POST', body)).status, 403);
+      assert.equal((await call('/master/distribution-teams', adminToken, 'POST', { ...body, member_ids: [nonPentashih.id] })).status, 422);
+      const created = await expect('/master/distribution-teams', adminToken, 'POST', body, 201);
+      createdTeamId = created.data.id;
+      let list = await expect('/master/distribution-teams?include_inactive=true', adminToken, 'GET');
+      assert.deepEqual(list.data.find(t => t.id === createdTeamId).members.map(m => m.user_id), [pentashih.id]);
+      await expect(`/master/distribution-teams/${createdTeamId}`, adminToken, 'PUT', { member_ids: [], status: 'INACTIVE' });
+      list = await expect('/master/distribution-teams?include_inactive=true', adminToken, 'GET');
+      const team = list.data.find(t => t.id === createdTeamId);
+      assert.equal(team.status, 'INACTIVE');
+      assert.equal(team.members.length, 0);
+      list = await expect('/master/distribution-teams', adminToken, 'GET');
+      assert.ok(!list.data.some(t => t.id === createdTeamId), 'kelompok nonaktif tidak muncul di daftar penugasan');
+    });
+
   } finally {
+    if (createdTeamId) {
+      await prisma.distributionTeam.deleteMany({ where: { id: createdTeamId } });
+    }
     // Bersihkan data uji dari database jika ada
     if (createdServiceId) {
       await prisma.serviceType.deleteMany({ where: { id: createdServiceId } });

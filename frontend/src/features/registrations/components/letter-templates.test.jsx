@@ -46,6 +46,11 @@ describe('format surat unduhan (.doc)', () => {
     expect(text).toContain('penerbit PT A & B dengan');
   });
 
+  it('status tashih internal mengikuti pilihan penerbit', () => {
+    expect(buildSuratPermohonanText({ sudahTashihInternal: true })).toContain('Sudah ditashih internal');
+    expect(buildSuratPermohonanDocHtml({})).toContain('Belum ditashih internal');
+  });
+
   it('mencantumkan ukuran dan oplah dengan format Indonesia', () => {
     const html = buildSuratPermohonanDocHtml({ sizes: [{ panjang_cm: 21, lebar_cm: 29.7, oplah: 10000 }] });
     expect(html).toContain('1. Ukuran: 21 x 29.7 cm &nbsp;|&nbsp; Oplah: 10.000 eksemplar');

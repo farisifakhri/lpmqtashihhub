@@ -37,6 +37,7 @@ export function buildSuratPermohonanContent({
   negaraAsal = '',
   penerbitAsal = '',
   lembagaPentashihAsal = '',
+  sudahTashihInternal = false,
 } = {}) {
   const isPerpanjangan = String(kategori).startsWith('Perpanjangan');
   const isLuarNegeri = kategori === 'Mushaf Luar Negeri';
@@ -82,6 +83,7 @@ export function buildSuratPermohonanContent({
     ['Penanggung Jawab Mushaf', filled(penanggungJawab)],
     ['Materi dalam Mushaf', filled(materi, MATERI_HINT)],
     ['Rincian Ukuran & Oplah', sizeLines],
+    ['Tashih Internal Penerbit', sudahTashihInternal ? 'Sudah ditashih internal' : 'Belum ditashih internal'],
     ...(isLuarNegeri ? [] : [
       ['Rencana Pencetakan', filled(rencanaPencetakan)],
       ['Nama Percetakan', filled(namaPercetakan)],
