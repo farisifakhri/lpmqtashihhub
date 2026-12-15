@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
 import { audit, fail, requireRole } from './workflow-utils.js';
 
@@ -25,6 +26,17 @@ const nextTeamNumber = async (tx, version, currentTeamNumber) => {
 const activeYearOf = async (db, rotation) => (await db.coreTeamRoster.findFirst({
   where: { version: rotation.active_version }, select: { year: true },
 }))?.year ?? null;
+// Nomor tim pada alokasi terakhir dari roster tahun itu (semua versinya), dari jejak audit ALLOCATE_CORE_TEAM.
+const lastAllocatedTeamOf = async (db, year) => {
+  const versions = (await db.coreTeamRoster.findMany({ where: { year }, distinct: ['version'], select: { version: true } }))
+    .map(row => row.version);
+  if (!versions.length) return null;
+  const [row] = await db.$queryRaw`
+    SELECT after_json->>'$.core_team_number' AS team_number FROM audit_logs
+    WHERE action = 'ALLOCATE_CORE_TEAM' AND CAST(after_json->>'$.core_team_version' AS UNSIGNED) IN (${Prisma.join(versions)})
+    ORDER BY created_at DESC LIMIT 1`;
+  return row?.team_number ? Number(row.team_number) : null;
+};
 const latestVersionOf = async (db, year) => (await db.coreTeamRoster.aggregate({ where: { year }, _max: { version: true } }))._max.version;
 
 export async function lockRotation(tx) {
@@ -238,13 +250,19 @@ export async function pendingVerifierAssignment(take = 10, db = prisma) {
     },
     orderBy: { physical_master_intake: { received_at: 'asc' } },
     take,
-    select: { registration_no: true, title: true, core_team_number: true, core_verifier_id: true, physical_master_intake: { select: { received_at: true } } },
+    select: { registration_no: true, title: true, core_team_number: true, core_team_version: true, core_verifier_id: true, physical_master_intake: { select: { received_at: true } } },
   });
+  // Tim melekat ke versi roster saat naskah dikirim; tahunnya ditampilkan agar tidak tertukar dengan tim inti yang sedang aktif.
+  const years = new Map((await db.coreTeamRoster.findMany({
+    where: { version: { in: [...new Set(regs.map(r => r.core_team_version).filter(Boolean))] } },
+    distinct: ['version'], select: { version: true, year: true },
+  })).map(r => [r.version, r.year]));
   const names = new Map((await db.user.findMany({
     where: { id: { in: regs.map(r => r.core_verifier_id).filter(Boolean) } }, select: { id: true, name: true },
   })).map(u => [u.id, u.name]));
   return regs.map(r => ({
     registration_no: r.registration_no, title: r.title, team_number: r.core_team_number,
+    team_version: r.core_team_version, team_year: years.get(r.core_team_version) ?? null,
     verifier_name: names.get(r.core_verifier_id) || null, received_at: r.physical_master_intake?.received_at || null,
   }));
 }
@@ -352,15 +370,37 @@ export async function activateCoreTeamPeriod(year, user, req) {
     const version = activeYear === year ? rotation.active_version : await latestVersionOf(tx, year);
     if (!version) fail(404, `Tim inti ${year} belum dibuat.`);
     const teams = await tx.coreTeamRoster.findMany({ where: { version }, orderBy: { team_number: 'asc' }, select: { team_number: true } });
-    // Tahun yang sama melanjutkan giliran; tahun baru mulai dari tim pertama.
+    // Tahun yang sama melanjutkan giliran; tahun yang diaktifkan lagi melanjutkan setelah tim terakhir
+    // yang dipakai naskah pada tahun itu; tahun yang belum pernah dipakai mulai dari tim pertama.
     const keepTurn = activeYear === year && teams.some(team => team.team_number === rotation.next_team_number);
-    const next_team_number = keepTurn ? rotation.next_team_number : teams[0].team_number;
-    const updated = await tx.coreTeamRotation.update({
+    const lastTeam = keepTurn ? null : await lastAllocatedTeamOf(tx, year);
+    const next_team_number = keepTurn ? rotation.next_team_number
+      : lastTeam ? await nextTeamNumber(tx, version, lastTeam) : teams[0].team_number;
+    await tx.coreTeamRotation.update({
       where: { id: rotationId }, data: { enabled: true, active_version: version, next_team_number },
     });
-    await audit(tx, user, 'ACTIVATE_CORE_TEAM_PERIOD', 'CoreTeamRotation', String(rotationId), { year, version, next_team_number }, req, rotation);
-    return updated;
+    const reallocated = await reallocateOtherYearPending(tx, year, user, req);
+    await audit(tx, user, 'ACTIVATE_CORE_TEAM_PERIOD', 'CoreTeamRotation', String(rotationId), { year, version, next_team_number, reallocated }, req, rotation);
+    return tx.coreTeamRotation.findUnique({ where: { id: rotationId } });
   }, { isolationLevel: 'ReadCommitted' });
+}
+
+// Naskah yang belum ditugaskan verifikator tetapi timnya dari roster tahun lain ikut giliran rotasi tahun yang
+// diaktifkan (urut masuk antrean). Naskah yang sudah punya verifikator tetap pada timnya.
+async function reallocateOtherYearPending(tx, year, user, req) {
+  const versions = (await tx.coreTeamRoster.findMany({ where: { year }, distinct: ['version'], select: { version: true } }))
+    .map(row => row.version);
+  const regs = await tx.registration.findMany({
+    where: {
+      status: 'READY_FOR_VERIFICATION',
+      core_team_version: { not: null, notIn: versions },
+      verification_assignments: { none: { status: { not: 'REVOKED' } } },
+    },
+    orderBy: { stage_entered_at: 'asc' },
+    select: { id: true },
+  });
+  for (const reg of regs) await allocateCoreTeam(tx, reg.id, user, req);
+  return regs.length;
 }
 
 export async function deactivateCoreTeamPeriod(year, user, req) {

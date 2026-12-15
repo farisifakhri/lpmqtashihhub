@@ -76,7 +76,9 @@ export function CoreTeamPage() {
     .filter(account => account && account.status !== 'ACTIVE');
   const accountById = new Map([...Object.values(users).flat(), ...inactiveMembers].map(account => [account.id, account]));
   // Baris yang disorot mengikuti naskah teratas di antrean "Berikutnya ditugaskan verifikator".
-  const assignTeam = config?.pending_assignment?.[0]?.team_number ?? null;
+  // Hanya disorot bila naskah itu memakai versi roster yang sedang ditampilkan (nomor tim sama bisa beda tahun).
+  const nextPending = config?.pending_assignment?.[0];
+  const assignTeam = !draftYear && nextPending && nextPending.team_version === savedRosters[0]?.version ? nextPending.team_number : null;
   const isInactive = (id) => inactiveMembers.some(account => account.id === id);
 
   const addTeam = () => setTeams(current => [...current, {
@@ -136,13 +138,13 @@ export function CoreTeamPage() {
       {!config?.pending_assignment?.length ? <p className="text-sm text-ink-muted">Tidak ada naskah yang menunggu pilih verifikator.</p> : <>
         <p className="text-sm">
           <span className="font-mono">{config.pending_assignment[0].registration_no}</span> →{' '}
-          <strong>Tim {config.pending_assignment[0].team_number ?? '—'}</strong>, verifikator <strong>{config.pending_assignment[0].verifier_name || '(dipilih Admin)'}</strong>
+          <strong>{teamLabel(config.pending_assignment[0])}</strong>, verifikator <strong>{config.pending_assignment[0].verifier_name || '(dipilih Admin)'}</strong>
         </p>
         <p className="text-xs text-ink-muted">Master fisik sudah diterima; tim sudah melekat sejak naskah dikirim. Antrean berikutnya:</p>
         <ol className="text-xs border rounded divide-y">
           {config.pending_assignment.map((item, index) => <li key={item.registration_no} className={`flex flex-wrap gap-x-3 p-2 ${index === 0 ? 'bg-brand-50 font-semibold' : ''}`}>
             <span className="font-mono">{item.registration_no}</span>
-            <span>Tim {item.team_number ?? '—'}</span>
+            <span>{teamLabel(item)}</span>
             <span>{item.verifier_name || '(dipilih Admin)'}</span>
           </li>)}
         </ol>
@@ -163,7 +165,7 @@ export function CoreTeamPage() {
             <button type="button" disabled={busy || period.year === selectedYear} onClick={() => openYear(period.year)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">{period.year === selectedYear ? 'Sedang dikelola' : 'Kelola'}</button>
             {period.is_active
               ? <button type="button" disabled={busy} onClick={() => window.confirm(`Nonaktifkan Tim Inti ${period.year}? Naskah baru tidak mendapat tim otomatis sampai ada tim inti yang diaktifkan.`) && save(`/core-teams/periods/${period.year}/deactivate`, undefined, { method: 'POST', success: `Tim Inti ${period.year} dinonaktifkan.` })} className="rounded border border-civic-danger px-3 py-1.5 text-sm text-civic-danger disabled:opacity-50">Nonaktifkan</button>
-              : <button type="button" disabled={busy} onClick={() => window.confirm(`Aktifkan Tim Inti ${period.year}? Naskah baru berikutnya memakai tim inti ini.`) && activate(period.year)} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
+              : <button type="button" disabled={busy} onClick={() => window.confirm(`Aktifkan Tim Inti ${period.year}? Naskah baru berikutnya memakai tim inti ini, dan naskah yang belum ditugaskan verifikator dari tim inti tahun lain ikut dirotasi ulang.`) && activate(period.year)} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
           </div>
         </div>)}
         <div className={`rounded-xl border border-dashed p-4 space-y-2 flex flex-col justify-between ${draftYear ? 'border-brand-700 ring-1 ring-brand-700' : ''}`}>
@@ -214,5 +216,7 @@ export function CoreTeamPage() {
     </section>
   </main>;
 }
+
+const teamLabel = (item) => `${item.team_year ? `Tim Inti ${item.team_year} · ` : ''}Tim ${item.team_number ?? '—'}`;
 
 export default CoreTeamPage;
