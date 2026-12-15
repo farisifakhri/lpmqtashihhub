@@ -18,10 +18,10 @@ export function useDistributionQueues(hubStage) {
     if (!silent) setDistLoading(true);
     try {
       const [waitingRes, progressRes, readySttRes, issuedSttRes] = await Promise.all([
-        registrationApi.listRegistrations({ status: 'WAITING_DISTRIBUTION' }),
-        registrationApi.listRegistrations({ status: 'TASHIH_IN_PROGRESS' }),
-        registrationApi.listRegistrations({ status: 'READY_FOR_STT' }),
-        registrationApi.listRegistrations({ status: 'STT_ISSUED', limit: 15 }),
+        registrationApi.listRegistrations({ status: 'WAITING_DISTRIBUTION', limit: 100 }),
+        registrationApi.listRegistrations({ status: 'TASHIH_IN_PROGRESS', limit: 100 }),
+        registrationApi.listRegistrations({ status: 'READY_FOR_STT', limit: 100 }),
+        registrationApi.listRegistrations({ status: 'STT_ISSUED', limit: 50 }),
       ]);
       if (waitingRes?.data) setWaitingDistRegistrations(Array.isArray(waitingRes.data) ? waitingRes.data : waitingRes.data.items || []);
       if (progressRes?.data) setInProgressRegistrations(Array.isArray(progressRes.data) ? progressRes.data : progressRes.data.items || []);

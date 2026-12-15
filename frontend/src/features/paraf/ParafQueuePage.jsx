@@ -99,7 +99,7 @@ export const ParafQueuePage = () => {
 
   const counts = useMemo(() => state.items.reduce((acc, item) => ({ ...acc, [item.type]: (acc[item.type] || 0) + 1 }), {}), [state.items]);
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim().replace(/\s+/g, ' ').toLowerCase();
     return state.items.filter((item) => (segment === 'ALL' || item.type === segment)
       && (!q || [item.reference, item.title, item.publisher, item.detail, item.actor_name, PARAF_TYPES[item.type]?.label]
         .some((v) => String(v || '').toLowerCase().includes(q))));

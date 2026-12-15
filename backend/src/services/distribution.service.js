@@ -4,6 +4,7 @@ import { fail, requireRole, registration, requireStatus, move, audit, resolveTas
 import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.middleware.js';
 import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf, assertCanDispense, hasParafedPersonally, assignedPemarafIds, parafSigners, OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { buildMyAssignmentsWhere } from './queue-filters.js';
+import { normalizeSearch } from '../utils/search.js';
 
 const STAGE_LABELS = { INITIAL: 'Penugasan Awal', REVISION: 'Penugasan Perbaikan', DUMMY: 'Penugasan Dumi' };
 // Format berkas rekap hasil telaah internal pentashih: gambar (foto/pindaian), PDF, Word, atau ZIP.
@@ -807,7 +808,7 @@ export async function listMyAssignments(user, query = {}) {
   const page = query.page ?? 1;
   const limit = query.limit ?? 20;
   const where = buildMyAssignmentsWhere(user, query);
-  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  const cleanSearch = normalizeSearch(query.search);
   if (cleanSearch) {
     where.AND = [
       ...(Array.isArray(where.AND) ? where.AND : []),
@@ -816,7 +817,10 @@ export async function listMyAssignments(user, query = {}) {
           { registration: { registration_no: { contains: cleanSearch } } },
           { registration: { title: { contains: cleanSearch } } },
           { registration: { publisher: { legal_name: { contains: cleanSearch } } } },
+          { registration: { service_type: { name: { contains: cleanSearch } } } },
           { registration: { manuscripts: { some: { title: { contains: cleanSearch } } } } },
+          { registration: { official_documents: { some: { document_no: { contains: cleanSearch } } } } },
+          { registration: { physical_handovers: { some: { receipt_no: { contains: cleanSearch } } } } },
           { team: { name: { contains: cleanSearch } } },
         ],
       },

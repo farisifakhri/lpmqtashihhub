@@ -95,12 +95,15 @@ export const AssignVerificationDialog = ({ registration, onClose, onSuccess, onC
   }, []);
 
   const filteredVerifiers = verifiers.filter((v) => {
-    const term = verifierSearch.trim().toLowerCase();
-    if (!term) return true;
+    const rawTerm = verifierSearch.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!rawTerm) return true;
+    const compactTerm = rawTerm.replace(/[\s-]+/g, '');
+    const compactNip = String(v.nip || '').replace(/[\s-]+/g, '').toLowerCase();
     return (
-      String(v.name || '').toLowerCase().includes(term) ||
-      String(v.nip || '').toLowerCase().includes(term) ||
-      String(v.email || '').toLowerCase().includes(term)
+      String(v.name || '').toLowerCase().includes(rawTerm) ||
+      String(v.nip || '').toLowerCase().includes(rawTerm) ||
+      (compactTerm && compactNip.includes(compactTerm)) ||
+      String(v.email || '').toLowerCase().includes(rawTerm)
     );
   });
 

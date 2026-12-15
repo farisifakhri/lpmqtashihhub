@@ -369,12 +369,18 @@ export const SignatureCenterPage = () => {
 
       // Search Query
       if (searchQuery.trim()) {
-        const query = searchQuery.trim().toLowerCase();
-        const matchNo = String(doc.document_no || '').toLowerCase().includes(query);
-        const matchReg = String(doc.registration_no || '').toLowerCase().includes(query);
-        const matchTitle = String(doc.manuscript_title || '').toLowerCase().includes(query);
-        const matchPub = String(doc.publisher_name || '').toLowerCase().includes(query);
-        return matchNo || matchReg || matchTitle || matchPub;
+        const query = searchQuery.trim().replace(/\s+/g, ' ').toLowerCase();
+        const fields = [
+          doc.document_no,
+          doc.registration_no,
+          doc.manuscript_title,
+          doc.publisher_name,
+          formatDocumentType(doc.document_type),
+          formatDocumentStatus(doc.status),
+          doc.requester_name,
+          doc.signer_name,
+        ];
+        return fields.some((value) => String(value || '').toLowerCase().includes(query));
       }
 
       return true;
@@ -697,7 +703,7 @@ export const SignatureCenterPage = () => {
             <SearchField
               value={searchQuery}
               onChange={setSearchQuery}
-              placeholder="Cari nomor surat, naskah, atau penerbit..."
+              placeholder="Cari nomor surat/STT, no. reg, naskah, penerbit, atau jenis dokumen..."
             />
           </div>
 

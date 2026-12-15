@@ -109,14 +109,21 @@ export const PentashihWorkspacePage = () => {
       source = completedAssignments;
     }
 
-    if (!searchQuery.trim()) return source;
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!q) return source;
     return source.filter((item) => {
-      const regNo = String(item.registration?.registration_no || '').toLowerCase();
-      const title = String(item.registration?.title || '').toLowerCase();
-      const publisher = String(item.registration?.publisher?.legal_name || '').toLowerCase();
-      const teamName = String(item.team?.name || '').toLowerCase();
-      return regNo.includes(q) || title.includes(q) || publisher.includes(q) || teamName.includes(q);
+      const reg = item.registration || {};
+      const values = [
+        reg.registration_no,
+        reg.title,
+        reg.publisher?.legal_name,
+        reg.service_type?.name,
+        item.team?.name,
+        ...(reg.manuscripts || []).map((m) => m.title),
+        ...(reg.official_documents || []).map((doc) => doc.document_no),
+        ...(reg.physical_handovers || []).map((handover) => handover.receipt_no),
+      ];
+      return values.some((val) => String(val || '').toLowerCase().includes(q));
     });
   }, [initialActiveAssignments, revisionAssignments, completedAssignments, activeTab, searchQuery]);
 

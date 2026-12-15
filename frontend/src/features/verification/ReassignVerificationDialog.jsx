@@ -60,11 +60,15 @@ export const ReassignVerificationDialog = ({ assignment, onClose, onSuccess }) =
   }, [currentVerifierId]);
 
   const filteredVerifiers = verifiers.filter((v) => {
-    if (!verifierSearch.trim()) return true;
-    const term = verifierSearch.toLowerCase();
+    const rawTerm = verifierSearch.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!rawTerm) return true;
+    const compactTerm = rawTerm.replace(/[\s-]+/g, '');
+    const compactNip = String(v.nip || '').replace(/[\s-]+/g, '').toLowerCase();
     return (
-      v.name?.toLowerCase().includes(term) ||
-      (v.nip && String(v.nip).includes(term))
+      v.name?.toLowerCase().includes(rawTerm) ||
+      (v.nip && String(v.nip).toLowerCase().includes(rawTerm)) ||
+      (compactTerm && compactNip.includes(compactTerm)) ||
+      v.email?.toLowerCase().includes(rawTerm)
     );
   });
 

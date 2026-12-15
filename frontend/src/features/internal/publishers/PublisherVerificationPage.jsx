@@ -550,16 +550,57 @@ export const PublisherVerificationPage = () => {
                     </div>
 
                     {/* Search Input */}
-                    <div className="relative w-full sm:w-72">
-                        <input
-                            type="text"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder="Cari nama, kode, email, NPWP..."
-                            className="w-full pl-9 pr-4 py-2 text-xs bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink placeholder:text-ink-muted"
-                        />
-                        <Search className="w-4 h-4 text-ink-muted absolute left-3 top-2.5 pointer-events-none" />
-                    </div>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            const next = searchTerm.trim().replace(/\s+/g, " ");
+                            if (pagination.page !== 1) {
+                                setPagination((p) => ({ ...p, page: 1 }));
+                            }
+                            if (activeSearch === next && pagination.page === 1) {
+                                loadRegistrations();
+                            } else {
+                                setActiveSearch(next);
+                            }
+                        }}
+                        className="flex items-center gap-2 w-full sm:w-auto sm:min-w-80"
+                    >
+                        <div className="relative flex-1">
+                            <input
+                                type="text"
+                                aria-label="Cari pendaftaran penerbit"
+                                value={searchTerm}
+                                onChange={(e) => {
+                                    const next = e.target.value;
+                                    setSearchTerm(next);
+                                    if (!next.trim() && activeSearch) {
+                                        setActiveSearch("");
+                                        setPagination((p) => ({ ...p, page: 1 }));
+                                    }
+                                }}
+                                placeholder="Cari nama PT/lembaga, PIC, kode, email, NPWP, NIB..."
+                                className="w-full pl-9 pr-8 py-2 text-xs bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink placeholder:text-ink-muted"
+                            />
+                            <Search className="w-4 h-4 text-ink-muted absolute left-3 top-2.5 pointer-events-none" />
+                            {searchTerm && (
+                                <button
+                                    type="button"
+                                    aria-label="Hapus pencarian pendaftaran penerbit"
+                                    onClick={() => {
+                                        setSearchTerm("");
+                                        setActiveSearch("");
+                                        setPagination((p) => ({ ...p, page: 1 }));
+                                    }}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink p-0.5 cursor-pointer"
+                                >
+                                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
+                        <Button type="submit" variant="outline" size="sm" className="shrink-0 text-xs">
+                            Cari
+                        </Button>
+                    </form>
                 </div>
 
                 <div className="text-[11px] text-ink-muted flex items-center justify-between border-t border-line/60 pt-2.5">

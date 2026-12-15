@@ -3,6 +3,7 @@ import { prisma } from '../config/database.js';
 import { fail, requireRole, registration, requireStatus, move, audit } from './workflow-utils.js';
 import { queueItems, queuePagination } from './queue-utils.js';
 import { calculateDueAt } from './sla.service.js';
+import { normalizeSearch } from '../utils/search.js';
 
 /**
  * Menandai setiap serah terima dengan jenis naskah fisiknya agar Distributor tahu sidang apa yang menyusul:
@@ -447,13 +448,18 @@ export const buildHandoverWhere = (query, user) => {
     }
   }
 
-  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  const cleanSearch = normalizeSearch(query.search);
   if (cleanSearch) {
     const searchOr = [
       { receipt_no: { contains: cleanSearch } },
       { registration: { registration_no: { contains: cleanSearch } } },
       { registration: { title: { contains: cleanSearch } } },
       { registration: { publisher: { legal_name: { contains: cleanSearch } } } },
+      { registration: { service_type: { name: { contains: cleanSearch } } } },
+      { registration: { manuscripts: { some: { title: { contains: cleanSearch } } } } },
+      { registration: { official_documents: { some: { document_no: { contains: cleanSearch } } } } },
+      { from_user: { name: { contains: cleanSearch } } },
+      { to_user: { is: { name: { contains: cleanSearch } } } },
     ];
     where.AND = [...(Array.isArray(where.AND) ? where.AND : []), { OR: searchOr }];
   }

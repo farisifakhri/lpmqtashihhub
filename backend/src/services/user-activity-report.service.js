@@ -1,5 +1,6 @@
 import { fail, requireRole } from './workflow-utils.js';
 import { getReportDateRange } from './dashboard-report.service.js';
+import { getMatchingRoleCodes, getNipSearchVariants, isNonPnsSearchQuery, normalizeSearch } from '../utils/search.js';
 
 export const USER_ACTIVITY_REPORT_ROLES = [
   { code: 'SUPERADMIN', name: 'Super Admin' },
@@ -116,13 +117,19 @@ export async function listUserActivityUsers(query, user, db) {
       },
     },
   };
-  const cleanSearch = typeof query.search === 'string' ? query.search.trim() : '';
+  const cleanSearch = normalizeSearch(query.search);
   if (query.status) where.status = query.status;
   if (cleanSearch) {
+    const matchingRoles = getMatchingRoleCodes(cleanSearch);
     where.OR = [
       { name: { contains: cleanSearch } },
       { email: { contains: cleanSearch } },
-      { nip: { contains: cleanSearch } },
+      ...getNipSearchVariants(cleanSearch).map((variant) => ({ nip: { contains: variant } })),
+      { publisher: { is: { legal_name: { contains: cleanSearch } } } },
+      ...(matchingRoles.length > 0 ? [{ roles: { some: { role: { code: { in: matchingRoles } } } } }] : []),
+      ...(isNonPnsSearchQuery(cleanSearch)
+        ? [{ AND: [{ OR: [{ nip: null }, { nip: '' }] }, { publisher: { is: null } }] }]
+        : []),
     ];
   }
 
@@ -551,14 +558,17 @@ export async function collectUserActivities(db, query, user) {
       if (query.status) {
         if (activity.status !== query.status && activity.normalized_status !== query.status) return false;
       }
-      const cleanSearch = typeof query.search === 'string' ? query.search.trim().toLowerCase() : '';
+      const cleanSearch = normalizeSearch(query.search).toLowerCase();
       if (cleanSearch) {
         const text = [
           activity.activity_title,
           activity.reference_number,
           activity.user_name,
+          activity.performed_by,
+          activity.completed_by,
           activity.notes,
           activity.result,
+          activity.status,
         ].filter((value) => value !== null && value !== undefined).join(' ').toLowerCase();
         if (!text.includes(cleanSearch)) return false;
       }

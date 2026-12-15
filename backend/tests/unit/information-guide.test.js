@@ -72,7 +72,7 @@ test('public guide list excludes drafts and does not select private storage meta
   try {
     prisma.informationGuide.count = async ({ where }) => {
       assert.equal(where.is_published, true);
-      assert.equal(where.title.contains, 'layanan');
+      assert.equal(where.OR[0].title.contains, 'layanan');
       return 1;
     };
     prisma.informationGuide.findMany = async (query) => {
