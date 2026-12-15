@@ -53,6 +53,15 @@ import {
 
 
 // Urutan langkah meja kerja untuk tombol "Lanjutkan" (issue log #10).
+// Konten mushaf berstatus Kurang/Koreksi dihitung tidak sesuai, sama seperti butir checklist Tidak Sesuai.
+const CONTENT_ISSUE_STATUSES = ['KURANG', 'KOREKSI'];
+const contentIssues = (review) => (Array.isArray(review?.items) ? review.items : [])
+  .filter((item) => CONTENT_ISSUE_STATUSES.includes(item?.status));
+const contentFindingText = (item) => {
+  const label = item.status === 'KURANG' ? 'dicoret / kurang' : `dikoreksi menjadi ${item.verified_value || '-'}`;
+  return `Konten mushaf ${item.category}: ${item.notes || label}`;
+};
+
 const NEXT_WORKBENCH_STEP = {
   naskah: { tab: 'checklist', label: 'Checklist' },
   checklist: { tab: 'konten', label: 'Konten Mushaf' },
@@ -235,20 +244,22 @@ export const VerificationInspectionPage = () => {
     }
   }, [detail, decision]);
 
-  const loadOfficialTemplate = (dec, currentChecklist = checklist) => {
+  const loadOfficialTemplate = (dec, currentChecklist = checklist, currentContent = contentReview) => {
     if (!detail?.registration) return;
     const reg = detail.registration;
     const regNo = reg.registration_no || 'NOMOR_REGISTRASI';
     const publisher = reg.publisher?.legal_name || 'PENERBIT';
     const title = reg.title || 'NASKAH MUSHAF';
-    const findings = currentChecklist
-      .filter((item) => item.result === 'TIDAK_SESUAI')
-      .map((item, index) => {
-        const def = CHECKLIST_DEFINITIONS.find((d) => d.code === item.code);
-        const cleanTitle = def?.title ? def.title.replace(/^\d+\.\s*/, '') : item.code;
-        return (index + 1) + '. ' + cleanTitle + ': ' + (item.notes || 'tidak sesuai');
-      })
-      .join('\n');
+    const findings = [
+      ...currentChecklist
+        .filter((item) => item.result === 'TIDAK_SESUAI')
+        .map((item) => {
+          const def = CHECKLIST_DEFINITIONS.find((d) => d.code === item.code);
+          const cleanTitle = def?.title ? def.title.replace(/^\d+\.\s*/, '') : item.code;
+          return cleanTitle + ': ' + (item.notes || 'tidak sesuai');
+        }),
+      ...contentIssues(currentContent).map(contentFindingText),
+    ].map((text, index) => (index + 1) + '. ' + text).join('\n');
 
     if (dec === 'PASSED') {
       setLetterText(
@@ -278,6 +289,42 @@ export const VerificationInspectionPage = () => {
     }
   };
 
+  // Keputusan mengikuti temuan: ada butir checklist Tidak Sesuai atau konten mushaf Kurang/Koreksi -> Ditolak.
+  const syncDecision = (nextChecklist, nextContent, notesChanged = false) => {
+    const issues = contentIssues(nextContent);
+    const hasTidakSesuai = nextChecklist.some((item) => item.result === 'TIDAK_SESUAI') || issues.length > 0;
+    const targetDecision = hasTidakSesuai ? 'REJECTED' : 'PASSED';
+    if (targetDecision === decision && !(hasTidakSesuai && notesChanged)) return;
+    setDecision(targetDecision);
+    loadOfficialTemplate(targetDecision, nextChecklist, nextContent);
+
+    if (hasTidakSesuai && (!notes || (typeof notes === 'string' && notes.startsWith('Terdapat ketidaksesuaian')))) {
+      const autoNotes = [
+        ...nextChecklist
+          .filter((i) => i.result === 'TIDAK_SESUAI')
+          .map((i) => {
+            const def = CHECKLIST_DEFINITIONS.find((d) => d.code === i.code);
+            const cleanTitle = def?.title ? def.title.replace(/^\d+\.\s*/, '') : i.code;
+            return cleanTitle + ': ' + (i.notes || 'Tidak sesuai');
+          }),
+        ...issues.map(contentFindingText),
+      ].join('; ');
+      if (autoNotes) {
+        setNotes('Terdapat ketidaksesuaian naskah: ' + autoNotes);
+      }
+    } else if (!hasTidakSesuai && typeof notes === 'string' && notes.startsWith('Terdapat ketidaksesuaian')) {
+      setNotes('');
+    }
+  };
+
+  const handleContentReviewChange = (data) => {
+    setIsDirty(true);
+    setContentReview(data);
+    const prevNotes = new Map(contentIssues(contentReview).map((item) => [item.id, item.notes]));
+    const notesChanged = contentIssues(data).some((item) => prevNotes.has(item.id) && prevNotes.get(item.id) !== item.notes);
+    syncDecision(checklist, data, notesChanged);
+  };
+
   const handleChecklistChange = (code, field, value) => {
     setIsDirty(true);
 
@@ -286,29 +333,7 @@ export const VerificationInspectionPage = () => {
     );
     setChecklist(nextChecklist);
 
-    const hasTidakSesuai = nextChecklist.some((item) => item.result === 'TIDAK_SESUAI');
-    const targetDecision = hasTidakSesuai ? 'REJECTED' : 'PASSED';
-
-    if (targetDecision !== decision || (hasTidakSesuai && field === 'notes')) {
-      setDecision(targetDecision);
-      loadOfficialTemplate(targetDecision, nextChecklist);
-
-      if (hasTidakSesuai && (!notes || (typeof notes === 'string' && notes.startsWith('Terdapat ketidaksesuaian')))) {
-        const autoNotes = nextChecklist
-          .filter((i) => i.result === 'TIDAK_SESUAI')
-          .map((i) => {
-            const def = CHECKLIST_DEFINITIONS.find((d) => d.code === i.code);
-            const cleanTitle = def?.title ? def.title.replace(/^\d+\.\s*/, '') : i.code;
-            return cleanTitle + ': ' + (i.notes || 'Tidak sesuai');
-          })
-          .join('; ');
-        if (autoNotes) {
-          setNotes('Terdapat ketidaksesuaian naskah: ' + autoNotes);
-        }
-      } else if (!hasTidakSesuai && typeof notes === 'string' && notes.startsWith('Terdapat ketidaksesuaian')) {
-        setNotes('');
-      }
-    }
+    syncDecision(nextChecklist, contentReview, field === 'notes');
 
     setValidationErrors((prev) => {
       const copy = { ...prev };
@@ -336,17 +361,20 @@ export const VerificationInspectionPage = () => {
     if (isSubmit && decision === 'PASSED' && hasUnsavedFee) errors.billing_no = 'Kalkulator Tarif berisi perubahan yang belum disimpan. Simpan kalkulasi dulu agar nominal billing SIMPONI sesuai.';
     if (isSubmit && decision === 'PASSED' && !billingFileId) errors.billing_file_id = 'Unggah dokumen billing PNBP dalam format PDF sebelum surat diajukan.';
 
+    const issues = contentIssues(contentReview);
+    if (issues.some((item) => !item.notes?.trim())) {
+      errors.content_notes = 'Catatan wajib diisi untuk konten mushaf yang Kurang atau Koreksi.';
+    }
+    const hasTidakSesuai = checklist.some((i) => i.result === 'TIDAK_SESUAI') || issues.length > 0;
     if (decision === 'PASSED') {
-      const hasTidakSesuai = checklist.some((i) => i.result === 'TIDAK_SESUAI');
       if (hasTidakSesuai) {
         errors.decision =
-          'Keputusan Lolos Verifikasi memerlukan seluruh butir checklist Sesuai atau Tidak Berlaku.';
+          'Keputusan Lolos Verifikasi memerlukan seluruh butir checklist dan konten mushaf Sesuai.';
       }
     } else if (decision === 'REJECTED') {
-      const hasTidakSesuai = checklist.some((i) => i.result === 'TIDAK_SESUAI');
       if (!hasTidakSesuai) {
         errors.decision =
-          'Keputusan penolakan memerlukan minimal 1 butir checklist yang Tidak Sesuai.';
+          'Keputusan penolakan memerlukan minimal 1 butir checklist atau konten mushaf yang tidak sesuai.';
       }
       if (!notes || !notes.trim()) {
         errors.notes = 'Alasan penolakan wajib diisi secara menyeluruh.';
@@ -365,8 +393,8 @@ export const VerificationInspectionPage = () => {
 
   const handleSaveDraft = async () => {
     if (!validateForm(false)) {
-      setError('Formulir pemeriksaan belum valid. Silakan lengkapi catatan untuk butir checklist yang Tidak Sesuai.');
-      showToast('Catatan wajib diisi untuk butir checklist yang Tidak Sesuai.', 'warning');
+      setError('Formulir pemeriksaan belum valid. Silakan lengkapi catatan untuk butir checklist atau konten mushaf yang tidak sesuai.');
+      showToast('Catatan wajib diisi untuk butir checklist atau konten mushaf yang tidak sesuai.', 'warning');
       return;
     }
     setActionLoading(true);
@@ -748,6 +776,7 @@ export const VerificationInspectionPage = () => {
   // pertama yang belum terpenuhi (urutan sama dengan validateForm), atau buka konfirmasi bila semua lengkap.
   const goToPendingWork = () => {
     if (checklist.some((item) => item.result === 'TIDAK_SESUAI' && !item.notes?.trim())) return openWorkbenchTab('checklist');
+    if (contentIssues(contentReview).some((item) => !item.notes?.trim())) return openWorkbenchTab('konten');
     if (decision === 'PASSED' && (billingNo || '').trim().length < 3) return openWorkbenchTab('hasil', 'verification-billing-no');
     if (decision === 'PASSED' && !billingFileId) return openWorkbenchTab('hasil', 'verification-billing-file');
     if ((decision === 'REJECTED' && !notes?.trim()) || (letterText || '').trim().length < 20) return openWorkbenchTab('hasil');
@@ -1256,10 +1285,8 @@ export const VerificationInspectionPage = () => {
           <MushafContentReviewTable
             registration={registration}
             contentReview={contentReview}
-            onChange={(data) => {
-              setIsDirty(true);
-              setContentReview(data);
-            }}
+            onChange={handleContentReviewChange}
+            notesError={validationErrors.content_notes}
             isReadOnly={isReadOnly}
           />
           {renderNextStepButton('konten')}
@@ -1434,7 +1461,7 @@ export const VerificationInspectionPage = () => {
             registration={registration}
             publisher={publisher}
             showDocumentPdf={showDocumentPdf}
-            tidakSesuaiCount={tidakSesuaiCount}
+            tidakSesuaiCount={tidakSesuaiCount + contentIssues(contentReview).length}
             checklist={checklist}
             className="p-5 bg-white rounded-xl border border-line shadow-2xs space-y-5"
           />
