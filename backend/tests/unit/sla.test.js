@@ -308,3 +308,54 @@ test('computeRegistrationSla: SLA total pentashihan = total target vs total dura
   assert.equal(result.used_minutes, 5250, 'tahap berjalan = Dumi');
   assert.equal(result.remaining_minutes, 9 * 450 - 5250);
 });
+
+test('computeAccountSla: verifikasi akun penerbit 2 HK = 900 menit kerja, jeda saat perlu perbaikan', async () => {
+  const { computeAccountSla } = await import('../../src/services/sla.service.js');
+  const wib = s => new Date(`${s}+07:00`);
+  const db = fullCalendarDb();
+  const running = await computeAccountSla(db, { status: 'DIAJUKAN', version: 1, created_at: wib('2026-12-11T14:00') }, wib('2026-12-14T09:00'));
+  assert.equal(running.due_at, wib('2026-12-15T13:30').toISOString(), 'Jumat 14.00 + 900 menit = Selasa 13.30');
+  assert.equal(running.used_minutes, 240);
+  assert.equal(running.completed_at, null);
+  const done = await computeAccountSla(db, { status: 'DISETUJUI', version: 1, created_at: wib('2026-12-11T14:00'), decided_at: wib('2026-12-15T14:00') });
+  assert.equal(done.outcome, 'LATE');
+  assert.equal(done.used_minutes, 930);
+  const paused = await computeAccountSla(db, { status: 'PERLU_PERBAIKAN', version: 1, created_at: wib('2026-12-11T14:00'), decided_at: wib('2026-12-14T10:00') });
+  assert.equal(paused.paused, true);
+  assert.equal(paused.used_minutes, 300);
+});
+
+test('computeAccountSla: perbaikan berulang tetap dihitung per putaran dan dijumlahkan (jeda di penerbit tidak dihitung)', async () => {
+  const { computeAccountSla } = await import('../../src/services/sla.service.js');
+  const wib = s => new Date(`${s}+07:00`);
+  const logs = [
+    { action: 'DECIDE_PUBLISHER_REGISTRATION', created_at: wib('2026-12-01T10:00') }, // putaran 1: 08.00-10.00 = 120
+    { action: 'SUBMIT_PUBLISHER_REVISION', created_at: wib('2026-12-03T08:00') },
+    { action: 'DECIDE_PUBLISHER_REGISTRATION', created_at: wib('2026-12-07T08:00') }, // putaran 2: Kamis 08.00 -> Senin 08.00 = 900 (tepat target)
+  ];
+  // Data lama tanpa audit pengajuan: waktu unggah dokumen perbaikan dipakai sebagai mulai putaran 3.
+  const docs = [{ created_at: wib('2026-12-01T08:00') }, { created_at: wib('2026-12-08T09:00') }];
+  const db = { ...fullCalendarDb(), auditLog: { findMany: async () => logs }, publisherRegistrationDocument: { findMany: async () => docs } };
+  const sla = await computeAccountSla(db, { id: 'r', status: 'DIAJUKAN', version: 3, created_at: wib('2026-12-01T08:00'), decided_at: wib('2026-12-07T08:00') }, wib('2026-12-08T11:00'));
+  assert.deepEqual(sla.rounds.map(r => r.used_minutes), [120, 900, 120]);
+  assert.deepEqual(sla.rounds.map(r => r.outcome), ['EARLY', 'ON_TIME', null]);
+  assert.equal(sla.round, 3);
+  assert.equal(sla.due_at, wib('2026-12-10T09:00').toISOString());
+  assert.equal(sla.total.used_minutes, 1140);
+  assert.equal(sla.total.target_minutes, 2700);
+  assert.equal(sla.total.status_label, 'Memenuhi SLA');
+});
+
+test('computeRegistrationSla: tenggat pilihan distributor tidak mengubah penilaian SLA (target HK × 450 menit)', async () => {
+  const wib = s => new Date(`${s}+07:00`);
+  const reg = {
+    status: 'TASHIH_IN_PROGRESS',
+    fee_sla_snapshot: { sla_initial_days: 5 },
+    assignments: [{ iteration: 1, stage: 'INITIAL', status: 'COMPLETED', due_at: wib('2026-11-17T23:59:59.999'),
+      due_meta: { start: wib('2026-11-16T08:00'), sla_days: 5 }, reviews: [{ completed_at: wib('2026-11-19T10:00') }] }],
+  };
+  const result = await computeRegistrationSla(fullCalendarDb(), reg, wib('2026-12-02T09:00'));
+  assert.equal(result.target_minutes, 2250);
+  assert.equal(result.sla_due_at, wib('2026-11-23T08:00').toISOString());
+  assert.equal(result.sla_status, 'ON_TIME', 'lewat tenggat pilihan 17 Nov, tetapi masih dalam target 5 HK');
+});

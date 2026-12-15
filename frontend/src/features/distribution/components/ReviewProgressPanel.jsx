@@ -309,7 +309,7 @@ const renderCardFooter = (reg) => {
           {sla.due_at && slaStatus !== 'PAUSED' && (
             <SlaIndicator
               className="mt-2 max-w-md"
-              dueAt={sla.due_at}
+              dueAt={sla.sla_due_at || sla.due_at}
               startAt={sla.started_at}
               completedAt={sla.completed_at}
               targetMinutes={sla.target_minutes}

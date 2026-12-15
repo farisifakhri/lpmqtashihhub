@@ -92,29 +92,29 @@ describe('Redesign UI/UX Reusable Components', () => {
 
       // Selasa 08.00–16.00 (420) + Rabu (450) + Kamis 07.30–08.00 (30) = 900 menit = 15 jam kerja
       render(<SlaIndicator dueAt={wib('2026-12-17T08:00')} />);
-      expect(screen.getByText('Sisa 15 jam 0 menit 00 detik kerja')).toBeInTheDocument();
+      expect(screen.getByText('Sisa 15 jam kerja')).toBeInTheDocument();
       expect(screen.getByText('jam SLA berjalan')).toBeInTheDocument();
 
-      // Berdetak per detik selama jam kerja
-      act(() => { vi.advanceTimersByTime(1000); });
-      expect(screen.getByText('Sisa 14 jam 59 menit 59 detik kerja')).toBeInTheDocument();
+      // Ikut berkurang selama jam kerja
+      act(() => { vi.advanceTimersByTime(60000); });
+      expect(screen.getByText('Sisa 14 jam 59 menit kerja')).toBeInTheDocument();
 
       // Rabu libur nasional dari kalender server: sisa 1 HK -> mendekati batas
       cleanup();
       vi.setSystemTime(new Date('2026-12-15T01:00:00.000Z'));
       render(<SlaIndicator dueAt={wib('2026-12-17T08:00')} holidays={['2026-12-16']} />);
-      expect(screen.getByText('Mendekati batas: sisa 7 jam 30 menit 00 detik kerja')).toBeInTheDocument();
+      expect(screen.getByText('Mendekati batas · sisa 7 jam 30 menit kerja')).toBeInTheDocument();
 
       // Lewat tenggat 07.00 -> terlambat 30 menit kerja (07.00–07.30 bukan jam kerja)
       cleanup();
       render(<SlaIndicator dueAt={wib('2026-12-15T07:00')} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Terlambat 30 menit 00 detik kerja (SLA 2 hari kerja terlewati)')).toBeInTheDocument();
+      expect(screen.getByText('Terlambat 30 menit kerja')).toBeInTheDocument();
 
       // Sabtu: jam SLA jeda
       cleanup();
       vi.setSystemTime(new Date(wib('2026-12-19T10:00')));
       render(<SlaIndicator dueAt={wib('2026-12-21T16:00')} />);
-      expect(screen.getByText('Mendekati batas: sisa 7 jam 30 menit 00 detik kerja')).toBeInTheDocument();
+      expect(screen.getByText('Mendekati batas · sisa 7 jam 30 menit kerja')).toBeInTheDocument();
       expect(screen.getByText('jeda · di luar jam kerja')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();

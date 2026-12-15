@@ -220,9 +220,8 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
     }
   }
 
-  // Tanggal batas SLA memakai menit tenggat SLA (bukan 23.59) agar tidak melewati target menit kerja.
-  const endOfChosenDay = new Date(`${targetDateStr}T23:59:59.999+07:00`);
-  const finalDueAt = !exceedsMaxDue && endOfChosenDay > new Date(maxDueAt) ? new Date(maxDueAt) : endOfChosenDay;
+  // Tenggat pilihan distributor = jadwal kerja internal; penilaian SLA tetap memakai target menit kerja (sla_days × 450).
+  const finalDueAt = new Date(`${targetDateStr}T23:59:59.999+07:00`);
 
   return {
     due_at: finalDueAt,

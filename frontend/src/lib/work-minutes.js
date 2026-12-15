@@ -34,13 +34,11 @@ export function workMinutesBetween(start, end, isWorkingDay = weekdayRule) {
 // Apakah saat ini jam kerja (jam SLA sedang berjalan).
 export const isWorkingNow = (now, isWorkingDay = weekdayRule) => workMinutesBetween(now - 1000, now, isWorkingDay) > 0;
 
-// "12 jam 30 menit" (opsional detik) dari menit kerja.
-export function formatWorkMinutes(minutes, withSeconds = false) {
-  const totalSeconds = Math.max(0, Math.round(minutes * 60));
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  if (!withSeconds && totalSeconds < 60) return totalSeconds > 0 ? '< 1 menit' : '0 menit';
-  return [h && `${h} jam`, (m || !h || withSeconds) && `${m} menit`, withSeconds && `${String(s).padStart(2, '0')} detik`]
-    .filter(Boolean).join(' ');
+// "12 jam 30 menit" / "30 jam" / "45 menit" dari menit kerja (tanpa detik).
+export function formatWorkMinutes(minutes) {
+  const total = Math.max(0, Math.round(minutes));
+  if (total === 0) return minutes > 0 ? '< 1 menit' : '0 menit';
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return [h && `${h} jam`, m && `${m} menit`].filter(Boolean).join(' ');
 }

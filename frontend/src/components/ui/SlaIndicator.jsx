@@ -3,12 +3,12 @@ import { Clock, AlertTriangle, CheckCircle2, Zap } from 'lucide-react';
 import { clsx } from 'clsx';
 import { MINUTES_PER_WORKDAY, formatWorkMinutes, isWorkingNow, jakartaDay, makeCalendar, workMinutesBetween } from '@/lib/work-minutes';
 
-// Jam berjalan per detik selama SLA aktif agar hitung mundur menit kerja terlihat hidup.
+// Jam berjalan selama SLA aktif agar sisa menit kerja ikut berkurang tanpa muat ulang.
 function useNow(active) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!active) return undefined;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(timer);
   }, [active]);
   return now;
@@ -89,13 +89,13 @@ export const SlaIndicator = ({
     ticking = isWorkingNow(now, calendar);
     if (now > due) {
       state = 'overdue';
-      label = `Terlambat ${formatWorkMinutes(-remaining, true)} kerja (SLA ${targetDuration} terlewati)`;
+      label = `Terlambat ${formatWorkMinutes(-remaining)} kerja`;
     } else if (remaining <= MINUTES_PER_WORKDAY) {
       state = 'warning';
-      label = `Mendekati batas: sisa ${formatWorkMinutes(remaining, true)} kerja`;
+      label = `Mendekati batas · sisa ${formatWorkMinutes(remaining)} kerja`;
     } else {
       state = 'normal';
-      label = `Sisa ${formatWorkMinutes(remaining, true)} kerja`;
+      label = `Sisa ${formatWorkMinutes(remaining)} kerja`;
     }
   }
 
@@ -103,11 +103,11 @@ export const SlaIndicator = ({
   const usedPercent = target > 0 ? Math.max(0, Math.min(100, Math.round((used / target) * 100))) : 0;
 
   return (
-    <div className={clsx('space-y-1.5', className)} aria-label={`SLA: ${label}`} data-sla-state={state}>
+    <div className={clsx('space-y-1.5', className)} aria-label={`SLA ${targetDuration}: ${label}`} data-sla-state={state}>
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={clsx(
-            'inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shadow-2xs max-w-full leading-snug tabular-nums',
+            'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shadow-2xs max-w-full leading-snug tabular-nums',
             BADGE[state]
           )}
         >
