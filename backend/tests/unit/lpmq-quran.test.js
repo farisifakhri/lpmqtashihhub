@@ -142,6 +142,7 @@ test('remote mode rejects with 502 when firewall blocks upstream while hybrid su
       username: null,
       token: null,
       cacheDir,
+      fetchImpl: async () => { throw new Error('ECONNREFUSED'); },
     });
     assert.equal(offline.provider, 'LPMQ_LOCAL_FALLBACK');
     assert.equal(offline.source, 'QS. Al-Fatihah: 1');
