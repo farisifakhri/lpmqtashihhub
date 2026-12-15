@@ -2654,6 +2654,24 @@ export const getDetail = async (id, user) => {
     reg.service_type?.name ||
     "Mushaf Al-Qur'an Standar Usmani";
   reg.layanan_display = displayLayanan;
+  // Hasil verifikasi yang sudah disahkan Kepala, untuk penerbit: hanya checklist & konten mushaf, tanpa data internal.
+  const resultDoc = await prisma.verificationDocument.findFirst({
+    where: {
+      registration_id: reg.id,
+      document_type: { in: ['SURAT_HASIL_VERIFIKASI', 'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI'] },
+      status: { in: ['APPROVED', 'SIGNING', 'SIGNED', 'EMAIL_QUEUED', 'SENT', 'EMAIL_FAILED', 'ISSUED'] },
+    },
+    orderBy: [{ approved_at: 'desc' }, { version: 'desc' }],
+    select: { document_no: true, approved_at: true, content_snapshot: true },
+  });
+  const resultSnapshot = resultDoc?.content_snapshot || {};
+  reg.verification_result = resultDoc ? {
+    document_no: resultDoc.document_no,
+    approved_at: resultDoc.approved_at,
+    decision: resultSnapshot.decision || null,
+    checklist: Array.isArray(resultSnapshot.checklist) ? resultSnapshot.checklist : [],
+    mushaf_content_review: resultSnapshot.mushaf_content_review || null,
+  } : null;
   // Alamat tujuan label pengiriman ke penerbit, otomatis dari data penerbit yang tersedia.
   reg.publisher_shipping_address = await resolvePublisherShippingAddress(reg);
 

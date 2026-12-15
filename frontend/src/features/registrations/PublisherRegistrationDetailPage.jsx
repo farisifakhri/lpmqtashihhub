@@ -16,6 +16,7 @@ import {
     Layers,
     FileUp,
     FileCheck,
+    ClipboardCheck,
 } from "lucide-react";
 import { registrationApi } from "@/api/registration.api";
 import { verificationApi } from "@/api/verification.api";
@@ -34,6 +35,7 @@ import { PublisherTimelineTab } from "./detail/PublisherTimelineTab";
 import { PublisherOfficialDocsTab, SttIssuedBanner } from "./detail/PublisherOfficialDocsTab";
 import { PublisherDetailModals } from "./detail/PublisherDetailModals";
 import { VerificationSlaPanel } from "./VerificationSlaPanel";
+import { PublisherVerificationResult, hasVerificationResult, tidakSesuaiCount } from "./detail/PublisherVerificationResult";
 import { latestManuscriptFiles } from "@/lib/manuscript-files";
 
 export function PublisherRegistrationDetailPage() {
@@ -83,6 +85,7 @@ export function PublisherRegistrationDetailPage() {
     // Tabs: disederhanakan menjadi 2 tab utama (Dokumen & Berkas, Riwayat & Lacak Proses)
     const normalizeTab = (t) => {
         if (t === "timeline") return "timeline";
+        if (t === "hasil") return "hasil";
         return "dokumen"; // 'berkas', 'berkas-fisik', 'dokumen' dialihkan ke 'dokumen'
     };
     const [activeTab, setActiveTab] = useState(
@@ -476,6 +479,27 @@ export function PublisherRegistrationDetailPage() {
                                     </span>
                                 </button>
 
+                                {/* Permohonan dikembalikan verifikator: rincian checklist & konten mushaf */}
+                                {hasVerificationResult(data) && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleTabChange("hasil")}
+                                        className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                                            activeTab === "hasil"
+                                                ? "border-brand-800 text-brand-900 bg-brand-50/50 rounded-t-lg"
+                                                : "border-transparent text-ink-muted hover:text-ink hover:border-line"
+                                        }`}
+                                    >
+                                        <ClipboardCheck className="w-4 h-4" />
+                                        <span>Hasil Verifikasi</span>
+                                        {tidakSesuaiCount(data) > 0 && (
+                                            <span className="font-mono text-xs px-1.5 py-0.2 rounded-full bg-civic-dangerSoft border border-civic-dangerLine text-civic-danger">
+                                                {tidakSesuaiCount(data)}
+                                            </span>
+                                        )}
+                                    </button>
+                                )}
+
                                 <button
                                     type="button"
                                     onClick={() => handleTabChange("timeline")}
@@ -497,7 +521,8 @@ export function PublisherRegistrationDetailPage() {
                         {/* TAB 1: Dokumen & Berkas (Berkas Digital, Penyerahan Fisik, Dokumen Resmi) */}
                         <div
                             className={
-                                activeTab === "dokumen"
+                                // Tautan ?tab=hasil tanpa hasil verifikasi jatuh ke Dokumen & Berkas.
+                                activeTab === "dokumen" || (activeTab === "hasil" && !hasVerificationResult(data))
                                     ? "space-y-6 animate-fadeIn"
                                     : "hidden"
                             }
@@ -711,6 +736,13 @@ export function PublisherRegistrationDetailPage() {
                                 />
                             )}
                         </div>
+
+                        {/* TAB: Hasil Verifikasi (hanya bila permohonan dikembalikan verifikator) */}
+                        {activeTab === "hasil" && hasVerificationResult(data) && (
+                            <div className="space-y-6 animate-fadeIn">
+                                <PublisherVerificationResult data={data} />
+                            </div>
+                        )}
 
                         {/* TAB 2: Riwayat & Lacak Proses */}
                         <div
