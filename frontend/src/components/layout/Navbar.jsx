@@ -207,6 +207,9 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     if (pathname.startsWith('/internal/archive')) {
       return { parent: 'Dokumentasi', name: 'Arsip Dokumen & Naskah' };
     }
+    if (pathname.startsWith('/internal/pentashih-teams')) {
+      return { parent: 'Pentashihan', name: 'Kelompok Tim Pentashih' };
+    }
     if (pathname.startsWith('/internal/core-teams')) {
       return { parent: 'Pentashihan', name: 'Tim Pentashih & Formatur' };
     }

@@ -393,6 +393,8 @@ export const ALLOWED_METADATA_KEYS = new Set([
   'apk_file_id',
   'surat_rekomendasi_file_id',
   'nama_percetakan',
+  'alamat_percetakan',
+  'rencana_pencetakan',
   'jenis_mushaf',
   'kategori_pendaftaran',
   'sizes',

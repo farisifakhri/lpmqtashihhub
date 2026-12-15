@@ -90,11 +90,17 @@ test('STT Pegon: satu halaman per volume dengan huruf Arab tersematkan', async (
   assert.match(text, /\/FontFile2/); // font Arab (Amiri atau STT_PEGON_FONT) tersemat sebagai TrueType
 });
 
-test('renderDraft: Surat Hasil Sidang Tashih Dumi terbit menjadi PDF valid', async () => {
+test('renderDraft: Surat Penerbitan Surat Tanda Tashih terbit menjadi PDF valid', async () => {
   const bytes = await renderDraft({
     id: 'dumi-1', document_type: 'DUMMY_RESULT_LETTER', document_no: 'SHD-REG-1', status: 'ISSUED',
     created_at: new Date('2026-12-01T00:00:00Z'), issued_at: new Date('2026-12-02T00:00:00Z'),
     content_snapshot: { title: 'Mushaf Uji', registration_no: 'REG-1', publisher: 'PT Uji', notes: 'Baris 1\nBaris 2', distributor_name: 'Distributor', stt_no: 'STT/LPMQ/2026/0001' },
   });
   assert.ok(Buffer.from(bytes).subarray(0, 4).toString() === '%PDF');
+});
+
+test('renderDraft: surat hasil sidang naskah dumi (a.n. Kepala, catatan panjang) menjadi PDF valid', async () => {
+  const notes = Array.from({ length: 60 }, (_, i) => `[Pentashih ${i + 1} · Juz ${i % 30 + 1}]: catatan koreksi tanda waqaf dan harakat yang cukup panjang untuk memaksa halaman baru.`).join('\n');
+  const bytes = await renderDraft({ ...returnLetter(notes), id: 'srv-dumi', content_snapshot: { ...returnLetter(notes).content_snapshot, revision_kind: 'NASKAH_DUMI', distributor_name: 'Distributor' } });
+  assert.equal(Buffer.from(bytes).subarray(0, 5).toString(), '%PDF-');
 });

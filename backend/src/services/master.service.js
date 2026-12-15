@@ -388,20 +388,77 @@ export const deleteAddon = async (id) => {
 // 4. TIM DISTRIBUSI (DISTRIBUTION TEAMS)
 // -------------------------------------------------------------
 
-export const getDistributionTeams = async () => {
+export const getDistributionTeams = async ({ include_inactive } = {}) => {
   return await prisma.distributionTeam.findMany({
-    where: { status: 'ACTIVE' },
+    where: include_inactive === 'true' ? {} : { status: 'ACTIVE' },
     include: {
       leader: { select: { id: true, name: true, nip: true } },
       members: {
+        where: { status: 'ACTIVE' },
         include: {
           user: { select: { id: true, name: true, nip: true, status: true, roles: { select: { role: { select: { code: true } } } } } },
         },
       },
     },
-    orderBy: { decree_no: 'asc' },
+    orderBy: [{ year: 'desc' }, { name: 'asc' }],
   });
 };
+
+// Anggota kelompok wajib akun aktif berperan PENTASHIH (sama dengan syarat di penugasan).
+const assertPentashihUsers = async (tx, ids) => {
+  if (!ids.length) return;
+  const count = await tx.user.count({
+    where: { id: { in: ids }, status: 'ACTIVE', roles: { some: { role: { code: 'PENTASHIH' } } } },
+  });
+  if (count !== ids.length) fail(422, 'Anggota kelompok harus akun aktif dengan peran PENTASHIH.');
+};
+
+// Anggota yang dikeluarkan dinonaktifkan (bukan dihapus) agar riwayat keanggotaan tetap ada.
+const syncTeamMembers = async (tx, teamId, memberIds) => {
+  await tx.teamMember.updateMany({
+    where: { team_id: teamId, user_id: { notIn: memberIds } },
+    data: { status: 'INACTIVE' },
+  });
+  for (const user_id of memberIds) {
+    await tx.teamMember.upsert({
+      where: { team_id_user_id: { team_id: teamId, user_id } },
+      update: { status: 'ACTIVE' },
+      create: { team_id: teamId, user_id, role_in_team: 'PENTASHIH' },
+    });
+  }
+};
+
+const teamFields = (data) => {
+  const out = {};
+  for (const key of ['name', 'decree_no', 'year', 'leader_user_id', 'active_from', 'active_to', 'status']) {
+    if (data[key] !== undefined) out[key] = data[key];
+  }
+  return out;
+};
+
+export const createDistributionTeam = async (data, user, req = null) => prisma.$transaction(async (tx) => {
+  const memberIds = [...new Set(data.member_ids || [])];
+  await assertPentashihUsers(tx, memberIds);
+  const team = await tx.distributionTeam.create({ data: teamFields(data) });
+  await syncTeamMembers(tx, team.id, memberIds);
+  await audit(tx, user, 'CREATE_DISTRIBUTION_TEAM', 'DistributionTeam', team.id, { ...team, member_ids: memberIds }, req, null);
+  return team;
+});
+
+export const updateDistributionTeam = async (id, data, user, req = null) => prisma.$transaction(async (tx) => {
+  const current = await tx.distributionTeam.findUnique({ where: { id }, include: { members: { where: { status: 'ACTIVE' } } } });
+  if (!current) fail(404, 'Kelompok tim pentashih tidak ditemukan.');
+  const team = await tx.distributionTeam.update({ where: { id }, data: teamFields(data) });
+  let memberIds = current.members.map(m => m.user_id);
+  if (data.member_ids) {
+    memberIds = [...new Set(data.member_ids)];
+    await assertPentashihUsers(tx, memberIds);
+    await syncTeamMembers(tx, id, memberIds);
+  }
+  await audit(tx, user, 'UPDATE_DISTRIBUTION_TEAM', 'DistributionTeam', id, { ...team, member_ids: memberIds }, req,
+    { ...current, members: undefined, member_ids: current.members.map(m => m.user_id) });
+  return team;
+});
 
 
 
@@ -668,6 +725,8 @@ export default {
   updateAddon,
   deleteAddon,
   getDistributionTeams,
+  createDistributionTeam,
+  updateDistributionTeam,
   getPentashihCandidates,
   listJenisNaskahItems,
   createJenisNaskahItem,

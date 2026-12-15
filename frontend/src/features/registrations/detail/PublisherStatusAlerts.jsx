@@ -16,6 +16,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { fileApi } from '@/api/file.api';
 import { showToast } from '@/components/ui/toast';
+import { formatDocumentType } from '@/lib/glossary';
 
 // Surat terbaru = versi tertinggi, tie-break created_at terbaru.
 const latestReturnLetter = (documents = []) => documents
@@ -47,6 +48,8 @@ export function PublisherStatusAlerts({
 }) {
   const returnLetter = latestReturnLetter(data.official_documents);
   const returnLetterSignature = returnLetter ? letterSignature(returnLetter) : null;
+  // "Surat Hasil Sidang Dumi" / "Surat Hasil Sidang Perbaikan" mengikuti jenis naskah yang dikembalikan.
+  const returnLetterName = formatDocumentType('REVISION_RETURN_LETTER', returnLetter?.content_snapshot?.revision_kind || data.revision_kind);
   const goToDispatchForm = () => {
     handleTabChange('dokumen', 'physical');
     setTimeout(() => {
@@ -281,17 +284,17 @@ export function PublisherStatusAlerts({
         </section>
       )}
 
-      {/* 6a. Surat Pengembalian Naskah dari Kepala LPMQ: kotak tersendiri */}
+      {/* 6a. Surat Hasil Sidang (dumi/perbaikan): kotak tersendiri */}
       {['REVISION_REQUIRED', 'WAITING_PUBLISHER_REVISION'].includes(data.status) && returnLetter && (
         <section
-          aria-label="Surat Pengembalian Naskah"
+          aria-label={returnLetterName}
           className="rounded-xl border border-brand-200 bg-white p-5 space-y-3 shadow-2xs"
         >
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3">
             <div className="flex items-start gap-2.5">
               <FileText className="w-5 h-5 text-brand-800 shrink-0 mt-0.5" />
               <div>
-                <h2 className="font-bold text-ink text-sm">Surat Pengembalian Naskah dari Kepala LPMQ</h2>
+                <h2 className="font-bold text-ink text-sm">{returnLetterName}</h2>
                 <p className="text-xs text-ink-muted">
                   Surat resmi berisi catatan hasil sidang pentashihan yang harus diperbaiki penerbit.
                 </p>
@@ -304,7 +307,7 @@ export function PublisherStatusAlerts({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-800 hover:bg-brand-900 text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Unduh Surat Pengembalian
+                Unduh {returnLetterName}
               </button>
               <button
                 type="button"
@@ -354,7 +357,7 @@ export function PublisherStatusAlerts({
                   Pengembalian Naskah: Perbaikan Ke-{data.revision_round || 1} ({data.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'})
                 </h2>
                 <p className="text-xs text-ink-muted">
-                  LPMQ telah menerbitkan Surat Pengembalian dan Catatan Hasil Tashih. Silakan lakukan perbaikan naskah sesuai catatan pada surat tersebut.
+                  LPMQ telah menerbitkan {returnLetterName}. Silakan lakukan perbaikan naskah sesuai catatan pada surat tersebut.
                 </p>
               </div>
             </div>
@@ -387,7 +390,7 @@ export function PublisherStatusAlerts({
           )}
           <div className="p-3 bg-white rounded-lg border border-civic-warningLine/70 text-xs space-y-1">
             <p className="font-semibold text-civic-warning">
-              Tenggat Waktu Perbaikan: Mengikuti tanggal yang tercantum pada Surat Pengembalian dan Catatan Hasil Tashih.
+              Tenggat Waktu Perbaikan: Mengikuti tanggal yang tercantum pada {returnLetterName}.
             </p>
             <p className="text-xs text-ink-muted">
               Setelah naskah diperbaiki, serahkan kembali master naskah perbaikan untuk pemeriksaan siklus berikutnya.

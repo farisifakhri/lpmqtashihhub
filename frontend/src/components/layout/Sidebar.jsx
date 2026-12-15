@@ -675,6 +675,12 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                         description: "Roster sembilan tim dan giliran berikutnya",
                     },
                     {
+                        label: "Kelompok Tim Pentashih",
+                        path: "/internal/pentashih-teams",
+                        icon: <Users className="w-4 h-4 shrink-0" />,
+                        description: "Kelompok pentashih untuk penugasan",
+                    },
+                    {
                         label: "Data Induk dan Parameter",
                         path: "/internal/settings",
                         icon: <Settings className="w-4 h-4 shrink-0" />,

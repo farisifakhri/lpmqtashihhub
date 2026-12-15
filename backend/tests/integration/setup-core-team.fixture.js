@@ -34,6 +34,14 @@ try {
         `Tim uji ${team.team_number} berbeda dari akun demo.`);
     }
   }
+  // Suite lama menugaskan akun demo pentashih; di data riil ia PJ, jadi keanggotaannya hanya dibuat di DB uji.
+  const demoPentashih = await prisma.user.findUnique({ where: { email: 'pentashih@lpmq.kemenag.go.id' } });
+  assert.ok(demoPentashih, 'Akun demo PENTASHIH tidak ditemukan.');
+  await prisma.teamMember.upsert({
+    where: { team_id_user_id: { team_id: 'kelompok-1', user_id: demoPentashih.id } },
+    update: { status: 'ACTIVE' },
+    create: { team_id: 'kelompok-1', user_id: demoPentashih.id, role_in_team: 'PENTASHIH' },
+  });
   console.log('Legacy API test roster ready.');
 } finally {
   await prisma.$disconnect();

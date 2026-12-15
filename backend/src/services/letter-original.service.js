@@ -36,9 +36,15 @@ const loaders = {
     return { bytes: content, filename };
   },
   'hasil-dumi': async (id) => {
-    // Hanya surat yang sudah terbit (bersama STT) yang boleh dibuka lewat QR.
+    // Surat Penerbitan STT: hanya yang sudah terbit (bersama STT) yang boleh dibuka lewat QR.
     const letter = await prisma.officialDocument.findUnique({ where: { id } });
     if (letter?.document_type !== 'DUMMY_RESULT_LETTER' || letter.status !== 'ISSUED') fail(404, 'Surat tidak ditemukan.');
+    return { bytes: await renderDraft(letter), filename: `${letter.document_no}.pdf` };
+  },
+  'hasil-sidang': async (id) => {
+    // Surat hasil sidang (perbaikan/dumi) final sejak keputusan sidang disimpan dan dikirim ke penerbit.
+    const letter = await prisma.officialDocument.findUnique({ where: { id } });
+    if (letter?.document_type !== 'REVISION_RETURN_LETTER') fail(404, 'Surat tidak ditemukan.');
     return { bytes: await renderDraft(letter), filename: `${letter.document_no}.pdf` };
   },
   'sertifikat-penerbit': async (id) => {

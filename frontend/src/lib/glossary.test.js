@@ -17,7 +17,8 @@ describe('Glosarium & Formatters Narasi Resmi (B-12)', () => {
   it('formats document types accurately to friendly Indonesian text', () => {
     expect(formatDocumentType('SURAT_TANDA_TASHIH')).toBe('Surat Tanda Tashih (STT)');
     expect(formatDocumentType('SURAT_HASIL_VERIFIKASI')).toBe('Surat Hasil Verifikasi Berkas & Naskah');
-    expect(formatDocumentType('REVISION_RETURN_LETTER')).toBe('Surat Pengembalian Naskah Perbaikan');
+    expect(formatDocumentType('REVISION_RETURN_LETTER')).toBe('Surat Hasil Sidang Perbaikan');
+    expect(formatDocumentType('REVISION_RETURN_LETTER', 'NASKAH_DUMI')).toBe('Surat Hasil Sidang Dumi');
     expect(formatDocumentType(null)).toBe('-');
     expect(formatDocumentType('UNKNOWN_DOC')).toBe('UNKNOWN DOC');
   });

@@ -18,6 +18,43 @@ const label = {
   SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI: 'SURAT PEMBERITAHUAN HASIL VERIFIKASI',
   BERITA_ACARA_VERIFIKASI: 'BERITA ACARA VERIFIKASI',
 };
+const KEPALA_TITLE = "Kepala Lajnah Pentashihan Mushaf Al-Qur'an";
+const KEPALA_NAME = 'H. Abdul Aziz Sidqi, M.Ag.';
+const KEPALA_NIP = '197106061998031006';
+
+// "9 Desember 2026 Pukul 08.21 WIB"; weekday=true -> "Rabu, 9 Desember 2026 Pukul 08.21 WIB"
+export function jakartaDateTimeLabel(value, weekday = false) {
+  const d = new Date(value);
+  const datePart = d.toLocaleDateString('id-ID', {
+    ...(weekday ? { weekday: 'long' } : {}), day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta',
+  });
+  const hm = new Date(d.getTime() + 7 * 3600000).toISOString().slice(11, 16).replace(':', '.');
+  return `${datePart} Pukul ${hm} WIB`;
+}
+
+/** Nama penerbit + distributor & dokumentator tim inti, untuk snapshot lembar disposisi. */
+// Label kategori sesuai pilihan penerbit saat pendaftaran.
+export const categoryLabel = category => ({
+  EXTENSION: 'Perpanjangan Tanda Tashih',
+  FOREIGN_MANUSCRIPT: 'Tanda Tashih Mushaf Luar Negeri',
+}[category] || 'Tanda Tashih Baru');
+
+export async function dispositionTeamSnapshot(tx, registrationId) {
+  const reg = await tx.registration.findUnique({
+    where: { id: registrationId },
+    select: { core_distributor_id: true, core_documenter_id: true, registration_category: true, registration_type: true, publisher: { select: { legal_name: true } } },
+  });
+  const ids = [reg?.core_distributor_id, reg?.core_documenter_id].filter(Boolean);
+  const users = ids.length ? await tx.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+  const nameOf = id => users.find(u => u.id === id)?.name || null;
+  return {
+    publisher_name: reg?.publisher?.legal_name || null,
+    category_label: categoryLabel(reg?.registration_category || reg?.registration_type),
+    distributor_name: nameOf(reg?.core_distributor_id),
+    documenter_name: nameOf(reg?.core_documenter_id),
+  };
+}
+
 export const fileHash = bytes => createHash('sha256').update(bytes).digest('hex');
 export const verificationUrl = token => `${ENV.PUBLIC_APP_URL?.replace(/\/$/, '')}/verify-internal/${token}`;
 
@@ -183,7 +220,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
 
   if (document.document_type === 'NOTA_DINAS_VERIFIKASI') {
     // Judul Lembar Disposisi Resmi
-    const title = 'LEMBAR DISPOSISI PENUGASAN VERIFIKASI';
+    const title = 'LEMBAR DISPOSISI PENUGASAN VERIFIKASI, DISTRIBUSI, DAN DOKUMENTASI';
     page.drawText(title, {
       x: (595 - bold.widthOfTextAtSize(title, 11)) / 2,
       y,
@@ -203,17 +240,11 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     });
     y -= 16;
 
-    const dueLabel = content.due_at
-      ? new Date(content.due_at).toLocaleDateString('id-ID', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-          timeZone: 'Asia/Jakarta',
-        })
-      : '-';
+    const dueLabel = content.due_at ? jakartaDateTimeLabel(content.due_at, true) : '-';
+    const assignedLabel = jakartaDateTimeLabel(date);
 
-    // 1. Bar Sifat & Tanggal
-    const barH = 19;
+    // 1. Bar Sifat & Tanggal (dua baris agar tanggal+jam muat)
+    const barH = 30;
     page.drawRectangle({
       x: margin,
       y: y - barH,
@@ -231,16 +262,16 @@ export async function renderVerificationPdf(document, { draft = false, approver 
       size: 7.5,
       color: darkGreen,
     });
-    page.drawText(`TANGGAL PENUGASAN: ${dateLabel}`, {
-      x: margin + 175,
-      y: y - 13,
+    page.drawText(`TANGGAL PENUGASAN : ${assignedLabel}`, {
+      x: margin + 200,
+      y: y - 12,
       font: font,
       size: 7.5,
       color: black,
     });
-    page.drawText(`TARGET SLA: ${dueLabel}`, {
-      x: margin + 355,
-      y: y - 13,
+    page.drawText(`TARGET SLA : ${dueLabel}`, {
+      x: margin + 200,
+      y: y - 24,
       font: bold,
       size: 7.5,
       color: black,
@@ -283,7 +314,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     const regSpecs = [
       ['Nomor Registrasi', safeText(content.registration_no || '-', bold), 'Tanda Terima LPMQ', safeText(`${content.physical_receipt_no || '-'} (${content.volume_count || '-'} jilid)`, font)],
       ['Judul Naskah Mushaf', safeText(content.title || '-', bold), 'Status Alur', 'Terdaftar (Siap Verifikasi)'],
-      ['Nama Pemohon / Penerbit', safeText(content.publisher_name || '-', font), 'Kategori', 'Tanda Tashih Baru'],
+      ['Nama Pemohon / Penerbit', safeText(content.publisher_name || '-', font), 'Kategori', content.category_label || 'Tanda Tashih Baru'],
     ];
 
     let rowY = y - 30;
@@ -300,7 +331,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     y -= dataBoxH + 8;
 
     // 3. Disposisi Diteruskan Kepada
-    const dispBoxH = 46;
+    const dispBoxH = 70;
     page.drawRectangle({
       x: margin,
       y: y - dispBoxH,
@@ -312,13 +343,22 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     });
     drawSectionHeader('2. DISPOSISI PENUGASAN DITERUSKAN KEPADA', y, contentWidth);
 
-    page.drawText('Verifikator Ditugaskan', { x: margin + 8, y: y - 29, font: font, size: 7.5, color: darkGray });
-    page.drawText(':', { x: margin + 105, y: y - 29, font: font, size: 7.5, color: black });
-    page.drawText(safeText(content.verifier_name || '-', bold), { x: margin + 112, y: y - 29, font: bold, size: 8.5, color: darkGreen });
+    const dispRows = [
+      ['Verifikator', content.verifier_name],
+      ['Distributor', content.distributor_name],
+      ['Dokumentator', content.documenter_name],
+    ];
+    let dispY = y - 29;
+    for (const [dLabel, dName] of dispRows) {
+      page.drawText(dLabel, { x: margin + 8, y: dispY, font: font, size: 7.5, color: darkGray });
+      page.drawText(':', { x: margin + 105, y: dispY, font: font, size: 7.5, color: black });
+      page.drawText(safeText(dName || '-', bold), { x: margin + 112, y: dispY, font: bold, size: 8.5, color: darkGreen });
+      dispY -= 12;
+    }
 
-    page.drawText('Unit Kerja / Penugasan', { x: margin + 8, y: y - 41, font: font, size: 7.5, color: darkGray });
-    page.drawText(':', { x: margin + 105, y: y - 41, font: font, size: 7.5, color: black });
-    page.drawText('Tim Verifikasi Administrasi & Master Fisik Pentashihan Mushaf LPMQ', { x: margin + 112, y: y - 41, font, size: 7.5, color: black });
+    page.drawText('Unit Kerja / Penugasan', { x: margin + 8, y: dispY, font: font, size: 7.5, color: darkGray });
+    page.drawText(':', { x: margin + 105, y: dispY, font: font, size: 7.5, color: black });
+    page.drawText('Tim Verifikasi, Tim Distribusi, dan Tim Dokumentasi Naskah', { x: margin + 112, y: dispY, font, size: 7.5, color: black });
     y -= dispBoxH + 8;
 
     // 4. Petunjuk & Instruksi Kerja Verifikasi
@@ -342,6 +382,27 @@ export async function renderVerificationPdf(document, { draft = false, approver 
       '[X]  5. Tuntaskan telaah dan sampaikan rekomendasi (Lolos / Perlu Perbaikan) sesuai batas waktu SLA (2 hari kerja).',
     ];
 
+    // Kotak SOP: tinggi = header + 13pt per butir.
+    const drawSopBox = (secTitle, items) => {
+      const boxH = 28 + (items.length - 1) * 13 + 8;
+      page.drawRectangle({
+        x: margin,
+        y: y - boxH,
+        width: contentWidth,
+        height: boxH,
+        color: rgb(1, 1, 1),
+        borderColor: tableBorder,
+        borderWidth: 0.5,
+      });
+      drawSectionHeader(secTitle, y, contentWidth);
+      let itemY = y - 28;
+      for (const item of items) {
+        page.drawText(item, { x: margin + 12, y: itemY, font, size: 7.5, color: black });
+        itemY -= 13;
+      }
+      y -= boxH + 8;
+    };
+
     let sopY = y - 28;
     for (const item of sops) {
       page.drawText(item, { x: margin + 12, y: sopY, font, size: 7.5, color: black });
@@ -349,13 +410,26 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     }
     y -= sopBoxH + 8;
 
+    drawSopBox('4. PETUNJUK & INSTRUKSI KERJA PENTASHIHAN MUSHAF AL-QUR\'AN (SOP PENTASHIHAN)', [
+      '[X]  1. Distributor membagikan naskah master yang lolos verifikasi kepada tim pentashih sesuai pembagian juz.',
+      '[X]  2. Pentashih menelaah rasm, harakat, tanda waqaf, dan tanda baca per juz sesuai Mushaf Standar Indonesia.',
+      '[X]  3. Catat seluruh temuan kesalahan pada lembar koreksi dan rekap hasil telaah per juz.',
+      '[X]  4. Laksanakan sidang pentashihan dan tetapkan keputusan (Lolos / Perlu Perbaikan) dalam berita acara.',
+    ]);
+
+    drawSopBox('5. PETUNJUK & INSTRUKSI KERJA DOKUMENTASI PENTASHIHAN MUSHAF AL-QUR\'AN (SOP PENTASHIHAN)', [
+      '[X]  1. Dokumentasikan proses verifikasi, distribusi, dan sidang pentashihan naskah master.',
+      '[X]  2. Arsipkan naskah master, lembar koreksi, dan berita acara hasil pentashihan secara lengkap.',
+      '[X]  3. Unggah dokumen hasil pentashihan dan perbaikan ke sistem secara tepat waktu.',
+    ]);
+
     // 5. Catatan / Arahan Khusus
     const noteText = safeText(
       content.notes
         ? (content.reassignment_reason ? `[Pengalihan Tugas: ${content.reassignment_reason}] ${content.notes}` : content.notes)
         : (content.reassignment_reason
             ? `Pengalihan Tugas: ${content.reassignment_reason}. Laksanakan telaah sesuai SOP.`
-            : 'Laksanakan verifikasi administrasi dan teknis naskah master fisik secara cermat dan seksama sesuai SOP Pentashihan Mushaf Al-Qur\'an.'),
+            : 'Laksanakan verifikasi administrasi dan teknis naskah master fisik, proses pentashihan, dan dokumentasi secara cermat dan seksama sesuai SOP Pentashihan Mushaf Al-Qur\'an.'),
       font
     );
 
@@ -369,24 +443,18 @@ export async function renderVerificationPdf(document, { draft = false, approver 
       borderColor: tableBorder,
       borderWidth: 0.5,
     });
-    drawSectionHeader('4. CATATAN / INSTRUKSI KHUSUS', y, contentWidth);
+    drawSectionHeader('6. CATATAN / INSTRUKSI KHUSUS', y, contentWidth);
 
-    page.drawText(noteText.slice(0, 240), {
-      x: margin + 12,
-      y: y - 30,
-      font: italic,
-      size: 7.5,
-      color: black,
-    });
-    if (noteText.length > 240) {
-      page.drawText(noteText.slice(240, 480), {
-        x: margin + 12,
-        y: y - 42,
-        font: italic,
-        size: 7.5,
-        color: black,
-      });
+    // Bungkus per kata sesuai lebar kotak; maks 2 baris (tinggi kotak tetap).
+    const noteLines = [''];
+    for (const word of noteText.split(/\s+/)) {
+      const cand = noteLines.at(-1) ? `${noteLines.at(-1)} ${word}` : word;
+      if (noteLines.at(-1) && italic.widthOfTextAtSize(cand, 7.5) > contentWidth - 24) noteLines.push(word);
+      else noteLines[noteLines.length - 1] = cand;
     }
+    noteLines.slice(0, 2).forEach((txt, i) => {
+      page.drawText(txt, { x: margin + 12, y: y - 30 - i * 12, font: italic, size: 7.5, color: black });
+    });
     y -= noteBoxH + 20;
 
     // Penandatangan Disposisi
@@ -394,21 +462,12 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     const signX = 595 - margin - 220;
     page.drawText(`Jakarta, ${dateLabel}`, { x: signX, y, font, size: 8, color: black });
     y -= 12;
-    page.drawText('Koordinator Bidang Pentashihan,', { x: signX, y, font: bold, size: 8, color: black });
+    // Disposisi diterbitkan sistem (Admin Internal/Super Admin) atas nama Kepala LPMQ.
+    page.drawText(`${KEPALA_TITLE},`, { x: signX, y, font: bold, size: 8, color: black });
+    y -= 50;
+    page.drawText(safeText(KEPALA_NAME, bold), { x: signX, y, font: bold, size: 8.5, color: black });
     y -= 10;
-    page.drawText('Lajnah Pentashihan Mushaf Al-Qur\'an', { x: signX, y, font, size: 7.5, color: black });
-    y -= 40;
-    const defaultAssignerName = 'Muhammad Zamroni Ahbab, S.S.I., M.Ag.';
-    const defaultAssignerNip = '198810302023211018';
-    const assignerName = (!content.assigned_by_name || content.assigned_by_name.includes('Admin'))
-      ? defaultAssignerName
-      : content.assigned_by_name;
-    const assignerNip = (!content.assigned_by_nip || content.assigned_by_nip.includes('0000'))
-      ? defaultAssignerNip
-      : content.assigned_by_nip;
-    page.drawText(safeText(assignerName, bold), { x: signX, y, font: bold, size: 8.5, color: black });
-    y -= 10;
-    page.drawText(`NIP. ${assignerNip}`, { x: signX, y, font, size: 7.5, color: darkGray });
+    page.drawText(`NIP. ${KEPALA_NIP}`, { x: signX, y, font, size: 7.5, color: darkGray });
 
     // Footer Catatan Resmi
     const footerY = 32;
@@ -786,8 +845,9 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     if (effectivePemarafName) {
       line(`Pemaraf           : ${effectivePemarafName}`, false, 7.5);
     }
-    line(`Pejabat Penyetuju : ${approver?.name || '-'}`, false, 7.5);
-    line(`Waktu Persetujuan : ${approvedAt?.toISOString() || '-'}`, false, 7.5);
+    const approverName = document.document_type === 'NOTA_DINAS_VERIFIKASI' ? KEPALA_NAME : approver?.name;
+    line(`Pejabat Penyetuju : ${approverName || '-'}`, false, 7.5);
+    line(`Waktu Persetujuan : ${approvedAt ? jakartaDateTimeLabel(approvedAt) : '-'}`, false, 7.5);
     const qrData = await QRCode.toDataURL(verificationUrl(document.qr_token), { errorCorrectionLevel: 'M', margin: 1, width: 256 });
     const qr = await pdf.embedPng(Buffer.from(qrData.split(',')[1], 'base64'));
     if (y < 120) newPage();
@@ -872,7 +932,9 @@ export async function publicVerification(token, candidate = null) {
   return {
     document_type: doc.document_type, document_no: doc.document_no, version: doc.version,
     status: doc.status, created_by: doc.created_by?.name || null,
-    approved_by: doc.approved_by?.name || null, approved_at: doc.approved_at,
+    // Disposisi diterbitkan sistem atas nama Kepala LPMQ, sama seperti di PDF.
+    approved_by: doc.document_type === 'NOTA_DINAS_VERIFIKASI' ? KEPALA_NAME : (doc.approved_by?.name || null),
+    approved_at: doc.approved_at,
     superseded_by_version: superseded?.version || null,
     archive_integrity: archiveMatches ? 'MATCH' : 'MISMATCH',
     checked_file_integrity: candidate ? (archiveMatches && fileHash(candidate) === archive.checksum ? 'MATCH' : 'MISMATCH') : null,

@@ -42,6 +42,7 @@ const UserManagementPage = withSuspense(lazy(() => import('@/features/internal/u
 const PublisherVerificationPage = withSuspense(lazy(() => import('@/features/internal/publishers/PublisherVerificationPage').then(m => ({ default: m.PublisherVerificationPage }))));
 const ContentConfiguration = withSuspense(lazy(() => import('@/features/internal/settings/ContentConfiguration').then(m => ({ default: m.ContentConfiguration }))));
 const CoreTeamPage = withSuspense(lazy(() => import('@/features/internal/settings/CoreTeamPage')));
+const PentashihTeamPage = withSuspense(lazy(() => import('@/features/internal/settings/PentashihTeamPage')));
 const PentashihWorkspacePage = withSuspense(lazy(() => import('@/features/tashih/PentashihWorkspacePage').then(m => ({ default: m.PentashihWorkspacePage }))));
 const AssignedComplaintsPage = withSuspense(lazy(() => import('@/features/complaints/AssignedComplaintsPage').then(m => ({ default: m.AssignedComplaintsPage }))));
 const DokumentatorArchivePage = withSuspense(lazy(() => import('@/features/internal/DokumentatorArchivePage').then(m => ({ default: m.DokumentatorArchivePage }))));
@@ -432,6 +433,10 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
       {
         path: 'internal/core-teams',
         element: <ProtectedRoute portalType="internal" allowedRoles={['SUPERADMIN']}><CoreTeamPage /></ProtectedRoute>,
+      },
+      {
+        path: 'internal/pentashih-teams',
+        element: <ProtectedRoute portalType="internal" allowedRoles={['SUPERADMIN']}><PentashihTeamPage /></ProtectedRoute>,
       },
       {
         path: 'internal/settings/content',

@@ -130,7 +130,7 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
                           <div className="min-w-0">
                             <div className="font-bold text-ink truncate">{doc.document_no || `DOC-${doc.id.slice(0, 6)}`}</div>
                             <div className="text-[11px] text-ink-muted">
-                              {formatDocumentType(doc.document_type)} · Versi {doc.version} · {formatDocumentStatus(doc.status)}
+                              {formatDocumentType(doc.document_type, doc.content_snapshot?.revision_kind)} · Versi {doc.version} · {formatDocumentStatus(doc.status)}
                             </div>
                           </div>
                         </div>
@@ -175,9 +175,9 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
                         <div className="flex items-center gap-2 min-w-0">
                           <FileText className="w-4 h-4 text-civic-info shrink-0" />
                           <div className="min-w-0">
-                            <div className="font-bold text-ink truncate">{doc.document_no || formatDocumentType(doc.document_type)}</div>
+                            <div className="font-bold text-ink truncate">{doc.document_no || formatDocumentType(doc.document_type, doc.content_snapshot?.revision_kind)}</div>
                             <div className="text-[11px] text-ink-muted">
-                              {formatDocumentType(doc.document_type)} · Versi {doc.version} · {formatDocumentStatus(doc.status)}
+                              {formatDocumentType(doc.document_type, doc.content_snapshot?.revision_kind)} · Versi {doc.version} · {formatDocumentStatus(doc.status)}
                             </div>
                           </div>
                         </div>

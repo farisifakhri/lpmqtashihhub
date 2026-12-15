@@ -12,6 +12,7 @@ import { fail, requireRole, registration, requireStatus, audit, move } from './w
 import { readStoredFile } from './storage.service.js';
 import { drawLetterQr } from './letter-link.service.js';
 import { renderPegonSttPdf } from './stt-pegon-pdf.service.js';
+import { renderTashihLetter } from './tashih-letter-pdf.service.js';
 import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParafs, pemarafGateActive, ACTIVE_PEMARAF, assertCanDispense, hasParafedPersonally, findParaf } from './paraf.service.js';
 
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
@@ -383,6 +384,10 @@ export async function renderDraft(document) {
       fail(409, 'PDF draf belum tersedia untuk dokumen ini.');
     }
   }
+  if (['DUMMY_RESULT_LETTER', 'REVISION_RETURN_LETTER'].includes(document.document_type)) {
+    const letterSnap = typeof document.content_snapshot === 'string' ? JSON.parse(document.content_snapshot) : (document.content_snapshot || {});
+    return renderTashihLetter(document, letterSnap);
+  }
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -488,15 +493,9 @@ export async function renderDraft(document) {
     flush();
   };
 
-  const isRevisionLetter = document.document_type === 'REVISION_RETURN_LETTER';
-  const isDumiLetter = document.document_type === 'DUMMY_RESULT_LETTER';
-  const docTitle = isDumiLetter ? 'SURAT HASIL SIDANG TASHIH DUMI' : document.document_type === 'SURAT_TANDA_TASHIH'
-    ? 'SURAT TANDA TASHIH (DRAF)'
-    : (document.document_type === 'BERITA_ACARA_TASHIH'
-      ? 'BERITA ACARA SIDANG PENTASHIHAN (DRAF)'
-      : (isRevisionLetter
-        ? 'SURAT PENGEMBALIAN DAN CATATAN HASIL TASHIH'
-        : `${document.document_type} (DRAF)`));
+  const docTitle = document.document_type === 'BERITA_ACARA_TASHIH'
+    ? 'BERITA ACARA SIDANG PENTASHIHAN (DRAF)'
+    : `${document.document_type} (DRAF)`;
 
   printLine(docTitle, true, 13);
   printLine(`Nomor Dokumen: ${document.document_no}  |  Versi: ${document.version}`, false, 9);
@@ -507,57 +506,6 @@ export async function renderDraft(document) {
   printLine(`Nomor Registrasi   : ${snap.registration_no || '-'}`, false, 9, 52);
   printLine(`Penerbit Pemohon   : ${snap.publisher || '-'}`, false, 9, 52);
   y -= 8;
-
-  // Bentuk mengikuti surat pengembalian (SRV); terbit bersamaan dengan STT. Tanggal diambil dari data
-  // (bukan "hari ini") karena surat dirender ulang saat dibuka lewat QR.
-  if (isDumiLetter) {
-    printLine('STATUS SIDANG TASHIH DUMI', true, 10);
-    printLine('Jenis Naskah       : Naskah Dumi (Pemeriksaan Cetak Akhir)', false, 9, 52);
-    printLine('Hasil Sidang       : LULUS - direkomendasikan penetapan Surat Tanda Tashih', false, 9, 52);
-    printLine(`Petugas Distributor: ${snap.distributor_name || 'Koordinator Distribusi LPMQ'}`, false, 9, 52);
-    if (snap.stt_no) printLine(`Surat Tanda Tashih : ${snap.stt_no}`, false, 9, 52);
-    if (document.issued_at) printLine(`Tanggal Terbit     : ${formatIndonesianDate(document.issued_at)}`, false, 9, 52);
-    y -= 8;
-
-    printLine('CATATAN HASIL SIDANG', true, 10);
-    const dumiNotes = String(snap.notes || '-').split(/\r\n|\r|\n/);
-    for (const nl of dumiNotes) {
-      if (nl.trim()) printLine(nl.replace(/\t/g, ' ').trim(), false, 8.5, 52);
-    }
-    y -= 8;
-
-    printLine('CATATAN PERSURATAN RESMI', true, 10);
-    printLine('1. Naskah dumi telah diperiksa dalam sidang tashih dan dinyatakan lulus.', false, 8.5, 52);
-    printLine('2. Surat ini terbit bersamaan dengan Surat Tanda Tashih dan menjadi bagian yang tidak terpisahkan darinya.', false, 8.5, 52);
-    if (document.status === 'ISSUED') {
-      const qrY = Math.max(y - 70, 40);
-      await drawLetterQr(pdf, pdf.getPages().at(-1), 'hasil-dumi', document.id, { x: 45, y: qrY, size: 60 });
-      pdf.getPages().at(-1).drawText('Pindai untuk membuka surat asli di sistem LPMQ.', { x: 112, y: qrY + 26, font, size: 8, color: rgb(0.3, 0.3, 0.3) });
-    }
-    return Buffer.from(await pdf.save());
-  }
-
-  if (isRevisionLetter) {
-    printLine('STATUS SIDANG DAN TAHAP PERBAIKAN', true, 10);
-    printLine(`Iterasi Perbaikan  : Ke-${snap.revision_round || document.version || 1}`, false, 9, 52);
-    printLine(`Jenis Naskah       : ${snap.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi (Pemeriksaan Cetak Akhir)' : 'Naskah Perbaikan (Koreksi Teks/Rasm)'}`, false, 9, 52);
-    printLine(`Petugas Distributor: ${snap.distributor_name || 'Koordinator Distribusi LPMQ'}`, false, 9, 52);
-    y -= 8;
-
-    printLine('CATATAN DAN ARAHAN KOREKSI RESMI', true, 10);
-    const noteText = String(snap.notes || '-');
-    const noteLines = noteText.split(/\r\n|\r|\n/);
-    for (const nl of noteLines) {
-      if (nl.trim()) printLine(nl.replace(/\t/g, ' ').trim(), false, 8.5, 52);
-    }
-    y -= 8;
-
-    printLine('CATATAN PERSURATAN RESMI', true, 10);
-    printLine('1. Naskah wajib diperbaiki dan dikembalikan ke Lajnah Pentashihan Mushaf Al-Qur\'an sesuai tenggat waktu.', false, 8.5, 52);
-    printLine('2. Dokumen ini mengikat sebagai risalah koreksi resmi Kementerian Agama Republik Indonesia.', false, 8.5, 52);
-
-    return Buffer.from(await pdf.save());
-  }
 
   if (snap.verification && snap.verification.length > 0) {
     printLine('RINGKASAN VERIFIKASI AWAL', true, 10);
@@ -602,7 +550,7 @@ export async function documentPdf(document, user = null, { forDownload = false }
 
   if (['REVISION_RETURN_LETTER', 'DUMMY_RESULT_LETTER'].includes(document.document_type) && !document.file_id) {
     if (isPublisher && document.document_type === 'DUMMY_RESULT_LETTER' && document.status !== 'ISSUED') {
-      fail(409, 'Surat hasil sidang tashih dumi terbit bersamaan dengan Surat Tanda Tashih.');
+      fail(409, 'Surat Penerbitan Surat Tanda Tashih terbit bersamaan dengan Surat Tanda Tashih.');
     }
     return renderDraft(document);
   }
@@ -1083,7 +1031,7 @@ export const signDocument = async (id, user, req) => {
     console.warn(`[STT Official PDF] Berkas fisik tidak disimpan saat ini: ${pdfErr.message}. Dokumen tetap resmi diterbitkan.`);
   }
 
-  // Surat hasil sidang tashih dumi terbit bersamaan dengan STT.
+  // Surat Penerbitan Surat Tanda Tashih terbit bersamaan dengan STT; lampiran & alamat dibekukan dari STT ini.
   const dumiLetters = !tx.officialDocument.findMany ? [] : await tx.officialDocument.findMany({
     where: { registration_id: doc.registration_id, document_type: 'DUMMY_RESULT_LETTER', status: { not: 'ISSUED' } },
   });
@@ -1091,7 +1039,12 @@ export const signDocument = async (id, user, req) => {
     const letterSnap = typeof letter.content_snapshot === 'string' ? JSON.parse(letter.content_snapshot) : (letter.content_snapshot || {});
     await tx.officialDocument.update({
       where: { id: letter.id },
-      data: { status: 'ISSUED', issued_at: now, content_snapshot: { ...letterSnap, stt_no: officialDocNo } },
+      data: { status: 'ISSUED', issued_at: now, content_snapshot: {
+        ...letterSnap,
+        stt_no: officialDocNo,
+        stt_count: Array.isArray(snapshot.stt_volumes) && snapshot.stt_volumes.length ? snapshot.stt_volumes.length : 1,
+        publisher_address: letterSnap.publisher_address || (snapshot.publisher_address !== '-' ? snapshot.publisher_address : null) || null,
+      } },
     });
   }
 

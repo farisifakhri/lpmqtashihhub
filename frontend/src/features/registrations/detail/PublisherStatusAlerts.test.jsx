@@ -15,10 +15,10 @@ const renderAlerts = (official_documents, handleTabChange = vi.fn()) => {
   );
   return handleTabChange;
 };
-const tombol = () => screen.getByRole('button', { name: /Unduh Surat Pengembalian/ });
-const kotakSurat = () => screen.getByRole('region', { name: 'Surat Pengembalian Naskah' });
+const tombol = () => screen.getByRole('button', { name: /Unduh Surat Hasil Sidang/ });
+const kotakSurat = () => screen.getByRole('region', { name: 'Surat Hasil Sidang Perbaikan' });
 
-describe('PublisherStatusAlerts: kotak Surat Pengembalian Naskah', () => {
+describe('PublisherStatusAlerts: kotak Surat Hasil Sidang', () => {
   beforeEach(() => vi.restoreAllMocks());
 
   it('mengunduh surat pengembalian versi terbaru', () => {
@@ -31,8 +31,8 @@ describe('PublisherStatusAlerts: kotak Surat Pengembalian Naskah', () => {
 
   it('tidak menampilkan kotak surat bila surat belum ada', () => {
     renderAlerts([]);
-    expect(screen.queryByRole('region', { name: 'Surat Pengembalian Naskah' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Unduh Surat Pengembalian/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Surat Hasil Sidang Perbaikan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Unduh Surat Hasil Sidang/ })).toBeNull();
   });
 
   it('kotak tersendiri berisi nomor, perbaikan, dan tanda tangan Kepala LPMQ', () => {
@@ -43,7 +43,7 @@ describe('PublisherStatusAlerts: kotak Surat Pengembalian Naskah', () => {
       signatories: [{ signing_status: 'SIGNED', name_position_snapshot: 'Kepala LPMQ', signed_at: '2026-12-09T08:00:00Z' }],
     }]);
     const kotak = kotakSurat();
-    expect(within(kotak).getByText('Surat Pengembalian Naskah dari Kepala LPMQ')).toBeInTheDocument();
+    expect(within(kotak).getByText('Surat Hasil Sidang Perbaikan')).toBeInTheDocument();
     expect(within(kotak).getByText('SPK/srv')).toBeInTheDocument();
     expect(within(kotak).getByText(/Ke-1 · Naskah Perbaikan/)).toBeInTheDocument();
     expect(within(kotak).getByText('Ditandatangani Kepala LPMQ · 9 Desember 2026')).toBeInTheDocument();
@@ -82,5 +82,11 @@ describe('PublisherStatusAlerts: kotak Surat Pengembalian Naskah', () => {
       form.remove();
       vi.useRealTimers();
     }
+  });
+
+  it('surat untuk naskah dumi bernama Surat Hasil Sidang Dumi', () => {
+    renderAlerts([{ ...letter('dumi', 1, '2026-12-09T07:00:00Z'), content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 1 } }]);
+    expect(screen.getByRole('region', { name: 'Surat Hasil Sidang Dumi' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Unduh Surat Hasil Sidang Dumi/ })).toBeInTheDocument();
   });
 });

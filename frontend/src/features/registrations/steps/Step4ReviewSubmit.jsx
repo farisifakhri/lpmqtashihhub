@@ -86,6 +86,8 @@ export const Step4ReviewSubmit = ({
   penanggungJawabEmail,
   sizes,
   namaPercetakan,
+  alamatPercetakan,
+  rencanaPencetakan,
   deskripsiMushaf,
   selectedJenisNaskah,
   selectedMateriTambahan,
@@ -185,6 +187,18 @@ export const Step4ReviewSubmit = ({
                 <div className="flex justify-between gap-2">
                   <span className="text-ink-muted">Percetakan:</span>
                   <span className="text-ink text-right">{namaPercetakan}</span>
+                </div>
+              )}
+              {alamatPercetakan && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-ink-muted">Alamat Percetakan:</span>
+                  <span className="text-ink text-right">{alamatPercetakan}</span>
+                </div>
+              )}
+              {rencanaPencetakan && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-ink-muted">Rencana Pencetakan:</span>
+                  <span className="text-ink text-right">{rencanaPencetakan}</span>
                 </div>
               )}
               {sizes?.length > 0 && sizes[0].ukuran && (

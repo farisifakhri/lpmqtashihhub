@@ -117,7 +117,7 @@ export const PublisherVerificationPage = () => {
     const [editTarget, setEditTarget] = useState(null);
     const [editForm, setEditForm] = useState({
         name: "",
-        publisher_type: "SWASTA",
+        publisher_type: "PERUSAHAAN",
         address: "",
         pic_name: "",
         pic_phone: "",
@@ -129,20 +129,29 @@ export const PublisherVerificationPage = () => {
     const [isSavingEdit, setIsSavingEdit] = useState(false);
     const [editError, setEditError] = useState("");
 
-    const openEditModal = (reg) => {
-        setEditTarget(reg);
+    const fillEditForm = (d) => setEditForm({
+        name: d.nama_penerbit || "",
+        publisher_type: d.jenis_penerbit || "PERUSAHAAN",
+        address: d.alamat_lengkap || "",
+        pic_name: d.nama_penanggung_jawab || "",
+        pic_phone: d.telepon_penanggung_jawab || "",
+        email: d.email || "",
+        npwp: d.npwp || "",
+        nib: d.nib || "",
+        reason: "",
+    });
+
+    // Item list hanya memuat ringkasan; data lengkap diambil dari detail.
+    const openEditModal = async (reg) => {
+        setEditTarget({ id: reg.id, name: reg.nama_penerbit, registration_code: reg.kode_pendaftaran });
         setEditError("");
-        setEditForm({
-            name: reg.name || "",
-            publisher_type: reg.publisher_type || "SWASTA",
-            address: reg.address || "",
-            pic_name: reg.pic_name || "",
-            pic_phone: reg.pic_phone || "",
-            email: reg.email || "",
-            npwp: reg.npwp || "",
-            nib: reg.nib || "",
-            reason: "",
-        });
+        fillEditForm(reg);
+        try {
+            const res = await publisherRegistrationApi.getAdminDetail(reg.id);
+            if (res?.data) fillEditForm(res.data);
+        } catch (err) {
+            setEditError(err.message || "Gagal memuat data pendaftaran.");
+        }
     };
 
     const handleSaveEdit = async (e) => {
@@ -1364,10 +1373,9 @@ export const PublisherVerificationPage = () => {
                                         onChange={(e) => setEditForm({ ...editForm, publisher_type: e.target.value })}
                                         className="w-full px-3 py-2 bg-canvas border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 text-ink"
                                     >
-                                        <option value="SWASTA">Perusahaan Swasta (PT/CV)</option>
-                                        <option value="INSTANSI_PEMERINTAH">Instansi Pemerintah</option>
-                                        <option value="YAYASAN_LEMBAGA">Yayasan / Lembaga</option>
-                                        <option value="PERORANGAN">Perorangan</option>
+                                        <option value="PERUSAHAAN">Perusahaan Swasta (PT/CV)</option>
+                                        <option value="LEMBAGA_PEMERINTAH">Instansi Pemerintah</option>
+                                        <option value="YAYASAN">Yayasan / Lembaga</option>
                                     </select>
                                 </div>
                             </div>
