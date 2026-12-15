@@ -3,6 +3,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { markOverdue, jakartaDate } from '../../src/services/sla.service.js';
+import { allocateCoreTeam } from '../../src/services/core-team.service.js';
 
 export async function runWorkflowTests({ test, prisma, base, loginAs, publisherToken, publisherBToken, verifikatorToken, dokumentatorToken, adminToken, serviceId }) {
   const call = async (path, token, method = 'GET', body) => {
@@ -35,6 +36,11 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
   const kepala = (await loginAs('kepala@lpmq.kemenag.go.id')).token;
   const assignee = await prisma.user.findUnique({ where: { email: 'pentashih@lpmq.kemenag.go.id' } });
   const team = await prisma.distributionTeam.findFirst({ where: { members: { some: { user_id: assignee.id } }, status: 'ACTIVE' } });
+  // Fixture yang melompati penugasan verifikator: tim inti diberikan seperti saat penugasan sungguhan.
+  const allocateTeamAtAssignment = async (registrationId) => {
+    const actor = await prisma.user.findUnique({ where: { email: 'kepala@lpmq.kemenag.go.id' } });
+    await prisma.$transaction(tx => allocateCoreTeam(tx, registrationId, { id: actor.id, roles: ['SUPERADMIN'] }));
+  };
 
   await test('Workflow: unggahan server, isolasi berkas, dan pembatasan metadata naskah', async () => {
     reg = await expect('/registrations', publisherToken, 'POST', {
@@ -64,6 +70,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     // Fixture only: later PRs add the Head's assignment and verifier start endpoints.
     const verifier = await prisma.user.findUnique({ where: { email: 'verifikator@lpmq.kemenag.go.id' } });
     await prisma.verificationAssignment.create({ data: { registration_id: reg.id, verifier_id: verifier.id, status: 'IN_PROGRESS' } });
+    await allocateTeamAtAssignment(reg.id);
     await prisma.registration.update({ where: { id: reg.id }, data: { status: 'IN_VERIFICATION' } });
     const read = await fetch(`${base}/uploads/${file.id}`, { headers: { Authorization: `Bearer ${verifikatorToken}` } });
     assert.equal(read.status, 200);
@@ -457,6 +464,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     }));
     await prisma.workingDay.createMany({ data: calOverride, skipDuplicates: true });
 
+    await allocateTeamAtAssignment(regOverride.id);
     await prisma.registration.update({
       where: { id: regOverride.id },
       data: { status: 'WAITING_DISTRIBUTION' },

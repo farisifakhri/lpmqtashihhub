@@ -660,9 +660,21 @@ export const Step3Berkas = ({
 
           {sudahTashihInternal && (
             <>
-              <label htmlFor="file-bukti-tashih-internal" className="block text-xs font-semibold text-ink">
-                Bukti Tashih Internal (PDF, opsional)
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="file-bukti-tashih-internal" className="block text-xs font-semibold text-ink">
+                  Bukti Tashih Internal (PDF, opsional)
+                </label>
+                <a
+                  href="/templates/template-surat-pernyataan-tashih-internal.pdf"
+                  download="Template-Surat-Pernyataan-Bukti-Tashih-Internal.pdf"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-800 border border-brand-200 bg-brand-50 hover:bg-brand-100 px-2.5 py-1 rounded-lg"
+                >
+                  Unduh template surat pernyataan (PDF)
+                </a>
+              </div>
+              <p className="text-xs text-ink-muted">
+                Isi template, tandatangani, lalu unggah hasil scan-nya sebagai bukti tashih internal.
+              </p>
               <input
                 id="file-bukti-tashih-internal"
                 type="file"

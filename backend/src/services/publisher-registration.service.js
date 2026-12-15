@@ -17,6 +17,7 @@ import {
   createPublisherRegistrationSchema,
 } from '../validators/publisher-registration.validator.js';
 import { buildAdminPublisherRegistrationWhere } from './queue-filters.js';
+import { computeAccountSla } from './sla.service.js';
 
 const STATUS_LABELS = {
   DIAJUKAN: 'Menunggu Verifikasi Petugas',
@@ -296,6 +297,7 @@ export async function registerPublisher(body, files = {}) {
     email: result.email,
     status: result.status,
     created_at: result.created_at,
+    sla: await computeAccountSla(prisma, result),
   };
 }
 
@@ -417,9 +419,12 @@ export async function checkPublisherRegistrationStatus(queryInput) {
   const reg = await prisma.publisherRegistration.findUnique({
     where: { registration_code: query.toUpperCase() },
     select: {
+      id: true,
       registration_code: true,
       status: true,
       reason: true,
+      version: true,
+      decided_at: true,
       created_at: true,
       updated_at: true,
     },
@@ -440,6 +445,7 @@ export async function checkPublisherRegistrationStatus(queryInput) {
     tanggal_pengajuan: reg.created_at,
     tanggal_pembaruan: reg.updated_at,
     timeline: buildRegistrationTimeline(reg.status, reg.created_at, reg.updated_at),
+    sla: await computeAccountSla(prisma, reg),
   };
 
   if (reg.status === 'PERLU_PERBAIKAN') {
@@ -701,10 +707,16 @@ export async function submitPublisherRegistrationRevision(rawToken, body = {}, f
     if (body.nama_penanggung_jawab) updateData.pic_name = body.nama_penanggung_jawab.trim();
     if (body.telepon_penanggung_jawab) updateData.pic_phone = body.telepon_penanggung_jawab.trim();
 
-    return await tx.publisherRegistration.update({
+    const updated = await tx.publisherRegistration.update({
       where: { id: reg.id },
       data: updateData,
     });
+    // Titik mulai putaran SLA verifikasi akun berikutnya (pengaju publik, tanpa aktor).
+    await tx.auditLog.create({ data: {
+      actor_id: null, action: 'SUBMIT_PUBLISHER_REVISION', subject_type: 'PublisherRegistration', subject_id: reg.id,
+      after_json: { version: updated.version },
+    } });
+    return updated;
   });
 
   return {
@@ -741,7 +753,7 @@ export async function listAdminPublisherRegistrations({ page = 1, limit = 10, st
 
   const totalPages = Math.ceil(totalRecords / l);
 
-  const formatted = records.map(r => ({
+  const formatted = await Promise.all(records.map(async r => ({
     id: r.id,
     kode_pendaftaran: r.registration_code,
     nama_penerbit: r.name,
@@ -751,7 +763,8 @@ export async function listAdminPublisherRegistrations({ page = 1, limit = 10, st
     tautan_terdeteksi: r.documents.some(d => d.has_links),
     versi: r.version,
     created_at: r.created_at,
-  }));
+    sla: await computeAccountSla(prisma, r),
+  })));
 
   return {
     data: formatted,
@@ -824,6 +837,7 @@ export async function getAdminPublisherRegistrationDetail(id) {
     })),
     created_at: reg.created_at,
     decided_at: reg.decided_at,
+    sla: await computeAccountSla(prisma, reg),
     decided_by: reg.decided_by ? reg.decided_by.name : null,
   };
 }

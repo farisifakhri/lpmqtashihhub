@@ -42,6 +42,7 @@ export function MushafContentReviewTable({
   contentReview,
   onChange,
   isReadOnly,
+  notesError,
 }) {
   const meta = registration?.foreign_metadata || {};
 
@@ -185,7 +186,9 @@ export function MushafContentReviewTable({
           </h3>
           <p className="text-xs text-ink-muted mt-0.5">
             Tinjau kesesuaian, lakukan penambahan suplemen fisik yang ditemukan, atau kurangi konten yang tidak sesuai.
+            Status Kurang atau Koreksi dihitung tidak sesuai (sama seperti checklist): catatan wajib diisi dan keputusan menjadi Ditolak.
           </p>
+          {notesError && <p role="alert" className="text-xs font-semibold text-civic-danger mt-1">{notesError}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
           <span className="px-2.5 py-1 rounded-md bg-brand-50 text-brand-900 border border-brand-200">
@@ -384,8 +387,12 @@ export function MushafContentReviewTable({
                             disabled={isReadOnly}
                             value={item.notes || ''}
                             onChange={(e) => updateItem(item.id, { notes: e.target.value })}
-                            placeholder="Catatan verifikator (opsional)..."
-                            className="w-full text-xs p-1 rounded border border-line bg-white text-ink-muted focus:text-ink focus:outline-none"
+                            aria-label={`Catatan ${item.category}`}
+                            aria-invalid={(isKurang || isKoreksi) && !item.notes?.trim() ? true : undefined}
+                            placeholder={isKurang || isKoreksi ? 'Catatan verifikator (wajib, alasan tidak sesuai)...' : 'Catatan verifikator (opsional)...'}
+                            className={`w-full text-xs p-1 rounded border bg-white text-ink-muted focus:text-ink focus:outline-none ${
+                              (isKurang || isKoreksi) && !item.notes?.trim() ? 'border-civic-danger' : 'border-line'
+                            }`}
                           />
                         </div>
                       </div>

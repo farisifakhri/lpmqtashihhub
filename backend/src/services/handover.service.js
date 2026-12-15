@@ -209,7 +209,7 @@ export const receiveHandover = (handoverId, data, user, req) =>
       ? 'DUMMY'
       : 'INITIAL';
     const receivedAt = new Date();
-    const tashihDueAt = await calculateDueAt(tx, receivedAt, Number(reg.fee_sla_snapshot?.[`sla_${stage.toLowerCase()}_days`]), { applyCutoff: true });
+    const tashihDueAt = await calculateDueAt(tx, receivedAt, Number(reg.fee_sla_snapshot?.[`sla_${stage.toLowerCase()}_days`]));
 
     const updatedHandover = await tx.physicalManuscriptHandover.update({
       where: { id: handoverId },

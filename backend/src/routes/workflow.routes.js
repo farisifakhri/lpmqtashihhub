@@ -23,7 +23,7 @@ const action = (fn, status = 200) => async (req, res, next) => {
   try { res.status(status).json({ success: true, data: await fn(req) }); } catch (error) { next(error); }
 };
 router.put('/master/working-days', authenticate, authorize('SUPERADMIN'), validate(calendarSchema), action(req => updateCalendar(req.body.days, req.user)));
-router.post('/master/working-days/sync-holidays', authenticate, authorize('SUPERADMIN', 'ADMIN_INTERNAL'), action(req => syncNationalHolidays(req.user, req.body?.year ? Number(req.body.year) : 2026)));
+router.post('/master/working-days/sync-holidays', authenticate, authorize('SUPERADMIN', 'ADMIN_INTERNAL'), action(req => syncNationalHolidays(req.user, req.body?.year ? Number(req.body.year) : undefined)));
 router.get('/notifications', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => notifications.listMyNotifications(req.user)));
 router.get('/notifications/unread-count', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => notifications.countMyUnreadNotifications(req.user)));
 // Badge sidebar: jumlah pekerjaan menunggu per menu, dicakup otomatis oleh peran user (semua peran).

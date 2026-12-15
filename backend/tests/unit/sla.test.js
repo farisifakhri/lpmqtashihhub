@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateDueAt, jakartaDate, computeRegistrationSla } from '../../src/services/sla.service.js';
 
-test('SLA calculateDueAt: Monday 17:00 WIB with 2 business days lands on Wednesday (cutoff applied)', async () => {
+test('SLA calculateDueAt: Monday 17:00 WIB with 2 business days lands on Wednesday 16:00 (after hours counts from next day)', async () => {
   // Calendar covering Monday 2026-09-14 to Thursday 2026-09-17
   const calendarDays = [
     { date: new Date('2026-09-14T00:00:00Z'), is_working_day: true }, // Senin
@@ -22,14 +22,14 @@ test('SLA calculateDueAt: Monday 17:00 WIB with 2 business days lands on Wednesd
 
   // 17:00 WIB = 10:00 UTC
   const mondayPastCutoff = new Date('2026-09-14T10:00:00Z');
-  const due = await calculateDueAt(db, mondayPastCutoff, 2, { applyCutoff: true });
+  const due = await calculateDueAt(db, mondayPastCutoff, 2);
 
-  // Harus jatuh pada Rabu 2026-09-16 pukul 23:59:59.999 WIB (+07:00) = 16:59:59.999 UTC
-  assert.equal(due.toISOString(), '2026-09-16T16:59:59.999Z');
+  // 900 menit kerja: Selasa + Rabu penuh, habis Rabu 16.00 WIB
+  assert.equal(due.toISOString(), '2026-09-16T09:00:00.000Z');
   assert.equal(jakartaDate(due), '2026-09-16');
 });
 
-test('SLA calculateDueAt: Monday 10:00 WIB with 2 business days lands on Tuesday (cutoff applied)', async () => {
+test('SLA calculateDueAt: Monday 10:00 WIB with 2 business days lands on Wednesday 10:00', async () => {
   const calendarDays = [
     { date: new Date('2026-09-14T00:00:00Z'), is_working_day: true }, // Senin
     { date: new Date('2026-09-15T00:00:00Z'), is_working_day: true }, // Selasa
@@ -47,11 +47,11 @@ test('SLA calculateDueAt: Monday 10:00 WIB with 2 business days lands on Tuesday
 
   // 10:00 WIB = 03:00 UTC
   const mondayMorning = new Date('2026-09-14T03:00:00Z');
-  const due = await calculateDueAt(db, mondayMorning, 2, { applyCutoff: true });
+  const due = await calculateDueAt(db, mondayMorning, 2);
 
-  // Harus jatuh pada Selasa 2026-09-15 pukul 23:59:59.999 WIB (+07:00) = 16:59:59.999 UTC
-  assert.equal(due.toISOString(), '2026-09-15T16:59:59.999Z');
-  assert.equal(jakartaDate(due), '2026-09-15');
+  // Senin 300 + Selasa 450 + Rabu 150 menit = Rabu 10.00 WIB
+  assert.equal(due.toISOString(), '2026-09-16T03:00:00.000Z');
+  assert.equal(jakartaDate(due), '2026-09-16');
 });
 
 test('SLA calculateDueAt: Friday 17:00 WIB with 2 business days skips weekend and lands on Tuesday', async () => {
@@ -74,9 +74,9 @@ test('SLA calculateDueAt: Friday 17:00 WIB with 2 business days skips weekend an
 
   // Jumat 17:00 WIB
   const fridayEvening = new Date('2026-09-18T10:00:00Z');
-  const due = await calculateDueAt(db, fridayEvening, 2, { applyCutoff: true });
+  const due = await calculateDueAt(db, fridayEvening, 2);
 
-  assert.equal(due.toISOString(), '2026-09-22T16:59:59.999Z');
+  assert.equal(due.toISOString(), '2026-09-22T09:00:00.000Z');
   assert.equal(jakartaDate(due), '2026-09-22');
 });
 
@@ -98,9 +98,9 @@ test('SLA calculateDueAt: Monday 17:00 WIB with Tuesday Holiday lands on Thursda
   };
 
   const mondayPastCutoff = new Date('2026-09-14T10:00:00Z');
-  const due = await calculateDueAt(db, mondayPastCutoff, 2, { applyCutoff: true });
+  const due = await calculateDueAt(db, mondayPastCutoff, 2);
 
-  assert.equal(due.toISOString(), '2026-09-17T16:59:59.999Z');
+  assert.equal(due.toISOString(), '2026-09-17T09:00:00.000Z');
   assert.equal(jakartaDate(due), '2026-09-17');
 });
 
@@ -229,7 +229,7 @@ test('computeRegistrationSla: penugasan tak berurutan tetap memakai iterasi terb
 test('computeRegistrationSla: iterasi perbaikan menunggu penugasan memakai tenggat serah-terima baru, bukan iterasi lama', async () => {
   const db = fullCalendarDb();
   const receivedAt = new Date('2026-12-01T02:00:00Z');
-  const tashihDueAt = await calculateDueAt(db, receivedAt, 12, { applyCutoff: true });
+  const tashihDueAt = await calculateDueAt(db, receivedAt, 12);
   const reg = {
     status: 'WAITING_DISTRIBUTION',
     fee_sla_snapshot: { sla_initial_days: 22, sla_revision_days: 12 },
@@ -264,7 +264,7 @@ test('computeRegistrationSla: sidang selesai sebelum tenggat tidak menjadi Terla
 test('computeRegistrationSla: tahap iterasi menunggu dibaca dari surat pengembalian (dumi)', async () => {
   const db = fullCalendarDb();
   const receivedAt = new Date('2026-12-01T02:00:00Z');
-  const tashihDueAt = await calculateDueAt(db, receivedAt, 4, { applyCutoff: true });
+  const tashihDueAt = await calculateDueAt(db, receivedAt, 4);
   const reg = {
     status: 'WAITING_DISTRIBUTION',
     fee_sla_snapshot: { sla_initial_days: 22, sla_revision_days: 12, sla_dummy_days: 4 },
@@ -282,9 +282,80 @@ test('computeRegistrationSla: tahap iterasi menunggu dibaca dari surat pengembal
   assert.equal(result.due_at, tashihDueAt.toISOString());
 });
 
-test('SLA calculateDueAt exactTime: Rabu 9 Des 08.21 WIB + 2 HK = Jumat 11 Des 08.20 WIB', async () => {
+test('SLA calculateDueAt: Rabu 9 Des 08.21 WIB + 900 menit kerja = Jumat 11 Des 08.21 WIB', async () => {
   const calendarDays = ['09', '10', '11', '12'].map((d, i) => ({ date: new Date(`2026-12-${d}T00:00:00Z`), is_working_day: i < 3 }));
-  const db = { workingDay: { findMany: async ({ where }) => calendarDays.filter(d => d.date > where.date.gt) } };
-  const due = await calculateDueAt(db, new Date('2026-12-09T01:21:41Z'), 2, { exactTime: true });
-  assert.equal(due.toISOString(), '2026-12-11T01:20:41.000Z');
+  const db = { workingDay: { findMany: async ({ where }) => calendarDays.filter(d => d.date >= where.date.gte) } };
+  const due = await calculateDueAt(db, new Date('2026-12-09T01:21:41Z'), 2);
+  assert.equal(due.toISOString(), '2026-12-11T01:21:41.000Z');
+});
+
+test('computeRegistrationSla: SLA total pentashihan = total target vs total durasi menit kerja (TSH-2026-003)', async () => {
+  const wib = s => new Date(`${s}+07:00`);
+  const reg = {
+    status: 'READY_FOR_STT',
+    fee_sla_snapshot: { sla_initial_days: 19, sla_dummy_days: 9 },
+    assignments: [
+      { iteration: 1, stage: 'INITIAL', status: 'COMPLETED', due_meta: { start: wib('2026-11-02T08:10'), sla_days: 19 }, reviews: [{ completed_at: wib('2026-11-24T14:00') }] },
+      { iteration: 2, stage: 'DUMMY', status: 'COMPLETED', due_meta: { start: wib('2026-11-26T09:00'), sla_days: 9 }, reviews: [{ completed_at: wib('2026-12-11T15:30') }] },
+    ],
+  };
+  const result = await computeRegistrationSla(fullCalendarDb(), reg, wib('2026-12-14T09:00'));
+  assert.deepEqual(result.total.stages.map(s => s.used_minutes), [7490, 5250]);
+  assert.equal(result.total.target_minutes, 12600);
+  assert.equal(result.total.used_minutes, 12740);
+  assert.equal(result.total.sla_ratio.toFixed(4), '0.9890');
+  assert.equal(result.total.status_label, 'Melebihi Target');
+  assert.equal(result.used_minutes, 5250, 'tahap berjalan = Dumi');
+  assert.equal(result.remaining_minutes, 9 * 450 - 5250);
+});
+
+test('computeAccountSla: verifikasi akun penerbit 2 HK = 900 menit kerja, jeda saat perlu perbaikan', async () => {
+  const { computeAccountSla } = await import('../../src/services/sla.service.js');
+  const wib = s => new Date(`${s}+07:00`);
+  const db = fullCalendarDb();
+  const running = await computeAccountSla(db, { status: 'DIAJUKAN', version: 1, created_at: wib('2026-12-11T14:00') }, wib('2026-12-14T09:00'));
+  assert.equal(running.due_at, wib('2026-12-15T13:30').toISOString(), 'Jumat 14.00 + 900 menit = Selasa 13.30');
+  assert.equal(running.used_minutes, 240);
+  assert.equal(running.completed_at, null);
+  const done = await computeAccountSla(db, { status: 'DISETUJUI', version: 1, created_at: wib('2026-12-11T14:00'), decided_at: wib('2026-12-15T14:00') });
+  assert.equal(done.outcome, 'LATE');
+  assert.equal(done.used_minutes, 930);
+  const paused = await computeAccountSla(db, { status: 'PERLU_PERBAIKAN', version: 1, created_at: wib('2026-12-11T14:00'), decided_at: wib('2026-12-14T10:00') });
+  assert.equal(paused.paused, true);
+  assert.equal(paused.used_minutes, 300);
+});
+
+test('computeAccountSla: perbaikan berulang tetap dihitung per putaran dan dijumlahkan (jeda di penerbit tidak dihitung)', async () => {
+  const { computeAccountSla } = await import('../../src/services/sla.service.js');
+  const wib = s => new Date(`${s}+07:00`);
+  const logs = [
+    { action: 'DECIDE_PUBLISHER_REGISTRATION', created_at: wib('2026-12-01T10:00') }, // putaran 1: 08.00-10.00 = 120
+    { action: 'SUBMIT_PUBLISHER_REVISION', created_at: wib('2026-12-03T08:00') },
+    { action: 'DECIDE_PUBLISHER_REGISTRATION', created_at: wib('2026-12-07T08:00') }, // putaran 2: Kamis 08.00 -> Senin 08.00 = 900 (tepat target)
+  ];
+  // Data lama tanpa audit pengajuan: waktu unggah dokumen perbaikan dipakai sebagai mulai putaran 3.
+  const docs = [{ created_at: wib('2026-12-01T08:00') }, { created_at: wib('2026-12-08T09:00') }];
+  const db = { ...fullCalendarDb(), auditLog: { findMany: async () => logs }, publisherRegistrationDocument: { findMany: async () => docs } };
+  const sla = await computeAccountSla(db, { id: 'r', status: 'DIAJUKAN', version: 3, created_at: wib('2026-12-01T08:00'), decided_at: wib('2026-12-07T08:00') }, wib('2026-12-08T11:00'));
+  assert.deepEqual(sla.rounds.map(r => r.used_minutes), [120, 900, 120]);
+  assert.deepEqual(sla.rounds.map(r => r.outcome), ['EARLY', 'ON_TIME', null]);
+  assert.equal(sla.round, 3);
+  assert.equal(sla.due_at, wib('2026-12-10T09:00').toISOString());
+  assert.equal(sla.total.used_minutes, 1140);
+  assert.equal(sla.total.target_minutes, 2700);
+  assert.equal(sla.total.status_label, 'Memenuhi SLA');
+});
+
+test('computeRegistrationSla: tenggat pilihan distributor tidak mengubah penilaian SLA (target HK × 450 menit)', async () => {
+  const wib = s => new Date(`${s}+07:00`);
+  const reg = {
+    status: 'TASHIH_IN_PROGRESS',
+    fee_sla_snapshot: { sla_initial_days: 5 },
+    assignments: [{ iteration: 1, stage: 'INITIAL', status: 'COMPLETED', due_at: wib('2026-11-17T23:59:59.999'),
+      due_meta: { start: wib('2026-11-16T08:00'), sla_days: 5 }, reviews: [{ completed_at: wib('2026-11-19T10:00') }] }],
+  };
+  const result = await computeRegistrationSla(fullCalendarDb(), reg, wib('2026-12-02T09:00'));
+  assert.equal(result.target_minutes, 2250);
+  assert.equal(result.sla_due_at, wib('2026-11-23T08:00').toISOString());
+  assert.equal(result.sla_status, 'ON_TIME', 'lewat tenggat pilihan 17 Nov, tetapi masih dalam target 5 HK');
 });

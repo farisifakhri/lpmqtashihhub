@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PageHeader } from './PageHeader';
 import { PrimaryTaskCard } from './PrimaryTaskCard';
@@ -84,68 +84,55 @@ describe('Redesign UI/UX Reusable Components', () => {
     expect(screen.getByText(/Jeda SLA · Menunggu Penerbit/i)).toBeInTheDocument();
   });
 
-  it('SlaIndicator menampilkan satuan menit pada sisa waktu >= 1 hari, jam+menit, < 1 jam, dan terlambat', () => {
+  it('SlaIndicator menghitung mundur menit kerja efektif (jam istirahat, akhir pekan, libur tidak dihitung)', () => {
     vi.useFakeTimers();
     try {
-      const base = new Date('2026-12-15T01:00:00.000Z');
-      vi.setSystemTime(base);
+      vi.setSystemTime(new Date('2026-12-15T01:00:00.000Z')); // Selasa 08.00 WIB
+      const wib = (s) => new Date(`${s}+07:00`).toISOString();
 
-      // >= 1 hari dengan jam & menit
-      const oneDayPlus = new Date(base.getTime() + ((24 + 23) * 60 + 45) * 60_000).toISOString();
-      const { rerender } = render(<SlaIndicator dueAt={oneDayPlus} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Sisa 1 hari 23 jam 45 menit (hari kerja)')).toBeInTheDocument();
+      // Selasa 08.00–16.00 (420) + Rabu (450) + Kamis 07.30–08.00 (30) = 900 menit = 15 jam kerja
+      render(<SlaIndicator dueAt={wib('2026-12-17T08:00')} />);
+      expect(screen.getByText('Sisa 15 jam kerja')).toBeInTheDocument();
+      expect(screen.getByText('jam SLA berjalan')).toBeInTheDocument();
 
-      // >= 1 hari tepat (jam=0, menit=0 -> hilangkan bagian jam/menit)
-      const exactTwoDays = new Date(base.getTime() + 48 * 60 * 60_000).toISOString();
-      rerender(<SlaIndicator dueAt={exactTwoDays} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Sisa 2 hari (hari kerja)')).toBeInTheDocument();
+      // Ikut berkurang selama jam kerja
+      act(() => { vi.advanceTimersByTime(60000); });
+      expect(screen.getByText('Sisa 14 jam 59 menit kerja')).toBeInTheDocument();
 
-      // < 1 hari & >= 12 jam -> normal jam + menit
-      const normalHours = new Date(base.getTime() + (15 * 60 + 30) * 60_000).toISOString();
-      rerender(<SlaIndicator dueAt={normalHours} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Sisa 15 jam 30 menit (hari kerja)')).toBeInTheDocument();
+      // Rabu libur nasional dari kalender server: sisa 1 HK -> mendekati batas
+      cleanup();
+      vi.setSystemTime(new Date('2026-12-15T01:00:00.000Z'));
+      render(<SlaIndicator dueAt={wib('2026-12-17T08:00')} holidays={['2026-12-16']} />);
+      expect(screen.getByText('Mendekati batas · sisa 7 jam 30 menit kerja')).toBeInTheDocument();
 
-      // < 12 jam & >= 1 jam -> warning jam + menit
-      const warningHours = new Date(base.getTime() + (5 * 60 + 20) * 60_000).toISOString();
-      rerender(<SlaIndicator dueAt={warningHours} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Mendekati batas: Sisa 5 jam 20 menit (hari kerja)')).toBeInTheDocument();
+      // Lewat tenggat 07.00 -> terlambat 30 menit kerja (07.00–07.30 bukan jam kerja)
+      cleanup();
+      render(<SlaIndicator dueAt={wib('2026-12-15T07:00')} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Terlambat 30 menit kerja')).toBeInTheDocument();
 
-      // < 1 jam -> warning hanya menit (bukan 0 jam)
-      const underOneHour = new Date(base.getTime() + 42 * 60_000).toISOString();
-      rerender(<SlaIndicator dueAt={underOneHour} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Mendekati batas: Sisa 42 menit (hari kerja)')).toBeInTheDocument();
-
-      // < 60 detik
-      const underOneMinute = new Date(base.getTime() + 25_000).toISOString();
-      rerender(<SlaIndicator dueAt={underOneMinute} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Mendekati batas: Sisa < 1 menit (hari kerja)')).toBeInTheDocument();
-
-      // Mendukung remainingMs langsung
-      rerender(<SlaIndicator remainingMs={35 * 60_000} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Mendekati batas: Sisa 35 menit (hari kerja)')).toBeInTheDocument();
-
-      // Terlambat >= 1 hari
-      const overdueDays = new Date(base.getTime() - ((2 * 24 + 3) * 60 + 10) * 60_000).toISOString();
-      rerender(<SlaIndicator dueAt={overdueDays} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Terlambat 2 hari 3 jam 10 menit (SLA 2 hari kerja terlewati)')).toBeInTheDocument();
-
-      // Terlambat < 1 hari & >= 1 jam
-      const overdueHours = new Date(base.getTime() - (4 * 60 + 15) * 60_000).toISOString();
-      rerender(<SlaIndicator dueAt={overdueHours} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Terlambat 4 jam 15 menit (SLA 2 hari kerja terlewati)')).toBeInTheDocument();
-
-      // Terlambat < 1 jam
-      const overdueMinutes = new Date(base.getTime() - 25 * 60_000).toISOString();
-      rerender(<SlaIndicator dueAt={overdueMinutes} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Terlambat 25 menit (SLA 2 hari kerja terlewati)')).toBeInTheDocument();
-
-      // Terlambat < 60 detik
-      const overdueSeconds = new Date(base.getTime() - 20_000).toISOString();
-      rerender(<SlaIndicator dueAt={overdueSeconds} targetDuration="2 hari kerja" />);
-      expect(screen.getByText('Terlambat < 1 menit (SLA 2 hari kerja terlewati)')).toBeInTheDocument();
+      // Sabtu: jam SLA jeda
+      cleanup();
+      vi.setSystemTime(new Date(wib('2026-12-19T10:00')));
+      render(<SlaIndicator dueAt={wib('2026-12-21T16:00')} />);
+      expect(screen.getByText('Mendekati batas · sisa 7 jam 30 menit kerja')).toBeInTheDocument();
+      expect(screen.getByText('jeda · di luar jam kerja')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('SlaIndicator menilai hasil selesai: Lebih Cepat, Tepat Waktu, Terlambat', () => {
+    const wib = (s) => new Date(`${s}+07:00`).toISOString();
+    const base = { startAt: wib('2026-12-14T09:00'), dueAt: wib('2026-12-16T09:00') };
+
+    const { rerender } = render(<SlaIndicator {...base} completedAt={wib('2026-12-15T15:00')} />);
+    expect(screen.getByText('Lebih Cepat 2 jam 30 menit kerja (selesai dalam 12 jam 30 menit)')).toBeInTheDocument();
+
+    rerender(<SlaIndicator {...base} completedAt={wib('2026-12-16T08:30')} />);
+    expect(screen.getByText('Tepat Waktu · sisa 30 menit kerja')).toBeInTheDocument();
+
+    rerender(<SlaIndicator {...base} completedAt={wib('2026-12-16T12:00')} />);
+    expect(screen.getByText('Terlambat 3 jam kerja · Nilai SLA 83,33%')).toBeInTheDocument();
   });
 
   it('WorkflowTimeline merender 8 fase proses resmi LPMQ', () => {

@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { SlaIndicator } from '@/components/ui/SlaIndicator';
+import { formatWorkMinutes } from '@/lib/work-minutes';
 import {
   ShieldCheck,
   RefreshCw,
@@ -304,6 +306,23 @@ const renderCardFooter = (reg) => {
               {elapsedDays} dari {targetDays} hari <span className="text-ink-muted mx-1">•</span> Jatuh tempo: {formattedDueDate}
             </span>
           </div>
+          {sla.due_at && slaStatus !== 'PAUSED' && (
+            <SlaIndicator
+              className="mt-2 max-w-md"
+              dueAt={sla.sla_due_at || sla.due_at}
+              startAt={sla.started_at}
+              completedAt={sla.completed_at}
+              targetMinutes={sla.target_minutes}
+              holidays={sla.holidays}
+              workdays={sla.workdays}
+              targetDuration={`${targetDays} hari kerja`}
+            />
+          )}
+          {sla.total && (
+            <p className="mt-1 text-[11px] text-ink-muted" data-testid="sla-total-pentashihan">
+              SLA total pentashihan ({sla.total.stages.length} tahap): {formatWorkMinutes(sla.total.used_minutes)} dari {formatWorkMinutes(sla.total.target_minutes)} kerja · {(sla.total.sla_ratio * 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}% · {sla.total.status_label}
+            </p>
+          )}
         </div>
       </div>
 

@@ -50,7 +50,9 @@ test('SLA verifikasi terkunci saat TTD Kepala LPMQ: tetap Tepat Waktu walau lama
   assert.equal(sla.working_days_used, 2, 'Hari kerja terpakai berhenti di tanggal TTD');
   assert.equal(sla.cutoff_at, signedAt.toISOString());
   assert.equal(sla.days_late, 0);
-  assert.match(sla.summary, /Selesai dalam 2\/2 hari kerja \(Tepat Waktu\)/);
+  assert.equal(sla.used_minutes, 750, 'Senin 09.00–16.00 (360) + Selasa s.d. 15.00 (390)');
+  assert.equal(sla.outcome, 'ON_TIME');
+  assert.match(sla.summary, /Selesai dalam 12 jam 30 menit dari 15 jam kerja, lebih cepat 2 jam 30 menit \(Tepat Waktu\)/);
 
   // Hasil tidak bergantung pada "now": dihitung ulang setahun kemudian tetap sama.
   const later = await computeVerificationSla(db, { assignment, now: new Date('2027-09-01T00:00:00Z') });
@@ -79,7 +81,8 @@ test('SLA verifikasi melewati target sebelum TTD Kepala LPMQ tercatat Terlambat 
   assert.equal(sla.locked, true);
   assert.equal(sla.working_days_used, 5, 'Senin s.d. Jumat');
   assert.equal(sla.days_late, 3, 'Rabu, Kamis, Jumat sesudah tenggat Selasa');
-  assert.match(sla.summary, /terlambat 3 hari kerja/);
+  assert.equal(sla.used_minutes, 1920);
+  assert.match(sla.summary, /terlambat 17 jam\./);
 });
 
 test('SLA verifikasi yang belum disahkan berjalan sampai saat ini: Dalam Batas / Mendekati / Terlambat', async () => {

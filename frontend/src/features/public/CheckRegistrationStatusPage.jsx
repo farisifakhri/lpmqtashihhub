@@ -21,6 +21,8 @@ import kemenagLogo from "@/assets/kemenag1.png";
 import lpmqLogo from "@/assets/logo-lpmq1.png";
 import Switcher from "../darkmode/Switcher";
 import { publisherRegistrationApi } from "@/api/publisher-registration.api";
+import { AccountSlaSummary } from "@/components/common/AccountSlaSummary";
+import { formatJakartaDateTime } from "@/lib/jakarta-time";
 
 export const CheckRegistrationStatusPage = () => {
     const [searchParams] = useSearchParams();
@@ -474,6 +476,16 @@ export const CheckRegistrationStatusPage = () => {
                         {/* TIMELINE ALUR & PROGRES PENDAFTARAN */}
                         {Array.isArray(statusResult.timeline) && statusResult.timeline.length > 0 && (
                             <div className="pt-4 border-t border-line space-y-3">
+                                <p className="flex items-start gap-2 text-xs text-ink-muted leading-relaxed">
+                                    <Clock className="w-4 h-4 mt-px shrink-0 text-brand-700" />
+                                    <span>
+                                        SLA verifikasi akun penerbit: <strong className="text-ink">maksimal 2 hari kerja</strong> sejak pendaftaran diajukan. Hari Sabtu, Minggu, dan libur nasional tidak dihitung.
+                                        {statusResult.sla?.due_at && !statusResult.sla.paused && !statusResult.sla.completed_at && <> Batas: <strong className="text-ink">{formatJakartaDateTime(statusResult.sla.due_at, { month: 'short' })} WIB</strong>.</>}
+                                    </span>
+                                </p>
+                                {statusResult.sla && (
+                                    <AccountSlaSummary sla={statusResult.sla} />
+                                )}
                                 <h4 className="text-xs font-bold uppercase tracking-wider text-ink">
                                     Alur & Progres Pendaftaran
                                 </h4>

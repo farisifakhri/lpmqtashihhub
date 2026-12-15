@@ -85,6 +85,11 @@ const checklistItem = z.object({
   if (item.result === 'TIDAK_SESUAI' && !item.notes) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['notes'], message: 'Catatan wajib diisi untuk butir yang tidak sesuai.' });
 });
 
+// Konten mushaf berstatus Kurang/Koreksi dihitung tidak sesuai, sama seperti butir checklist Tidak Sesuai.
+export const CONTENT_ISSUE_STATUSES = ['KURANG', 'KOREKSI'];
+export const contentIssues = (review) => (Array.isArray(review?.items) ? review.items : [])
+  .filter(item => CONTENT_ISSUE_STATUSES.includes(item?.status));
+
 export const verificationDraftSchema = {
   params: idParams,
   body: z.object({
@@ -100,12 +105,17 @@ export const verificationDraftSchema = {
     pemaraf_ids: z.array(z.string().uuid('Pemaraf tidak valid.')).min(1).max(20).optional(),
   }).strict().superRefine((data, ctx) => {
     const codes = data.checklist.map(item => item.code);
+    const issues = contentIssues(data.mushaf_content_review);
+    const hasIssue = data.checklist.some(item => item.result === 'TIDAK_SESUAI') || issues.length > 0;
+    issues.forEach((item) => {
+      if (!String(item.notes ?? '').trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['mushaf_content_review', 'items'], message: `Catatan wajib diisi untuk konten mushaf "${item.category || 'tanpa nama'}" yang tidak sesuai.` });
+    });
     if (new Set(codes).size !== data.checklist.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['checklist'], message: 'Seluruh butir checklist harus diisi masing-masing satu kali tanpa duplikasi.' });
-    if (data.decision === 'PASSED' && data.checklist.some(item => item.result === 'TIDAK_SESUAI')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['decision'], message: 'Hasil lolos memerlukan seluruh butir checklist sesuai atau tidak berlaku.' });
+    if (data.decision === 'PASSED' && hasIssue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['decision'], message: 'Hasil lolos memerlukan seluruh butir checklist dan konten mushaf sesuai.' });
     if (data.decision === 'PASSED' && !data.billing_no) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['billing_no'], message: 'Kode billing PNBP wajib diisi sebelum surat lolos diajukan.' });
     if (data.decision === 'REJECTED' && data.billing_no) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['billing_no'], message: 'Kode billing hanya untuk surat yang lolos verifikasi.' });
     if (data.decision === 'REJECTED' && data.billing_file_id) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['billing_file_id'], message: 'Lampiran billing hanya untuk surat yang lolos verifikasi.' });
-    if (data.decision === 'REJECTED' && !data.checklist.some(item => item.result === 'TIDAK_SESUAI')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['decision'], message: 'Penolakan memerlukan minimal satu butir tidak sesuai.' });
+    if (data.decision === 'REJECTED' && !hasIssue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['decision'], message: 'Penolakan memerlukan minimal satu butir checklist atau konten mushaf yang tidak sesuai.' });
     if (data.decision === 'REJECTED' && !data.notes) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['notes'], message: 'Alasan penolakan wajib diisi.' });
     if (new Set(data.attachment_file_ids).size !== data.attachment_file_ids.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['attachment_file_ids'], message: 'Lampiran yang sama tidak boleh dipilih dua kali.' });
   }),

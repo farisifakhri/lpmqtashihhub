@@ -55,81 +55,71 @@ try {
       title: `Uji rotasi ${index}`, status: 'DRAFT',
     },
   })));
+  const pointerNow = async () => (await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number;
+  // Tim inti dipilih saat verifikator ditugaskan (bukan saat dikirim), urut giliran sesuai urutan penugasan.
+  const assign = async (regId, verifierId) => {
+    await prisma.physicalMasterIntake.create({ data: {
+      registration_id: regId, status: 'RECEIVED', receipt_no: `CORE-RECEIPT-${randomUUID()}`,
+    } });
+    const result = await createVerificationAssignment(regId, {
+      nota_no: `CORE-NOTA-${randomUUID()}`, ...(verifierId ? { verifier_id: verifierId } : {}),
+    }, adminActor);
+    return { assignment: result.assignment, reg: await prisma.registration.findUnique({ where: { id: regId } }) };
+  };
+  const sameTeam = reg => {
+    const team = teams[reg.core_team_number - 1];
+    return reg.core_verifier_id === team.verifier_id && reg.core_distributor_id === team.distributor_id && reg.core_documenter_id === team.documenter_id;
+  };
+
   const firstTwo = await Promise.all(drafts.slice(0, 2).map(draft => submitRegistration(draft.id, publisherActor)));
-  assert.deepEqual(firstTwo.map(item => item.core_team_number).sort(), [4, 5]);
   const rest = [];
   for (const draft of drafts.slice(2)) rest.push(await submitRegistration(draft.id, publisherActor));
-  assert.deepEqual(rest.map(item => item.core_team_number), [6, 7, 8, 9, 1]);
+  assert.ok([...firstTwo, ...rest].every(item => item.core_team_number === null), 'naskah yang dikirim belum diberi tim');
+  assert.equal(await pointerNow(), 4, 'pengiriman tidak menggeser giliran tim');
   const seq = item => Number(/^REG-\d{6}-(\d{4,})$/.exec(item.registration_no)?.[1]);
   const pairSeqs = firstTwo.map(seq).sort((a, b) => a - b);
   assert.ok(pairSeqs.every(Number.isInteger), 'pengiriman bersamaan tetap mendapat nomor REG-YYYYMM-NNNN');
   assert.equal(pairSeqs[1], pairSeqs[0] + 1, 'dua pengiriman bersamaan mendapat nomor berbeda yang berurutan');
   assert.deepEqual(rest.map(seq), rest.map((_, i) => pairSeqs[1] + 1 + i), 'nomor mengikuti urutan pengiriman tanpa bolong');
-  assert.ok([...firstTwo, ...rest].every(item => {
-    const team = teams[item.core_team_number - 1];
-    return item.core_verifier_id === team.verifier_id && item.core_distributor_id === team.distributor_id && item.core_documenter_id === team.documenter_id;
-  }));
-  const pointer = await prisma.coreTeamRotation.findUnique({ where: { id: 1 } });
-  assert.equal(pointer.next_team_number, 2);
   await assert.rejects(submitRegistration(drafts[0].id, publisherActor), error => error.statusCode === 400);
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 2);
-  await prisma.physicalMasterIntake.create({ data: {
-    registration_id: drafts[0].id, status: 'RECEIVED', receipt_no: `CORE-RECEIPT-${randomUUID()}`,
-  } });
-  const firstTeam = firstTwo[0].core_team_number;
-  const assigned = await createVerificationAssignment(drafts[0].id, {
-    nota_no: `CORE-NOTA-${randomUUID()}`,
-  }, adminActor);
-  assert.equal(assigned.assignment.verifier_id, teams[firstTeam - 1].verifier_id);
-  // Issue #21: Admin Internal boleh memilih verifikator aktif selain verifikator tim inti.
-  await prisma.physicalMasterIntake.create({ data: {
-    registration_id: drafts[1].id, status: 'RECEIVED', receipt_no: `CORE-RECEIPT-${randomUUID()}`,
-  } });
+
+  // Penugasan pertama memakai tim pada giliran (tim 4) dengan verifikator default tim itu.
+  const first = await assign(drafts[0].id);
+  assert.equal(first.reg.core_team_number, 4);
+  assert.ok(sameTeam(first.reg));
+  assert.equal(first.assignment.verifier_id, teams[3].verifier_id);
+  assert.equal(await pointerNow(), 5);
+
+  // Issue #21: Admin boleh memilih verifikator tim lain; seluruh tim ikut pindah, giliran tetap maju satu (urut).
   const otherVerifierId = teams[5].verifier_id;
-  const overridden = await createVerificationAssignment(drafts[1].id, {
-    nota_no: `CORE-NOTA-${randomUUID()}`, verifier_id: otherVerifierId,
-  }, adminActor);
+  const overridden = await assign(drafts[1].id, otherVerifierId);
   assert.equal(overridden.assignment.verifier_id, otherVerifierId);
-  // Memilih verifikator tim 6 memindahkan seluruh tim: distributor & dokumentator ikut tim 6, tidak campur tim.
-  const overriddenReg = await prisma.registration.findUnique({ where: { id: drafts[1].id } });
-  assert.equal(overriddenReg.core_team_number, 6);
-  assert.equal(overriddenReg.core_verifier_id, otherVerifierId);
-  assert.equal(overriddenReg.core_distributor_id, teams[5].distributor_id);
-  assert.equal(overriddenReg.core_documenter_id, teams[5].documenter_id);
-  // Pilihan manual tidak menggeser pointer: rotasi tetap urut, naskah berikutnya tim 2.
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 2);
+  assert.equal(overridden.reg.core_team_number, 6);
+  assert.ok(sameTeam(overridden.reg));
+  assert.equal(await pointerNow(), 6);
 
-  const afterOverrideDraft = await prisma.registration.create({ data: {
-    registration_no: `TEST-CORE-NEXT-${randomUUID()}`,
-    publisher_id: publisher.id, service_type_id: serviceType.id,
-    title: 'Uji rotasi setelah pilihan admin', status: 'DRAFT',
-  } });
-  const afterOverride = await submitRegistration(afterOverrideDraft.id, publisherActor);
-  assert.equal(afterOverride.core_team_number, 2);
-  assert.equal(afterOverride.core_verifier_id, teams[1].verifier_id);
-
-  await prisma.physicalMasterIntake.create({ data: {
-    registration_id: drafts[2].id, status: 'RECEIVED', receipt_no: `CORE-RECEIPT-${randomUUID()}`,
-  } });
-  const lastTeamVerifierId = teams[8].verifier_id;
-  const lastTeamOverride = await createVerificationAssignment(drafts[2].id, {
-    nota_no: `CORE-NOTA-${randomUUID()}`, verifier_id: lastTeamVerifierId,
-  }, adminActor);
-  assert.equal(lastTeamOverride.assignment.verifier_id, lastTeamVerifierId);
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 3);
-  assert.equal((await prisma.verificationAssignment.findUnique({ where: { id: assigned.assignment.id } })).verifier_id, teams[firstTeam - 1].verifier_id);
+  // Urutan tim mengikuti urutan penugasan, bukan urutan pengiriman: naskah terakhir dikirim, ditugaskan duluan.
+  const outOfOrder = [];
+  for (const draft of [drafts[6], drafts[3], drafts[5]]) outOfOrder.push((await assign(draft.id)).reg);
+  assert.deepEqual(outOfOrder.map(reg => reg.core_team_number), [6, 7, 8], 'tim urut tanpa loncat');
+  assert.ok(outOfOrder.every(sameTeam));
+  assert.equal(await pointerNow(), 9);
+  const wrapped = await assign(drafts[2].id);
+  assert.equal(wrapped.reg.core_team_number, 9);
+  assert.equal(await pointerNow(), 1, 'berputar ke tim 1 setelah tim terakhir');
+  assert.equal((await prisma.verificationAssignment.findUnique({ where: { id: first.assignment.id } })).verifier_id, teams[3].verifier_id);
 
   await configureCoreTeams(teams.slice(0, 5), 'Uji pengurangan jumlah tim inti', adminActor);
   await setNextCoreTeam(5, 'Uji putaran roster lima tim', adminActor);
-  const inactiveDraft = await prisma.registration.create({ data: {
+  const inactiveReg = await submitRegistration((await prisma.registration.create({ data: {
     registration_no: `TEST-CORE-INACTIVE-${randomUUID()}`,
     publisher_id: publisher.id, service_type_id: serviceType.id,
     title: 'Uji anggota tim tidak aktif', status: 'DRAFT',
-  } });
+  } })).id, publisherActor);
   await prisma.user.update({ where: { id: verifiers[4] }, data: { status: 'INACTIVE' } });
   let skippedInactive;
   try {
-    skippedInactive = await submitRegistration(inactiveDraft.id, publisherActor);
+    skippedInactive = (await assign(inactiveReg.id)).reg;
   } finally {
     await prisma.user.update({ where: { id: verifiers[4] }, data: { status: 'ACTIVE' } });
   }
@@ -139,18 +129,20 @@ try {
   assert.equal(skippedInactive.core_verifier_id, teams[0].verifier_id);
   assert.equal(skippedInactive.core_distributor_id, teams[4].distributor_id);
   assert.equal(skippedInactive.core_documenter_id, teams[4].documenter_id);
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 1);
+  assert.equal(await pointerNow(), 1);
 
   await setNextCoreTeam(5, 'Uji nomor tim terakhir roster lima tim', adminActor);
-  const resizedDrafts = await Promise.all([1, 2].map(index => prisma.registration.create({ data: {
-    registration_no: `TEST-CORE-RESIZED-${index}-${randomUUID()}`,
-    publisher_id: publisher.id, service_type_id: serviceType.id,
-    title: `Uji roster berubah ${index}`, status: 'DRAFT',
-  } })));
   const resizedAssignments = [];
-  for (const draft of resizedDrafts) resizedAssignments.push(await submitRegistration(draft.id, publisherActor));
+  for (const index of [1, 2]) {
+    const submitted = await submitRegistration((await prisma.registration.create({ data: {
+      registration_no: `TEST-CORE-RESIZED-${index}-${randomUUID()}`,
+      publisher_id: publisher.id, service_type_id: serviceType.id,
+      title: `Uji roster berubah ${index}`, status: 'DRAFT',
+    } })).id, publisherActor);
+    resizedAssignments.push((await assign(submitted.id)).reg);
+  }
   assert.deepEqual(resizedAssignments.map(item => item.core_team_number), [5, 1]);
-  assert.equal((await prisma.coreTeamRotation.findUnique({ where: { id: 1 } })).next_team_number, 2);
+  assert.equal(await pointerNow(), 2);
   // Tombol cuti: akun nonaktif, kembali dari cuti aktif lagi. Hanya untuk anggota tim inti aktif.
   assert.equal((await setCoreTeamMemberLeave(verifiers[0], true, adminActor)).status, 'INACTIVE');
   assert.equal((await setCoreTeamMemberLeave(verifiers[0], false, adminActor)).status, 'ACTIVE');
@@ -168,13 +160,13 @@ try {
   assert.deepEqual(drafted.periods.map(period => [period.year, period.is_active]).slice(-2), [[before.active_year, true], [nextYear, false]]);
 
   await activateCoreTeamPeriod(nextYear, adminActor);
-  const newYearDraft = await prisma.registration.create({ data: {
+  const newYearSubmitted = await submitRegistration((await prisma.registration.create({ data: {
     registration_no: `TEST-CORE-YEAR-${randomUUID()}`, publisher_id: publisher.id, service_type_id: serviceType.id,
     title: 'Uji tim inti tahun baru', status: 'DRAFT',
-  } });
-  const newYearReg = await submitRegistration(newYearDraft.id, publisherActor);
+  } })).id, publisherActor);
+  const newYearReg = (await assign(newYearSubmitted.id)).reg;
   const nextVersion = drafted.periods.find(period => period.year === nextYear).version;
-  // Naskah tanpa verifikator dari roster tahun lain ikut dialokasikan ulang ke tahun yang diaktifkan.
+  // Naskah tanpa verifikator yang masih memegang tim tahun lain dilepas; timnya dipilih saat ditugaskan.
   const stalePending = (version) => prisma.registration.count({ where: {
     status: 'READY_FOR_VERIFICATION', core_team_version: { not: null, notIn: [version] },
     verification_assignments: { none: { status: { not: 'REVOKED' } } },
@@ -184,20 +176,20 @@ try {
   assert.equal(newYearReg.core_verifier_id, newYearTeams[newYearReg.core_team_number - 1].verifier_id);
 
   await deactivateCoreTeamPeriod(nextYear, adminActor);
-  const offDraft = await prisma.registration.create({ data: {
+  const offReg = await submitRegistration((await prisma.registration.create({ data: {
     registration_no: `TEST-CORE-OFF-${randomUUID()}`, publisher_id: publisher.id, service_type_id: serviceType.id,
     title: 'Uji tim inti nonaktif', status: 'DRAFT',
+  } })).id, publisherActor);
+  assert.equal(offReg.core_team_number, null);
+  // Tim inti nonaktif: penugasan wajib memilih verifikator dan naskah tidak diberi tim.
+  await prisma.physicalMasterIntake.create({ data: {
+    registration_id: offReg.id, status: 'RECEIVED', receipt_no: `CORE-RECEIPT-${randomUUID()}`,
   } });
-  assert.equal((await submitRegistration(offDraft.id, publisherActor)).core_team_number, null);
-  // Tahun lama diaktifkan lagi: giliran lanjut setelah tim terakhir tahun itu (tim 1 -> tim 2), bukan reset ke tim 1,
-  // dan naskah tanpa verifikator yang tadi memakai roster tahun depan kembali ikut rotasi tahun ini.
-  const lastBefore = await prisma.auditLog.findFirst({ where: { action: 'ALLOCATE_CORE_TEAM' }, orderBy: { created_at: 'desc' } });
+  await assert.rejects(createVerificationAssignment(offReg.id, { nota_no: `CORE-NOTA-${randomUUID()}` }, adminActor), error => error.statusCode === 400);
+  // Tahun lama diaktifkan lagi: giliran lanjut setelah tim terakhir tahun itu (tim 1 -> tim 2), bukan reset ke tim 1.
   await activateCoreTeamPeriod(before.active_year, adminActor);
   assert.equal(await stalePending(before.active_version), 0);
-  const firstBack = await prisma.auditLog.findFirst({
-    where: { action: 'ALLOCATE_CORE_TEAM', created_at: { gt: lastBefore.created_at } }, orderBy: { created_at: 'asc' },
-  });
-  assert.equal(firstBack.after_json.core_team_number, 2);
+  assert.equal(await pointerNow(), 2);
   console.log('Core team rotation: concurrency, active-member skip, manual overrides, dynamic roster, wrap, leave, and yearly periods passed.');
 } finally {
   await prisma.$disconnect();

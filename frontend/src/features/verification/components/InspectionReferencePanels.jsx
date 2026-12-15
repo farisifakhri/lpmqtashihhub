@@ -246,6 +246,11 @@ export const InspectionReferencePanels = ({
           {assignment.sla && (
             <SlaIndicator
               dueAt={assignment.sla.due_at}
+              startAt={assignment.sla.started_at}
+              completedAt={assignment.sla.completed_at}
+              targetMinutes={assignment.sla.target_minutes}
+              holidays={assignment.sla.holidays}
+              workdays={assignment.sla.workdays}
               targetDuration={assignment.sla.duration_target || '2 hari'}
             />
           )}

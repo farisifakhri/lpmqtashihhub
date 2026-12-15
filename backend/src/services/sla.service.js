@@ -1,5 +1,6 @@
 import { prisma } from '../config/database.js';
 import { fail } from './workflow-utils.js';
+import { MINUTES_PER_WORKDAY, addWorkMinutes, slaRatio, weekdayRule, workMinutesBetween } from './work-minutes.js';
 
 export const WORK_HOURS_CONFIG = {
   START_HOUR: 8,
@@ -10,55 +11,38 @@ export const WORK_HOURS_CONFIG = {
 
 export const jakartaDate = date => new Date(date.getTime() + 7 * 3600000).toISOString().slice(0, 10);
 
-export async function calculateDueAt(db, start, days, options = {}) {
+const CALENDAR_GAP = 'Tenggat penugasan belum dapat dihitung karena ada tanggal yang belum tercatat pada kalender kerja. Minta administrator melengkapi seluruh tanggal, termasuk hari libur.';
+const CALENDAR_END = 'Kalender kerja belum tersedia sampai akhir durasi penugasan. Minta administrator menambahkan kalender periode berikutnya, lalu ulangi penugasan.';
+const dayKey = date => date.toISOString().slice(0, 10);
+
+// Tenggat = waktu mulai + (HK × 450) menit kerja efektif, dihitung maju per menit (SLA LPMQ §2).
+// Kalender wajib lengkap (termasuk libur) agar libur nasional/cuti bersama tidak terlewat.
+export async function calculateDueAt(db, start, days) {
   if (!Number.isInteger(days) || days < 1) fail(409, 'Tenggat penugasan belum dapat dihitung karena durasi layanan pada pengajuan tidak lengkap. Minta administrator memeriksa data durasi layanan.');
-  
-  if (options?.exactTime) {
-    // Tenggat = jam:menit penugasan pada hari kerja ke-N berikutnya, dikurangi 1 menit
-    // (contoh: 9 Des 08.21 + 2 HK -> 11 Des 08.20 WIB).
-    const firstDate = new Date(`${jakartaDate(start)}T00:00:00Z`);
-    const calendar = await db.workingDay.findMany({ where: { date: { gt: firstDate } }, orderBy: { date: 'asc' }, take: 3660 });
-    let cursor = firstDate.getTime();
-    let remaining = days;
-    const timeOfDay = (start.getTime() + 7 * 3600000) % 86400000;
-    for (const day of calendar) {
-      cursor += 86400000;
-      if (day.date.getTime() !== cursor) fail(409, 'Tenggat penugasan belum dapat dihitung karena ada tanggal yang belum tercatat pada kalender kerja. Minta administrator melengkapi seluruh tanggal, termasuk hari libur.');
-      if (day.is_working_day && --remaining === 0) return new Date(cursor - 7 * 3600000 + timeOfDay - 60000);
-    }
-    fail(409, 'Kalender kerja belum tersedia sampai akhir durasi penugasan. Minta administrator menambahkan kalender periode berikutnya, lalu ulangi penugasan.');
-  }
-
-  let baseStart = start;
-  const applyCutoff = Boolean(options?.applyCutoff);
-  if (applyCutoff) {
-    const jakartaHour = new Date(start.getTime() + 7 * 3600000).getUTCHours();
-    const cutoff = options.cutoffHour ?? WORK_HOURS_CONFIG.CUTOFF_HOUR_JAKARTA;
-    if (jakartaHour >= cutoff) {
-      // Lewat jam operasional loket: mulai hitung dari hari kerja berikutnya
-      baseStart = new Date(start.getTime() + 24 * 3600000);
-    }
-  }
-
-  const firstDate = new Date(`${jakartaDate(baseStart)}T00:00:00Z`);
-  const whereClause = applyCutoff
-    ? { date: { gte: firstDate } }
-    : { date: { gt: firstDate } };
-
-  const calendar = await db.workingDay.findMany({
-    where: whereClause,
-    orderBy: { date: 'asc' },
-    take: 3660,
+  const rows = await db.workingDay.findMany({ where: { date: { gte: new Date(`${jakartaDate(start)}T00:00:00Z`) } }, orderBy: { date: 'asc' }, take: 3660 });
+  const calendar = new Map(rows.map(row => [dayKey(row.date), row.is_working_day]));
+  const last = rows.length ? dayKey(rows[rows.length - 1].date) : null;
+  const due = addWorkMinutes(start, days * MINUTES_PER_WORKDAY, day => {
+    if (calendar.has(day)) return calendar.get(day);
+    return fail(409, !last || day > last ? CALENDAR_END : CALENDAR_GAP);
   });
+  return due || fail(409, CALENDAR_END);
+}
 
-  let cursor = applyCutoff ? firstDate.getTime() - 86400000 : firstDate.getTime();
-  let remaining = days;
-  for (const day of calendar) {
-    cursor += 86400000;
-    if (day.date.getTime() !== cursor) fail(409, 'Tenggat penugasan belum dapat dihitung karena ada tanggal yang belum tercatat pada kalender kerja. Minta administrator melengkapi seluruh tanggal, termasuk hari libur.');
-    if (day.is_working_day && --remaining === 0) return new Date(`${day.date.toISOString().slice(0, 10)}T23:59:59.999+07:00`);
-  }
-  fail(409, 'Kalender kerja belum tersedia sampai akhir durasi penugasan. Minta administrator menambahkan kalender periode berikutnya, lalu ulangi penugasan.');
+// Kalender kerja untuk menghitung durasi (tidak ketat): tanggal yang belum tercatat memakai aturan Senin–Jumat.
+// holidays = hari Senin–Jumat yang libur/cuti bersama, dikirim ke frontend untuk hitung mundur langsung.
+export async function workingCalendar(db, from, to) {
+  const gte = new Date(`${jakartaDate(new Date(from))}T00:00:00Z`);
+  const lte = new Date(`${jakartaDate(new Date(to))}T00:00:00Z`);
+  const rows = db?.workingDay?.findMany && lte >= gte
+    ? await db.workingDay.findMany({ where: { date: { gte, lte } }, select: { date: true, is_working_day: true } })
+    : [];
+  const calendar = new Map(rows.map(row => [dayKey(new Date(row.date)), row.is_working_day]));
+  return {
+    isWorkingDay: day => (calendar.has(day) ? calendar.get(day) : weekdayRule(day)),
+    holidays: [...calendar].filter(([day, working]) => !working && weekdayRule(day)).map(([day]) => day).sort(),
+    workdays: [...calendar].filter(([day, working]) => working && !weekdayRule(day)).map(([day]) => day).sort(),
+  };
 }
 
 export async function markOverdue(now = new Date()) {
@@ -240,28 +224,16 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
   // Tanpa surat pengembalian (mis. daftar portal penerbit), target = jumlah HK sampai tenggat loket,
   // yang dihitung dari SLA tahap yang benar saat naskah diterima.
   if (waitingNewRound && latestAssignment && !lastRevKind && dueAt) {
-    targetWorkingDays = await countWorkingDays(db, startDate, dueAt, { applyCutoff: true }) || targetWorkingDays;
+    const span = await workingCalendar(db, startDate, dueAt);
+    targetWorkingDays = Math.round(workMinutesBetween(startDate, dueAt, span.isWorkingDay) / MINUTES_PER_WORKDAY) || targetWorkingDays;
   }
 
   if (!dueAt) {
     try {
-      dueAt = await calculateDueAt(db, startDate, targetWorkingDays, { applyCutoff: true });
+      dueAt = await calculateDueAt(db, startDate, targetWorkingDays);
     } catch {
-      // Fallback: estimasi hari kerja Senin-Jumat
-      let count = targetWorkingDays;
-      let cur = new Date(startDate);
-      const cutoff = WORK_HOURS_CONFIG.CUTOFF_HOUR_JAKARTA || 16;
-      const startHour = new Date(startDate.getTime() + 7 * 3600000).getUTCHours();
-      if (startHour >= cutoff) {
-        cur = new Date(cur.getTime() + 24 * 3600000);
-      }
-      while (count > 0) {
-        cur = new Date(cur.getTime() + 24 * 3600000);
-        const day = cur.getUTCDay();
-        if (day !== 0 && day !== 6) count--;
-      }
-      const dateStr = jakartaDate(cur);
-      dueAt = new Date(`${dateStr}T23:59:59.999+07:00`);
+      // Kalender belum lengkap: estimasi dengan aturan Senin–Jumat.
+      dueAt = addWorkMinutes(startDate, targetWorkingDays * MINUTES_PER_WORKDAY);
     }
   }
 
@@ -292,33 +264,163 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
   }
   elapsedWorkingDays = Math.max(0, elapsedWorkingDays);
 
-  // 5. SLA Status & Label
+  // 5. Menit kerja (SLA LPMQ): target, terpakai, sisa; tenggat berjalan per menit.
+  // Penilaian SLA sesuai template: target = HK tahap × 450 menit sejak mulai, bukan tenggat yang dipilih distributor.
+  const slaDays = Number(dueMeta.sla_days) || 0;
+  const calendarEnd = new Date(Math.max(endDate.getTime(), dueAt ? dueAt.getTime() : 0, now.getTime(), startDate.getTime() + (targetWorkingDays * 2 + 30) * 86400000));
+  const calendar = await workingCalendar(db, startDate, calendarEnd);
+  const targetMinutes = slaDays
+    ? slaDays * MINUTES_PER_WORKDAY
+    : Math.round(dueAt ? workMinutesBetween(startDate, dueAt, calendar.isWorkingDay) : targetWorkingDays * MINUTES_PER_WORKDAY);
+  const slaDueAt = slaDays ? addWorkMinutes(startDate, targetMinutes, calendar.isWorkingDay) : dueAt;
+  const usedMinutes = Math.round(workMinutesBetween(startDate, endDate, calendar.isWorkingDay));
+
   let slaStatus = 'ON_TIME';
   let statusLabel = 'Tepat Waktu';
 
   if (item.status === 'REVISION_REQUIRED') {
     slaStatus = 'PAUSED';
     statusLabel = 'Jeda SLA';
-  } else if (dueAt && endDate.getTime() > dueAt.getTime()) {
+  } else if (slaDueAt && endDate.getTime() > slaDueAt.getTime()) {
     slaStatus = 'OVERDUE';
     statusLabel = 'Terlambat';
-  } else if (dueAt && !roundCompleted) {
-    const remainingMs = dueAt.getTime() - now.getTime();
-    const remainingHours = Math.floor(remainingMs / (1000 * 60 * 60));
-    if (remainingHours <= 24) {
-      slaStatus = 'WARNING';
-      statusLabel = 'Mendekati Tenggat';
-    } else {
-      slaStatus = 'ON_TIME';
-      statusLabel = 'Tepat Waktu';
-    }
+  } else if (slaDueAt && !roundCompleted && targetMinutes - usedMinutes <= MINUTES_PER_WORKDAY) {
+    slaStatus = 'WARNING';
+    statusLabel = 'Mendekati Tenggat';
   }
 
   return {
     elapsed_working_days: elapsedWorkingDays,
     target_working_days: targetWorkingDays,
     due_at: dueAt ? dueAt.toISOString() : null,
+    sla_due_at: slaDueAt ? slaDueAt.toISOString() : null,
     sla_status: slaStatus,
     status_label: statusLabel,
+    stage,
+    started_at: startDate.toISOString(),
+    completed_at: roundCompleted ? endDate.toISOString() : null,
+    target_minutes: targetMinutes,
+    used_minutes: usedMinutes,
+    remaining_minutes: targetMinutes - usedMinutes,
+    sla_ratio: slaRatio(targetMinutes, usedMinutes),
+    holidays: calendar.holidays,
+    workdays: calendar.workdays,
+    total: await pentashihanTotal(db, assignments, now),
+  };
+}
+
+// SLA total pentashihan (§4.5): total target vs total durasi seluruh tahap yang sudah berjalan
+// (Awal/Revisi/Dumi). Jeda saat naskah di tangan penerbit tidak dihitung.
+async function pentashihanTotal(db, assignments, now) {
+  const rounds = new Map();
+  for (const a of assignments) {
+    if (a.status === 'REVOKED') continue;
+    if (!rounds.has(a.iteration)) rounds.set(a.iteration, []);
+    rounds.get(a.iteration).push(a);
+  }
+  const stages = [];
+  for (const [iteration, list] of [...rounds].sort((x, y) => (x[0] || 0) - (y[0] || 0))) {
+    const meta = list[0].due_meta || {};
+    const start = meta.start || list[0].created_at;
+    const days = Number(meta.sla_days);
+    if (!start || !days) continue;
+    const done = list.every(a => a.status === 'COMPLETED');
+    const finished = Math.max(0, ...list.flatMap(a => a.reviews || []).filter(r => r.completed_at).map(r => new Date(r.completed_at).getTime()));
+    stages.push({ iteration, stage: list[0].stage, start: new Date(start), end: done && finished ? new Date(finished) : now, done, target_minutes: days * MINUTES_PER_WORKDAY });
+  }
+  if (!stages.length) return null;
+  const calendar = await workingCalendar(db, stages[0].start, now);
+  for (const st of stages) st.used_minutes = Math.round(workMinutesBetween(st.start, st.end, calendar.isWorkingDay));
+  const targetMinutes = stages.reduce((sum, st) => sum + st.target_minutes, 0);
+  const usedMinutes = stages.reduce((sum, st) => sum + st.used_minutes, 0);
+  const ratio = slaRatio(targetMinutes, usedMinutes);
+  return {
+    target_minutes: targetMinutes,
+    used_minutes: usedMinutes,
+    sla_ratio: ratio,
+    status_label: usedMinutes <= targetMinutes ? 'Memenuhi SLA' : 'Melebihi Target',
+    stages: stages.map(st => ({
+      iteration: st.iteration, stage: st.stage, started_at: st.start.toISOString(), completed_at: st.done ? st.end.toISOString() : null,
+      target_minutes: st.target_minutes, used_minutes: st.used_minutes, sla_ratio: slaRatio(st.target_minutes, st.used_minutes),
+    })),
+  };
+}
+
+// SLA verifikasi akun penerbit: tiap putaran pemeriksaan (pengajuan -> keputusan admin) bertarget 2 HK = 900 menit kerja.
+// Saat PERLU_PERBAIKAN berkas di tangan penerbit (jeda, tidak dihitung). Semua putaran dijumlahkan seperti SLA total template.
+export const ACCOUNT_SLA_DAYS = 2;
+const GAP_MS = 60000;
+export async function computeAccountSla(db, reg, now = new Date()) {
+  if (!reg?.created_at) return null;
+  const target = ACCOUNT_SLA_DAYS * MINUTES_PER_WORKDAY;
+  const created = new Date(reg.created_at).getTime();
+  // shortcut: 2 query per pendaftaran; batch bila daftar admin terasa lambat.
+  const [logs, docs] = reg.id && db?.auditLog?.findMany
+    ? await Promise.all([
+      db.auditLog.findMany({
+        where: { subject_type: 'PublisherRegistration', subject_id: reg.id, action: { in: ['DECIDE_PUBLISHER_REGISTRATION', 'SUBMIT_PUBLISHER_REVISION'] } },
+        select: { action: true, created_at: true },
+      }),
+      db.publisherRegistrationDocument?.findMany ? db.publisherRegistrationDocument.findMany({ where: { registration_id: reg.id }, select: { created_at: true } }) : [],
+    ])
+    : [[], []];
+  const time = v => new Date(v).getTime();
+  // Waktu pengajuan: awal + tiap perbaikan (audit; data lama: waktu unggah dokumen perbaikan).
+  const submits = [created,
+    ...logs.filter(l => l.action === 'SUBMIT_PUBLISHER_REVISION').map(l => time(l.created_at)),
+    ...docs.map(d => time(d.created_at)).filter(t => t - created > GAP_MS)]
+    .sort((x, y) => x - y)
+    .filter((t, i, list) => i === 0 || t - list[i - 1] > GAP_MS);
+  const decisions = logs.filter(l => l.action === 'DECIDE_PUBLISHER_REGISTRATION').map(l => time(l.created_at)).sort((x, y) => x - y);
+  if (reg.decided_at && !decisions.some(d => Math.abs(d - time(reg.decided_at)) < GAP_MS)) decisions.push(time(reg.decided_at));
+  decisions.sort((x, y) => x - y);
+
+  const running = reg.status === 'DIAJUKAN';
+  const rounds = [];
+  submits.forEach((start, i) => {
+    const next = submits[i + 1] ?? Infinity;
+    const end = decisions.find(d => d >= start && d < next);
+    const last = i === submits.length - 1;
+    if (end) rounds.push({ start, end });
+    else if (last && running) rounds.push({ start, end: null });
+  });
+  if (!rounds.length) return null;
+
+  const current = rounds[rounds.length - 1];
+  const calendar = await workingCalendar(db, new Date(created), new Date(Math.max(now.getTime(), current.start + 30 * 86400000)));
+  const detailed = rounds.map((r, i) => {
+    const due = addWorkMinutes(new Date(r.start), target, calendar.isWorkingDay);
+    const used = Math.round(workMinutesBetween(new Date(r.start), new Date(r.end ?? now.getTime()), calendar.isWorkingDay));
+    return {
+      round: i + 1,
+      started_at: new Date(r.start).toISOString(),
+      due_at: due.toISOString(),
+      completed_at: r.end ? new Date(r.end).toISOString() : null,
+      used_minutes: used,
+      outcome: r.end ? determineVerificationSlaOutcome(due, new Date(r.end)) : null,
+    };
+  });
+  const totalUsed = detailed.reduce((sum, r) => sum + r.used_minutes, 0);
+  const totalTarget = target * detailed.length;
+  const latest = detailed[detailed.length - 1];
+  return {
+    paused: reg.status === 'PERLU_PERBAIKAN',
+    round: latest.round,
+    started_at: latest.started_at,
+    due_at: latest.due_at,
+    completed_at: latest.completed_at,
+    target_minutes: target,
+    used_minutes: latest.used_minutes,
+    outcome: latest.outcome,
+    rounds: detailed,
+    total: {
+      rounds: detailed.length,
+      target_minutes: totalTarget,
+      used_minutes: totalUsed,
+      sla_ratio: slaRatio(totalTarget, totalUsed),
+      status_label: totalUsed <= totalTarget ? 'Memenuhi SLA' : 'Melebihi Target',
+    },
+    holidays: calendar.holidays,
+    workdays: calendar.workdays,
   };
 }

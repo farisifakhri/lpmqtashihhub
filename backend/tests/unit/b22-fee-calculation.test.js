@@ -578,6 +578,7 @@ test('createDraft menolak naskah tanpa jenis naskah (hanya media) dan naskah den
     JUZ30: { id: 'i-juz', code: 'JUZ30', name: "Al-Qur'an 30 Juz", group_number: 1, role: 'DASAR', fee_per_unit: 1000000, duration_initial: 15, duration_revision: 7, duration_dummy: 3 },
     YASIN: { id: 'i-yasin', code: 'YASIN', name: 'Surah Yasin dan Bacaan Tahlil', group_number: 1, role: 'DASAR', fee_per_unit: 500000, duration_initial: 5, duration_revision: 2, duration_dummy: 1 },
     AV: { id: 'i-av', code: 'AV', name: 'Audio/Visual', group_number: 2, role: 'DASAR', fee_per_unit: 0, duration_initial: 1, duration_revision: 1, duration_dummy: 1 },
+    CETAK: { id: 'i-cetak', code: 'CETAK', name: 'Cetak', group_number: 2, role: 'DASAR', fee_per_unit: 0, duration_initial: 1, duration_revision: 1, duration_dummy: 1 },
     TAFSIR: { id: 'i-tafsir', code: 'TAFSIR', name: 'Tafsir', group_number: 3, role: 'TAMBAHAN', fee_per_unit: 1000000, duration_initial: 30, duration_revision: 15, duration_dummy: 9 },
   };
   prisma.serviceType.findUnique = async () => ({ id: '00000000-0000-4000-8000-000000000001', name: 'Mushaf', service_kind: 'CETAK', status: 'ACTIVE', category: {} });
@@ -593,6 +594,7 @@ test('createDraft menolak naskah tanpa jenis naskah (hanya media) dan naskah den
   try {
     await assert.rejects(() => draft(['AV', 'TAFSIR']), (err) => err.statusCode === 400 && /wajib memilih satu jenis naskah/.test(err.message));
     await assert.rejects(() => draft(['JUZ30', 'YASIN', 'TAFSIR']), (err) => err.statusCode === 400 && /hanya boleh memiliki satu jenis naskah/.test(err.message));
+    await assert.rejects(() => draft(['JUZ30', 'AV', 'CETAK']), (err) => err.statusCode === 400 && /hanya boleh memiliki satu media penerbitan/.test(err.message));
   } finally {
     prisma.serviceType.findUnique = origServiceFindUnique;
     prisma.serviceAddon.findMany = origServiceAddonFindMany;

@@ -15,7 +15,6 @@ import { resolvePublisherShippingAddress } from './publisher-address.service.js'
 import { computeRegistrationSla } from './sla.service.js';
 import { normalizeSearch } from '../utils/search.js';
 import { attachVerificationSla } from './verification-sla.service.js';
-import { allocateCoreTeam } from './core-team.service.js';
 export {
   SLA_INITIAL_CAP_DAYS,
 } from '../utils/item-calculator.js';
@@ -994,8 +993,17 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           error.statusCode = 400;
           throw error;
         }
+        const media = itemRecords.filter((it) => it.group_number === MEDIA_GROUP);
+        if (media.length > 1) {
+          const error = new Error(`Naskah "${mTitle}" hanya boleh memiliki satu media penerbitan (dipilih: ${media.map((it) => it.name).join(', ')}).`);
+          error.statusCode = 400;
+          throw error;
+        }
       } else {
-        itemRecords = await resolveLegacyItemsForManuscript(mTitle, data, serviceType);
+        // Tidak menebak dari teks: item naskah wajib dikirim sebagai kode Data Induk.
+        const error = new Error(`Naskah "${mTitle}" wajib memilih satu jenis naskah pada bagian Mushaf Al-Qur'an dan Bacaan Lainnya.`);
+        error.statusCode = 400;
+        throw error;
       }
 
       // Validasi peran DASAR
@@ -1895,8 +1903,6 @@ export const submitRegistration = async (id, user, req) => {
       conflictError.statusCode = 409;
       throw conflictError;
     }
-
-    if (!current.core_team_number) await allocateCoreTeam(tx, id, user, req);
 
     await tx.statusHistory.create({
       data: {

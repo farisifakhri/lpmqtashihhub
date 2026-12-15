@@ -53,10 +53,10 @@ export const ResultLetterPanel = ({
             <div className="p-3.5 bg-civic-dangerSoft border border-civic-dangerLine rounded-xl text-xs text-civic-danger space-y-1 shadow-2xs">
               <div className="flex items-center gap-2 font-bold">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-civic-danger" />
-                <span>Naskah Ditolak (Otomatis dari Checklist)</span>
+                <span>Naskah Ditolak (Otomatis dari Checklist / Konten Mushaf)</span>
               </div>
               <p className="text-ink-muted leading-relaxed">
-                Terdapat <strong>{currentTidakSesuai} butir checklist</strong> yang Tidak Sesuai. Naskah tidak dapat diloloskan dan otomatis diputuskan <strong>ditolak</strong>. Penerbit dapat membaca surat dan catatan penolakan, lalu membuat permohonan baru. Tagihan PNBP tidak diterbitkan.
+                Terdapat <strong>{currentTidakSesuai} butir checklist atau konten mushaf</strong> yang tidak sesuai. Naskah tidak dapat diloloskan dan otomatis diputuskan <strong>ditolak</strong>. Penerbit dapat membaca surat dan catatan penolakan, lalu membuat permohonan baru. Tagihan PNBP tidak diterbitkan.
               </p>
             </div>
           )}
@@ -73,7 +73,7 @@ export const ResultLetterPanel = ({
                   : "border-line bg-white hover:border-brand-100 cursor-pointer",
                 isReadOnly && "pointer-events-none opacity-80"
               )}
-              title={currentTidakSesuai > 0 ? "Tidak dapat dipilih karena ada butir checklist yang Tidak Sesuai" : undefined}
+              title={currentTidakSesuai > 0 ? "Tidak dapat dipilih karena ada butir checklist atau konten mushaf yang tidak sesuai" : undefined}
             >
               <input
                 type="radio"
@@ -91,7 +91,7 @@ export const ResultLetterPanel = ({
                 </strong>
                 <p className="text-ink-muted text-xs mt-0.5 leading-relaxed">
                   {currentTidakSesuai > 0
-                    ? `Terkunci: Terdapat ${currentTidakSesuai} butir checklist Tidak Sesuai. Ubah seluruh butir menjadi Sesuai/N.A untuk membuka.`
+                    ? `Terkunci: Terdapat ${currentTidakSesuai} butir checklist atau konten mushaf tidak sesuai. Ubah seluruhnya menjadi Sesuai untuk membuka.`
                     : "Seluruh butir terpenuhi. Rekomendasikan penerbitan billing PNBP."}
                 </p>
               </div>

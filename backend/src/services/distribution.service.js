@@ -142,7 +142,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
   let maxDueAt = (stage === 'INITIAL' && receivedHandover?.tashih_due_at) ? receivedHandover.tashih_due_at : null;
   if (!maxDueAt) {
     if (tx.workingDay?.findMany) {
-      maxDueAt = await calculateDueAt(tx, startDate, slaDays, { applyCutoff: true });
+      maxDueAt = await calculateDueAt(tx, startDate, slaDays);
     } else {
       maxDueAt = new Date(startDate.getTime() + slaDays * 86400000);
     }
@@ -220,6 +220,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
     }
   }
 
+  // Tenggat pilihan distributor = jadwal kerja internal; penilaian SLA tetap memakai target menit kerja (sla_days × 450).
   const finalDueAt = new Date(`${targetDateStr}T23:59:59.999+07:00`);
 
   return {

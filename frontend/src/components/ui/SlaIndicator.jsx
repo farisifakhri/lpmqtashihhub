@@ -1,38 +1,50 @@
-import React from 'react';
-import { Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Clock, AlertTriangle, CheckCircle2, Zap } from 'lucide-react';
 import { clsx } from 'clsx';
+import { MINUTES_PER_WORKDAY, formatWorkMinutes, isWorkingNow, jakartaDay, makeCalendar, workMinutesBetween } from '@/lib/work-minutes';
 
-function formatDurationWithMinutes(absMs) {
-  if (absMs < 60_000) return '< 1 menit';
-
-  const totalMinutes = Math.floor(absMs / 60_000);
-  const days = Math.floor(totalMinutes / (24 * 60));
-  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
-  const minutes = totalMinutes % 60;
-
-  if (days >= 1) {
-    if (hours === 0 && minutes === 0) return `${days} hari`;
-    return `${days} hari ${hours} jam ${minutes} menit`;
-  }
-
-  if (hours >= 1) {
-    return `${hours} jam ${minutes} menit`;
-  }
-
-  return `${minutes} menit`;
+// Jam berjalan selama SLA aktif agar sisa menit kerja ikut berkurang tanpa muat ulang.
+function useNow(active) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [active]);
+  return now;
 }
 
+const BADGE = {
+  normal: 'bg-brand-50 text-brand-900 border-brand-100',
+  warning: 'bg-civic-warningSoft text-civic-warning border-civic-warningLine font-bold',
+  overdue: 'bg-civic-dangerSoft text-civic-danger border-civic-dangerLine font-bold',
+  early: 'bg-civic-successSoft text-civic-success border-civic-successLine font-bold',
+  ontime: 'bg-civic-successSoft text-civic-success border-civic-successLine font-bold',
+};
+const BAR = { normal: 'bg-brand-700', warning: 'bg-civic-warning', overdue: 'bg-civic-danger', early: 'bg-civic-success', ontime: 'bg-civic-success' };
+const ICON = { normal: Clock, warning: Clock, overdue: AlertTriangle, early: Zap, ontime: CheckCircle2 };
+
+/**
+ * Indikator SLA dalam menit kerja efektif (Sen–Kam 07.30–16.00, Jumat 07.30–16.30, istirahat tidak dihitung).
+ * Berjalan: hitung mundur langsung per detik, berhenti di luar jam kerja/hari libur.
+ * Selesai (completedAt): Lebih Cepat / Tepat Waktu / Terlambat beserta selisih menit kerjanya.
+ */
 export const SlaIndicator = ({
   dueAt,
-  remainingMs,
+  startAt,
+  completedAt,
+  targetMinutes,
+  outcome,
+  holidays,
+  workdays,
   targetDuration = '2 hari kerja',
-  dayType = 'HARI_KERJA', // 'HARI_KERJA' | 'HARI_KALENDER'
   className,
   showProgress = true,
-  totalTargetHours = 48,
   isPaused = false,
-  pauseReason = 'Di luar hitungan SLA internal',
 }) => {
+  const running = Boolean(dueAt) && !completedAt && !isPaused;
+  const now = useNow(running);
+
   if (isPaused) {
     return (
       <div className={clsx('space-y-1', className)} aria-label="SLA: Jeda (Di luar hitungan SLA)">
@@ -44,82 +56,87 @@ export const SlaIndicator = ({
     );
   }
 
-  let diffMs;
-  if (typeof remainingMs === 'number' && Number.isFinite(remainingMs)) {
-    diffMs = remainingMs;
+  const due = dueAt ? new Date(dueAt).getTime() : NaN;
+  if (!Number.isFinite(due)) return null;
+
+  const calendar = makeCalendar(holidays, workdays);
+  const target = targetMinutes ?? (startAt ? workMinutesBetween(startAt, due, calendar) : MINUTES_PER_WORKDAY * 2);
+
+  let state;
+  let label;
+  let used;
+  let ticking = false;
+  if (completedAt) {
+    const end = new Date(completedAt).getTime();
+    const late = end > due ? workMinutesBetween(due, end, calendar) : 0;
+    const surplus = end <= due ? workMinutesBetween(end, due, calendar) : 0;
+    const result = outcome || (late > 0 ? 'LATE' : jakartaDay(end) < jakartaDay(due) ? 'EARLY' : 'ON_TIME');
+    used = Math.max(0, target - surplus + late);
+    if (result === 'LATE') {
+      state = 'overdue';
+      const ratio = Math.min(1, target / Math.max(1, used));
+      label = `Terlambat ${formatWorkMinutes(late)} kerja · Nilai SLA ${(ratio * 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`;
+    } else if (result === 'EARLY') {
+      state = 'early';
+      label = `Lebih Cepat ${formatWorkMinutes(surplus)} kerja (selesai dalam ${formatWorkMinutes(used)})`;
+    } else {
+      state = 'ontime';
+      label = surplus >= 1 ? `Tepat Waktu · sisa ${formatWorkMinutes(surplus)} kerja` : 'Tepat Waktu';
+    }
   } else {
-    if (!dueAt) return null;
-    const dueTime = new Date(dueAt).getTime();
-    if (!Number.isFinite(dueTime)) return null;
-    diffMs = dueTime - Date.now();
+    const remaining = now <= due ? workMinutesBetween(now, due, calendar) : -workMinutesBetween(due, now, calendar);
+    used = target - remaining;
+    ticking = isWorkingNow(now, calendar);
+    if (now > due) {
+      state = 'overdue';
+      label = `Terlambat ${formatWorkMinutes(-remaining)} kerja`;
+    } else if (remaining <= MINUTES_PER_WORKDAY) {
+      state = 'warning';
+      label = `Mendekati batas · sisa ${formatWorkMinutes(remaining)} kerja`;
+    } else {
+      state = 'normal';
+      label = `Sisa ${formatWorkMinutes(remaining)} kerja`;
+    }
   }
 
-  const isOverdue = diffMs < 0;
-  const hoursRemaining = Math.max(0, Math.floor(diffMs / 3_600_000));
-
-  const totalTargetMs = totalTargetHours * 3_600_000;
-  const remainingPercent = Math.max(0, Math.min(100, Math.round((diffMs / totalTargetMs) * 100)));
-
-  const dayTypeLabel = dayType === 'HARI_KALENDER' ? 'hari kalender' : 'hari kerja';
-
-  let statusType = 'normal';
-  let labelText = '';
-
-  if (isOverdue) {
-    statusType = 'overdue';
-    const overdueText = formatDurationWithMinutes(-diffMs);
-    labelText = `Terlambat ${overdueText} (SLA ${targetDuration} terlewati)`;
-  } else if (hoursRemaining < 12) {
-    statusType = 'warning';
-    const remainingText = formatDurationWithMinutes(diffMs);
-    labelText = `Mendekati batas: Sisa ${remainingText} (${dayTypeLabel})`;
-  } else {
-    statusType = 'normal';
-    const remainingText = formatDurationWithMinutes(diffMs);
-    labelText = `Sisa ${remainingText} (${dayTypeLabel})`;
-  }
-
-  const badgeStyles = {
-    normal: 'bg-brand-50 text-brand-900 border-brand-100',
-    warning: 'bg-civic-warningSoft text-civic-warning border-civic-warningLine font-bold',
-    overdue: 'bg-civic-dangerSoft text-civic-danger border-civic-dangerLine font-bold',
-  };
-
-  const barStyles = {
-    normal: 'bg-brand-700',
-    warning: 'bg-civic-warning',
-    overdue: 'bg-civic-danger',
-  };
+  const Icon = ICON[state];
+  const usedPercent = target > 0 ? Math.max(0, Math.min(100, Math.round((used / target) * 100))) : 0;
 
   return (
-    <div className={clsx('space-y-1.5', className)} aria-label={`SLA: ${labelText}`}>
-      <div className="flex items-center gap-2">
+    <div className={clsx('space-y-1.5', className)} aria-label={`SLA ${targetDuration}: ${label}`} data-sla-state={state}>
+      <div className="flex flex-wrap items-center gap-2">
         <span
           className={clsx(
-            'inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shadow-2xs max-w-full leading-snug',
-            badgeStyles[statusType]
+            'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border shadow-2xs max-w-full leading-snug tabular-nums',
+            BADGE[state]
           )}
         >
-          {isOverdue ? (
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-civic-danger" aria-hidden="true" />
-          ) : (
-            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          )}
-          <span>{labelText}</span>
+          <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{label}</span>
         </span>
+        {running && (
+          <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+            <span
+              className={clsx('w-2 h-2 rounded-full', ticking ? 'bg-civic-success animate-pulse motion-reduce:animate-none' : 'bg-line-strong')}
+              aria-hidden="true"
+            />
+            {ticking ? 'jam SLA berjalan' : 'jeda · di luar jam kerja'}
+          </span>
+        )}
       </div>
 
-      {showProgress && !isOverdue && (
+      {showProgress && (
         <div
           role="progressbar"
-          aria-valuenow={remainingPercent}
+          aria-label="Menit kerja terpakai dari target SLA"
+          aria-valuenow={usedPercent}
           aria-valuemin="0"
           aria-valuemax="100"
           className="h-1.5 w-full bg-surface-subtle rounded-full overflow-hidden border border-line"
         >
           <div
-            className={clsx('h-full transition-all duration-300', barStyles[statusType])}
-            style={{ width: `${remainingPercent}%` }}
+            className={clsx('h-full transition-all duration-700 ease-out motion-reduce:transition-none', BAR[state])}
+            style={{ width: `${usedPercent}%` }}
           />
         </div>
       )}
@@ -128,4 +145,3 @@ export const SlaIndicator = ({
 };
 
 export default SlaIndicator;
-

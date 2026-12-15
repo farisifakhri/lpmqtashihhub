@@ -9,7 +9,7 @@ import {
 } from './queue-filters.js';
 import { calculateDueAt } from './sla.service.js';
 import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
-import { consumeRotationTurn, teamSnapshotForVerifier } from './core-team.service.js';
+import { allocateCoreTeam, consumeRotationTurn, teamSnapshotForVerifier } from './core-team.service.js';
 import { getNipSearchVariants, normalizeSearch } from '../utils/search.js';
 
 const transactionOptions = { isolationLevel: 'ReadCommitted' };
@@ -219,11 +219,8 @@ export const createVerificationAssignment = async (id, data, user, req) => {
     return await prisma.$transaction(async tx => {
       requireRole(user, ['ADMIN_INTERNAL', 'SUPERADMIN']);
       await tx.$queryRaw`SELECT id, status FROM registrations WHERE id = ${id} FOR UPDATE`;
-      const reg = await registration(tx, id);
+      let reg = await registration(tx, id);
       requireStatus(reg, ['READY_FOR_VERIFICATION']);
-      if (!reg.core_team_number && !data.verifier_id) fail(400, 'Pengajuan lama memerlukan pilihan verifikator.');
-      // Verifikator tim inti hanya default; Admin Internal/Super Admin boleh memilih verifikator aktif lain (issue log #21).
-      const targetVerifierId = data.verifier_id || reg.core_verifier_id;
       const intake = await tx.physicalMasterIntake.findUnique({ where: { registration_id: id } });
       if (intake?.status !== 'RECEIVED' || !intake.receipt_no) {
         fail(409, 'Master fisik belum diterima dan diberi nomor tanda terima. Selesaikan penerimaan sebelum menugaskan verifikator.');
@@ -235,6 +232,12 @@ export const createVerificationAssignment = async (id, data, user, req) => {
         },
       });
       if (active) fail(409, 'Pengajuan sudah ditugaskan oleh pengguna lain. Muat ulang antrean untuk melihat penugasan terbaru.');
+      // Tim inti dipilih saat verifikator ditugaskan, urut giliran 1..N, agar rotasi tidak loncat
+      // karena naskah yang dikirim lebih dulu belum tentu lebih dulu siap ditugaskan.
+      if (!reg.core_team_number && await allocateCoreTeam(tx, id, user, req)) reg = await registration(tx, id);
+      if (!reg.core_team_number && !data.verifier_id) fail(400, 'Tim inti belum tersedia; pilih verifikator.');
+      // Verifikator tim inti hanya default; Admin Internal/Super Admin boleh memilih verifikator aktif lain (issue log #21).
+      const targetVerifierId = data.verifier_id || reg.core_verifier_id;
       const verifier = await tx.user.findUnique({
         where: { id: targetVerifierId },
         include: { roles: { include: { role: true } } },
@@ -258,7 +261,7 @@ export const createVerificationAssignment = async (id, data, user, req) => {
       }
       const assignedAt = new Date();
       const notaNo = await getNextDispositionNumber(tx, assignedAt);
-      const dueAt = await calculateDueAt(tx, assignedAt, 2, { exactTime: true });
+      const dueAt = await calculateDueAt(tx, assignedAt, 2);
       const team = await dispositionTeamSnapshot(tx, id);
       const previousNota = await tx.verificationDocument.findFirst({
         where: { registration_id: id, document_type: 'NOTA_DINAS_VERIFIKASI' },

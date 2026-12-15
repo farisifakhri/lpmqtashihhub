@@ -129,7 +129,7 @@ export function CoreTeamPage() {
   return <main className="max-w-6xl mx-auto p-6 space-y-6">
     <div>
       <h1 className="text-2xl font-bold">Rotasi tim inti</h1>
-      <p className="text-sm text-ink-muted">Tim baru berlaku untuk permohonan berikutnya. Tim yang sudah melekat pada permohonan tetap sama.</p>
+      <p className="text-sm text-ink-muted">Tim dipilih urut saat verifikator ditugaskan. Tim yang sudah melekat pada permohonan tetap sama.</p>
     </div>
     {error && <p role="alert" className="text-civic-danger">{error}</p>}
     {message && <p role="status" className="text-brand-fg">{message}</p>}
@@ -140,7 +140,7 @@ export function CoreTeamPage() {
           <span className="font-mono">{config.pending_assignment[0].registration_no}</span> →{' '}
           <strong>{teamLabel(config.pending_assignment[0])}</strong>, verifikator <strong>{config.pending_assignment[0].verifier_name || '(dipilih Admin)'}</strong>
         </p>
-        <p className="text-xs text-ink-muted">Master fisik sudah diterima; tim sudah melekat sejak naskah dikirim. Antrean berikutnya:</p>
+        <p className="text-xs text-ink-muted">Master fisik sudah diterima; tim diberikan urut saat verifikator ditugaskan (perkiraan sesuai antrean). Antrean berikutnya:</p>
         <ol className="text-xs border rounded divide-y">
           {config.pending_assignment.map((item, index) => <li key={item.registration_no} className={`flex flex-wrap gap-x-3 p-2 ${index === 0 ? 'bg-brand-50 font-semibold' : ''}`}>
             <span className="font-mono">{item.registration_no}</span>
@@ -187,7 +187,7 @@ export function CoreTeamPage() {
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="text-left p-2">Tim</th>{fields.map(([, , label]) => <th key={label} className="text-left p-2">{label}</th>)}</tr></thead>
         <tbody>{teams.map((team, index) => <tr key={team.team_number} className={`border-t ${team.team_number === assignTeam ? 'bg-brand-50' : ''}`}><td className="p-2">{team.team_number}
           {team.team_number === assignTeam && <span className="block text-[10px] font-semibold text-brand-800">Berikutnya ditugaskan ({config.pending_assignment[0].registration_no})</span>}
-          {team.team_number === config?.next_team_number && <span className="block text-[10px] text-ink-muted">Giliran naskah baru</span>}</td>{fields.map(([field, role, label]) =>
+          {team.team_number === config?.next_team_number && <span className="block text-[10px] text-ink-muted">Giliran penugasan berikutnya</span>}</td>{fields.map(([field, role, label]) =>
           <td key={field} className="p-2 align-top"><select aria-label={`${label} tim ${team.team_number}`} value={team[field]} onChange={event => updateTeam(index, field, event.target.value)} className="border rounded p-2 w-full min-w-44"><option value="">Pilih akun aktif</option>{(users[role] || [])
             .filter(account => account.id === team[field] || !takenIds.has(account.id))
             .map(account => <option key={account.id} value={account.id}>{account.name}</option>)}

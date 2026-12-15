@@ -17,6 +17,13 @@ import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParaf
 
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
+
+// Oplah dirinci per ukuran (mis. 1.000 / 1.000 / 1.000 Eksemplar), tidak dijumlahkan.
+function formatOplahPerUkuran(sizesList, totalOplah) {
+  const perUkuran = sizesList.map((s) => Number(s.oplah) || 0).filter((n) => n > 0);
+  if (perUkuran.length > 0) return `${perUkuran.map((n) => n.toLocaleString('id-ID')).join(' / ')} Eksemplar`;
+  return totalOplah > 0 ? `${totalOplah.toLocaleString('id-ID')} Eksemplar` : 'Sesuai Kuota Terdaftar';
+}
 export function formatIndonesianDate(d) {
   if (!d) return '-';
   const date = new Date(d);
@@ -109,7 +116,7 @@ export const createDocument = (id, data, user, req = null) => prisma.$transactio
     ttd_pengirim: meta.jabatan_pengirim || 'Direktur / Penanggung Jawab',
     jenis_mushaf: meta.jenis_mushaf || 'Mushaf Standar Indonesia (Usmani)',
     sizes_formatted: sizesFormatted,
-    oplah_formatted: totalOplah > 0 ? `${totalOplah.toLocaleString('id-ID')} Eksemplar` : 'Sesuai Kuota Terdaftar',
+    oplah_formatted: formatOplahPerUkuran(sizesList, totalOplah),
     total_oplah: totalOplah,
     fee_sla: reg.fee_sla_snapshot,
     verification: source?.verification_assignments || [],
@@ -186,7 +193,7 @@ export async function renderSttPdf(document, { draft = false } = {}) {
       ttd_pengirim: meta.jabatan_pengirim || 'Direktur / Penanggung Jawab',
       jenis_mushaf: meta.jenis_mushaf || 'Mushaf Standar Indonesia (Usmani)',
       sizes_formatted: sizesFormatted,
-      oplah_formatted: totalOplah > 0 ? `${totalOplah.toLocaleString('id-ID')} Eksemplar` : 'Sesuai Kuota Terdaftar',
+      oplah_formatted: formatOplahPerUkuran(sizesList, totalOplah),
       total_oplah: totalOplah,
     };
     document.content_snapshot = initialSnap;
