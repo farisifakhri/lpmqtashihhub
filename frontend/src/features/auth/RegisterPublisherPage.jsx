@@ -559,7 +559,8 @@ export const RegisterPublisherPage = () => {
                             </p>
                             <ul className="list-disc pl-5 space-y-1 leading-relaxed">
                                 <li>
-                                    Petugas verifikator administrasi LPMQ akan memeriksa kelengkapan dan keabsahan dokumen legalitas Anda.
+                                    Petugas verifikator administrasi LPMQ akan memeriksa kelengkapan dan keabsahan dokumen legalitas Anda dalam waktu{" "}
+                                    <strong className="text-ink">maksimal 2 hari kerja</strong> (SLA verifikasi akun). Hari Sabtu, Minggu, dan libur nasional tidak dihitung.
                                 </li>
                                 <li>
                                     Notifikasi konfirmasi pendaftaran telah dikirimkan ke alamat email terdaftar:{" "}
