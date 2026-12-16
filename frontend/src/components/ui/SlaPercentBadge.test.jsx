@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { SlaPercentBadge } from './SlaPercentBadge';
-import { slaPercent } from '@/lib/work-minutes';
+import { formatWorkMinutes, slaPercent } from '@/lib/work-minutes';
 
 const wib = s => new Date(`${s}+07:00`);
 
@@ -41,4 +41,14 @@ describe('SlaPercentBadge', () => {
     act(() => { vi.setSystemTime(wib('2026-12-09T10:29:30')); vi.advanceTimersByTime(30000); });
     expect(screen.getByText('Terlambat 83,3%')).toBeInTheDocument();
   });
+});
+
+describe('formatWorkMinutes (hari kerja, 1 HK = 450 menit)', () => {
+  it.each([
+    [9654, '21 HK 3 jam 24 menit'],
+    [900, '2 HK'],
+    [750, '1 HK 5 jam'],
+    [449, '7 jam 29 menit'],
+    [45, '45 menit'],
+  ])('%i menit -> %s', (minutes, label) => expect(formatWorkMinutes(minutes)).toBe(label));
 });

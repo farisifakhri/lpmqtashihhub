@@ -108,7 +108,7 @@ describe('ReviewProgressPanel Component', () => {
       sla: { ...dummyInProgressReg.sla, used_minutes: 750, target_minutes: 2250, sla_due_at: '2026-11-27T09:00:00.000Z' },
     };
     render(<ReviewProgressPanel inProgressRegistrations={[reg]} fetchDistributionData={vi.fn()} setReviewDialogRegId={vi.fn()} />);
-    expect(screen.getByText(/12 jam 30 menit dari 37 jam 30 menit kerja/)).toBeInTheDocument();
+    expect(screen.getByText(/1 HK 5 jam dari 5 HK/)).toBeInTheDocument();
     expect(screen.getByText(/Batas SLA: 27 Nov 2026/)).toBeInTheDocument();
   });
 

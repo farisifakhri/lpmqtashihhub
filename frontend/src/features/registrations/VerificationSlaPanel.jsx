@@ -1,7 +1,6 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Lock, MinusCircle, Timer } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import { dateTimeLabel } from './publisher-status';
 
@@ -79,20 +78,6 @@ export function VerificationSlaPanel({ sla, compact = false }) {
         )}
       </dl>
 
-      {sla.due_at && (
-        <div data-testid="sla-countdown">
-          <SlaIndicator
-            dueAt={sla.due_at}
-            startAt={sla.started_at}
-            completedAt={sla.locked ? sla.cutoff_at : null}
-            targetMinutes={sla.target_minutes}
-            outcome={sla.outcome}
-            holidays={sla.holidays}
-            workdays={sla.workdays}
-            targetDuration={`${sla.target_working_days} hari kerja`}
-          />
-        </div>
-      )}
 
       {sla.progress?.current_label && (
         <p className="text-xs text-ink">

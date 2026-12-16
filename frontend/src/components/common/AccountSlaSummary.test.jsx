@@ -13,8 +13,8 @@ describe('AccountSlaSummary', () => {
       total: { rounds: 3, used_minutes: 1140, target_minutes: 2700, sla_ratio: 1, status_label: 'Memenuhi SLA' },
     }} />);
     expect(screen.getByText('Pemeriksaan putaran ke-3')).toBeInTheDocument();
-    expect(screen.getByText(/^Lebih Cepat 7 jam 30 menit kerja/)).toBeInTheDocument();
-    expect(screen.getByText(/Total 3 putaran: 19 jam dari 45 jam kerja · Memenuhi 100%/)).toBeInTheDocument();
+    expect(screen.getByText(/^Lebih Cepat 1 HK kerja/)).toBeInTheDocument();
+    expect(screen.getByText(/Total 3 putaran: 2 HK 4 jam dari 6 HK · Memenuhi 100%/)).toBeInTheDocument();
   });
 
   it('jeda saat berkas di tangan penerbit', () => {

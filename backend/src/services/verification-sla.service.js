@@ -12,11 +12,15 @@ export const VERIFICATION_SLA_TARGET_DAYS = 2;
 export const VERIFICATION_SLA_TARGET_MINUTES = VERIFICATION_SLA_TARGET_DAYS * MINUTES_PER_WORKDAY; // 900 menit
 export const NEAR_DUE_HOURS = 24;
 
-// "7 jam 30 menit" dari menit kerja.
+// Dalam hari kerja (1 HK = 450 menit): "2 HK", "1 HK 3 jam 30 menit", "45 menit".
 export const minutesLabel = minutes => {
-  const m = Math.max(0, Math.round(minutes));
-  if (m < 60) return `${m} menit`;
-  return m % 60 ? `${Math.floor(m / 60)} jam ${m % 60} menit` : `${Math.floor(m / 60)} jam`;
+  const total = Math.max(0, Math.round(minutes));
+  if (total === 0) return '0 menit';
+  const hk = Math.floor(total / MINUTES_PER_WORKDAY);
+  const rest = total % MINUTES_PER_WORKDAY;
+  const h = Math.floor(rest / 60);
+  const m = rest % 60;
+  return [hk && `${hk} HK`, h && `${h} jam`, m && `${m} menit`].filter(Boolean).join(' ');
 };
 
 export const VERIFICATION_SLA_STATUS = {
@@ -180,7 +184,7 @@ export async function computeVerificationSla(db, { assignment, paraf = null, pay
   const daysLate = status === VERIFICATION_SLA_STATUS.OVERDUE && dueAt ? await lateWorkingDays(db, dueAt, cutoff) : 0;
 
   // Ringkasan dalam menit kerja efektif (target 2 HK = 900 menit = 15 jam kerja).
-  const used = `${minutesLabel(usedMinutes)} dari ${minutesLabel(target * MINUTES_PER_WORKDAY)} kerja`;
+  const used = `${minutesLabel(usedMinutes)} dari ${minutesLabel(target * MINUTES_PER_WORKDAY)}`;
   let summary;
   if (lockedAt) {
     summary = remainingMinutes < 0 || status === VERIFICATION_SLA_STATUS.OVERDUE
@@ -189,7 +193,7 @@ export async function computeVerificationSla(db, { assignment, paraf = null, pay
   } else if (status === VERIFICATION_SLA_STATUS.OVERDUE) {
     summary = `Berjalan ${used}, terlambat ${minutesLabel(-remainingMinutes)}.`;
   } else {
-    summary = `Berjalan ${used}, sisa ${minutesLabel(remainingMinutes)} kerja.`;
+    summary = `Berjalan ${used}, sisa ${minutesLabel(remainingMinutes)}.`;
   }
 
   return {

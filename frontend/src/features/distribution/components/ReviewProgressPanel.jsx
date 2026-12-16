@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { formatWorkMinutes, slaPercent } from '@/lib/work-minutes';
 import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import {
@@ -262,7 +261,7 @@ const renderCardFooter = (reg) => {
   const sla = reg.sla || {};
   const elapsedDays = sla.elapsed_working_days ?? reg.elapsed_working_days ?? 0;
   const targetDays = sla.target_working_days ?? reg.target_working_days ?? (reg.fee_sla_snapshot?.working_days || 5);
-  // Batas SLA = mulai tahap + HK × 450 menit kerja (sama dengan SlaIndicator), bukan tenggat pilihan distributor.
+  // Batas SLA = mulai tahap + HK × 450 menit kerja (sama dengan badge SLA), bukan tenggat pilihan distributor.
   const dueAt = sla.sla_due_at || sla.due_at || reg.due_at || reg.tashih_due_at;
   const hasMinutes = Number.isFinite(sla.used_minutes) && Number.isFinite(sla.target_minutes);
   const formattedDueDate = formatDueDate(dueAt);
@@ -307,26 +306,14 @@ const renderCardFooter = (reg) => {
             <Calendar className="w-4 h-4 text-ink-muted shrink-0" />
             <span className="text-xs sm:text-sm font-medium text-ink">
               {hasMinutes
-                ? `${formatWorkMinutes(sla.used_minutes)} dari ${formatWorkMinutes(sla.target_minutes)} kerja`
+                ? `${formatWorkMinutes(sla.used_minutes)} dari ${formatWorkMinutes(sla.target_minutes)}`
                 : `${elapsedDays} dari ${targetDays} hari`}
               <span className="text-ink-muted mx-1">•</span> Batas SLA: {formattedDueDate}
             </span>
           </div>
-          {sla.due_at && slaStatus !== 'PAUSED' && (
-            <SlaIndicator
-              className="mt-2 max-w-md"
-              dueAt={sla.sla_due_at || sla.due_at}
-              startAt={sla.started_at}
-              completedAt={sla.completed_at}
-              targetMinutes={sla.target_minutes}
-              holidays={sla.holidays}
-              workdays={sla.workdays}
-              targetDuration={`${targetDays} hari kerja`}
-            />
-          )}
           {sla.total && (
             <p className="mt-1 text-[11px] text-ink-muted" data-testid="sla-total-pentashihan">
-              SLA total pentashihan ({sla.total.stages.length} tahap): {formatWorkMinutes(sla.total.used_minutes)} dari {formatWorkMinutes(sla.total.target_minutes)} kerja · {slaPercent(sla.total.used_minutes, sla.total.target_minutes).label}
+              SLA total pentashihan ({sla.total.stages.length} tahap): {formatWorkMinutes(sla.total.used_minutes)} dari {formatWorkMinutes(sla.total.target_minutes)} · {slaPercent(sla.total.used_minutes, sla.total.target_minutes).label}
             </p>
           )}
         </div>

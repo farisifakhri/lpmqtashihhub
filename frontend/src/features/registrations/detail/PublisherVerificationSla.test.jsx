@@ -48,7 +48,7 @@ describe('PublisherVerificationSla (SLA telaah verifikasi untuk penerbit)', () =
       assignments={[assignment({ sla_outcome: 'ON_TIME', completed_at: '2026-11-24T03:00:00.000Z', sla_working_days_used: 2 })]}
       sla={{ used_minutes: 750, target_minutes: 900 }}
     />);
-    expect(screen.getByText('12 jam 30 menit kerja')).toBeInTheDocument();
+    expect(screen.getByText('1 HK 5 jam kerja')).toBeInTheDocument();
     expect(screen.queryByText('2 hari kerja')).not.toBeInTheDocument();
   });
 
