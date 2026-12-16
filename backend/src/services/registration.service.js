@@ -1736,6 +1736,10 @@ export const submitRegistration = async (id, user, req) => {
     error.statusCode = 400;
     throw error;
   }
+  // Sudah disidang (ada Surat Hasil Sidang): perbaikan dikirim sebagai naskah fisik ke Admin lalu Distributor, bukan diajukan ulang ke verifikator.
+  if (reg.status === 'REVISION_REQUIRED' && (await resolveTashihRound(prisma, reg)).isTashihRevision) {
+    fail(409, 'Naskah sudah disidang. Kirim naskah fisik perbaikan melalui bagian Master Fisik & Resi; tidak perlu ajukan ulang.');
+  }
   if (reg.status === 'REVISION_REQUIRED' && await revisionResubmitted(prisma, id)) {
     fail(409, 'Perbaikan sudah diajukan ulang. Tunggu naskah fisik diterima LPMQ.');
   }

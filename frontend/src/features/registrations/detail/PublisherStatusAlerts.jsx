@@ -41,6 +41,7 @@ export function PublisherStatusAlerts({
   editable,
   revision,
   revisionNote,
+  tashihRevision = false,
   requiredFiles,
   actionLoading,
   showPhysicalReceipt,
@@ -201,7 +202,9 @@ export function PublisherStatusAlerts({
               'Petugas meminta perbaikan. Hubungi pengelola layanan bila rincian belum tersedia.'}
           </p>
           <p className="text-xs text-civic-warning font-medium pl-7">
-            Unggah versi terbaru tanpa menghapus riwayat berkas, kemudian ajukan ulang pada bagian Kirim Permohonan di bawah.
+            {tashihRevision
+              ? 'Kirim naskah fisik perbaikan melalui bagian Master Fisik & Resi. Setelah diterima Admin, naskah diteruskan ke Distributor.'
+              : 'Unggah versi terbaru tanpa menghapus riwayat berkas, kemudian ajukan ulang pada bagian Kirim Permohonan di bawah.'}
           </p>
         </section>
       )}
