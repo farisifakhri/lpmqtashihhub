@@ -43,12 +43,13 @@ export function formatWorkMinutes(minutes) {
   return [h && `${h} jam`, m && `${m} menit`].filter(Boolean).join(' ');
 }
 
-// Persen SLA dari waktu terpakai: "Memenuhi 20%" (terpakai ÷ target) atau "Terlambat 20%" (kelebihan ÷ target).
+// Nilai SLA (menit kerja efektif): Memenuhi 100% selama dalam target; lewat target turun = target ÷ terpakai
+// (sama dengan slaRatio backend), mis. target 900, terpakai 1080 -> Terlambat 83,3%.
 export function slaPercent(usedMinutes, targetMinutes) {
   const target = Math.max(1, targetMinutes || 0);
   const used = Math.max(0, usedMinutes || 0);
   const late = used > target;
-  const value = ((late ? used - target : used) / target) * 100;
+  const value = late ? (target / used) * 100 : 100;
   const text = value.toLocaleString('id-ID', { maximumFractionDigits: 1 });
   return { late, value, label: `${late ? 'Terlambat' : 'Memenuhi'} ${text}%` };
 }
