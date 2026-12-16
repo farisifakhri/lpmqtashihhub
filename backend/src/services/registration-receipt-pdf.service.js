@@ -508,7 +508,8 @@ export async function renderShippingLabelPdf(reg, options = {}) {
       { text: `Telp/WA: ${safeText(pjWa, font)}` },
     ],
   };
-  const isOutgoingToPublisher = isDummy || isRevision;
+  // toPublisher=false: penerbit mengirim naskah perbaikan/dumi ke LPMQ; default staf memulangkannya ke penerbit.
+  const isOutgoingToPublisher = (isDummy || isRevision) && options.toPublisher !== false;
   const recipientParty = isOutgoingToPublisher ? publisherParty : lpmqParty;
   const senderParty = isOutgoingToPublisher ? lpmqParty : publisherParty;
 
@@ -602,12 +603,16 @@ export async function renderShippingLabelPdf(reg, options = {}) {
     itemTitle = "Naskah Dumi Cetak Akhir (Model / Mock-up Mushaf)";
     itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Tahap: Dumi Final (Iterasi #${revisionRound})`;
     volumeDesc = `Jumlah: ${volumeCount || 1} Eksemplar Dumi Lengkap (Sesuai Ketentuan Sidang Tashih)`;
-    footerNotice = '* Tempelkan label ini pada paket naskah dumi yang dikembalikan LPMQ kepada penerbit.';
+    footerNotice = isOutgoingToPublisher
+      ? '* Tempelkan label ini pada paket naskah dumi yang dikembalikan LPMQ kepada penerbit.'
+      : '* Tempelkan label ini pada paket naskah dumi yang dikirim penerbit ke LPMQ.';
   } else if (isRevision) {
     itemTitle = "Naskah Fisik Perbaikan (Koreksi Lafazh, Rasm & Tanda Baca)";
     itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Perbaikan Ke-${revisionRound}`;
     volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Naskah Perbaikan Dilengkapi Lembar Koreksi)`;
-    footerNotice = '* Tempelkan label ini pada paket naskah perbaikan yang dikembalikan LPMQ kepada penerbit.';
+    footerNotice = isOutgoingToPublisher
+      ? '* Tempelkan label ini pada paket naskah perbaikan yang dikembalikan LPMQ kepada penerbit.'
+      : '* Tempelkan label ini pada paket naskah perbaikan yang dikirim penerbit ke LPMQ.';
   }
 
   const detailLines = [

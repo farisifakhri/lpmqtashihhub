@@ -2972,7 +2972,8 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
   // Label arah LPMQ -> penerbit tidak berguna tanpa alamat tujuan. Alamat diambil otomatis
   // dari data penerbit; petugas hanya mengisi/menyesuaikannya dari dialog bila perlu.
   const addressOverride = typeof options.publisherAddress === 'string' ? options.publisherAddress.trim() : '';
-  const isOutgoingToPublisher = detectedVariant === 'dumi' || detectedVariant === 'perbaikan';
+  // Staf LPMQ memulangkan naskah perbaikan/dumi ke penerbit; penerbit sendiri mengirimnya ke LPMQ.
+  const isOutgoingToPublisher = isInternal && (detectedVariant === 'dumi' || detectedVariant === 'perbaikan');
   const storedAddress = (await resolvePublisherShippingAddress(reg)).address;
   if (isOutgoingToPublisher && !storedAddress && !addressOverride) {
     const error = new Error('Alamat penerbit belum terdata. Isi alamat tujuan terlebih dahulu sebelum mengunduh label pengiriman.');
@@ -2981,7 +2982,7 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
     throw error;
   }
 
-  const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride || storedAddress, variant: detectedVariant, revisionRound, revisionKind });
+  const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride || storedAddress, variant: detectedVariant, revisionRound, revisionKind, toPublisher: isOutgoingToPublisher });
   const safeRegNo = (reg.registration_no || id).replace(/[^a-zA-Z0-9_-]/g, '-');
   const variantPrefix = detectedVariant === 'eksemplar' ? 'Label-Pengiriman-Eksemplar'
     : detectedVariant === 'dumi' ? 'Label-Pengiriman-Dumi' : (detectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
