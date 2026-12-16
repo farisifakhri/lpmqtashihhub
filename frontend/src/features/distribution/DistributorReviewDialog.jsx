@@ -32,6 +32,7 @@ import { checkIsPemaraf } from '@/lib/roles';
 import { ReturnDistributionForm } from './ReturnDistributionForm';
 import { layananLabel } from '@/lib/glossary';
 import { assignmentPeriodInfo } from './distribution-view-model';
+import { storedFileName, fileSizeLabel } from '@/lib/stored-file-name';
 
 export function groupJuzItems(items = [], generalNote = '') {
   if (!items || items.length === 0) return [];
@@ -860,18 +861,38 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                               </div>
                             )}
                           </div>
-                          <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line/60">
-                            <span className="text-[11px] text-ink-muted font-semibold">2. Dokumen Rekap Perbaikan Penerbit:</span>
-                            {pubRecap?.recap_file_id ? (
-                              <button
-                                type="button"
-                                onClick={() => downloadFile(pubRecap.recap_file_id, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}.pdf`)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs cursor-pointer"
-                              >
-                                <FileText className="w-3.5 h-3.5 text-brand-700" />
-                                <span>Unduh Rekap Revisi Penerbit (Iterasi #{roundNum})</span>
-                              </button>
-                            ) : (
+                          <div className="pt-1.5 space-y-1.5 border-t border-line/60">
+                            <span className="text-[11px] text-ink-muted font-semibold block">2. Dokumen Rekap Perbaikan Penerbit:</span>
+                            {pubRecap?.recap_file_id ? (() => {
+                              const name = storedFileName(pubRecap.recap_file, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}`);
+                              const meta = [
+                                (name.split('.').pop() || '').toUpperCase(),
+                                fileSizeLabel(pubRecap.recap_file?.file_size),
+                                pubRecap.created_at && `diunggah ${new Date(pubRecap.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`,
+                              ].filter(Boolean).join(' · ');
+                              return (
+                                <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg border border-line bg-canvas">
+                                  <div className="flex min-w-0 items-center gap-2.5">
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
+                                      <FileText className="h-4 w-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="truncate font-semibold text-ink" title={name}>{name}</p>
+                                      {meta && <p className="text-[11px] text-ink-muted">{meta}</p>}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadFile(pubRecap.recap_file_id, name)}
+                                    aria-label={`Unduh Rekap Revisi Penerbit (Iterasi #${roundNum})`}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-800 text-white text-xs font-semibold hover:bg-brand-900 transition-colors shadow-2xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span>Unduh</span>
+                                  </button>
+                                </div>
+                              );
+                            })() : (
                               <span className="text-xs text-civic-warning italic">Penerbit belum mengunggah berkas rekapitulasi untuk iterasi ini</span>
                             )}
                           </div>

@@ -3,6 +3,7 @@ import { BookOpen, X, AlertCircle, AlertTriangle, FileText, Download, Info, Send
 import { clsx } from 'clsx';
 import { Button } from '@/components/ui/Button';
 import { fileApi } from '@/api/file.api';
+import { storedFileName } from '@/lib/stored-file-name';
 import { showToast } from '@/components/ui/toast';
 import { formatFileType, layananLabel } from '@/lib/glossary';
 import { formatJuzCoverage } from '../utils/formatJuzCoverage';
@@ -154,7 +155,7 @@ export const ReviewForm = ({
                             <span className="text-[11px] text-ink-muted font-semibold">Tindak Lanjut Butir Perbaikan Penerbit:</span>
                             <button
                               type="button"
-                              onClick={() => fileApi.downloadPrivateFile(pubRecap.recap_file_id, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}.pdf`)
+                              onClick={() => fileApi.downloadPrivateFile(pubRecap.recap_file_id, storedFileName(pubRecap.recap_file, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}`))
                                 .catch((err) => showToast(err.message || 'Gagal mengunduh berkas.', 'error'))}
                               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs cursor-pointer"
                             >
