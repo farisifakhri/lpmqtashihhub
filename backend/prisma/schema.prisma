@@ -1154,6 +1154,7 @@ model TashihReview {
   result        ReviewResult // PASSED, REVISION_REQUIRED, REJECTED
   notes         String?
   recap_file_id String?
+  recap_link    String?      @db.VarChar(1000) // tautan rekapan (mis. Google Drive), alternatif berkas
   recap_scope   String       @default("SELF") @db.VarChar(20)
   completed_at  DateTime     @default(now())
 
