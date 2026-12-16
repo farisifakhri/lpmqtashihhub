@@ -54,6 +54,7 @@ router.delete('/addons/:id', authenticate, authorize('SUPERADMIN'), validate(idP
 router.get('/distribution-teams', authenticate, validate(masterListQuerySchema), masterController.listDistributionTeams);
 router.post('/distribution-teams', authenticate, authorize('SUPERADMIN'), validate(createDistributionTeamSchema), masterController.createDistributionTeam);
 router.put('/distribution-teams/:id', authenticate, authorize('SUPERADMIN'), validate(updateDistributionTeamSchema), masterController.updateDistributionTeam);
+router.delete('/distribution-teams/:id', authenticate, authorize('SUPERADMIN'), masterController.deleteDistributionTeam);
 router.get('/pentashih-candidates', authenticate, authorize('ADMIN_INTERNAL', 'DISTRIBUTOR', 'SUPERADMIN'), validate(masterListQuerySchema), masterController.listPentashihCandidates);
 
 
