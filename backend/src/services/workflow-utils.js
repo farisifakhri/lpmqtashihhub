@@ -101,3 +101,27 @@ export async function resolveTashihRound(tx, reg) {
     hasAssignmentsForRound,
   };
 }
+
+// Temuan sidang untuk surat hasil sidang ke penerbit: juz yang perlu perbaikan beserta catatannya, lalu catatan umum
+// pentashih yang meminta perbaikan. Nama pentashih sengaja tidak dicantumkan (kerahasiaan internal).
+export function sidangFindings(assignments = []) {
+  const byJuz = new Map();
+  const general = [];
+  for (const a of assignments) {
+    if (a.status === 'REVOKED') continue;
+    for (const j of a.juz_items || []) {
+      if (j.result !== 'REVISION_REQUIRED') continue;
+      const notes = byJuz.get(j.juz_number) || [];
+      const note = (j.notes || '').trim();
+      if (note && !notes.includes(note)) notes.push(note);
+      byJuz.set(j.juz_number, notes);
+    }
+    for (const r of a.reviews || []) {
+      const note = (r.notes || '').replace(/\[RECAP_FILE:[a-f0-9-]+\]/gi, '').trim();
+      if (r.result === 'REVISION_REQUIRED' && note && !general.includes(note)) general.push(note);
+    }
+  }
+  const juzLines = [...byJuz.entries()].sort(([a], [b]) => a - b)
+    .map(([juz, notes]) => `Juz ${juz}: ${notes.length ? notes.join('; ') : 'perlu perbaikan'}`);
+  return [...juzLines, ...general];
+}
