@@ -671,6 +671,10 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
     }
   }
 
+  if (data.result === 'PASSED' && (data.juz_items || []).some(j => j.result === 'REVISION_REQUIRED')) {
+    fail(422, 'Ada juz yang ditandai Perlu Perbaikan, sehingga hasil sidang harus "Perlu Perbaikan Naskah".');
+  }
+
   // Fallback: Jika penugasan tergabung dalam tim dan anggota lain telah mengunggah rekap TEAM, gunakan rekap tim jika pentashih belum mengunggah rekap mandiri
   if (!data.recap_file_id && !data.recap_link && assignment.team_id) {
     const teamReview = await tx.tashihReview.findFirst({

@@ -20,6 +20,9 @@ export const ReviewForm = ({
   const [recapFileName, setRecapFileName] = useState('');
   const [uploadError, setUploadError] = useState('');
 
+  // Satu juz perlu perbaikan berarti naskah perlu perbaikan; opsi "Lolos" dikunci.
+  const juzNeedsRevision = (juzItems || []).some((j) => j.result === 'REVISION_REQUIRED');
+
   const handleMarkAllPassed = () => {
     if (!setJuzItems) return;
     setJuzItems((prev) =>
@@ -38,6 +41,7 @@ export const ReviewForm = ({
         result: 'REVISION_REQUIRED',
       }))
     );
+    setReviewResult?.('REVISION_REQUIRED');
   };
 
   const handleUpdateJuzItem = (index, updates) => {
@@ -47,6 +51,7 @@ export const ReviewForm = ({
       copy[index] = { ...copy[index], ...updates };
       return copy;
     });
+    if (updates.result === 'REVISION_REQUIRED') setReviewResult?.('REVISION_REQUIRED');
   };
 
   const handleFileUpload = async (event) => {
@@ -364,7 +369,7 @@ export const ReviewForm = ({
                       value="PASSED"
                       checked={reviewResult === 'PASSED'}
                       onChange={(e) => setReviewResult(e.target.value)}
-                      
+                      disabled={juzNeedsRevision}
                       className="mt-0.5 text-brand-700 focus:ring-brand-700"
                     />
                     <div>
@@ -372,6 +377,11 @@ export const ReviewForm = ({
                       <div className="text-xs text-ink-muted mt-0.5">
                         Teks Al-Qur'an bersih, rasm usmani dan harakat telah sesuai standar.
                       </div>
+                      {juzNeedsRevision && (
+                        <div className="text-xs text-civic-warning font-medium mt-1">
+                          Tidak tersedia: ada juz yang ditandai Perlu Perbaikan.
+                        </div>
+                      )}
                     </div>
                   </label>
 
