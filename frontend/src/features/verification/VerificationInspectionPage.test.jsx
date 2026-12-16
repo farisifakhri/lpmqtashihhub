@@ -145,6 +145,23 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
     expect(screen.getAllByRole('button', { name: /Dummy Cetak/ })).toHaveLength(1);
   });
 
+  it('Studio Berkas memakai nama berkas asli kiriman penerbit, bukan nama generik', async () => {
+    const base = await VerificationApiModule.verificationApi.getAssignmentDetail();
+    base.data.registration.manuscript_files = [];
+    base.data.registration.foreign_metadata = { surat_permohonan_file_id: 'f-surat' };
+    base.data.registration.uploaded_files = { 'f-surat': { id: 'f-surat', file_name: 'Surat Permohonan PT Akmal.pdf' } };
+    vi.spyOn(VerificationApiModule.verificationApi, 'getAssignmentDetail').mockResolvedValue(base);
+    render(
+      <MemoryRouter initialEntries={['/internal/verifications/assign-1']}>
+        <Routes>
+          <Route path="/internal/verifications/:id" element={<VerificationInspectionPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect((await screen.findAllByText(/Surat Permohonan PT Akmal\.pdf/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Surat-Permohonan-Tashih.pdf')).not.toBeInTheDocument();
+  });
+
   it('konten mushaf Kurang membuat keputusan Ditolak seperti checklist Tidak Sesuai', async () => {
     Element.prototype.scrollIntoView = vi.fn();
     render(<MemoryRouter initialEntries={['/internal/verifications/assign-1']}><Routes><Route path="/internal/verifications/:id" element={<VerificationInspectionPage />} /></Routes></MemoryRouter>);
