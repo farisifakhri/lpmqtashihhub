@@ -10,7 +10,9 @@ test('U-16 / B-10: printingReportSchema validates required fields for printing r
     printer_name: 'PT Percetakan Menara Kudus',
     printer_location: 'Kudus, Jawa Tengah',
     exemplar_sent: true,
+    exemplar_courier: 'JNE',
     exemplar_tracking_no: 'JNE-9912039120',
+    exemplar_dispatch_date: '2026-11-06',
     notes: 'Cetakan kloter pertama ukuran A4 hard cover',
   };
 

@@ -218,7 +218,7 @@ export function PublisherOfficialDocsTab({
       {/* Bagian 4: Laporan Realisasi Pencetakan & Penyerahan 5 Eksemplar (U-16 / B-10) */}
       {isSttIssued && (
         <div id="printing-report-section" className="scroll-mt-20">
-          <PrintingReportSection registrationId={data.id} isPublisher={true} />
+          <PrintingReportSection registrationId={data.id} registrationNo={data.registration_no} isPublisher={true} />
         </div>
       )}
 

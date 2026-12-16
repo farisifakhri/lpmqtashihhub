@@ -2983,7 +2983,8 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
 
   const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride || storedAddress, variant: detectedVariant, revisionRound, revisionKind });
   const safeRegNo = (reg.registration_no || id).replace(/[^a-zA-Z0-9_-]/g, '-');
-  const variantPrefix = detectedVariant === 'dumi' ? 'Label-Pengiriman-Dumi' : (detectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
+  const variantPrefix = detectedVariant === 'eksemplar' ? 'Label-Pengiriman-Eksemplar'
+    : detectedVariant === 'dumi' ? 'Label-Pengiriman-Dumi' : (detectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
   const roundSuffix = (detectedVariant === 'dumi' || detectedVariant === 'perbaikan') && revisionRound ? `-Iterasi-${revisionRound}` : '';
   const filename = `${variantPrefix}-${safeRegNo}${roundSuffix}.pdf`;
 

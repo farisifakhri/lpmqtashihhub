@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PrintingReportSection } from './PrintingReportSection';
 import { documentationApi } from '@/api/documentation.api';
+import { registrationApi } from '@/api/registration.api';
 
 describe('U-16 / B-10: PrintingReportSection', () => {
   beforeEach(() => {
@@ -87,8 +88,38 @@ describe('U-16 / B-10: PrintingReportSection', () => {
         printer_name: 'PT Solo Grafika',
         printer_location: 'Surakarta',
         exemplar_sent: true,
+        exemplar_courier: 'LOKET_LPMQ',
+        exemplar_tracking_no: '-',
       }));
     });
+  });
+
+  it('pengiriman 5 eksemplar lewat ekspedisi wajib resi dan bisa unduh label eksemplar', async () => {
+    vi.spyOn(documentationApi, 'getPrintingReports').mockResolvedValue({ data: mockData });
+    const create = vi.spyOn(documentationApi, 'createPrintingReport').mockResolvedValue({ success: true });
+    const label = vi.spyOn(registrationApi, 'downloadShippingLabelPdf').mockResolvedValue();
+    render(<PrintingReportSection registrationId="reg-123" registrationNo="REG-202612-0011" isPublisher={true} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Laporkan Pencetakan Baru/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: 5000/i), { target: { value: '100' } });
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: PT Percetakan Grafika/i), { target: { value: 'PT Solo Grafika' } });
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: Kudus, Jawa Tengah/i), { target: { value: 'Surakarta' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.change(screen.getByLabelText(/Metode Pengantaran/i), { target: { value: 'JNE' } });
+    const resi = screen.getByLabelText(/Nomor Resi Pengiriman/i);
+    expect(resi).toHaveValue('');
+    fireEvent.submit(resi.closest('form'));
+    expect(await screen.findByText(/Nomor resi wajib diisi/)).toBeInTheDocument();
+    expect(create).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Unduh Label Pengiriman Eksemplar/i }));
+    await waitFor(() => expect(label).toHaveBeenCalledWith('reg-123', 'Label-Pengiriman-Eksemplar-REG-202612-0011.pdf', 'eksemplar'));
+
+    fireEvent.change(resi, { target: { value: 'JNE123' } });
+    fireEvent.submit(resi.closest('form'));
+    await waitFor(() => expect(create).toHaveBeenCalledWith('reg-123', expect.objectContaining({
+      exemplar_sent: true, exemplar_courier: 'JNE', exemplar_tracking_no: 'JNE123',
+      exemplar_dispatch_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    })));
   });
 
   it('menolak oplah melebihi sisa kuota izin STT tanpa mengirim ke server', async () => {
