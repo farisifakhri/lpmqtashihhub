@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { prisma } from '../config/database.js';
 import { audit, fail } from './workflow-utils.js';
 import { normalizeSearch } from '../utils/search.js';
@@ -17,6 +18,30 @@ const adminFaqSelect = {
   created_by_id: true,
   updated_by_id: true,
 };
+
+const faqCategorySelect = {
+  code: true,
+  name: true,
+  created_at: true,
+  updated_at: true,
+};
+
+function categoryCodeFromName(name) {
+  const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 64).replace(/_+$/g, '');
+  return slug || `KATEGORI_${createHash('sha256').update(name).digest('hex').slice(0, 16).toUpperCase()}`;
+}
+
+function throwCategoryConflict(error) {
+  if (error?.code === 'P2002') fail(409, 'Nama atau kode kategori sudah digunakan.');
+  if (error?.code === 'P2003') fail(409, 'Kategori masih digunakan oleh FAQ dan tidak dapat dihapus.');
+  throw error;
+}
+
+async function requireFaqCategory(category, client = prisma) {
+  const found = await client.landingPageFaqCategory.findUnique({ where: { code: category }, select: { code: true } });
+  if (!found) fail(400, 'Kategori FAQ tidak ditemukan. Muat ulang daftar kategori lalu coba kembali.');
+}
 
 function getPagination(page, limit) {
   const pageNumber = Math.max(1, Number.parseInt(page, 10) || 1);
@@ -59,6 +84,80 @@ export async function listPublicFaqs({ page = 1, limit = 10, search = '', catego
   };
 }
 
+export async function listPublicFaqCategories() {
+  return prisma.landingPageFaqCategory.findMany({
+    orderBy: [{ created_at: 'asc' }, { name: 'asc' }],
+    select: { code: true, name: true },
+  });
+}
+
+export async function listAdminFaqCategories() {
+  const categories = await prisma.landingPageFaqCategory.findMany({
+    orderBy: [{ created_at: 'asc' }, { name: 'asc' }],
+    select: { ...faqCategorySelect, _count: { select: { faqs: true } } },
+  });
+  return categories.map(({ _count, ...category }) => ({ ...category, faq_count: _count.faqs }));
+}
+
+export async function createFaqCategory({ data, user, req }) {
+  const category = { code: categoryCodeFromName(data.name), name: data.name };
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const created = await tx.landingPageFaqCategory.create({ data: category, select: faqCategorySelect });
+      await audit(tx, user, 'LANDING_PAGE_FAQ_CATEGORY_CREATED', 'LandingPageFaqCategory', created.code, {
+        code: created.code,
+        name: created.name,
+      }, req);
+      return { ...created, faq_count: 0 };
+    });
+  } catch (error) {
+    throwCategoryConflict(error);
+  }
+}
+
+export async function updateFaqCategory({ code, data, user, req }) {
+  const previous = await prisma.landingPageFaqCategory.findUnique({ where: { code }, select: faqCategorySelect });
+  if (!previous) fail(404, 'Kategori FAQ tidak ditemukan.');
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const updated = await tx.landingPageFaqCategory.update({
+        where: { code },
+        data: { name: data.name },
+        select: { ...faqCategorySelect, _count: { select: { faqs: true } } },
+      });
+      await audit(tx, user, 'LANDING_PAGE_FAQ_CATEGORY_UPDATED', 'LandingPageFaqCategory', code, {
+        code: updated.code,
+        name: updated.name,
+      }, req, { code: previous.code, name: previous.name });
+      return { code: updated.code, name: updated.name, created_at: updated.created_at, updated_at: updated.updated_at, faq_count: updated._count.faqs };
+    });
+  } catch (error) {
+    throwCategoryConflict(error);
+  }
+}
+
+export async function deleteFaqCategory({ code, user, req }) {
+  const category = await prisma.landingPageFaqCategory.findUnique({
+    where: { code },
+    include: { _count: { select: { faqs: true } } },
+  });
+  if (!category) fail(404, 'Kategori FAQ tidak ditemukan.');
+  if (category._count.faqs > 0) {
+    fail(409, `Kategori masih dipakai oleh ${category._count.faqs} FAQ. Pindahkan atau hapus FAQ terlebih dahulu.`);
+  }
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.landingPageFaqCategory.delete({ where: { code } });
+      await audit(tx, user, 'LANDING_PAGE_FAQ_CATEGORY_DELETED', 'LandingPageFaqCategory', code, {
+        code: category.code,
+        name: category.name,
+      }, req);
+    });
+  } catch (error) {
+    throwCategoryConflict(error);
+  }
+}
+
 export async function listAdminFaqs({ page = 1, limit = 10, search = '', category, is_published } = {}) {
   const { pageNumber, pageSize } = getPagination(page, limit);
   const where = buildFaqWhere({ search, category, is_published });
@@ -85,6 +184,7 @@ export async function getAdminFaq(id) {
 }
 
 export async function createFaq({ data, user, req }) {
+  await requireFaqCategory(data.category);
   return prisma.$transaction(async (tx) => {
     const faq = await tx.landingPageFaq.create({
       data: {
@@ -108,6 +208,7 @@ export async function createFaq({ data, user, req }) {
 
 export async function updateFaq({ id, data, user, req }) {
   const previous = await getAdminFaq(id);
+  if (data.category) await requireFaqCategory(data.category);
   return prisma.$transaction(async (tx) => {
     const faq = await tx.landingPageFaq.update({
       where: { id },

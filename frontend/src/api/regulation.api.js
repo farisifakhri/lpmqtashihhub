@@ -62,7 +62,7 @@ export const regulationApi = {
   /**
    * Mengunduh berkas fisik regulasi
    */
-  downloadRegulation: async (id, fileName = 'dokumen-regulasi.pdf') => {
+  downloadRegulation: async (id, fileName = 'dokumen-regulasi') => {
     const cleanBase = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
     const url = `${cleanBase}/regulations/${encodeURIComponent(id)}/download`;
     const token = getAuthToken();

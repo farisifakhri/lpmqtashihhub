@@ -5,7 +5,16 @@ import { REGULATION_CATEGORIES } from '../validators/regulation.validator.js';
  * Format string filename agar aman dari karakter khusus HTTP header
  */
 function sanitizeHeaderFilename(fileName) {
-  return (fileName || 'dokumen.pdf').replace(/[\\/:*?"<>|\r\n]/g, '_');
+  return (fileName || 'dokumen-regulasi').replace(/[\u0000-\u001f\u007f\\/:*?"<>|]/g, '_');
+}
+
+function createContentDisposition(disposition, fileName) {
+  const safeName = sanitizeHeaderFilename(fileName);
+  const asciiName = safeName.replace(/[^\x20-\x7e]/g, '_');
+  const encodedName = encodeURIComponent(safeName).replace(/[!'()*]/g, (character) =>
+    `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+  return `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encodedName}`;
 }
 
 /**
@@ -53,7 +62,7 @@ export async function getPublicRegulationDetail(req, res, next) {
 }
 
 /**
- * Pratinjau (inline) dokumen PDF regulasi
+ * Pratinjau inline untuk PDF regulasi yang valid
  * GET /api/v1/regulations/:id/view
  */
 export async function viewRegulationFile(req, res, next) {
@@ -63,9 +72,15 @@ export async function viewRegulationFile(req, res, next) {
       req.user
     );
 
-    const safeName = sanitizeHeaderFilename(fileName);
-    res.setHeader('Content-Type', mimeType || 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+    if (mimeType !== 'application/pdf' || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      return res.status(415).json({
+        success: false,
+        message: 'Pratinjau langsung hanya tersedia untuk PDF. Unduh berkas untuk membukanya.',
+      });
+    }
+
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Disposition', createContentDisposition('inline', fileName));
     res.setHeader('Content-Length', fileSize || bytes.length);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -77,7 +92,7 @@ export async function viewRegulationFile(req, res, next) {
 }
 
 /**
- * Mengunduh (attachment) dokumen PDF regulasi
+ * Mengunduh berkas regulasi
  * GET /api/v1/regulations/:id/download
  */
 export async function downloadRegulationFile(req, res, next) {
@@ -87,9 +102,8 @@ export async function downloadRegulationFile(req, res, next) {
       req.user
     );
 
-    const safeName = sanitizeHeaderFilename(fileName);
-    res.setHeader('Content-Type', mimeType || 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    res.setHeader('Content-Type', mimeType || 'application/octet-stream');
+    res.setHeader('Content-Disposition', createContentDisposition('attachment', fileName));
     res.setHeader('Content-Length', fileSize || bytes.length);
     res.setHeader('X-Content-Type-Options', 'nosniff');
 

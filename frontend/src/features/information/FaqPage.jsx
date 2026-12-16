@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, HelpCircle, Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { faqApi, FAQ_CATEGORIES_OPTIONS } from '@/api/faq.api';
+import { faqApi } from '@/api/faq.api';
 import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { PublicHeader, PUBLIC_INFORMATION_NAV_ITEMS } from '@/components/public/PublicHeader';
 
 const EMPTY_PAGINATION = { page: 1, limit: 10, total: 0, totalPages: 1 };
 
-function getCategoryLabel(category) {
-  return FAQ_CATEGORIES_OPTIONS.find((item) => item.value === category)?.label || category;
+function getCategoryLabel(category, categories) {
+  return categories.find((item) => item.code === category)?.name || category;
 }
 
 function FaqAnswer({ answer }) {
@@ -24,6 +24,8 @@ function FaqAnswer({ answer }) {
 
 export function FaqPage() {
   const navigate = useNavigate();
+  const [categories, setCategories] = useState([]);
+  const [categoriesError, setCategoriesError] = useState('');
   const [faqs, setFaqs] = useState([]);
   const [pagination, setPagination] = useState(EMPTY_PAGINATION);
   const [page, setPage] = useState(1);
@@ -35,6 +37,16 @@ export function FaqPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const requestId = React.useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    faqApi.listCategories().then((response) => {
+      if (active) setCategories(response.data || []);
+    }).catch((requestError) => {
+      if (active) setCategoriesError(requestError.message || 'Daftar kategori FAQ tidak dapat dimuat.');
+    });
+    return () => { active = false; };
+  }, []);
 
   const fetchFaqs = useCallback(async () => {
     const req = ++requestId.current;
@@ -115,7 +127,7 @@ export function FaqPage() {
             </span>
             <h1 className="text-2xl font-extrabold tracking-tight text-brand-900 sm:text-3xl lg:text-4xl">FAQ</h1>
             <p className="text-xs leading-relaxed text-ink-muted sm:text-sm">
-              Temukan jawaban atas pertanyaan seputar layanan tashih online, Mushaf Standar Indonesia, dan regulasi.
+              Temukan jawaban berdasarkan kategori pertanyaan yang tersedia.
             </p>
           </div>
         </div>
@@ -144,10 +156,11 @@ export function FaqPage() {
                 className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
               >
                 <option value="">Semua Kategori</option>
-                {FAQ_CATEGORIES_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
+                {categories.map((option) => (
+                  <option key={option.code} value={option.code}>{option.name}</option>
                 ))}
               </select>
+              {categoriesError && <span role="status" className="mt-1 block text-xs text-civic-danger">{categoriesError}</span>}
             </label>
             <label className="flex items-center gap-2 text-xs text-ink-muted">
               <span>Baris per halaman</span>
@@ -189,7 +202,7 @@ export function FaqPage() {
                           <td className="px-4 py-4 text-ink-muted sm:px-5">{(pagination.page - 1) * pagination.limit + index + 1}</td>
                           <td className="px-4 py-4 sm:px-5">
                             <span className="inline-flex rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">
-                              {getCategoryLabel(faq.category)}
+                              {getCategoryLabel(faq.category, categories)}
                             </span>
                           </td>
                           <td className="px-4 py-4 font-semibold leading-6 text-ink sm:px-5">{faq.question}</td>
