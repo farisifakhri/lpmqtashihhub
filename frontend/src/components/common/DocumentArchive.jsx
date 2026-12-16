@@ -26,7 +26,7 @@ const labels = {
 
 const RETURN_LETTER = 'REVISION_RETURN_LETTER';
 const labelOf = (doc) => (doc?.document_type === RETURN_LETTER
-  ? formatDocumentType(RETURN_LETTER, doc.content_snapshot?.revision_kind)
+  ? formatDocumentType(RETURN_LETTER, doc.content_snapshot)
   : labels[doc?.document_type] || doc?.document_type);
 
 const statusBadgeClasses = {

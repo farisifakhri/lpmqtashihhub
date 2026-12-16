@@ -20,6 +20,9 @@ describe('Glosarium & Formatters Narasi Resmi (B-12)', () => {
     expect(formatDocumentType('SURAT_HASIL_VERIFIKASI')).toBe('Surat Hasil Verifikasi Berkas & Naskah');
     expect(formatDocumentType('REVISION_RETURN_LETTER')).toBe('Surat Hasil Sidang Perbaikan');
     expect(formatDocumentType('REVISION_RETURN_LETTER', 'NASKAH_DUMI')).toBe('Surat Hasil Sidang Dumi');
+    expect(formatDocumentType('REVISION_RETURN_LETTER', { revision_kind: 'NASKAH_DUMI', sidang_stage: 'INITIAL' })).toBe('Surat Hasil Sidang Naskah Awal');
+    expect(formatDocumentType('REVISION_RETURN_LETTER', { revision_kind: 'NASKAH_DUMI', revision_round: 1 })).toBe('Surat Hasil Sidang Naskah Awal');
+    expect(formatDocumentType('REVISION_RETURN_LETTER', { revision_kind: 'NASKAH_PERBAIKAN', sidang_stage: 'REVISION' })).toBe('Surat Hasil Sidang Perbaikan');
     expect(formatDocumentType(null)).toBe('-');
     expect(formatDocumentType('UNKNOWN_DOC')).toBe('UNKNOWN DOC');
   });

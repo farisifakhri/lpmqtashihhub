@@ -1107,6 +1107,8 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
             publisher: reg.publisher?.legal_name,
             revision_round: revisionRound,
             revision_kind: revisionKind,
+            // Tahap sidang yang menghasilkan surat ini (judul surat), beda dengan revision_kind = naskah yang diminta berikutnya.
+            sidang_stage: last.stage,
             notes: data.notes || '',
             distributor_name: user.name,
             pemaraf_name: pemarafName,

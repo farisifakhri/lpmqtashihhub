@@ -48,8 +48,9 @@ export function PublisherStatusAlerts({
 }) {
   const returnLetter = latestReturnLetter(data.official_documents);
   const returnLetterSignature = returnLetter ? letterSignature(returnLetter) : null;
-  // "Surat Hasil Sidang Dumi" / "Surat Hasil Sidang Perbaikan" mengikuti jenis naskah yang dikembalikan.
-  const returnLetterName = formatDocumentType('REVISION_RETURN_LETTER', returnLetter?.content_snapshot?.revision_kind || data.revision_kind);
+  // Judul surat mengikuti tahap sidang yang baru selesai (Naskah Awal / Perbaikan / Dumi).
+  const returnKind = returnLetter?.content_snapshot?.revision_kind || data.revision_kind;
+  const returnLetterName = formatDocumentType('REVISION_RETURN_LETTER', returnLetter?.content_snapshot || returnKind);
   const goToDispatchForm = () => {
     handleTabChange('dokumen', 'physical');
     setTimeout(() => {
@@ -355,7 +356,7 @@ export function PublisherStatusAlerts({
               <AlertTriangle className="w-5 h-5 text-civic-warning shrink-0" />
               <div>
                 <h2 className="font-bold text-ink text-sm">
-                  Pengembalian Naskah: Perbaikan Ke-{data.revision_round || 1} ({data.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'})
+                  Pengembalian Naskah: Perbaikan Ke-{data.revision_round || 1} ({returnKind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'})
                 </h2>
                 <p className="text-xs text-ink-muted">
                   LPMQ telah menerbitkan {returnLetterName}. Silakan lakukan perbaikan naskah sesuai catatan pada surat tersebut.
