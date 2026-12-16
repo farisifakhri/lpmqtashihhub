@@ -14,6 +14,7 @@ import {
   listRegistrations,
   listRevisionAssignments,
   listVerificationAssignments,
+  getSlaDashboardFullReport,
 } from './dashboard-report.service.js';
 import { fail, requireRole } from './workflow-utils.js';
 
@@ -300,7 +301,7 @@ const normalizedValue = (value, definition) => {
   if (value === null || value === undefined || value === '') return 'Belum tercatat';
   if (definition.type === 'date') return formatDate(value);
   if (definition.type === 'status') return STATUS_LABELS[value] || normalizedText(value);
-  if (definition.type === 'number' || definition.type === 'currency') {
+  if (definition.type === 'number' || definition.type === 'currency' || definition.type === 'percent') {
     const number = Number(value);
     return Number.isFinite(number) ? number : 'Tidak tersedia';
   }
@@ -317,6 +318,9 @@ const displayValue = (value, definition) => {
       currency: 'IDR',
       maximumFractionDigits: 0,
     }).format(normalized);
+  }
+  if (definition.type === 'percent') {
+    return `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(normalized)}%`;
   }
   return new Intl.NumberFormat('id-ID').format(normalized);
 };
@@ -425,9 +429,9 @@ const writeExcel = async (response, report, sections, filters, generatedAt, user
   for (let sectionIndex = 0; sectionIndex < sections.length; sectionIndex += 1) {
     const section = sections[sectionIndex];
     const columns = exportColumns(section);
-    const worksheetName = sections.length > 1
+    const worksheetName = section.sheetName || (sections.length > 1
       ? (sectionIndex === 0 ? 'Ringkasan' : 'Detail Penugasan')
-      : 'Data';
+      : 'Data');
     const columnWidths = columns.map((item) => (
       Math.min(38, Math.max(item.type === 'date' ? 16 : 12, item.label.length + 4))
     ));
@@ -463,6 +467,7 @@ const writeExcel = async (response, report, sections, filters, generatedAt, user
       row.eachCell((cell, columnNumber) => {
         const definition = columns[columnNumber - 1];
         if (definition.type === 'number') cell.numFmt = '#,##0';
+        if (definition.type === 'percent') cell.numFmt = '0.0"%"';
         if (definition.type === 'currency') cell.numFmt = '"Rp" #,##0;[Red]-"Rp" #,##0';
         cell.border = { bottom: { style: 'hair', color: { argb: 'FFC8D9B3' } } };
       });
@@ -535,14 +540,14 @@ const drawPdfSectionTitle = (doc, title, left, top, width) => {
   return top + 18;
 };
 
-const drawPdfTableHeader = (doc, columns, widths, left, top) => {
+const drawPdfTableHeader = (doc, columns, widths, left, top, fillColor = '#1A3017', textColor = '#FFFFFF') => {
   const padding = 4;
   doc.font('Helvetica-Bold').fontSize(7);
   const height = pdfTableHeaderHeight(doc, columns, widths);
   let x = left;
   columns.forEach((item, index) => {
-    doc.rect(x, top, widths[index], height).fillAndStroke('#1A3017', '#60960A');
-    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(7)
+    doc.rect(x, top, widths[index], height).fillAndStroke(fillColor, '#60960A');
+    doc.fillColor(textColor).font('Helvetica-Bold').fontSize(7)
       .text(item.label, x + padding, top + padding, {
         width: widths[index] - padding * 2,
         height: height - padding,
@@ -596,7 +601,7 @@ const splitTextToFit = (doc, text, width, maxHeight, font, fontSize) => {
   return { part, rest: text.slice(part.length) };
 };
 
-const drawPdfDataRow = (doc, values, columns, widths, left, top, rowNumber, nextPage) => {
+const drawPdfDataRow = (doc, values, columns, widths, left, top, rowNumber, nextPage, rowFill = null) => {
   const padding = 4;
   const fontSize = 7;
   const font = PDF_UNICODE_FONT;
@@ -618,7 +623,7 @@ const drawPdfDataRow = (doc, values, columns, widths, left, top, rowNumber, next
     const rowHeight = Math.max(fontSize + padding * 2, ...heights.map((height) => height + padding * 2));
     let x = left;
     columns.forEach((item, index) => {
-      const fill = rowNumber % 2 === 0 ? '#F2F8E9' : '#FFFFFF';
+      const fill = rowFill || (rowNumber % 2 === 0 ? '#F2F8E9' : '#FFFFFF');
       doc.rect(x, y, widths[index], rowHeight).fillAndStroke(fill, '#C8D9B3');
       doc.fillColor('#243746').font(font).fontSize(fontSize)
         .text(parts[index].part, x + padding, y + padding, {
@@ -650,9 +655,9 @@ const writePdf = async (response, report, sections, filters, generatedAt, user) 
     drawPdfFooter(doc, pageNumber);
     doc.addPage({ size: 'A4', layout, margins });
     pageNumber += 1;
-    y = drawPdfPageHeading(doc, report, filters, generatedAt);
+    y = doc.page.margins.top;
     y = drawPdfSectionTitle(doc, section.title, doc.page.margins.left, y, pdfPageWidth(doc));
-    y = drawPdfTableHeader(doc, columns, widths, doc.page.margins.left, y);
+    y = drawPdfTableHeader(doc, columns, widths, doc.page.margins.left, y, section.pdfHeaderFill, section.pdfHeaderTextColor);
     return y;
   };
 
@@ -660,11 +665,13 @@ const writePdf = async (response, report, sections, filters, generatedAt, user) 
     const columns = exportColumns(section);
     const widths = getColumnWidths(columns, pdfPageWidth(doc));
     const headerHeight = pdfTableHeaderHeight(doc, columns, widths);
-    if (y + 18 + headerHeight + 15 > pdfPageBottom(doc)) {
+    if (section.pageBreakBefore) {
+      y = startNewPage(section, columns, widths);
+    } else if (y + 18 + headerHeight + 15 > pdfPageBottom(doc)) {
       startNewPage(section, columns, widths);
     } else {
       y = drawPdfSectionTitle(doc, section.title, doc.page.margins.left, y, pdfPageWidth(doc));
-      y = drawPdfTableHeader(doc, columns, widths, doc.page.margins.left, y);
+      y = drawPdfTableHeader(doc, columns, widths, doc.page.margins.left, y, section.pdfHeaderFill, section.pdfHeaderTextColor);
     }
     let rowNumber = 0;
 
@@ -676,7 +683,7 @@ const writePdf = async (response, report, sections, filters, generatedAt, user) 
           ? String(rowNumber)
           : displayValue(data[item.key], item)
       ));
-      y = drawPdfDataRow(doc, values, columns, widths, doc.page.margins.left, y, rowNumber, nextPage);
+      y = drawPdfDataRow(doc, values, columns, widths, doc.page.margins.left, y, rowNumber, nextPage, section.pdfRowFill);
     }
 
     if (rowNumber === 0) {
@@ -712,6 +719,160 @@ export const exportDashboardReport = async (reportId, query, user, response) => 
     return;
   }
   await writePdf(response, report, sections, filters, generatedAt, user);
+};
+
+export const exportSlaDashboardReport = async (query, user, response) => {
+  requireRole(user, REPORT_ROLES);
+  const { format, ...filters } = query;
+  const slaReport = await getSlaDashboardFullReport(filters, user);
+  const generatedAt = new Date();
+  const categoryDefinitions = [
+    { key: 'publisher_verification', label: 'SLA Verifikasi Penerbit', sectionTitle: 'Rincian Verifikasi Penerbit', sheetName: 'Verif. Penerbit' },
+    { key: 'master_physical', label: 'SLA Master Fisik', sectionTitle: 'Rincian Master Fisik', sheetName: 'Master Fisik' },
+    { key: 'initial', label: 'SLA Naskah Awal', sectionTitle: 'Rincian Naskah Awal', sheetName: 'Naskah Awal' },
+    { key: 'revision', label: 'SLA Naskah Perbaikan', sectionTitle: 'Rincian Naskah Perbaikan', sheetName: 'Perbaikan' },
+    { key: 'dummy', label: 'SLA Naskah Dumi', sectionTitle: 'Rincian Naskah Dumi', sheetName: 'Dumi' },
+  ];
+  const summaryRows = categoryDefinitions.map(({ key, label }) => {
+    const metric = key === 'initial' || key === 'revision' || key === 'dummy'
+      ? slaReport.summary.stages[key]
+      : slaReport.summary[key];
+    return {
+      category: label,
+      calculation_basis: key === 'publisher_verification'
+        ? 'Per pendaftaran; seluruh putaran dijumlahkan'
+        : key === 'master_physical'
+          ? 'Per registrasi; seluruh tahap tercatat dijumlahkan'
+          : 'Per putaran pada tahap ini',
+      count: metric.count,
+      average_sla_percent: metric.average_sla_percent,
+      meets_sla: metric.meets_sla,
+      exceeds_sla: metric.exceeds_sla,
+      meets_sla_percent: metric.meets_sla_percent,
+      exceeds_sla_percent: metric.exceeds_sla_percent,
+    };
+  });
+  const quality = slaReport.data_quality;
+  const methodRows = [
+    {
+      item: 'Hari kerja efektif',
+      value: `${slaReport.definitions.workday}`,
+      description: 'Durasi aktual dihitung pada jam kerja WIB dan mengikuti kalender kerja LPMQ.',
+    },
+    {
+      item: 'Rata-rata capaian SLA',
+      value: 'Rata-rata MIN(100%, target menit ÷ menit kerja aktual)',
+      description: 'Capaian tiap proses dibatasi maksimum 100%.',
+    },
+    {
+      item: 'Kriteria memenuhi SLA',
+      value: 'Menit kerja aktual ≤ target menit',
+      description: 'Selain itu diklasifikasikan sebagai melebihi SLA.',
+    },
+    {
+      item: 'SLA verifikasi penerbit',
+      value: '2 hari kerja per putaran',
+      description: 'Waktu menunggu berkas perbaikan di pihak penerbit dijeda.',
+    },
+    {
+      item: 'Pendaftaran penerbit tanpa putaran SLA',
+      value: String(quality.publisher_without_sla_data),
+      description: 'Tidak masuk denominator verifikasi penerbit.',
+    },
+    {
+      item: 'Putaran tanpa target SLA',
+      value: String(quality.stage_rounds_without_sla_target),
+      description: 'Dikeluarkan dari rekap tahap dan master fisik.',
+    },
+    {
+      item: 'Putaran tanpa waktu mulai',
+      value: String(quality.stage_rounds_without_start_time),
+      description: 'Dikeluarkan dari rekap tahap dan master fisik.',
+    },
+    {
+      item: 'Rekap master fisik dengan data SLA tidak lengkap',
+      value: String(quality.master_processes_excluded_for_incomplete_sla_data),
+      description: 'Dikeluarkan dari rekap total master fisik.',
+    },
+  ];
+  const report = {
+    title: 'Kepatuhan SLA Layanan LPMQ',
+    fileSlug: 'laporan-sla-layanan-lpmq',
+    sections: [
+      {
+        title: 'Ringkasan Kepatuhan SLA',
+        sheetName: 'Ringkasan SLA',
+        columns: [
+          column('category', 'Kategori SLA'),
+          column('calculation_basis', 'Basis hitung'),
+          column('count', 'Jumlah proses', 'number'),
+          column('average_sla_percent', 'Rata-rata capaian SLA', 'percent'),
+          column('meets_sla', 'Memenuhi SLA', 'number'),
+          column('exceeds_sla', 'Melebihi SLA', 'number'),
+          column('meets_sla_percent', 'Memenuhi SLA (%)', 'percent'),
+          column('exceeds_sla_percent', 'Melebihi SLA (%)', 'percent'),
+        ],
+      },
+      {
+        title: 'Metode dan Kualitas Data',
+        sheetName: 'Metode',
+        columns: [
+          column('item', 'Keterangan'),
+          column('value', 'Nilai'),
+          column('description', 'Catatan'),
+        ],
+      },
+      ...categoryDefinitions.map(({ key, sectionTitle, sheetName }) => ({
+        title: sectionTitle,
+        sheetName,
+        columns: [
+          column('sla_category', 'Kategori SLA'),
+          column('registration_no', 'Nomor registrasi'),
+          column('publisher_name', 'Nama penerbit'),
+          column('manuscript_title', 'Nama naskah'),
+          column('iteration_label', 'Putaran / rincian'),
+          column('started_at', 'Waktu mulai', 'date'),
+          column('completed_at', 'Waktu selesai', 'date'),
+          column('target_minutes', 'Target (menit)', 'number'),
+          column('used_minutes', 'Aktual (menit kerja)', 'number'),
+          column('sla_percent', 'Capaian SLA', 'percent'),
+          column('status', 'Status SLA'),
+        ],
+      })),
+    ],
+  };
+  const sections = [
+    { ...report.sections[0], totalPages: 1, firstPage: { items: summaryRows } },
+    { ...report.sections[1], totalPages: 1, firstPage: { items: methodRows } },
+    ...categoryDefinitions.map(({ key }, index) => {
+      const items = (slaReport.detail_rows[key] || []).map((row) => ({
+        sla_category: categoryDefinitions[index].label,
+        ...row,
+      }));
+      return {
+        ...report.sections[index + 2],
+        totalPages: items.length ? 1 : 0,
+        firstPage: { items },
+      };
+    }),
+  ];
+
+  setDownloadHeaders(response, report, filters, format);
+  if (format === 'xlsx') {
+    await writeExcel(response, report, sections, filters, generatedAt, user);
+    return;
+  }
+  const stageSections = new Set(['Naskah Awal', 'Perbaikan', 'Dumi']);
+  const pdfSections = sections
+    .filter((section) => section.title !== 'Metode dan Kualitas Data')
+    .map((section) => ({
+      ...section,
+      pdfRowFill: '#FFFFFF',
+      pdfHeaderFill: '#1A3017',
+      pdfHeaderTextColor: '#FFFFFF',
+      pageBreakBefore: stageSections.has(section.sheetName),
+    }));
+  await writePdf(response, report, pdfSections, filters, generatedAt, user);
 };
 
 export const dashboardReportExportMetadata = Object.fromEntries(

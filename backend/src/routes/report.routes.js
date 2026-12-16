@@ -3,7 +3,7 @@ import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import * as dashboardReportService from '../services/dashboard-report.service.js';
-import { exportDashboardReport } from '../services/dashboard-report-export.service.js';
+import { exportDashboardReport, exportSlaDashboardReport } from '../services/dashboard-report-export.service.js';
 import * as reportService from '../services/verification-report.service.js';
 import {
   assignmentReportQuerySchema,
@@ -14,6 +14,8 @@ import {
   paymentReportQuerySchema,
   publisherRegistrationReportQuerySchema,
   registrationReportQuerySchema,
+  slaReportExportSchema,
+  slaSummaryQuerySchema,
   verificationReportQuerySchema,
 } from '../validators/dashboard-report.validator.js';
 import {
@@ -53,6 +55,21 @@ router.get(
 
 router.get('/reports/dashboard-summary', authenticate, reportAccess, validate(dashboardSummaryQuerySchema),
   action((req) => dashboardReportService.getDashboardSummary(req.query, req.user)));
+router.get('/reports/sla-summary', authenticate, reportAccess, validate(slaSummaryQuerySchema),
+  action((req) => dashboardReportService.getSlaDashboardSummary(req.query, req.user)));
+router.get('/reports/sla-summary/export', authenticate, reportAccess, validate(slaReportExportSchema),
+  async (req, res, next) => {
+    try {
+      await exportSlaDashboardReport(req.query, req.user, res);
+    } catch (error) {
+      if (res.headersSent) {
+        console.error('[SLA dashboard export stream failed]:', error);
+        res.destroy(error);
+        return;
+      }
+      next(error);
+    }
+  });
 router.get('/reports/publisher-registrations', authenticate, reportAccess, validate(publisherRegistrationReportQuerySchema),
   action((req) => dashboardReportService.listPublisherRegistrations(req.query, req.user)));
 router.get('/reports/registrations', authenticate, reportAccess, validate(registrationReportQuerySchema),

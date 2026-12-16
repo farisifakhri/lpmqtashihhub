@@ -1,9 +1,18 @@
 import { prisma } from '../config/database.js';
 import { fail, requireRole } from './workflow-utils.js';
+import { ACCOUNT_SLA_DAYS, computeAccountSla, workingCalendar } from './sla.service.js';
+import { MINUTES_PER_WORKDAY, slaRatio, workMinutesBetween } from './work-minutes.js';
 
 const REPORT_ROLES = ['ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN'];
 const TIME_ZONE = 'Asia/Jakarta';
 const ACTIVE_REGISTRATION_EXCLUDED = ['DRAFT', 'COMPLETED', 'CANCELLED'];
+const PENTASHIH_STAGES = ['INITIAL', 'REVISION', 'DUMMY'];
+const STAGE_SLA_KEYS = {
+  INITIAL: { snapshot: 'sla_initial_days', serviceType: 'duration_initial' },
+  REVISION: { snapshot: 'sla_revision_days', serviceType: 'duration_revision' },
+  DUMMY: { snapshot: 'sla_dummy_days', serviceType: 'duration_dummy' },
+};
+const SLA_DETAIL_CATEGORIES = ['publisher_verification', 'master_physical', 'initial', 'revision', 'dummy'];
 
 const requireReportAccess = (user) => requireRole(user, REPORT_ROLES);
 
@@ -142,6 +151,388 @@ export const getDashboardSummary = async (filters, user) => {
       pentashih_assignments: 'Jumlah baris Assignment yang dibuat pada periode terpilih, termasuk status REVOKED.',
       issued_stt: 'OfficialDocument jenis SURAT_TANDA_TASHIH berstatus ISSUED dengan issued_at pada periode terpilih.',
       exemplar_receipts: 'Baris DocumentationItem terkonfirmasi RECEIVED dengan quantity_actual minimal 5 dan checked_at pada periode terpilih.',
+    },
+  };
+};
+
+const toValidDate = (value) => {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+};
+
+const summarizeSlaResults = (rows) => {
+  const count = rows.length;
+  const metCount = rows.filter((row) => row.meets_sla).length;
+  const exceededCount = count - metCount;
+  return {
+    count,
+    meets_sla: metCount,
+    exceeds_sla: exceededCount,
+    average_sla_percent: count
+      ? Number(((rows.reduce((sum, row) => sum + row.sla_ratio, 0) / count) * 100).toFixed(1))
+      : null,
+    compliance_percent: count ? Number(((metCount / count) * 100).toFixed(1)) : null,
+    meets_sla_percent: count ? Number(((metCount / count) * 100).toFixed(1)) : null,
+    exceeds_sla_percent: count ? Number(((exceededCount / count) * 100).toFixed(1)) : null,
+  };
+};
+
+const getStageTargetDays = (assignments, stage) => {
+  const config = STAGE_SLA_KEYS[stage];
+  if (!config) return 0;
+  const assignmentWithTarget = assignments.find((row) => Number(row.due_meta?.sla_days) > 0) || assignments[0];
+  const snapshot = assignmentWithTarget?.registration?.fee_sla_snapshot || {};
+  const serviceType = assignmentWithTarget?.registration?.service_type || {};
+  return Number(assignmentWithTarget?.due_meta?.sla_days)
+    || Number(snapshot[config.snapshot])
+    || Number(serviceType[config.serviceType])
+    || 0;
+};
+
+const getStageStart = (assignments) => {
+  const metadataStart = assignments
+    .map((row) => toValidDate(row.due_meta?.start))
+    .find(Boolean);
+  if (metadataStart) return metadataStart;
+  return assignments
+    .map((row) => toValidDate(row.created_at))
+    .filter(Boolean)
+    .sort((a, b) => a - b)[0] || null;
+};
+
+/**
+ * Rekap kepatuhan SLA untuk verifikasi penerbit dan siklus naskah master fisik.
+ * Cohort master fisik memakai tanggal mulai tahap pentashihan pertama; semua tahap
+ * yang tersimpan pada registrasi cohort tersebut ikut dihitung seperti satu baris template.
+ */
+const buildSlaDashboardReport = async (filters = {}, user) => {
+  requireReportAccess(user);
+  const range = getReportDateRange(filters);
+  const now = new Date();
+
+  const [publisherRegistrations, cohortAssignments] = await Promise.all([
+    prisma.publisherRegistration.findMany({
+      where: dateWhere('created_at', range),
+      select: {
+        id: true,
+        registration_code: true,
+        name: true,
+        created_at: true,
+        status: true,
+        decided_at: true,
+        documents: { select: { created_at: true } },
+      },
+    }),
+    prisma.assignment.findMany({
+      where: {
+        ...dateWhere('created_at', range),
+        status: { not: 'REVOKED' },
+        stage: { in: PENTASHIH_STAGES },
+      },
+      select: { registration_id: true },
+    }),
+  ]);
+
+  const publisherIds = publisherRegistrations.map((row) => row.id);
+  const auditLogs = publisherIds.length
+    ? await prisma.auditLog.findMany({
+      where: {
+        subject_type: 'PublisherRegistration',
+        subject_id: { in: publisherIds },
+        action: { in: ['DECIDE_PUBLISHER_REGISTRATION', 'SUBMIT_PUBLISHER_REVISION'] },
+      },
+      select: { subject_id: true, action: true, created_at: true },
+      orderBy: { created_at: 'asc' },
+    })
+    : [];
+  const auditLogsByPublisher = new Map();
+  for (const log of auditLogs) {
+    const logs = auditLogsByPublisher.get(log.subject_id) || [];
+    logs.push(log);
+    auditLogsByPublisher.set(log.subject_id, logs);
+  }
+
+  const registrationIds = [...new Set(cohortAssignments.map((row) => row.registration_id))];
+  const assignments = registrationIds.length
+    ? await prisma.assignment.findMany({
+      where: {
+        registration_id: { in: registrationIds },
+        status: { not: 'REVOKED' },
+        stage: { in: PENTASHIH_STAGES },
+      },
+      orderBy: [{ iteration: 'asc' }, { created_at: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        registration_id: true,
+        stage: true,
+        iteration: true,
+        status: true,
+        created_at: true,
+        due_meta: true,
+        registration: {
+          select: {
+            registration_no: true,
+            title: true,
+            fee_sla_snapshot: true,
+            publisher: { select: { legal_name: true } },
+            service_type: {
+              select: {
+                duration_initial: true,
+                duration_revision: true,
+                duration_dummy: true,
+              },
+            },
+          },
+        },
+        reviews: {
+          orderBy: { completed_at: 'desc' },
+          take: 1,
+          select: { completed_at: true },
+        },
+      },
+    })
+    : [];
+
+  const roundsByRegistration = new Map();
+  for (const assignment of assignments) {
+    const byIteration = roundsByRegistration.get(assignment.registration_id) || new Map();
+    const key = String(assignment.iteration);
+    const round = byIteration.get(key) || [];
+    round.push(assignment);
+    byIteration.set(key, round);
+    roundsByRegistration.set(assignment.registration_id, byIteration);
+  }
+
+  const cohortIds = new Set(registrationIds);
+  const cohortStarts = [];
+  const groupedRounds = new Map();
+  for (const [registrationId, rounds] of roundsByRegistration) {
+    const normalizedRounds = [...rounds.values()].map((roundAssignments) => ({
+      registrationId,
+      assignments: roundAssignments,
+      stage: roundAssignments[0].stage,
+      startedAt: getStageStart(roundAssignments),
+    }));
+    const firstStart = normalizedRounds
+      .map((round) => round.startedAt)
+      .filter(Boolean)
+      .sort((a, b) => a - b)[0];
+
+    if (!cohortIds.has(registrationId)) continue;
+    if (range && (!firstStart || firstStart < range.gte || firstStart >= range.lt)) continue;
+
+    groupedRounds.set(registrationId, normalizedRounds);
+    for (const round of normalizedRounds) {
+      if (round.startedAt) cohortStarts.push(round.startedAt);
+    }
+  }
+
+  const accountStarts = publisherRegistrations.map((row) => toValidDate(row.created_at)).filter(Boolean);
+  const allStarts = [...accountStarts, ...cohortStarts];
+  const calendar = allStarts.length
+    ? await workingCalendar(
+      prisma,
+      new Date(allStarts.reduce((minimum, date) => Math.min(minimum, date.getTime()), Infinity)),
+      new Date(now.getTime() + 14 * 86400000)
+    )
+    : null;
+
+  const publisherSlaRows = [];
+  const publisherDetails = [];
+  for (const registration of publisherRegistrations) {
+    const sla = await computeAccountSla(prisma, registration, now, {
+      logs: auditLogsByPublisher.get(registration.id) || [],
+      documents: registration.documents || [],
+      ...(calendar ? { calendar } : {}),
+    });
+    if (!sla?.total) continue;
+    publisherSlaRows.push({
+      sla_ratio: sla.total.sla_ratio,
+      meets_sla: sla.total.used_minutes <= sla.total.target_minutes,
+    });
+    for (const round of sla.rounds) {
+      const targetMinutes = ACCOUNT_SLA_DAYS * MINUTES_PER_WORKDAY;
+      publisherDetails.push({
+        id: `${registration.id}-verification-${round.round}`,
+        registration_no: registration.registration_code,
+        publisher_name: registration.name,
+        manuscript_title: null,
+        iteration_label: `Putaran ${round.round}`,
+        started_at: round.started_at,
+        completed_at: round.completed_at,
+        target_minutes: targetMinutes,
+        used_minutes: round.used_minutes,
+        sla_percent: Number((slaRatio(targetMinutes, round.used_minutes) * 100).toFixed(1)),
+        status: round.used_minutes <= targetMinutes ? 'Memenuhi SLA' : 'Melebihi SLA',
+      });
+    }
+  }
+
+  const stageRows = { INITIAL: [], REVISION: [], DUMMY: [] };
+  const stageDetails = { INITIAL: [], REVISION: [], DUMMY: [] };
+  const masterRows = [];
+  const masterDetails = [];
+  let stageRoundsMissingTarget = 0;
+  let stageRoundsMissingStart = 0;
+  let masterProcessesMissingData = 0;
+
+  for (const rounds of groupedRounds.values()) {
+    let totalTargetMinutes = 0;
+    let totalUsedMinutes = 0;
+    let hasMissingTarget = false;
+    let measuredRounds = 0;
+    let firstStartedAt = null;
+    let lastEndedAt = null;
+    let allMeasuredRoundsCompleted = true;
+
+    for (const round of rounds) {
+      if (!PENTASHIH_STAGES.includes(round.stage)) {
+        hasMissingTarget = true;
+        continue;
+      }
+      if (!round.startedAt) {
+        stageRoundsMissingStart++;
+        hasMissingTarget = true;
+        continue;
+      }
+      const targetDays = getStageTargetDays(round.assignments, round.stage);
+      if (!(targetDays > 0)) {
+        stageRoundsMissingTarget++;
+        hasMissingTarget = true;
+        continue;
+      }
+
+      const assignmentRows = round.assignments;
+      const completed = assignmentRows.every((row) => row.status === 'COMPLETED');
+      const finishTimes = assignmentRows
+        .flatMap((row) => row.reviews || [])
+        .map((review) => toValidDate(review.completed_at))
+        .filter(Boolean)
+        .map((date) => date.getTime());
+      const endedAt = completed && finishTimes.length
+        ? new Date(Math.max(...finishTimes))
+        : now;
+      const targetMinutes = targetDays * MINUTES_PER_WORKDAY;
+      const usedMinutes = Math.round(workMinutesBetween(
+        round.startedAt,
+        endedAt,
+        calendar?.isWorkingDay
+      ));
+      const stageResult = {
+        sla_ratio: slaRatio(targetMinutes, usedMinutes),
+        meets_sla: usedMinutes <= targetMinutes,
+      };
+      stageRows[round.stage].push(stageResult);
+      const identity = assignmentRows[0]?.registration || {};
+      stageDetails[round.stage].push({
+        id: `${round.registrationId}-${round.stage}-${assignmentRows[0]?.iteration ?? measuredRounds + 1}`,
+        registration_no: identity.registration_no,
+        publisher_name: identity.publisher?.legal_name,
+        manuscript_title: identity.title,
+        iteration_label: `Putaran ${assignmentRows[0]?.iteration ?? measuredRounds + 1}`,
+        started_at: round.startedAt.toISOString(),
+        completed_at: completed && finishTimes.length ? endedAt.toISOString() : null,
+        target_minutes: targetMinutes,
+        used_minutes: usedMinutes,
+        sla_percent: Number((stageResult.sla_ratio * 100).toFixed(1)),
+        status: stageResult.meets_sla ? 'Memenuhi SLA' : 'Melebihi SLA',
+      });
+      totalTargetMinutes += targetMinutes;
+      totalUsedMinutes += usedMinutes;
+      measuredRounds++;
+      if (!firstStartedAt || round.startedAt < firstStartedAt) firstStartedAt = round.startedAt;
+      if (!lastEndedAt || endedAt > lastEndedAt) lastEndedAt = endedAt;
+      if (!completed || !finishTimes.length) allMeasuredRoundsCompleted = false;
+    }
+
+    if (!measuredRounds) {
+      if (hasMissingTarget) masterProcessesMissingData++;
+      continue;
+    }
+    if (hasMissingTarget) {
+      masterProcessesMissingData++;
+      continue;
+    }
+    const masterRatio = slaRatio(totalTargetMinutes, totalUsedMinutes);
+    const masterMeetsSla = totalUsedMinutes <= totalTargetMinutes;
+    masterRows.push({ sla_ratio: masterRatio, meets_sla: masterMeetsSla });
+    const firstAssignment = rounds.flatMap((round) => round.assignments)[0];
+    const identity = firstAssignment?.registration || {};
+    masterDetails.push({
+      id: identity.registration_no || rounds[0]?.registrationId || 'master-physical',
+      registration_no: identity.registration_no,
+      publisher_name: identity.publisher?.legal_name,
+      manuscript_title: identity.title,
+      iteration_label: `${measuredRounds} tahap tercatat`,
+      started_at: firstStartedAt?.toISOString() || null,
+      completed_at: allMeasuredRoundsCompleted ? lastEndedAt?.toISOString() || null : null,
+      target_minutes: totalTargetMinutes,
+      used_minutes: totalUsedMinutes,
+      sla_percent: Number((masterRatio * 100).toFixed(1)),
+      status: masterMeetsSla ? 'Memenuhi SLA' : 'Melebihi SLA',
+    });
+  }
+
+  return {
+    generated_at: now.toISOString(),
+    period: { from: filters.from || null, to: filters.to || null, time_zone: TIME_ZONE },
+    summary: {
+      publisher_verification: summarizeSlaResults(publisherSlaRows),
+      master_physical: summarizeSlaResults(masterRows),
+      stages: {
+        initial: summarizeSlaResults(stageRows.INITIAL),
+        revision: summarizeSlaResults(stageRows.REVISION),
+        dummy: summarizeSlaResults(stageRows.DUMMY),
+      },
+    },
+    detail_rows: {
+      publisher_verification: publisherDetails,
+      master_physical: masterDetails,
+      initial: stageDetails.INITIAL,
+      revision: stageDetails.REVISION,
+      dummy: stageDetails.DUMMY,
+    },
+    data_quality: {
+      publisher_without_sla_data: publisherRegistrations.length - publisherSlaRows.length,
+      stage_rounds_without_sla_target: stageRoundsMissingTarget,
+      stage_rounds_without_start_time: stageRoundsMissingStart,
+      master_processes_excluded_for_incomplete_sla_data: masterProcessesMissingData,
+    },
+    definitions: {
+      publisher_verification: 'SLA target 2 hari kerja per putaran pemeriksaan. Waktu ketika berkas menunggu perbaikan di pihak penerbit tidak dihitung. Persentase rata-rata dibatasi maksimum 100%.',
+      master_physical: 'Satu baris per registrasi dengan tahap pentashihan yang dimulai pada periode. Target dan menit kerja aktual seluruh tahap yang tercatat dijumlahkan; proses dengan target tahap yang belum lengkap tidak dimasukkan.',
+      stages: 'Satu observasi per putaran/tahap, bukan per pentashih. Persentase rata-rata adalah rata-rata MIN(100%, target menit ÷ menit kerja aktual).',
+      compliance: 'Memenuhi SLA jika total menit kerja aktual tidak melebihi total target. Selain itu dihitung melebihi SLA. Tahap berjalan dihitung sampai waktu laporan.',
+      workday: `${MINUTES_PER_WORKDAY} menit kerja efektif per hari kerja, mengikuti kalender kerja LPMQ.` ,
+      date_basis: 'Periode verifikasi penerbit mengikuti tanggal pengajuan. Periode master fisik mengikuti tanggal mulai pentashihan pertama; seluruh tahap pada cohort naskah tersebut ikut dihitung.',
+    },
+  };
+};
+
+export const getSlaDashboardFullReport = async (filters = {}, user) => buildSlaDashboardReport(filters, user);
+
+export const getSlaDashboardSummary = async (filters = {}, user) => {
+  const report = await buildSlaDashboardReport(filters, user);
+  const category = SLA_DETAIL_CATEGORIES.includes(filters.detail_category)
+    ? filters.detail_category
+    : 'publisher_verification';
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.max(1, Math.min(100, Number(filters.limit) || 20));
+  const rows = report.detail_rows[category] || [];
+  const start = (page - 1) * limit;
+  const { detail_rows, ...summary } = report;
+  return {
+    ...summary,
+    details: {
+      category,
+      items: rows.slice(start, start + limit),
+      pagination: {
+        total: rows.length,
+        page,
+        limit,
+        totalPages: rows.length ? Math.ceil(rows.length / limit) : 0,
+      },
     },
   };
 };

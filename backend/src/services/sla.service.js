@@ -350,12 +350,14 @@ async function pentashihanTotal(db, assignments, now) {
 // Saat PERLU_PERBAIKAN berkas di tangan penerbit (jeda, tidak dihitung). Semua putaran dijumlahkan seperti SLA total template.
 export const ACCOUNT_SLA_DAYS = 2;
 const GAP_MS = 60000;
-export async function computeAccountSla(db, reg, now = new Date()) {
+export async function computeAccountSla(db, reg, now = new Date(), preloaded = {}) {
   if (!reg?.created_at) return null;
   const target = ACCOUNT_SLA_DAYS * MINUTES_PER_WORKDAY;
   const created = new Date(reg.created_at).getTime();
   // shortcut: 2 query per pendaftaran; batch bila daftar admin terasa lambat.
-  const [logs, docs] = reg.id && db?.auditLog?.findMany
+  const [logs, docs] = preloaded.logs || preloaded.documents
+    ? [preloaded.logs || [], preloaded.documents || []]
+    : reg.id && db?.auditLog?.findMany
     ? await Promise.all([
       db.auditLog.findMany({
         where: { subject_type: 'PublisherRegistration', subject_id: reg.id, action: { in: ['DECIDE_PUBLISHER_REGISTRATION', 'SUBMIT_PUBLISHER_REVISION'] } },
@@ -387,7 +389,7 @@ export async function computeAccountSla(db, reg, now = new Date()) {
   if (!rounds.length) return null;
 
   const current = rounds[rounds.length - 1];
-  const calendar = await workingCalendar(db, new Date(created), new Date(Math.max(now.getTime(), current.start + 30 * 86400000)));
+  const calendar = preloaded.calendar || await workingCalendar(db, new Date(created), new Date(Math.max(now.getTime(), current.start + 30 * 86400000)));
   const detailed = rounds.map((r, i) => {
     const due = addWorkMinutes(new Date(r.start), target, calendar.isWorkingDay);
     const used = Math.round(workMinutesBetween(new Date(r.start), new Date(r.end ?? now.getTime()), calendar.isWorkingDay));
