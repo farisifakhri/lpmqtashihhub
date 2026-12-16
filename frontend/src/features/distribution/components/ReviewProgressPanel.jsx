@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
-import { formatWorkMinutes } from '@/lib/work-minutes';
+import { formatWorkMinutes, slaPercent } from '@/lib/work-minutes';
+import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import {
   ShieldCheck,
   RefreshCw,
@@ -325,7 +326,7 @@ const renderCardFooter = (reg) => {
           )}
           {sla.total && (
             <p className="mt-1 text-[11px] text-ink-muted" data-testid="sla-total-pentashihan">
-              SLA total pentashihan ({sla.total.stages.length} tahap): {formatWorkMinutes(sla.total.used_minutes)} dari {formatWorkMinutes(sla.total.target_minutes)} kerja · {(sla.total.sla_ratio * 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}% · {sla.total.status_label}
+              SLA total pentashihan ({sla.total.stages.length} tahap): {formatWorkMinutes(sla.total.used_minutes)} dari {formatWorkMinutes(sla.total.target_minutes)} kerja · {slaPercent(sla.total.used_minutes, sla.total.target_minutes).label}
             </p>
           )}
         </div>
@@ -333,7 +334,16 @@ const renderCardFooter = (reg) => {
 
       {/* SLA Status Badge */}
       <div className="md:ml-auto">
-        {renderSlaBadge(slaStatus, slaStatusLabel)}
+        {slaStatus !== 'PAUSED' && sla.started_at && sla.target_minutes ? (
+          <SlaPercentBadge
+            className="px-3.5 py-1.5 font-bold"
+            startAt={sla.started_at}
+            endAt={sla.completed_at}
+            targetMinutes={sla.target_minutes}
+            holidays={sla.holidays}
+            workdays={sla.workdays}
+          />
+        ) : renderSlaBadge(slaStatus, slaStatusLabel)}
       </div>
     </div>
   );

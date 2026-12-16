@@ -369,4 +369,7 @@ test('attachSlaDueAt: daftar sidang pentashih memakai batas SLA, bukan tenggat p
   ]);
   assert.equal(withMeta.sla_due_at.toISOString(), wib('2026-11-23T08:00').toISOString());
   assert.equal(legacy.sla_due_at.toISOString(), wib('2026-11-20T23:59:59.999').toISOString());
+  assert.equal(withMeta.sla_target_minutes, 2250);
+  assert.equal(withMeta.sla_started_at.toISOString(), wib('2026-11-16T08:00').toISOString());
+  assert.equal(legacy.sla_target_minutes, null);
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Lock, MinusCircle, Timer } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
+import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import { dateTimeLabel } from './publisher-status';
 
 // Badge status SLA verifikasi (token semantik design system lewat varian Badge).
@@ -33,9 +34,20 @@ export function VerificationSlaPanel({ sla, compact = false }) {
     <section aria-label="SLA Verifikasi" className="space-y-2 rounded-xl border border-line bg-surface-subtle p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi</span>
-        <Badge variant={style.variant} icon={style.icon} data-testid="verification-sla-badge">
-          {sla.status_label}
-        </Badge>
+        {sla.started_at && sla.target_minutes ? (
+          <SlaPercentBadge
+            data-testid="verification-sla-badge"
+            startAt={sla.started_at}
+            endAt={sla.locked ? sla.cutoff_at : null}
+            targetMinutes={sla.target_minutes}
+            holidays={sla.holidays}
+            workdays={sla.workdays}
+          />
+        ) : (
+          <Badge variant={style.variant} icon={style.icon} data-testid="verification-sla-badge">
+            {sla.status_label}
+          </Badge>
+        )}
       </div>
 
       <p className="text-xs text-ink">{sla.summary}</p>
