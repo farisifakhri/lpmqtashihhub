@@ -248,9 +248,11 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
   await test('Workflow: revisi mempertahankan tarif, pembayaran, dan riwayat iterasi', async () => {
     const before = await prisma.registration.findUnique({ where: { id: reg.id } });
     await expect(`/registrations/${reg.id}/manuscripts`, publisherToken, 'POST', { type: 'COVER', file_id: file.id }, 201);
-    const submitted = await expect(`/registrations/${reg.id}/submit`, publisherToken, 'POST');
-    assert.equal(submitted.status, 'REVISION_REQUIRED');
-    assert.deepEqual(submitted.fee_sla_snapshot, before.fee_sla_snapshot);
+    // Sudah disidang: tidak ada "ajukan ulang" ke verifikator; perbaikan langsung dikirim sebagai naskah fisik.
+    await expect(`/registrations/${reg.id}/submit`, publisherToken, 'POST', {}, 409);
+    const unchanged = await prisma.registration.findUnique({ where: { id: reg.id } });
+    assert.equal(unchanged.status, 'REVISION_REQUIRED');
+    assert.deepEqual(unchanged.fee_sla_snapshot, before.fee_sla_snapshot);
 
     // Penerbit mengirim fisik naskah, Admin Internal menerima, Distributor konfirmasi serah-terima
     const sendPhysicalRound = async (trackingNo, kind, round) => {
