@@ -267,7 +267,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
       });
       assert.equal((await prisma.registration.findUnique({ where: { id: reg.id } })).status, 'WAITING_DISTRIBUTOR_RECEIPT');
       const handovers = await expect(`/registrations/${reg.id}/physical-master/handovers`, distributor);
-      const pending = handovers.find(h => h.status === 'PENDING' && h.stage === 'VERIFICATION_TO_DISTRIBUTION');
+      const pending = handovers.find(h => h.status === 'PENDING' && h.stage === 'ADMIN_TO_DISTRIBUTION');
       assert.ok(pending);
       // Distributor tahu jenis naskah fisik yang datang dan iterasinya (dari Surat Pengembalian terakhir).
       assert.equal(pending.manuscript_kind, kind);

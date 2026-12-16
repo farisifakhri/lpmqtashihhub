@@ -167,7 +167,9 @@ export async function renderHandoverPdf(handover) {
     y -= 13;
   };
 
-  drawParty('1', 'Verifikator Pentashihan Mushaf Al-Qur\'an', handover.from_user?.name || 'Verifikator', handover.from_user?.nip, 'PIHAK PERTAMA (yang menyerahkan)');
+  // Naskah perbaikan/dumi diserahkan Admin Internal; master awal oleh verifikator.
+  const giverRole = handover.stage === 'ADMIN_TO_DISTRIBUTION' ? 'Admin Internal' : 'Verifikator';
+  drawParty('1', `${giverRole} Pentashihan Mushaf Al-Qur'an`, handover.from_user?.name || giverRole, handover.from_user?.nip, 'PIHAK PERTAMA (yang menyerahkan)');
   drawParty('2', 'Distributor Naskah Pentashihan', handover.to_user?.name || 'Distributor', handover.to_user?.nip, 'PIHAK KEDUA (yang menerima)');
 
   drawWrapped(
@@ -323,7 +325,7 @@ export async function renderHandoverPdf(handover) {
   });
   y -= 10;
 
-  page.drawText('Verifikator Pentashihan,', {
+  page.drawText(`${giverRole} Pentashihan,`, {
     x: colLeftX,
     y,
     size: 7.5,
@@ -340,7 +342,7 @@ export async function renderHandoverPdf(handover) {
 
   y -= 45;
 
-  const giverName = printable(handover.from_user?.name || 'Verifikator');
+  const giverName = printable(handover.from_user?.name || giverRole);
   page.drawText(`( ${giverName} )`, {
     x: colLeftX,
     y,
