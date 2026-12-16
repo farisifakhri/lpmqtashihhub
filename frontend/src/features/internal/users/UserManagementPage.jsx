@@ -1118,8 +1118,9 @@ export const UserManagementPage = () => {
                 className="mt-0.5 rounded border-line text-civic-danger focus:ring-civic-danger"
               />
               <span className="text-xs text-ink leading-relaxed">
-                <strong className="block text-ink font-semibold">Hapus Permanen dari Database (Hard Delete)</strong>
-                Gunakan opsi ini jika akun ini salah dibuat / salah ketik, atau ingin dibersihkan secara total dari sistem.
+                <strong className="block text-ink font-semibold">Hapus Permanen</strong>
+                Akun hilang dari daftar dan tidak bisa login; email dan NIP bisa dipakai akun baru. Bila akun punya riwayat
+                aktivitas (penugasan, tanda tangan, dan lainnya), riwayat itu tetap tersimpan. Khusus Super Admin.
               </span>
             </label>
 

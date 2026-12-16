@@ -25,6 +25,7 @@ model User {
   nip                  String?    @unique
   profile_image_file_id String?   @db.VarChar(191)
   status               UserStatus @default(ACTIVE) // ACTIVE, INACTIVE, SUSPENDED
+  deleted_at           DateTime? // dihapus Super Admin; riwayat aktivitas tetap menunjuk akun ini
   created_at           DateTime   @default(now())
   updated_at           DateTime   @updatedAt
 

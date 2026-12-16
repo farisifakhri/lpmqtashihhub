@@ -43,6 +43,7 @@ export const listUsers = async (query, currentUser) => {
   // Akun dari formulir pendaftaran penerbit dikelola lewat menu Pendaftaran
   // Penerbit sampai disetujui. Jangan tampilkan akun sementara di Identitas & Akses.
   const where = {
+    deleted_at: null, // akun yang dihapus Super Admin (riwayatnya tetap) tidak ditampilkan
     AND: [{
       OR: [
         { publisher_registration: { is: null } },
@@ -583,6 +584,34 @@ export const deleteUser = async (id, currentUser, req) => {
     user.verification_signatures.length ||
     user.publisher?.registrations.length
   );
+
+  // Super Admin: hapus akun beraktivitas tanpa menyentuh riwayatnya. Baris akun tetap ada (foreign key riwayat),
+  // tetapi disembunyikan, tidak bisa login, peran dicabut, serta email/NIP dilepas agar bisa dipakai akun baru.
+  if (force && hasOfficialTransactions && currentUser.roles.includes('SUPERADMIN')) {
+    await prisma.$transaction(async (tx) => {
+      await tx.userRole.deleteMany({ where: { user_id: id } });
+      await reconcileParafsForUser(tx, id);
+      await tx.teamMember.deleteMany({ where: { user_id: id } });
+      await tx.notification.deleteMany({ where: { user_id: id } });
+      await tx.user.update({
+        where: { id },
+        data: {
+          status: 'INACTIVE',
+          deleted_at: new Date(),
+          email: `deleted-${id}@akun-dihapus.invalid`,
+          nip: null,
+          password_hash: null,
+          password_changed_at: new Date(),
+        },
+      });
+      await audit(tx, currentUser, 'DELETE_USER_KEEP_HISTORY', 'User', id, { name: user.name, email: user.email, nip: user.nip }, req);
+    });
+    return {
+      success: true,
+      action: 'DELETED',
+      message: 'Pengguna dihapus. Riwayat aktivitasnya tetap tersimpan.',
+    };
+  }
 
   // Jika force delete diminta pada akun yang memiliki transaksi resmi kenegaraan -> cegah perusakan audit trail & foreign key
   if (force && hasOfficialTransactions) {
