@@ -15,7 +15,10 @@ export const errorHandler = (err, req, res, next) => {
     if (err.code === 'LIMIT_FILE_SIZE') {
       statusCode = 413;
       err.code = 'FILE_TOO_LARGE';
-      message = 'Ukuran berkas melampaui batas maksimum yang diizinkan.';
+      const isRegulationUpload = /\/admin\/regulations(?:\/[^/]+)?$/.test(req.path || '');
+      message = isRegulationUpload
+        ? 'Ukuran berkas regulasi melebihi batas maksimal 2 MB.'
+        : 'Ukuran berkas melampaui batas maksimum yang diizinkan.';
     } else {
       statusCode = 400;
       message = `Gagal mengunggah berkas: ${err.message}`;

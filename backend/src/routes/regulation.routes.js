@@ -12,18 +12,11 @@ import {
 
 const router = Router();
 
-// Konfigurasi Multer untuk berkas PDF regulasi (15 MB in-memory)
+// Terima semua jenis berkas regulasi sampai 2 MB (in-memory).
 const uploadRegulationFile = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 15 * 1024 * 1024,
-  },
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype === 'application/pdf' || file.originalname.toLowerCase().endsWith('.pdf')) {
-      cb(null, true);
-    } else {
-      cb(new Error('Hanya berkas berformat PDF resmi yang diperbolehkan untuk dokumen regulasi.'));
-    }
+    fileSize: 2 * 1024 * 1024,
   },
 });
 

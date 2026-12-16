@@ -84,11 +84,16 @@ router.get('/', (req, res) => {
       },
       faqs: {
         publicList: 'GET /api/v1/faqs?page=1&limit=10&category=&search=',
+        publicCategories: 'GET /api/v1/faqs/categories',
         adminList: 'GET /api/v1/admin/faqs?page=1&limit=10&category=&is_published=&search=',
         adminCreate: 'POST /api/v1/admin/faqs',
         adminDetail: 'GET /api/v1/admin/faqs/:id',
         adminUpdate: 'PATCH /api/v1/admin/faqs/:id',
         adminDelete: 'DELETE /api/v1/admin/faqs/:id',
+        adminCategories: 'GET /api/v1/admin/faqs/categories',
+        adminCategoryCreate: 'POST /api/v1/admin/faqs/categories',
+        adminCategoryUpdate: 'PATCH /api/v1/admin/faqs/categories/:code',
+        adminCategoryDelete: 'DELETE /api/v1/admin/faqs/categories/:code',
       },
       landingPageSlides: {
         publicList: 'GET /api/v1/landing-page-slides',

@@ -77,6 +77,27 @@ export const reportApi = {
     return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 
+  getSlaDashboardSummary: async (params = {}, options) => {
+    const qs = queryString(params);
+    const endpoint = qs ? `/reports/sla-summary?${qs}` : '/reports/sla-summary';
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
+  },
+
+  downloadSlaDashboardReport: async (format, filters = {}) => {
+    if (!['xlsx', 'pdf'].includes(format)) throw new Error('Format ekspor tidak didukung.');
+    const mimeType = format === 'xlsx'
+      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      : 'application/pdf';
+    const qs = queryString({ format, from: filters.from, to: filters.to });
+    const response = await apiClient(`/reports/sla-summary/export?${qs}`, {
+      responseType: 'blob',
+      silent: true,
+      headers: { Accept: mimeType },
+    });
+    if (response.type !== mimeType) throw new Error('Server tidak mengembalikan berkas ekspor yang valid.');
+    return response;
+  },
+
   getDashboardReport: async (reportId, params = {}, options) => {
     const endpoint = dashboardReportEndpoints[reportId];
     if (!endpoint) throw new Error('Jenis laporan tidak dikenal.');
