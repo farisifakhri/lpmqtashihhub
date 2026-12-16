@@ -7,6 +7,11 @@ import { RegistrationTypeBadge } from '@/components/ui/RegistrationTypeBadge';
 import { PackageCheck, Search, RefreshCw, Clock, AlertCircle, CheckCircle2, AlertTriangle, FileText, Copy, Check, Building2, Calendar, Eye, Layers, ShieldCheck, ArrowRight, Inbox, RotateCcw, CheckSquare, Users, BookOpen, X, Download } from 'lucide-react';
 import { clsx } from 'clsx';
 
+const HANDOVER_STAGE_LABELS = {
+  VERIFICATION_TO_DISTRIBUTION: 'Verifikator → Distributor',
+  ADMIN_TO_DISTRIBUTION: 'Admin Internal → Distributor',
+};
+
 // Jenis naskah fisik pada BAST (dari backend attachHandoverKind) agar Distributor tahu sidang yang menyusul.
 export const handoverKindInfo = (item = {}) => {
   const iterasi = item.revision_round ? ` · Iterasi #${item.revision_round}` : '';
@@ -319,7 +324,7 @@ export const HandoverPanel = ({
                 {/* Action Bar */}
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-line">
                   <div className="text-xs text-ink-muted">
-                    Tahap: <span className="font-semibold text-ink">{item.stage}</span>
+                    Tahap: <span className="font-semibold text-ink">{HANDOVER_STAGE_LABELS[item.stage] || item.stage}</span>
                     {kind && (
                       <span className="ml-2">
                         &bull; Sidang berikutnya: <span className="font-semibold text-ink">{kind.sidang}</span>
