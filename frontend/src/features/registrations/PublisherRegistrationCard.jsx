@@ -15,6 +15,7 @@ import { publisherAction, dateLabel } from './publisher-status';
 import { SlaBreakdown } from '@/components/ui/SlaBreakdown';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { VerificationSlaPanel } from './VerificationSlaPanel';
+import { PentashihanSlaPanel } from './PentashihanSlaPanel';
 import { registrationNoLabel } from '@/lib/registration-number';
 import { layananLabel } from '@/lib/glossary';
 
@@ -114,6 +115,8 @@ export function PublisherRegistrationCard({ registration }) {
   const verificationSla = registration.verification_sla && registration.verification_sla.status !== 'NOT_STARTED'
     ? registration.verification_sla
     : null;
+  const showPentashihanSla = Boolean(registration.sla?.started_at)
+    && (['WAITING_DISTRIBUTION', 'TASHIH_IN_PROGRESS', 'READY_FOR_STT', ...STT_DONE_STATUSES].includes(status) || tashihRevision);
   const showVerificationSla = !verificationSla && (status === 'REVISION_REQUIRED' || (VERIFICATION_SLA_STATUSES.includes(status) && verificationDueAt));
 
   return (
@@ -166,6 +169,9 @@ export function PublisherRegistrationCard({ registration }) {
         )}
 
         {verificationSla && <VerificationSlaPanel sla={verificationSla} />}
+
+        {/* SLA pentashihan mulai saat naskah diterima distributor (sama dengan panel distribusi). */}
+        {showPentashihanSla && <PentashihanSlaPanel sla={registration.sla} />}
       </div>
 
       {/* Pelacak 4 tahap */}
