@@ -188,6 +188,8 @@ export const VerificationInspectionPage = () => {
     // Satu tab per jenis berkas, versi terbaru saja (issue log #4: v1 dan v2 tampil bersamaan).
     const list = latestManuscriptFiles(files);
     const meta = detail?.registration?.foreign_metadata || {};
+    // Nama asli kiriman penerbit; nama generik hanya bila tidak tercatat.
+    const nameOf = (id, fallback) => detail?.registration?.uploaded_files?.[id]?.file_name || fallback;
     const knownFileIds = new Set(files.map((f) => f.file_id || f.id));
 
     if (meta.surat_permohonan_file_id && !knownFileIds.has(meta.surat_permohonan_file_id)) {
@@ -195,7 +197,7 @@ export const VerificationInspectionPage = () => {
         id: meta.surat_permohonan_file_id,
         file_id: meta.surat_permohonan_file_id,
         type: 'SURAT_PERMOHONAN',
-        file_name: 'Surat-Permohonan-Tashih.pdf',
+        file_name: nameOf(meta.surat_permohonan_file_id, 'Surat-Permohonan-Tashih.pdf'),
         version: 1,
       });
       knownFileIds.add(meta.surat_permohonan_file_id);
@@ -203,11 +205,11 @@ export const VerificationInspectionPage = () => {
     // Sampul & contoh halaman yang dikirim penerbit tetap tampil walau baris manuscript_files-nya tidak ada.
     const hasType = (...types) => list.some((f) => types.includes(f.type || f.file_type));
     if (meta.cover_file_id && !knownFileIds.has(meta.cover_file_id) && !hasType('COVER')) {
-      list.push({ id: meta.cover_file_id, file_id: meta.cover_file_id, type: 'COVER', file_name: 'Sampul-Cover', version: 1 });
+      list.push({ id: meta.cover_file_id, file_id: meta.cover_file_id, type: 'COVER', file_name: nameOf(meta.cover_file_id, 'Sampul-Cover'), version: 1 });
       knownFileIds.add(meta.cover_file_id);
     }
     if (meta.contoh_halaman_file_id && !knownFileIds.has(meta.contoh_halaman_file_id) && !hasType('SAMPLE_PAGE_1_5', 'SAMPLE_PAGE')) {
-      list.push({ id: meta.contoh_halaman_file_id, file_id: meta.contoh_halaman_file_id, type: 'SAMPLE_PAGE_1_5', file_name: 'Contoh-Halaman-1-3.pdf', version: 1 });
+      list.push({ id: meta.contoh_halaman_file_id, file_id: meta.contoh_halaman_file_id, type: 'SAMPLE_PAGE_1_5', file_name: nameOf(meta.contoh_halaman_file_id, 'Contoh-Halaman-1-3.pdf'), version: 1 });
       knownFileIds.add(meta.contoh_halaman_file_id);
     }
     if (meta.bukti_tashih_file_id && !knownFileIds.has(meta.bukti_tashih_file_id)) {
@@ -215,7 +217,7 @@ export const VerificationInspectionPage = () => {
         id: meta.bukti_tashih_file_id,
         file_id: meta.bukti_tashih_file_id,
         type: 'FOREIGN_TASHIH_CERTIFICATE',
-        file_name: 'Bukti-Tashih-Asal.pdf',
+        file_name: nameOf(meta.bukti_tashih_file_id, 'Bukti-Tashih-Asal.pdf'),
         version: 1,
       });
       knownFileIds.add(meta.bukti_tashih_file_id);
@@ -225,7 +227,7 @@ export const VerificationInspectionPage = () => {
         id: meta.surat_pernyataan_perubahan_file_id,
         file_id: meta.surat_pernyataan_perubahan_file_id,
         type: 'SURAT_PERNYATAAN',
-        file_name: 'Surat-Pernyataan.pdf',
+        file_name: nameOf(meta.surat_pernyataan_perubahan_file_id, 'Surat-Pernyataan.pdf'),
         version: 1,
       });
       knownFileIds.add(meta.surat_pernyataan_perubahan_file_id);
@@ -749,7 +751,7 @@ export const VerificationInspectionPage = () => {
   const {
     assignment, registration, publisher, physicalMaster, notaDinas,
     latestResultDoc, beritaAcaraDoc, isLatestDocSigned, isBaSigned, isAllFullySigned,
-    latestSignatory, canUserSignLatest, baSignatories, baMySignatory, priorBaPending,
+    latestSignatory, canUserSignLatest, baSignatories, baMySignatory, priorBaPending, signatureChain,
     canUserSignBa, isEmailFailed, isRevoked, isAssigned, isInProgress,
     isCompletedOrSubmitted, userRoles, isHead, isVerifier, isAdmin,
     isPemaraf, canPemarafSign, alreadyParafed, parafInfo, parafSatisfied,
@@ -1378,13 +1380,7 @@ export const VerificationInspectionPage = () => {
           )}
           {(['SUBMITTED', 'APPROVED', 'SIGNING', 'SIGNED'].includes(latestResultDoc?.status) || ['SUBMITTED', 'APPROVED', 'SIGNING', 'SIGNED'].includes(beritaAcaraDoc?.status)) && (
             <div className="p-4 bg-white rounded-xl border border-line shadow-2xs space-y-4">
-              <SignatoryProgress
-                signatories={[
-                  latestSignatory,
-                  ...(baSignatories || []),
-                ].filter(Boolean)}
-                title="Progres Penandatanganan Internal"
-              />
+              <SignatoryProgress signatories={signatureChain} />
 
               <div className="flex flex-wrap items-center gap-3">
                 {canUserSignLatest && (

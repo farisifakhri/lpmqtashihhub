@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
-import { requireParaf, recordParaf, clearParaf, findParaf, parafProgress, assignedPemarafIds, pemarafGateActive, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin } from './paraf.service.js';
+import { requireParaf, recordParaf, clearParaf, findParaf, parafProgress, assignedPemarafIds, pemarafGateActive, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, isDispensation } from './paraf.service.js';
 import { audit, fail, move, registration, requireRole, requireStatus } from './workflow-utils.js';
 import { assertAttachmentFileOwnership } from './resource-policy.service.js';
 import { computeDocumentHash, signVerificationDocument, assertDocumentFullySigned } from './verification-signing.service.js';
@@ -743,6 +743,27 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
     ...parafProgress(parafRow),
     required: parafRow?.required_count ?? assignedPemarafIds(parafRow)?.length ?? 1,
   } : { gate_active: false, complete: true, signers: [], required: 0, assigned: null };
+  // Pemaraf yang ditunjuk verifikator (nama + waktu paraf) untuk progres tanda tangan; tanpa penunjukan = yang sudah memaraf.
+  if (gateActive) {
+    const signedById = new Map(parafInfo.signers.filter(entry => !isDispensation(entry)).map(entry => [entry.id, entry]));
+    const ids = parafInfo.assigned?.length ? parafInfo.assigned : [...signedById.keys()];
+    const names = new Map((ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [])
+      .map(account => [account.id, account.name]));
+    parafInfo.pemaraf = ids.map(id => ({ id, name: names.get(id) || signedById.get(id)?.name || null, signed_at: signedById.get(id)?.signed_at || null }));
+  }
+
+  // Nama berkas asli kiriman penerbit (stored_files.file_name) untuk Studio Berkas, bukan nama generik.
+  const metaFileIds = Object.entries(assignment.registration.foreign_metadata || {})
+    .filter(([key, value]) => key.endsWith('_file_id') && typeof value === 'string' && value)
+    .map(([, value]) => value);
+  const linkedFileIds = [...new Set([...(assignment.registration.manuscript_files || []).map(file => file.file_id), ...metaFileIds].filter(Boolean))];
+  const storedNames = new Map((linkedFileIds.length
+    ? await prisma.storedFile.findMany({ where: { id: { in: linkedFileIds } }, select: { id: true, file_name: true } })
+    : []).map(file => [file.id, file.file_name]));
+  const registrationFiles = {
+    manuscript_files: (assignment.registration.manuscript_files || []).map(file => ({ ...file, file_name: storedNames.get(file.file_id) || null })),
+    uploaded_files: Object.fromEntries([...storedNames].map(([id, file_name]) => [id, { id, file_name }])),
+  };
 
   return {
     assignment: {
@@ -781,7 +802,7 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
         verifier_performance: verifierPerformance,
       },
     },
-    registration: { ...assignment.registration, core_distributor: coreDistributor },
+    registration: { ...assignment.registration, ...registrationFiles, core_distributor: coreDistributor },
     assignment_history: assignmentHistory,
     nota_dinas: notaDinas,
     latest_result_document: latestDraft,

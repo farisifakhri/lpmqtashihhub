@@ -113,6 +113,7 @@ export function getInspectionViewModel(detail, currentUser, selectedFileId, chec
   const selectedFileObj = registration.manuscript_files?.find(f => f.id === selectedFileId) || registration.manuscript_files?.[0];
 
   const sesuaiCount = checklist.filter(c => c.result === 'SESUAI').length;
+  const signatureChain = buildSignatureChain(latestResultDoc, parafGate ? parafInfo.pemaraf : null, baSignatories);
   const tidakSesuaiCount = checklist.filter(c => c.result === 'TIDAK_SESUAI').length;
   const tidakBerlakuCount = checklist.filter(c => c.result === 'TIDAK_BERLAKU').length;
   return {
@@ -123,7 +124,7 @@ export function getInspectionViewModel(detail, currentUser, selectedFileId, chec
     isCompletedOrSubmitted, userRoles, isHead, isVerifier, isAdmin,
     isPemaraf, canPemarafSign, alreadyParafed, parafInfo, parafSatisfied,
     isAssignedVerifier, canVerifierWork, isReadOnly, canHeadApprove, approvalReady, isSent,
-    parafStatus, canVerifierSend, latestPayment, latestHandover, isPaymentVerified, canVerifierHandover,
+    parafStatus, signatureChain, canVerifierSend, latestPayment, latestHandover, isPaymentVerified, canVerifierHandover,
     isWaitingDistributor, isHandoverReceived, selectedFileObj, sesuaiCount, tidakSesuaiCount,
     tidakBerlakuCount,
   };
@@ -152,4 +153,28 @@ export function approvalStageText(paraf, currentUser) {
     return { title: `Menunggu Paraf Anda (${count})`, body: 'Buka detail draf untuk memeriksa dan membubuhkan paraf.' };
   }
   return { title: `Menunggu Paraf Pemaraf (${count})`, body: 'Draf diteruskan ke Kepala LPMQ setelah seluruh Pemaraf yang ditunjuk membubuhkan paraf.' };
+}
+
+// Nama dari snapshot "Nama (Jabatan)".
+const snapshotName = (sig) => String(sig?.name_position_snapshot || '').replace(/\s*\([^)]*\)\s*$/, '') || sig?.signer?.name || null;
+
+/**
+ * Rantai tanda tangan sesuai data yang diajukan verifikator: Verifikator (urutan 1) -> Pemaraf yang ditunjuk
+ * (bila ada) -> Kepala LPMQ (urutan 2). Tanpa surat hasil, memakai penandatangan Berita Acara.
+ */
+export function buildSignatureChain(resultDoc, pemaraf, baSignatories = []) {
+  const sigs = resultDoc?.signatories?.length ? resultDoc.signatories : baSignatories;
+  if (!sigs?.length) return [];
+  const sorted = [...sigs].sort((a, b) => (a.sign_order || 0) - (b.sign_order || 0));
+  const row = (sig, label) => ({ id: sig.id, label, name: snapshotName(sig), status: sig.status, signed_at: sig.signed_at });
+  const verifier = sorted.find(sig => (sig.sign_order || 1) === 1);
+  const head = sorted.find(sig => (sig.sign_order || 1) >= 2);
+  return [
+    verifier && row(verifier, 'Verifikator'),
+    ...(pemaraf || []).map(p => ({
+      id: `paraf-${p.id}`, label: 'Pemaraf', name: p.name, status: p.signed_at ? 'SIGNED' : 'PENDING', signed_at: p.signed_at,
+      signedText: 'Diparaf', pendingText: 'Menunggu paraf',
+    })),
+    head ? row(head, 'Kepala LPMQ') : { id: 'head-pending', label: 'Kepala LPMQ', name: null, status: 'PENDING', pendingText: 'Menunggu pengesahan' },
+  ].filter(Boolean);
 }

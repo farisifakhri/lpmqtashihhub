@@ -15,6 +15,8 @@ export const InspectionReferencePanels = ({
   const allFiles = useMemo(() => {
     const list = [...(registration.manuscript_files || [])];
     const meta = registration.foreign_metadata || {};
+    // Nama asli kiriman penerbit; nama generik hanya bila tidak tercatat.
+    const nameOf = (id, fallback) => registration?.uploaded_files?.[id]?.file_name || fallback;
     const knownFileIds = new Set(list.map((f) => f.file_id || f.id));
 
     if (meta.surat_permohonan_file_id && !knownFileIds.has(meta.surat_permohonan_file_id)) {
@@ -22,7 +24,7 @@ export const InspectionReferencePanels = ({
         id: meta.surat_permohonan_file_id,
         file_id: meta.surat_permohonan_file_id,
         type: 'SURAT_PERMOHONAN',
-        file_name: 'Surat-Permohonan-Tashih.pdf',
+        file_name: nameOf(meta.surat_permohonan_file_id, 'Surat-Permohonan-Tashih.pdf'),
         version: 1,
       });
       knownFileIds.add(meta.surat_permohonan_file_id);
@@ -32,7 +34,7 @@ export const InspectionReferencePanels = ({
         id: meta.bukti_tashih_file_id,
         file_id: meta.bukti_tashih_file_id,
         type: 'FOREIGN_TASHIH_CERTIFICATE',
-        file_name: 'Bukti-Tashih-Asal.pdf',
+        file_name: nameOf(meta.bukti_tashih_file_id, 'Bukti-Tashih-Asal.pdf'),
         version: 1,
       });
       knownFileIds.add(meta.bukti_tashih_file_id);
@@ -42,7 +44,7 @@ export const InspectionReferencePanels = ({
         id: meta.surat_pernyataan_perubahan_file_id,
         file_id: meta.surat_pernyataan_perubahan_file_id,
         type: 'SURAT_PERNYATAAN',
-        file_name: 'Surat-Pernyataan.pdf',
+        file_name: nameOf(meta.surat_pernyataan_perubahan_file_id, 'Surat-Pernyataan.pdf'),
         version: 1,
       });
       knownFileIds.add(meta.surat_pernyataan_perubahan_file_id);

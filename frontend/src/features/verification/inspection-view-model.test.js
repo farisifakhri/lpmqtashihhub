@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getInspectionViewModel, approvalStageText } from './inspection-view-model';
+import { getInspectionViewModel, approvalStageText, buildSignatureChain } from './inspection-view-model';
 
 const detail = (signers, complete) => ({
   paraf: { gate_active: true, signers, required: 2, complete },
@@ -52,5 +52,32 @@ describe('approvalStageText (kartu antrean)', () => {
   });
   it('tanpa data paraf: teks lama tetap', () => {
     expect(approvalStageText(null, { id: 'v1' }).title).toBe('Draft Sedang Diperiksa Kepala LPMQ');
+  });
+});
+
+describe('buildSignatureChain (progres tanda tangan sesuai data verifikator)', () => {
+  const resultDoc = { signatories: [
+    { id: 's1', sign_order: 1, status: 'SIGNED', signed_at: '2026-12-16T03:24:00Z', name_position_snapshot: 'Ahmad Falahudin, S.S (Verifikator Naskah)' },
+  ] };
+
+  it('hanya satu Pemaraf ditunjuk: Verifikator -> Pemaraf (menunggu) -> Kepala (menunggu)', () => {
+    const chain = buildSignatureChain(resultDoc, [{ id: 'p1', name: 'Budi Pemaraf', signed_at: null }]);
+    expect(chain.map(r => [r.label, r.name, r.status])).toEqual([
+      ['Verifikator', 'Ahmad Falahudin, S.S', 'SIGNED'],
+      ['Pemaraf', 'Budi Pemaraf', 'PENDING'],
+      ['Kepala LPMQ', null, 'PENDING'],
+    ]);
+    expect(chain[0].signed_at).toBe('2026-12-16T03:24:00Z');
+  });
+
+  it('Pemaraf sudah memaraf membawa waktu paraf; Kepala dari penandatangan urutan 2', () => {
+    const doc = { signatories: [...resultDoc.signatories, { id: 's2', sign_order: 2, status: 'SIGNED', signed_at: '2026-12-16T05:00:00Z', name_position_snapshot: 'Dr. Kepala (Kepala LPMQ)' }] };
+    const chain = buildSignatureChain(doc, [{ id: 'p1', name: 'Budi Pemaraf', signed_at: '2026-12-16T04:10:00Z' }]);
+    expect(chain[1]).toMatchObject({ label: 'Pemaraf', status: 'SIGNED', signed_at: '2026-12-16T04:10:00Z', signedText: 'Diparaf' });
+    expect(chain[2]).toMatchObject({ label: 'Kepala LPMQ', name: 'Dr. Kepala', status: 'SIGNED' });
+  });
+
+  it('tanpa gerbang paraf: tidak ada baris Pemaraf', () => {
+    expect(buildSignatureChain(resultDoc, null).map(r => r.label)).toEqual(['Verifikator', 'Kepala LPMQ']);
   });
 });
