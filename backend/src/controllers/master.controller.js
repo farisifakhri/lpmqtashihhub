@@ -235,6 +235,15 @@ export const updateDistributionTeam = async (req, res, next) => {
   }
 };
 
+export const deleteDistributionTeam = async (req, res, next) => {
+  try {
+    const result = await masterService.deleteDistributionTeam(req.params.id, req.user, req);
+    res.status(200).json({ success: true, data: result, message: 'Kelompok tim pentashih berhasil dihapus.' });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const listPentashihCandidates = async (req, res, next) => {
   try {
     const { search, team_id } = req.query;
@@ -340,6 +349,7 @@ export default {
   listDistributionTeams,
   createDistributionTeam,
   updateDistributionTeam,
+  deleteDistributionTeam,
   listPentashihCandidates,
   listJenisNaskahItems,
   createJenisNaskahItem,

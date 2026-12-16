@@ -607,9 +607,9 @@ async function main() {
     }
   }
 
-  // Tim contoh lama "Tim Pentashihan Reguler 2026 (Legacy)" tidak ada di SK pembagian kelompok; dihapus
-  // hanya bila belum pernah dipakai penugasan agar riwayat tidak putus.
-  await prisma.distributionTeam.deleteMany({ where: { id: 'team-pentashihan-2026-default', assignments: { none: {} } } });
+  // Tim contoh lama "Tim Pentashihan Reguler 2026 (Legacy)" tidak ada di SK pembagian kelompok; dihapus.
+  // Penugasan lama tetap ada (team_id di-set null oleh relasi onDelete: SetNull).
+  await prisma.distributionTeam.deleteMany({ where: { id: 'team-pentashihan-2026-default' } });
   console.log('✅ 6 Kelompok Pentashihan (CPNS 2025) seeded');
 
   // 7. Working Days (Official Calendar for SLA - SKB 3 Menteri 2026)
