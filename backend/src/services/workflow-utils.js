@@ -10,6 +10,25 @@ export function requireRole(user, roles) {
   }
 }
 
+// Staf tim inti (verifikator/distributor/dokumentator) hanya menangani pengajuan timnya;
+// Admin, Kepala LPMQ, dan Super Admin memantau semua. Pengajuan tanpa tim (data lama) tetap terbuka.
+export function requireCoreTeamMember(reg, user) {
+  if (!reg?.core_team_number) return;
+  if (user.roles.some(role => ['ADMIN_INTERNAL', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))) return;
+  if ([reg.core_verifier_id, reg.core_distributor_id, reg.core_documenter_id].includes(user.id)) return;
+  fail(403, 'Pengajuan ini ditangani tim inti lain. Anda hanya dapat menangani pengajuan tim Anda.');
+}
+
+// Dokumentator yang menerima notifikasi: dokumentator tim inti; tanpa tim, semua dokumentator aktif.
+export async function documenterRecipientIds(tx, reg) {
+  if (reg.core_documenter_id) return [reg.core_documenter_id];
+  const users = await tx.user.findMany({
+    where: { status: 'ACTIVE', roles: { some: { role: { code: 'DOKUMENTATOR' } } } },
+    select: { id: true },
+  });
+  return users.map(u => u.id);
+}
+
 export async function registration(tx, id) {
   const reg = await tx.registration.findUnique({ where: { id } });
   if (!reg) fail(404, 'Pengajuan tidak ditemukan.');

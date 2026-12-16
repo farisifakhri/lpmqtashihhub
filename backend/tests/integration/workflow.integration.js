@@ -61,8 +61,8 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     await expect(`/registrations/${reg.id}/manuscripts`, publisherToken, 'POST', { type: 'COVER', file_id: 'arbitrary/path.pdf' }, 400);
     await expect(`/registrations/${reg.id}/manuscripts`, dokumentatorToken, 'GET', undefined, 403);
     await expect(`/uploads/${file.id}`, publisherBToken, 'GET', undefined, 403);
-    const detail = await expect(`/registrations/${reg.id}`, dokumentatorToken);
-    assert.deepEqual(detail.manuscript_files, []);
+    // Dokumentator hanya menangani naskah tim intinya; draf yang belum punya tim bukan tugasnya.
+    await expect(`/registrations/${reg.id}`, dokumentatorToken, 'GET', undefined, 403);
     await expect(`/registrations/${reg.id}/submit`, publisherToken, 'POST');
     await expect(`/registrations/${reg.id}/status`, kepala, 'PATCH', { to_status: 'VERIFICATION_ASSIGNED' }, 409);
     await expect(`/registrations/${reg.id}/status`, adminToken, 'PATCH', { to_status: 'VERIFICATION_ASSIGNED' }, 409);

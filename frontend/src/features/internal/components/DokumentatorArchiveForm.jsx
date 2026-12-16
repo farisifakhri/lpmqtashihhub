@@ -21,10 +21,10 @@ const surveyFrom = (s) => ({
 });
 
 // Formulir verifikasi dokumentasi, lokasi arsip, dan survei mutu. Remount (key) per naskah agar state ikut arsip tersimpan.
-export const DokumentatorArchiveForm = ({ registrationId, archive, onSaved }) => {
+export const DokumentatorArchiveForm = ({ registrationId, archive, exemplarReceived = false, onSaved }) => {
   const loc = archive?.storage_location;
   const [hasMasterDoc, setHasMasterDoc] = useState(archive ? Boolean(archive.has_master_documentation) : null);
-  const [has5Exemplars, setHas5Exemplars] = useState(archive ? Boolean(archive.has_received_5_exemplars) : null);
+  const [has5Exemplars, setHas5Exemplars] = useState(archive ? Boolean(archive.has_received_5_exemplars) || exemplarReceived : (exemplarReceived || null));
   const [cabinet, setCabinet] = useState(loc?.cabinet || '');
   const [shelf, setShelf] = useState(loc?.shelf || loc?.rack || '');
   const [archiveCode, setArchiveCode] = useState(loc?.archive_code || loc?.archive_box || '');

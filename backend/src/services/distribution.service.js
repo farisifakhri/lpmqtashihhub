@@ -1,6 +1,6 @@
 import { prisma } from '../config/database.js';
 import { attachSlaDueAt, calculateDueAt, jakartaDate } from './sla.service.js';
-import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound, sidangFindings } from './workflow-utils.js';
+import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound, sidangFindings, documenterRecipientIds } from './workflow-utils.js';
 import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.middleware.js';
 import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf, assertCanDispense, hasParafedPersonally, assignedPemarafIds, parafSigners, OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { buildMyAssignmentsWhere } from './queue-filters.js';
@@ -1194,16 +1194,9 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
       });
     }
   } else if (status === 'READY_FOR_STT') {
-    // Distributor tim inti yang menyusun draf STT, Dokumentator memantau arsipnya.
-    const signatories = await tx.user.findMany({
-      where: {
-        status: 'ACTIVE',
-        OR: [
-          { roles: { some: { role: { code: 'DOKUMENTATOR' } } } },
-          ...(reg.core_distributor_id ? [{ id: reg.core_distributor_id }] : []),
-        ],
-      },
-    });
+    // Distributor tim inti yang menyusun draf STT, Dokumentator tim inti memantau arsipnya.
+    const officerIds = [...new Set([...(await documenterRecipientIds(tx, reg)), reg.core_distributor_id].filter(Boolean))];
+    const signatories = officerIds.map(officerId => ({ id: officerId }));
     for (const officer of signatories) {
       await tx.notification.create({
         data: {

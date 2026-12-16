@@ -156,6 +156,7 @@ const ArchiveDetail = ({ id, canRecordArchive, onBack, onSaved }) => {
               key={`${id}-${archive?.recorded_at || 'baru'}`}
               registrationId={id}
               archive={archive}
+              exemplarReceived={Boolean(detail?.printing_summary?.exemplar_received_by_lpmq)}
               onSaved={async () => { await load(); onSaved(); }}
             />
           ) : (
