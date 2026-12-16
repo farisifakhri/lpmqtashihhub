@@ -553,7 +553,11 @@ export const ReviewProgressPanel = ({
                       </button>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted font-medium bg-surface-subtle px-3 py-1.5 rounded-lg border border-line">
-                        <Clock className="w-3.5 h-3.5" /> Menunggu penetapan oleh Admin
+                        <Clock className="w-3.5 h-3.5" />
+                        {/* Naskah tim inti ditugaskan oleh distributor timnya, selain itu oleh Admin. */}
+                        {reg.core_team_number
+                          ? `Menunggu penugasan oleh Distributor ${reg.core_distributor?.name || reg.assigned_distributor?.name || reg.distributor?.name || `Tim ${reg.core_team_number}`}`
+                          : 'Menunggu penetapan oleh Admin'}
                       </span>
                     )}
                   </div>
