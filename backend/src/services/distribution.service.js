@@ -220,7 +220,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
     }
   }
 
-  // Tenggat pilihan distributor = jadwal kerja internal; penilaian SLA tetap memakai target menit kerja (sla_days × 450).
+  // Tenggat pilihan distributor = SLA pentashih (attachSlaDueAt); SLA utama naskah tetap sla_days × 450 menit kerja.
   const finalDueAt = new Date(`${targetDateStr}T23:59:59.999+07:00`);
 
   return {

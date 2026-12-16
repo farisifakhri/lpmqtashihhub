@@ -186,7 +186,7 @@ export const AssignmentListPanel = ({
                 juzFrom: assignment.juz_from,
                 juzTo: assignment.juz_to,
               });
-              // Terlambat/Tepat Waktu dinilai dari batas SLA (HK × 450 menit kerja), bukan tenggat pilihan distributor.
+              // Terlambat/Tepat Waktu pentashih dinilai dari tanggal target pilihan distributor (sla_due_at dari backend).
               const slaDueAt = assignment.sla_due_at || assignment.due_at;
               const isOverdue = !hasReview && Boolean(slaDueAt) && new Date(slaDueAt) < new Date();
 
@@ -267,7 +267,7 @@ export const AssignmentListPanel = ({
                         >
                           <Clock className="w-3.5 h-3.5" />
                           <span>
-                            Batas SLA:{' '}
+                            Target selesai:{' '}
                             {new Date(slaDueAt).toLocaleString('id-ID', {
                               timeZone: 'Asia/Jakarta',
                               hour: '2-digit',
