@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { formatWorkMinutes, slaPercent } from '@/lib/work-minutes';
 import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import {
@@ -14,6 +13,7 @@ import {
   UserPlus,
   Users,
   ChevronRight,
+  ChevronDown,
   FileText,
   RotateCcw,
   User,
@@ -27,6 +27,7 @@ import { clsx } from 'clsx';
 import { Button } from '@/components/ui/Button';
 import { getAssignmentHistory, getReviewProgress, groupAssignmentsByPeriod, sortByNewestAssignment } from '../distribution-view-model';
 import { showToast } from '@/components/ui/toast';
+import { formatJuzCoverage } from '@/features/tashih/utils/formatJuzCoverage';
 import { documentationApi } from '@/api/documentation.api';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
 import { SttDraftDialog } from '@/features/internal/components/SttDraftDialog';
@@ -94,79 +95,62 @@ const formatShortDate = (value) => {
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
 };
 
-// Chip satu pentashih beserta statusnya; Cabut hanya untuk iterasi yang sedang berjalan.
-const renderMemberChip = (a, reg, onRevokePentashih, canRevokeThis) => {
+// Status satu pentashih: warna, ikon, dan label yang tampil di barisnya.
+const memberState = (a) => {
   const rev = a.reviews?.[0];
-  const isDone = a.status === 'COMPLETED' && rev;
-  const isRevoked = a.status === 'REVOKED';
-
-  if (isRevoked) {
-    return (
-      <span
-        key={a.id}
-        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-civic-dangerSoft text-civic-danger border border-civic-dangerLine shadow-2xs"
-      >
-        <X className="w-3.5 h-3.5 text-civic-danger shrink-0" />
-        <span>{a.assignee?.name || 'Pentashih'} (Dicabut)</span>
-      </span>
-    );
+  if (a.status === 'REVOKED') return { key: 'revoked', label: 'Dicabut', icon: X };
+  if (a.status === 'COMPLETED' && rev) {
+    return rev.result === 'PASSED'
+      ? { key: 'passed', label: 'Selesai', icon: CheckCircle2 }
+      : { key: 'revision', label: 'Perlu Perbaikan', icon: AlertTriangle };
   }
+  return { key: 'running', label: 'Belum Selesai', icon: Clock };
+};
+const MEMBER_STYLE = {
+  passed: { row: 'border-civic-successLine bg-civic-successSoft/40', icon: 'text-civic-success', pill: 'bg-civic-successSoft text-civic-success' },
+  revision: { row: 'border-civic-warningLine bg-civic-warningSoft/40', icon: 'text-civic-warning', pill: 'bg-civic-warningSoft text-civic-warning' },
+  running: { row: 'border-line bg-white', icon: 'text-ink-muted', pill: 'bg-surface-strong text-ink-muted' },
+  revoked: { row: 'border-civic-dangerLine bg-civic-dangerSoft/30', icon: 'text-civic-danger', pill: 'bg-civic-dangerSoft text-civic-danger' },
+};
 
-  if (isDone) {
-    if (rev.result === 'PASSED') {
-      return (
-        <span
-          key={a.id}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-civic-successSoft text-civic-success border border-civic-successLine shadow-2xs"
-        >
-          <span className="w-4 h-4 rounded-full bg-civic-success flex items-center justify-center text-white shrink-0">
-            <Check className="w-2.5 h-2.5 stroke-[3]" />
-          </span>
-          <span>{a.assignee?.name || 'Pentashih'}</span>
-        </span>
-      );
-    }
-
-    return (
-      <span
-        key={a.id}
-        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-civic-warningSoft text-civic-warning border border-civic-warningLine shadow-2xs"
-      >
-        <AlertTriangle className="w-3.5 h-3.5 text-civic-warning shrink-0" />
-        <span>{a.assignee?.name || 'Pentashih'}</span>
-      </span>
-    );
-  }
-
-  // In progress or pending
+// Baris satu pentashih: nama, cakupan juz, dan status; Cabut hanya untuk iterasi yang sedang berjalan.
+const renderMemberRow = (a, reg, onRevokePentashih, canRevokeThis) => {
+  const state = memberState(a);
+  const style = MEMBER_STYLE[state.key];
+  const Icon = state.icon;
+  const juz = formatJuzCoverage({ juzItems: a.juz_items, juzFrom: a.juz_from, juzTo: a.juz_to });
   return (
-    <span
-      key={a.id}
-      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-strong text-ink border border-line shadow-2xs"
-    >
-      <Clock className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-      <span>{a.assignee?.name || 'Pentashih'}</span>
-      {canRevokeThis && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onRevokePentashih(a, reg);
-          }}
-          title={`Cabut penugasan ${a.assignee?.name || 'pentashih'}`}
-          aria-label={`Cabut penugasan ${a.assignee?.name || 'pentashih'}`}
-          className="ml-1 inline-flex items-center gap-0.5 rounded-full border border-civic-dangerLine bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-civic-danger hover:bg-civic-dangerSoft focus:outline-none focus-visible:ring-2 focus-visible:ring-civic-danger transition-colors"
-        >
-          <UserX className="w-3 h-3" aria-hidden="true" />
-          Cabut
-        </button>
-      )}
-    </span>
+    <li key={a.id} className={clsx('flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2', style.row)}>
+      <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
+        <Icon className={clsx('h-4 w-4 shrink-0', style.icon)} aria-hidden="true" />
+        <span className="truncate">{a.assignee?.name || 'Pentashih'}</span>
+      </span>
+      <span className="inline-flex items-center gap-2">
+        <span className={clsx('rounded-full px-2.5 py-0.5 text-xs font-semibold', style.pill)}>
+          {juz ? `${juz} · ` : ''}{state.label}
+        </span>
+        {canRevokeThis && state.key === 'running' && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRevokePentashih(a, reg);
+            }}
+            title={`Cabut penugasan ${a.assignee?.name || 'pentashih'}`}
+            aria-label={`Cabut penugasan ${a.assignee?.name || 'pentashih'}`}
+            className="inline-flex items-center gap-0.5 rounded-full border border-civic-dangerLine bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-civic-danger hover:bg-civic-dangerSoft focus:outline-none focus-visible:ring-2 focus-visible:ring-civic-danger transition-colors"
+          >
+            <UserX className="w-3 h-3" aria-hidden="true" />
+            Cabut
+          </button>
+        )}
+      </span>
+    </li>
   );
 };
 
-// Anggota sidang langsung tampil (tanpa dropdown), per iterasi seperti Riwayat Penugasan:
-// iterasi terbaru di atas, iterasi sebelumnya tetap terlihat, lengkap dengan pekan rotasi tim inti.
+// Anggota sidang per iterasi (terbaru di atas), dikelompokkan per pekan rotasi. Tiap pekan berupa kartu
+// yang dapat dibuka/ditutup untuk melihat pentashihnya; pekan pada iterasi berjalan terbuka sejak awal.
 const renderAnggotaSidang = (reg, onRevokePentashih, onAddMember) => {
   const history = getAssignmentHistory(reg);
   if (history.length === 0) return null;
@@ -185,46 +169,72 @@ const renderAnggotaSidang = (reg, onRevokePentashih, onAddMember) => {
       <ol className="mt-3 pt-2.5 space-y-2.5 border-t border-line">
         {history.map((entry) => {
           const periods = groupAssignmentsByPeriod(entry.items);
+          const isCurrent = entry.iteration === currentIteration;
           return (
             <li
               key={entry.iteration}
               aria-label={`Iterasi #${entry.iteration}`}
               className="rounded-lg border border-line bg-white px-3 py-2.5"
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-semibold bg-civic-infoSoft text-civic-info border border-civic-infoLine">
-                  <RotateCcw className="w-3 h-3 text-civic-info" />
-                  Iterasi #{entry.iteration}
-                </span>
-                <span className="text-xs font-semibold text-ink">
-                  {STAGE_LABELS[entry.stage] || entry.stage || 'Penugasan'}
-                </span>
-                <span className="text-xs text-ink-muted">
-                  {entry.completedMembers}/{entry.totalMembers} pentashih selesai
-                </span>
-                {entry.revokedMembers > 0 && (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-civic-danger">
-                    <UserX className="w-3 h-3" aria-hidden="true" />
-                    {entry.revokedMembers} dicabut
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-semibold bg-civic-infoSoft text-civic-info border border-civic-infoLine">
+                    <RotateCcw className="w-3 h-3 text-civic-info" />
+                    Iterasi #{entry.iteration}
                   </span>
-                )}
+                  <span className="text-xs font-semibold text-ink">
+                    {STAGE_LABELS[entry.stage] || entry.stage || 'Penugasan'}
+                  </span>
+                  <span className="text-xs text-ink-muted">
+                    {entry.completedMembers}/{entry.totalMembers} pentashih selesai
+                  </span>
+                  {entry.revokedMembers > 0 && (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-civic-danger">
+                      <UserX className="w-3 h-3" aria-hidden="true" />
+                      {entry.revokedMembers} dicabut
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-1 text-xs text-ink-muted">
+                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                  Ditugaskan: {formatShortDate(entry.startedAt)}
+                  {entry.finishedAt && entry.completedMembers === entry.totalMembers && (
+                    <>
+                      <span className="mx-1">•</span>
+                      Selesai: {formatShortDate(entry.finishedAt)}
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-1 text-xs text-ink-muted">
-                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="font-semibold text-ink">{periods.map((p) => p.label).join(', ')}</span>
-                <span className="mx-1">•</span>
-                Ditugaskan: {formatShortDate(entry.startedAt)}
-                {entry.finishedAt && entry.completedMembers === entry.totalMembers && (
-                  <>
-                    <span className="mx-1">•</span>
-                    Selesai: {formatShortDate(entry.finishedAt)}
-                  </>
-                )}
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {entry.items.map((a) =>
-                  renderMemberChip(a, reg, onRevokePentashih, Boolean(onRevokePentashih) && entry.iteration === currentIteration)
-                )}
+
+              <div className="mt-2.5 grid gap-2.5 md:grid-cols-2">
+                {periods.map((period) => {
+                  const active = period.assignments.filter((a) => a.status !== 'REVOKED');
+                  const allDone = active.length > 0 && active.every((a) => a.status === 'COMPLETED' && a.reviews?.[0]);
+                  return (
+                    <details
+                      key={period.key}
+                      open={isCurrent}
+                      className="group rounded-lg border border-line bg-surface-subtle/60"
+                    >
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 rounded-lg [&::-webkit-details-marker]:hidden">
+                        <span className="inline-flex items-center gap-2 text-sm font-bold text-ink">
+                          <Calendar className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                          {period.label}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className={clsx('rounded-full px-2.5 py-0.5 text-xs font-semibold', allDone ? 'bg-civic-successSoft text-civic-success' : 'bg-civic-warningSoft text-civic-warning')}>
+                            {period.assignments.length} Penugasan{allDone ? ' • Selesai' : ''}
+                          </span>
+                          <ChevronDown className="h-4 w-4 text-ink-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+                        </span>
+                      </summary>
+                      <ul className="space-y-2 px-3 pb-3">
+                        {period.assignments.map((a) => renderMemberRow(a, reg, onRevokePentashih, Boolean(onRevokePentashih) && isCurrent))}
+                      </ul>
+                    </details>
+                  );
+                })}
               </div>
             </li>
           );
@@ -262,7 +272,7 @@ const renderCardFooter = (reg) => {
   const sla = reg.sla || {};
   const elapsedDays = sla.elapsed_working_days ?? reg.elapsed_working_days ?? 0;
   const targetDays = sla.target_working_days ?? reg.target_working_days ?? (reg.fee_sla_snapshot?.working_days || 5);
-  // Batas SLA = mulai tahap + HK × 450 menit kerja (sama dengan SlaIndicator), bukan tenggat pilihan distributor.
+  // Batas SLA = mulai tahap + HK × 450 menit kerja (sama dengan badge SLA), bukan tenggat pilihan distributor.
   const dueAt = sla.sla_due_at || sla.due_at || reg.due_at || reg.tashih_due_at;
   const hasMinutes = Number.isFinite(sla.used_minutes) && Number.isFinite(sla.target_minutes);
   const formattedDueDate = formatDueDate(dueAt);
@@ -307,26 +317,14 @@ const renderCardFooter = (reg) => {
             <Calendar className="w-4 h-4 text-ink-muted shrink-0" />
             <span className="text-xs sm:text-sm font-medium text-ink">
               {hasMinutes
-                ? `${formatWorkMinutes(sla.used_minutes)} dari ${formatWorkMinutes(sla.target_minutes)} kerja`
+                ? `${formatWorkMinutes(sla.used_minutes)} dari ${formatWorkMinutes(sla.target_minutes)}`
                 : `${elapsedDays} dari ${targetDays} hari`}
               <span className="text-ink-muted mx-1">•</span> Batas SLA: {formattedDueDate}
             </span>
           </div>
-          {sla.due_at && slaStatus !== 'PAUSED' && (
-            <SlaIndicator
-              className="mt-2 max-w-md"
-              dueAt={sla.sla_due_at || sla.due_at}
-              startAt={sla.started_at}
-              completedAt={sla.completed_at}
-              targetMinutes={sla.target_minutes}
-              holidays={sla.holidays}
-              workdays={sla.workdays}
-              targetDuration={`${targetDays} hari kerja`}
-            />
-          )}
           {sla.total && (
             <p className="mt-1 text-[11px] text-ink-muted" data-testid="sla-total-pentashihan">
-              SLA total pentashihan ({sla.total.stages.length} tahap): {formatWorkMinutes(sla.total.used_minutes)} dari {formatWorkMinutes(sla.total.target_minutes)} kerja · {slaPercent(sla.total.used_minutes, sla.total.target_minutes).label}
+              SLA total pentashihan ({sla.total.stages.length} tahap): {formatWorkMinutes(sla.total.used_minutes)} dari {formatWorkMinutes(sla.total.target_minutes)} · {slaPercent(sla.total.used_minutes, sla.total.target_minutes).label}
             </p>
           )}
         </div>

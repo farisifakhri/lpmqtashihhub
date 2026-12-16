@@ -35,20 +35,24 @@ export function workMinutesBetween(start, end, isWorkingDay = weekdayRule) {
 export const isWorkingNow = (now, isWorkingDay = weekdayRule) => workMinutesBetween(now - 1000, now, isWorkingDay) > 0;
 
 // "12 jam 30 menit" / "30 jam" / "45 menit" dari menit kerja (tanpa detik).
+// Dalam hari kerja (1 HK = 450 menit): "20 HK 3 jam 54 menit", "2 HK", "7 jam 29 menit".
 export function formatWorkMinutes(minutes) {
   const total = Math.max(0, Math.round(minutes));
   if (total === 0) return minutes > 0 ? '< 1 menit' : '0 menit';
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return [h && `${h} jam`, m && `${m} menit`].filter(Boolean).join(' ');
+  const hk = Math.floor(total / MINUTES_PER_WORKDAY);
+  const rest = total % MINUTES_PER_WORKDAY;
+  const h = Math.floor(rest / 60);
+  const m = rest % 60;
+  return [hk && `${hk} HK`, h && `${h} jam`, m && `${m} menit`].filter(Boolean).join(' ');
 }
 
-// Persen SLA dari waktu terpakai: "Memenuhi 20%" (terpakai ÷ target) atau "Terlambat 20%" (kelebihan ÷ target).
+// Nilai SLA (menit kerja efektif): Memenuhi 100% selama dalam target; lewat target turun = target ÷ terpakai
+// (sama dengan slaRatio backend), mis. target 900, terpakai 1080 -> Terlambat 83,3%.
 export function slaPercent(usedMinutes, targetMinutes) {
   const target = Math.max(1, targetMinutes || 0);
   const used = Math.max(0, usedMinutes || 0);
   const late = used > target;
-  const value = ((late ? used - target : used) / target) * 100;
+  const value = late ? (target / used) * 100 : 100;
   const text = value.toLocaleString('id-ID', { maximumFractionDigits: 1 });
   return { late, value, label: `${late ? 'Terlambat' : 'Memenuhi'} ${text}%` };
 }

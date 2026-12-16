@@ -5,8 +5,8 @@ import { useNow } from '@/components/ui/SlaIndicator';
 import { MINUTES_PER_WORKDAY, makeCalendar, slaPercent, workMinutesBetween } from '@/lib/work-minutes';
 
 /**
- * Badge SLA "Memenuhi X%" / "Terlambat X%" dari menit kerja terpakai sejak startAt.
- * Selama berjalan (tanpa endAt) persennya ikut naik mengikuti jam kerja.
+ * Badge SLA dari menit kerja terpakai sejak startAt: "Memenuhi 100%" selama dalam target,
+ * lewat target "Terlambat X%" yang terus turun mengikuti jam kerja (target ÷ terpakai).
  * Warna kuning bila sisa ≤ 1 HK, merah bila lewat target.
  */
 export function SlaPercentBadge({ startAt, endAt = null, targetMinutes, holidays, workdays, className, ...props }) {
