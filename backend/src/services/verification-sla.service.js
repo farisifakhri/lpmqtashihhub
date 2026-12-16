@@ -183,17 +183,17 @@ export async function computeVerificationSla(db, { assignment, paraf = null, pay
 
   const daysLate = status === VERIFICATION_SLA_STATUS.OVERDUE && dueAt ? await lateWorkingDays(db, dueAt, cutoff) : 0;
 
-  // Ringkasan dalam menit kerja efektif (target 2 HK = 900 menit = 15 jam kerja).
-  const used = `${minutesLabel(usedMinutes)} dari ${minutesLabel(target * MINUTES_PER_WORKDAY)}`;
+  // Ringkasan dalam hari kerja (1 HK = 450 menit), pola sama dengan portal internal: "Target 2 HK · Berjalan 1 HK 5 jam".
+  const targetText = `Target ${minutesLabel(target * MINUTES_PER_WORKDAY)}`;
   let summary;
   if (lockedAt) {
     summary = remainingMinutes < 0 || status === VERIFICATION_SLA_STATUS.OVERDUE
-      ? `Selesai dalam ${used}, terlambat ${minutesLabel(-remainingMinutes)}.`
-      : `Selesai dalam ${used}, lebih cepat ${minutesLabel(remainingMinutes)} (Tepat Waktu).`;
+      ? `${targetText} · Selesai dalam ${minutesLabel(usedMinutes)} · terlambat ${minutesLabel(-remainingMinutes)}.`
+      : `${targetText} · Selesai dalam ${minutesLabel(usedMinutes)} · lebih cepat ${minutesLabel(remainingMinutes)} (Tepat Waktu).`;
   } else if (status === VERIFICATION_SLA_STATUS.OVERDUE) {
-    summary = `Berjalan ${used}, terlambat ${minutesLabel(-remainingMinutes)}.`;
+    summary = `${targetText} · Berjalan ${minutesLabel(usedMinutes)} · terlambat ${minutesLabel(-remainingMinutes)}.`;
   } else {
-    summary = `Berjalan ${used}, sisa ${minutesLabel(remainingMinutes)}.`;
+    summary = `${targetText} · Berjalan ${minutesLabel(usedMinutes)}.`;
   }
 
   return {
