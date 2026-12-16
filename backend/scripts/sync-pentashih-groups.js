@@ -2,7 +2,7 @@
 //   node scripts/sync-pentashih-groups.js          -> hanya menampilkan rencana perubahan (aman)
 //   node scripts/sync-pentashih-groups.js --apply  -> menerapkan
 // Anggota yang tidak ada di daftar dinonaktifkan (bukan dihapus) agar riwayat penugasan tetap utuh.
-// Tim lama "Tim Pentashihan Reguler 2026 (Legacy)" dihapus bila belum pernah dipakai penugasan, selain itu dinonaktifkan.
+// Tim lama "Tim Pentashihan Reguler 2026 (Legacy)" dihapus; penugasan lamanya tetap ada tanpa kelompok (onDelete: SetNull).
 import 'dotenv/config';
 import { prisma } from '../src/config/database.js';
 import { PENTASHIH_GROUPS_2025, matchMember } from '../prisma/pentashih-groups-2025.js';
@@ -67,12 +67,8 @@ async function main() {
 
   const legacy = await prisma.distributionTeam.findUnique({ where: { id: LEGACY_ID }, include: { _count: { select: { assignments: true } } } });
   if (legacy) {
-    const used = legacy._count.assignments > 0;
-    console.log(`\n${legacy.name}: ${used ? `dinonaktifkan (dipakai ${legacy._count.assignments} penugasan)` : 'dihapus (tanpa penugasan)'}`);
-    if (APPLY) {
-      if (used) await prisma.distributionTeam.update({ where: { id: LEGACY_ID }, data: { status: 'INACTIVE' } });
-      else await prisma.distributionTeam.delete({ where: { id: LEGACY_ID } });
-    }
+    console.log(`\n${legacy.name}: dihapus (${legacy._count.assignments} penugasan lama tetap ada tanpa kelompok)`);
+    if (APPLY) await prisma.distributionTeam.delete({ where: { id: LEGACY_ID } });
   }
 
   console.log(APPLY ? '\nSelesai diterapkan.' : '\nMode pratinjau. Jalankan dengan --apply untuk menerapkan.');
