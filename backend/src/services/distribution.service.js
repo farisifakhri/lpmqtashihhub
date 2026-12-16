@@ -1,6 +1,6 @@
 import { prisma } from '../config/database.js';
 import { attachSlaDueAt, calculateDueAt, jakartaDate } from './sla.service.js';
-import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound } from './workflow-utils.js';
+import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound, sidangFindings } from './workflow-utils.js';
 import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.middleware.js';
 import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf, assertCanDispense, hasParafedPersonally, assignedPemarafIds, parafSigners, OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { buildMyAssignmentsWhere } from './queue-filters.js';
@@ -1117,6 +1117,8 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
             revision_kind: revisionKind,
             // Tahap sidang yang menghasilkan surat ini (judul surat), beda dengan revision_kind = naskah yang diminta berikutnya.
             sidang_stage: last.stage,
+            // Dibekukan saat terbit agar isi surat tetap sesuai hasil sidang walau data penugasan berubah kemudian.
+            findings: sidangFindings(assignments),
             notes: data.notes || '',
             distributor_name: user.name,
             pemaraf_name: pemarafName,
