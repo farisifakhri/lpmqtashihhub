@@ -666,6 +666,7 @@ export function PublisherRegistrationDetailPage() {
                             {/* 2Digital */}
                             {(subSection === "all" ||
                                 subSection === "digital") && (
+                                <div id="section-digital-files" className="scroll-mt-20">
                                 <PublisherDigitalFilesTab
                                     data={data}
                                     editable={editable}
@@ -703,6 +704,7 @@ export function PublisherRegistrationDetailPage() {
                                     setPreviewFile={setPreviewFile}
                                     handleTabChange={handleTabChange}
                                 />
+                                </div>
                             )}
 
                             {/* Penyerahan Berkas Fisik */}
@@ -735,12 +737,14 @@ export function PublisherRegistrationDetailPage() {
                             {/* Dokumen Resmi & Arsip */}
                             {(subSection === "all" ||
                                 subSection === "official") && (
+                                <div id="section-official-docs" className="scroll-mt-20">
                                 <PublisherOfficialDocsTab
                                     data={data}
                                     setPreviewFile={setPreviewFile}
                                     setShowReceipt={setShowReceipt}
                                     setShowShippingLabel={setShowShippingLabel}
                                 />
+                                </div>
                             )}
                         </div>
 
