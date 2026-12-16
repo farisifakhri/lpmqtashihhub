@@ -1106,7 +1106,9 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
           document_type: 'REVISION_RETURN_LETTER',
           document_no: `SRV-${reg.registration_no || id}-${revisionRound}`,
           version: revisionRound,
-          status: 'DRAFT',
+          // Terbit saat dibuat: keputusan sidang sudah final (disahkan Kepala bila lewat paraf) dan PDF memuat tanda tangan.
+          status: 'ISSUED',
+          issued_at: new Date(),
           content_snapshot: {
             title: reg.title,
             registration_no: reg.registration_no,

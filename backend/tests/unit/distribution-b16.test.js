@@ -128,6 +128,7 @@ test('B16-03: Putusan PASSED pada Tashih Awal (stage: INITIAL) mengalihkan statu
   const regId = 'reg-init-pass';
   let movedStatus = null;
   let createdDocType = null;
+  let createdDoc = null;
   let createdRevisionKind = null;
 
   const mockTx = {
@@ -167,6 +168,7 @@ test('B16-03: Putusan PASSED pada Tashih Awal (stage: INITIAL) mengalihkan statu
       count: async () => 0,
       create: async ({ data }) => {
         createdDocType = data.document_type;
+        createdDoc = data;
         createdRevisionKind = data.content_snapshot?.revision_kind;
         return { id: 'doc-1' };
       },
@@ -194,6 +196,9 @@ test('B16-03: Putusan PASSED pada Tashih Awal (stage: INITIAL) mengalihkan statu
   // Wajib dialihkan ke tahap dumi cetak fisik, tidak boleh langsung ke READY_FOR_STT
   assert.equal(movedStatus, 'REVISION_REQUIRED');
   assert.equal(createdDocType, 'REVISION_RETURN_LETTER');
+  // Surat hasil sidang terbit sejak dibuat (keputusan sudah final), bukan draf.
+  assert.equal(createdDoc.status, 'ISSUED');
+  assert.ok(createdDoc.issued_at instanceof Date);
   assert.equal(createdRevisionKind, 'NASKAH_DUMI');
 });
 

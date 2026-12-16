@@ -27,12 +27,25 @@ const tanggal = (value) => (value
   ? new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
   : '-');
 
-// Tanda tangan Kepala LPMQ pada surat pengembalian (dari penandatangan, atau status surat bila datanya lama).
+// Surat hasil sidang baru terbit setelah keputusan sidang final, jadi selalu sudah bertanda tangan:
+// oleh Kepala LPMQ bila keputusan disahkan lewat paraf (pemaraf_name terisi), selain itu a.n. Kepala oleh distributor.
+// Sama dengan blok tanda tangan di PDF surat (tashih-letter-pdf.service.js).
 const letterSignature = (letter) => {
+  const snap = letter.content_snapshot || {};
   const signed = (letter.signatories || []).find((s) => s.signing_status === 'SIGNED');
-  if (signed) return { signed: true, by: signed.name_position_snapshot || signed.signer?.name || 'Kepala LPMQ', at: signed.signed_at || letter.issued_at };
-  if (['SIGNED', 'ISSUED'].includes(letter.status)) return { signed: true, by: 'Kepala LPMQ', at: letter.issued_at };
-  return { signed: false };
+  if (signed) return { by: signed.name_position_snapshot || signed.signer?.name || 'Kepala LPMQ', at: signed.signed_at || letter.issued_at };
+  const at = letter.issued_at || snap.created_at || letter.created_at;
+  if (snap.pemaraf_name || !snap.distributor_name) return { by: snap.kepala_name || 'Kepala LPMQ', at };
+  return { by: `a.n. Kepala LPMQ oleh ${snap.distributor_name}`, at };
+};
+
+// Pindah ke seksi tab Dokumen & Berkas lalu gulir ke bagiannya (tab sudah aktif pun tetap bergulir).
+const scrollToSection = (handleTabChange, sub, ids) => {
+  handleTabChange('dokumen', sub);
+  setTimeout(() => {
+    const el = ids.map((id) => document.getElementById(id)).find(Boolean);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 50);
 };
 
 export function PublisherStatusAlerts({
@@ -52,13 +65,12 @@ export function PublisherStatusAlerts({
   // Judul surat mengikuti tahap sidang yang baru selesai (Naskah Awal / Perbaikan / Dumi).
   const returnKind = returnLetter?.content_snapshot?.revision_kind || data.revision_kind;
   const returnLetterName = formatDocumentType('REVISION_RETURN_LETTER', returnLetter?.content_snapshot || returnKind);
-  const goToDispatchForm = () => {
-    handleTabChange('dokumen', 'physical');
-    setTimeout(() => {
-      const el = document.getElementById('form-kirim-naskah') || document.getElementById('section-physical-master');
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 50);
-  };
+  const returnRound = returnLetter?.content_snapshot?.revision_round || returnLetter?.version || data.revision_round || 1;
+  const goToDispatchForm = () => scrollToSection(handleTabChange, 'physical', ['form-kirim-naskah', 'section-physical-master']);
+  // Revisi hasil sidang dikirim lewat naskah fisik; revisi verifikasi lewat unggah berkas digital lalu ajukan ulang.
+  const goToRevisionAction = () => (tashihRevision
+    ? goToDispatchForm()
+    : scrollToSection(handleTabChange, 'digital', ['section-digital-files']));
   const downloadReturnLetter = () => {
     fileApi.downloadDocument(returnLetter.id, `${returnLetter.document_no || 'Surat-Pengembalian'}.pdf`)
       .catch((err) => showToast(err.message || 'Surat tidak dapat diunduh.', 'danger'));
@@ -193,9 +205,15 @@ export function PublisherStatusAlerts({
               <AlertTriangle className="w-5 h-5 text-civic-warning shrink-0" />
               <h2 className="font-bold text-civic-warning text-sm">Catatan perbaikan</h2>
             </div>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-white text-civic-warning border border-civic-warningLine">
+            <button
+              type="button"
+              onClick={goToRevisionAction}
+              title={tashihRevision ? 'Ke formulir kirim naskah fisik perbaikan' : 'Ke bagian unggah berkas perbaikan'}
+              className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded bg-white text-civic-warning border border-civic-warningLine hover:bg-civic-warningSoft cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-civic-warning"
+            >
               Perlu Revisi Penerbit
-            </span>
+              <ArrowDown className="w-3 h-3" />
+            </button>
           </div>
           <p className="text-xs text-civic-warning whitespace-pre-wrap break-words leading-relaxed pl-7">
             {revisionNote ||
@@ -315,7 +333,7 @@ export function PublisherStatusAlerts({
               </button>
               <button
                 type="button"
-                onClick={() => handleTabChange('dokumen')}
+                onClick={() => scrollToSection(handleTabChange, 'official', ['section-official-docs'])}
                 className="text-brand-800 hover:underline font-bold text-xs cursor-pointer"
               >
                 Lihat di tab Dokumen &rarr;
@@ -330,7 +348,7 @@ export function PublisherStatusAlerts({
             <div>
               <dt className="text-ink-muted">Perbaikan</dt>
               <dd className="font-semibold text-ink">
-                Ke-{returnLetter.content_snapshot?.revision_round || returnLetter.version || 1} ·{' '}
+                Ke-{returnRound} ·{' '}
                 {returnLetter.content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'}
               </dd>
             </div>
@@ -340,10 +358,8 @@ export function PublisherStatusAlerts({
             </div>
             <div>
               <dt className="text-ink-muted">Tanda tangan</dt>
-              <dd className={`font-semibold ${returnLetterSignature.signed ? 'text-civic-success' : 'text-civic-warning'}`}>
-                {returnLetterSignature.signed
-                  ? `Ditandatangani ${returnLetterSignature.by}${returnLetterSignature.at ? ` · ${tanggal(returnLetterSignature.at)}` : ''}`
-                  : 'Menunggu tanda tangan Kepala LPMQ'}
+              <dd className="font-semibold text-civic-success">
+                Ditandatangani {returnLetterSignature.by}{returnLetterSignature.at ? ` · ${tanggal(returnLetterSignature.at)}` : ''}
               </dd>
             </div>
           </dl>
@@ -359,7 +375,7 @@ export function PublisherStatusAlerts({
               <AlertTriangle className="w-5 h-5 text-civic-warning shrink-0" />
               <div>
                 <h2 className="font-bold text-ink text-sm">
-                  Pengembalian Naskah: Perbaikan Ke-{data.revision_round || 1} ({returnKind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'})
+                  Pengembalian Naskah: Perbaikan Ke-{returnRound} ({returnKind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'})
                 </h2>
                 <p className="text-xs text-ink-muted">
                   LPMQ telah menerbitkan {returnLetterName}. Silakan lakukan perbaikan naskah sesuai catatan pada surat tersebut.
@@ -386,7 +402,7 @@ export function PublisherStatusAlerts({
               </div>
               <button
                 type="button"
-                onClick={() => handleTabChange('fisik')}
+                onClick={() => scrollToSection(handleTabChange, 'physical', ['section-physical-master'])}
                 className="text-brand-800 hover:underline font-bold text-xs cursor-pointer"
               >
                 Lihat Detail Pengiriman &rarr;
