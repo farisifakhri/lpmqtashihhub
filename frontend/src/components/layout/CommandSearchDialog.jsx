@@ -100,6 +100,7 @@ export const CommandSearchDialog = ({ isOpen, onClose }) => {
         ...(isAdmin || isHead || isSuperAdmin
           ? [
               { label: 'Laporan Layanan & Kinerja', desc: 'Lihat laporan pendaftaran, pentashih, aktivitas pengguna, dan ekspor', path: '/internal/reports', icon: FileText, category: 'Laporan', keywords: ['statistik', 'kinerja', 'sla', 'ekspor', 'aktivitas'] },
+              { label: 'Dashboard Laporan SLA', desc: 'Capaian dan persentase kepatuhan SLA tiap proses', path: '/internal/reports/sla', icon: FileText, category: 'Laporan', keywords: ['sla', 'memenuhi', 'melebihi', 'penerbit', 'master fisik', 'awal', 'perbaikan', 'dumi'] },
             ]
           : []),
         ...(isSuperAdmin

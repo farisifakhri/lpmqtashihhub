@@ -1,12 +1,8 @@
 import { z } from 'zod';
 
-export const FAQ_CATEGORIES = [
-  'LAYANAN_TASHIH_ONLINE',
-  'MUSHAF_STANDAR_INDONESIA',
-  'REGULASI',
-];
-
-const category = z.enum(FAQ_CATEGORIES);
+const category = z.string().trim().min(1, 'Kategori wajib dipilih.').max(64)
+  .regex(/^[A-Z0-9]+(?:_[A-Z0-9]+)*$/, 'Kode kategori tidak valid.');
+const categoryName = z.string().trim().min(2, 'Nama kategori minimal 2 karakter.').max(100, 'Nama kategori maksimal 100 karakter.');
 const question = z.string().trim().min(3, 'Pertanyaan minimal 3 karakter.').max(255, 'Pertanyaan maksimal 255 karakter.');
 const answer = z.string().trim().min(1, 'Jawaban wajib diisi.').max(10_000, 'Jawaban maksimal 10.000 karakter.');
 const published = z.preprocess((value) => {
@@ -52,4 +48,18 @@ export const faqIdSchema = {
   params: z.object({
     id: z.string().uuid('ID FAQ tidak valid.'),
   }),
+};
+
+export const faqCategoryCodeSchema = {
+  params: z.object({
+    code: category,
+  }),
+};
+
+export const createFaqCategorySchema = {
+  body: z.object({ name: categoryName }).strict(),
+};
+
+export const updateFaqCategorySchema = {
+  body: z.object({ name: categoryName }).strict(),
 };

@@ -126,15 +126,21 @@ export const RegulationInfoPage = () => {
   // Preview Document Handler
   const handleOpenPreview = async (doc) => {
     setPreviewDoc(doc);
-    setPreviewLoading(true);
+    const isPdf = (doc.mime_type || '').toLowerCase() === 'application/pdf';
+    setPreviewLoading(isPdf);
     setPreviewError(null);
     setPreviewBlobUrl(null);
+
+    if (!isPdf) {
+      setPreviewError('Pratinjau langsung hanya tersedia untuk PDF. Unduh berkas untuk membukanya.');
+      return;
+    }
 
     try {
       const blobUrl = await regulationApi.fetchPreviewBlobUrl(doc.id);
       setPreviewBlobUrl(blobUrl);
     } catch (err) {
-      console.error('Gagal memuat pratinjau PDF:', err);
+      console.error('Gagal memuat pratinjau dokumen:', err);
       setPreviewError(err.message || 'Gagal memuat pratinjau berkas dokumen. Anda dapat mengunduhnya secara langsung.');
     } finally {
       setPreviewLoading(false);
@@ -154,7 +160,7 @@ export const RegulationInfoPage = () => {
   const handleDownload = async (doc) => {
     setDownloadingId(doc.id);
     try {
-      const fileName = doc.file_name || `${doc.title}.pdf`;
+      const fileName = doc.file_name || doc.title || 'dokumen-regulasi';
       await regulationApi.downloadRegulation(doc.id, fileName);
     } catch (err) {
       console.error('Gagal mengunduh dokumen:', err);
@@ -596,7 +602,7 @@ export const RegulationInfoPage = () => {
         </div>
       </main>
 
-      {/* 4. Modal Pratinjau Dokumen PDF */}
+      {/* 4. Modal Pratinjau Dokumen */}
       {previewDoc && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in"
@@ -644,7 +650,7 @@ export const RegulationInfoPage = () => {
               {previewLoading && (
                 <div className="text-center space-y-3">
                   <RefreshCw className="h-8 w-8 text-brand-700 animate-spin mx-auto" />
-                  <p className="text-xs font-medium text-ink-muted">Memuat pratinjau dokumen PDF...</p>
+                  <p className="text-xs font-medium text-ink-muted">Memuat pratinjau dokumen...</p>
                 </div>
               )}
 
@@ -653,7 +659,7 @@ export const RegulationInfoPage = () => {
                   <div className="inline-flex p-3 rounded-full bg-civic-warningSoft text-civic-warning">
                     <AlertCircle className="h-6 w-6" />
                   </div>
-                  <h4 className="text-sm font-bold text-ink">Gagal Membuka Pratinjau PDF</h4>
+                  <h4 className="text-sm font-bold text-ink">Pratinjau Tidak Tersedia</h4>
                   <p className="text-xs text-ink-muted">{previewError}</p>
                   <button
                     type="button"
@@ -677,7 +683,7 @@ export const RegulationInfoPage = () => {
 
             {/* Modal Footer */}
             <div className="flex items-center justify-between border-t border-line px-5 py-3 bg-surface text-xs text-ink-muted">
-              <span>Format: Dokumen PDF Resmi LPMQ</span>
+              <span>{previewDoc.mime_type || 'application/octet-stream'}</span>
               <button
                 type="button"
                 onClick={handleClosePreview}

@@ -75,6 +75,7 @@ const ServiceComplaintPage = withSuspense(lazy(() => import('@/features/complain
 const TrackComplaintPage = withSuspense(lazy(() => import('@/features/complaints/TrackComplaintPage').then(m => ({ default: m.TrackComplaintPage }))));
 const SurveyManagementPage = withSuspense(lazy(() => import('@/features/internal/survey/SurveyManagementPage').then(m => ({ default: m.SurveyManagementPage }))));
 const ReportDashboardPage = withSuspense(lazy(() => import('@/features/internal/reports/ReportDashboardPage').then(m => ({ default: m.ReportDashboardPage }))));
+const SlaReportDashboardPage = withSuspense(lazy(() => import('@/features/internal/reports/SlaReportDashboardPage').then(m => ({ default: m.SlaReportDashboardPage }))));
 
 // Rute induk tanpa path: satu errorElement untuk semua halaman (mis. chunk gagal diunduh).
 const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children: [
@@ -483,6 +484,14 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
         element: (
           <ProtectedRoute portalType="internal" allowedRoles={['ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN']}>
             <ReportDashboardPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'internal/reports/sla',
+        element: (
+          <ProtectedRoute portalType="internal" allowedRoles={['ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN']}>
+            <SlaReportDashboardPage />
           </ProtectedRoute>
         ),
       },
