@@ -390,4 +390,27 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
     // Peringatan kewajiban 5 eksemplar fisik
     expect(screen.getByText(/Kewajiban Pengiriman 5 Eksemplar Fisik \(Batas Waktu: 30 Hari Kalender\)/i)).toBeInTheDocument();
   });
+
+  it('B18-FE-06: Isi Laporan Cetak pindah ke sub-tab Dokumen Resmi lalu menggulir ke laporan cetak', async () => {
+    vi.spyOn(publisherSurveyApi, 'listForRegistration').mockResolvedValue({ data: [] });
+    vi.useFakeTimers();
+    const target = Object.assign(document.createElement('div'), { id: 'printing-report-section', scrollIntoView: vi.fn() });
+    document.body.appendChild(target);
+    const handleTabChange = vi.fn();
+    try {
+      render(
+        <SttIssuedBanner
+          data={{ id: 'reg-pub-02', status: 'STT_ISSUED', official_documents: [{ id: 'stt', document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' }], foreign_metadata: {} }}
+          handleTabChange={handleTabChange}
+        />
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Isi Laporan Cetak/ }));
+      expect(handleTabChange).toHaveBeenCalledWith('dokumen', 'official');
+      vi.runAllTimers();
+      expect(target.scrollIntoView).toHaveBeenCalled();
+    } finally {
+      target.remove();
+      vi.useRealTimers();
+    }
+  });
 });
