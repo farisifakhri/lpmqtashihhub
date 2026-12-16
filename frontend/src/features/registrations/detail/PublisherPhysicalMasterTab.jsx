@@ -11,6 +11,8 @@ import {
   AlertCircle,
   Upload,
   FileText,
+  ArrowUp,
+  Loader2,
 } from 'lucide-react';
 import { fileApi } from '@/api/file.api';
 import { registrationApi } from '@/api/registration.api';
@@ -128,8 +130,22 @@ export function PublisherPhysicalMasterTab({
   const [uploadError, setUploadError] = useState('');
   const [uploadSuccessMsg, setUploadSuccessMsg] = useState('');
 
+  const [dragOver, setDragOver] = useState(false);
+
+  // Putaran perbaikan = nomor surat hasil sidang terakhir; rekap per putaran disimpan backend dengan nomor yang sama.
+  const returnLetter = (data?.official_documents || [])
+    .filter((d) => d.document_type === 'REVISION_RETURN_LETTER')
+    .sort((a, b) => (b.version || 0) - (a.version || 0))[0];
+  const recapRound = returnLetter?.content_snapshot?.revision_round || returnLetter?.version || data?.revision_round || 1;
+  const currentRecap = (data?.publisher_revision_recaps || []).find((r) => r.round_number === recapRound);
+  const recapName = recapFileName || currentRecap?.recap_file?.file_name || (currentRecap ? 'Berkas rekapitulasi' : '');
+  const hasRecap = Boolean(recapFileName || currentRecap || dispatchData?.recap_file_id);
+  const recapFileId = dispatchData?.recap_file_id || currentRecap?.recap_file_id;
+  const scrollToRecapCard = () => document.getElementById('kartu-rekap-perbaikan')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
   const handleRecapUpload = async (e) => {
-    const file = e.target.files?.[0];
+    const file = e.target.files?.[0] || e.dataTransfer?.files?.[0];
+    if (e.target?.value !== undefined) e.target.value = '';
     if (!file) return;
     setUploadingRecap(true);
     setUploadError('');
@@ -291,73 +307,78 @@ export function PublisherPhysicalMasterTab({
         </section>
       )}
 
-      {/* Kartu Mandiri Rekapitulasi Revisi Penerbit (B-16 & B-17: Bebas Hambatan Pengiriman Fisik) */}
-      {isRevisionRequired && (
-        <section className="rounded-xl border border-brand-200 bg-brand-50/40 p-5 space-y-3 shadow-2xs">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-200/80 pb-3">
-            <div>
-              <h2 className="font-bold text-ink text-sm flex items-center gap-2">
-                <FileText className="w-4 h-4 text-brand-700" />
-                Dokumen Rekapitulasi Perbaikan Penerbit (Iterasi #{data?.revision_round || 1})
-              </h2>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Unggah berkas telaah pembanding/rekapitulasi butir koreksi yang telah diselesaikan penerbit untuk {data?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi Final' : 'Naskah Perbaikan'}.
-              </p>
+      {/* Satu-satunya tempat unggah rekapitulasi perbaikan (B-16/B-17): bisa kapan saja selama putaran perbaikan berjalan. */}
+      {isRevisionRequired && returnLetter && (
+        <section
+          id="kartu-rekap-perbaikan"
+          aria-label="Rekapitulasi perbaikan penerbit"
+          className={`scroll-mt-24 rounded-2xl border bg-white p-5 shadow-2xs transition-colors ${hasRecap ? 'border-brand-200' : 'border-civic-warningLine'}`}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${hasRecap ? 'bg-brand-800 text-white' : 'bg-civic-warningSoft text-civic-warning'}`}>
+                <FileText className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-ink">Rekapitulasi Perbaikan Penerbit</h2>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  Daftar butir koreksi sidang yang sudah Anda perbaiki untuk {data?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'} · Perbaikan Ke-{recapRound}
+                </p>
+              </div>
             </div>
-            <span className={`text-xs font-bold px-2.5 py-1 rounded-md border ${
-              (data.publisher_revision_recaps && data.publisher_revision_recaps.length > 0) || dispatchData.recap_file_id
-                ? 'bg-brand-100 text-brand-800 border-brand-300'
-                : 'bg-civic-warningSoft text-civic-warning border-civic-warningLine'
-            }`}>
-              {(data.publisher_revision_recaps && data.publisher_revision_recaps.length > 0) || dispatchData.recap_file_id
-                ? '✅ Rekapitulasi Tersimpan'
-                : '⚠️ Wajib Diunggah'}
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${hasRecap ? 'border-brand-200 bg-brand-50 text-brand-800' : 'border-civic-warningLine bg-civic-warningSoft text-civic-warning'}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${hasRecap ? 'bg-brand-700' : 'bg-civic-warning animate-pulse motion-reduce:animate-none'}`} />
+              {hasRecap ? 'Tersimpan' : 'Wajib diunggah'}
             </span>
           </div>
 
-          <div className="text-xs text-ink space-y-2">
-            <p className="text-ink-muted leading-relaxed">
-              Berkas rekapitulasi dapat diunggah secara mandiri kapan saja, baik sebelum ataupun sesudah master fisik diterima oleh Sekretariat LPMQ.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-brand-300 bg-white hover:bg-brand-50 text-xs font-semibold text-brand-900 cursor-pointer transition-colors shadow-2xs">
-                <Upload className="w-3.5 h-3.5 text-brand-700" />
-                <span>
-                  {uploadingRecap
-                    ? 'Mengunggah & Menyimpan...'
-                    : (data.publisher_revision_recaps && data.publisher_revision_recaps.length > 0) || dispatchData.recap_file_id
-                    ? 'Perbarui Berkas Rekapitulasi'
-                    : 'Pilih Berkas Rekapitulasi (PDF/Word)'}
+          <div className="mt-4">
+            {hasRecap && !uploadingRecap ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas p-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-700" />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-ink" title={recapName}>{recapName}</p>
+                    <p className="text-[11px] text-ink-muted">
+                      Perbaikan Ke-{recapRound}{currentRecap?.created_at ? ` · diunggah ${new Date(currentRecap.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {recapFileId && (
+                    <button
+                      type="button"
+                      onClick={() => fileApi.downloadPrivateFile(recapFileId, recapFileName || currentRecap?.recap_file?.file_name || `Rekap-Perbaikan-Ke-${recapRound}.pdf`).catch((err) => setUploadError(err.message || 'Gagal mengunduh berkas.'))}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-white px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Unduh
+                    </button>
+                  )}
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand-900 transition-colors hover:bg-brand-50 focus-within:ring-2 focus-within:ring-brand-700">
+                    <Upload className="h-3.5 w-3.5 text-brand-700" /> Ganti berkas
+                    <input type="file" onChange={handleRecapUpload} disabled={busy || uploadingRecap} accept=".pdf,.doc,.docx" className="sr-only" />
+                  </label>
+                </div>
+              </div>
+            ) : (
+              <label
+                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => { e.preventDefault(); setDragOver(false); if (!busy && !uploadingRecap) handleRecapUpload(e); }}
+                className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-brand-700 ${dragOver ? 'border-brand-700 bg-brand-50' : 'border-line-strong bg-canvas hover:border-brand-300 hover:bg-brand-50/40'}`}
+              >
+                {uploadingRecap
+                  ? <Loader2 className="h-6 w-6 animate-spin text-brand-700 motion-reduce:animate-none" />
+                  : <Upload className="h-6 w-6 text-brand-700" />}
+                <span className="text-xs font-semibold text-ink">
+                  {uploadingRecap ? 'Mengunggah & menyimpan…' : 'Tarik berkas ke sini atau klik untuk memilih'}
                 </span>
-                <input
-                  type="file"
-                  onChange={handleRecapUpload}
-                  disabled={busy || uploadingRecap}
-                  accept=".pdf,.doc,.docx"
-                  className="sr-only"
-                />
+                <span className="text-[11px] text-ink-muted">PDF atau Word · bisa diunggah sebelum maupun sesudah master fisik diterima LPMQ</span>
+                <input type="file" onChange={handleRecapUpload} disabled={busy || uploadingRecap} accept=".pdf,.doc,.docx" className="sr-only" />
               </label>
-
-              {recapFileName ? (
-                <span className="text-xs text-brand-800 font-medium inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded border border-brand-200">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-700" />
-                  {recapFileName} (Tersimpan)
-                </span>
-              ) : data.publisher_revision_recaps?.[0] ? (
-                <span className="text-xs text-brand-800 font-medium inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded border border-brand-200">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-700" />
-                  Berkas Iterasi #{data.publisher_revision_recaps[0].round_number} aktif di sistem
-                </span>
-              ) : null}
-            </div>
-
-            {uploadSuccessMsg && (
-              <p className="text-xs text-brand-800 font-semibold mt-1">{uploadSuccessMsg}</p>
             )}
-            {uploadError && (
-              <p className="text-xs text-civic-danger mt-1">{uploadError}</p>
-            )}
+            {uploadSuccessMsg && <p role="status" className="mt-2 text-xs font-semibold text-brand-800">{uploadSuccessMsg}</p>}
+            {uploadError && <p role="alert" className="mt-2 text-xs text-civic-danger">{uploadError}</p>}
           </div>
         </section>
       )}
@@ -504,46 +525,27 @@ export function PublisherPhysicalMasterTab({
                   </div>
                 )}
 
-                {data.status === 'REVISION_REQUIRED' && (
-                  <div className="space-y-2 p-3.5 rounded-xl border border-brand-200 bg-brand-50/30">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-xs font-bold text-ink uppercase tracking-wider">
-                        Berkas Rekapitulasi Perbaikan Penerbit
-                      </label>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-civic-warningSoft text-civic-warning border border-civic-warningLine">
-                        Wajib Dilampirkan
-                      </span>
+                {data.status === 'REVISION_REQUIRED' && returnLetter && (
+                  <div className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs ${hasRecap ? 'border-brand-200 bg-brand-50/60' : 'border-civic-warningLine bg-civic-warningSoft'}`}>
+                    <div className="flex min-w-0 items-center gap-2">
+                      {hasRecap
+                        ? <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-700" />
+                        : <AlertCircle className="h-4 w-4 shrink-0 text-civic-warning" />}
+                      <div className="min-w-0">
+                        <p className="font-bold text-ink">Berkas Rekapitulasi Perbaikan Penerbit</p>
+                        <p className={`truncate ${hasRecap ? 'text-brand-800' : 'text-civic-warning'}`}>
+                          {hasRecap ? recapName : 'Belum diunggah — wajib sebelum konfirmasi pengiriman'}
+                        </p>
+                      </div>
                     </div>
-                    <p className="text-xs text-ink-muted leading-relaxed">
-                      Unggah berkas daftar tindak lanjut butir perbaikan yang telah dilakukan penerbit sesuai catatan telaah sidang LPMQ (PDF/Word, maks. 25 MB).
-                    </p>
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
-                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-300 bg-white hover:bg-brand-50 text-xs font-semibold text-brand-900 cursor-pointer transition-colors shadow-2xs">
-                        <Upload className="w-3.5 h-3.5 text-brand-700" />
-                        <span>{uploadingRecap ? 'Mengunggah...' : dispatchData.recap_file_id ? 'Ganti Berkas Rekapitulasi' : 'Pilih Berkas Rekapitulasi'}</span>
-                        <input
-                          type="file"
-                          onChange={handleRecapUpload}
-                          disabled={busy || uploadingRecap}
-                          accept=".pdf,.doc,.docx"
-                          className="sr-only"
-                        />
-                      </label>
-                      {recapFileName ? (
-                        <span className="text-xs text-brand-800 font-medium inline-flex items-center gap-1">
-                          <FileText className="w-3.5 h-3.5" />
-                          {recapFileName}
-                        </span>
-                      ) : dispatchData.recap_file_id ? (
-                        <span className="text-xs text-brand-800 font-medium inline-flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-brand-700" />
-                          Berkas rekapitulasi tersimpan
-                        </span>
-                      ) : (
-                        <span className="text-xs text-ink-muted italic">Belum ada berkas dipilih</span>
-                      )}
-                    </div>
-                    {uploadError && <p className="text-xs text-civic-danger">{uploadError}</p>}
+                    <button
+                      type="button"
+                      onClick={scrollToRecapCard}
+                      className="inline-flex items-center gap-1 font-bold text-brand-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 rounded"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                      {hasRecap ? 'Lihat' : 'Unggah'}
+                    </button>
                   </div>
                 )}
 
