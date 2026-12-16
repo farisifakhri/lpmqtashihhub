@@ -197,6 +197,8 @@ export function PublisherRegistrationDetailPage() {
     const revision = data?.status === "REVISION_REQUIRED";
     // Sudah "Ajukan ulang perbaikan" dan fisik belum diterima (dihitung backend): berkas digital terkunci.
     const resubmitted = revision && Boolean(data?.revision_resubmitted);
+    // Sudah disidang (ada Surat Hasil Sidang): tidak ada "Ajukan ulang", perbaikan dikirim sebagai naskah fisik.
+    const tashihRevision = revision && Boolean(data?.official_documents?.some((doc) => doc.document_type === "REVISION_RETURN_LETTER"));
     const action = data && publisherAction(data);
 
     const revisionNote = [...(data?.timeline || [])]
@@ -441,6 +443,7 @@ export function PublisherRegistrationDetailPage() {
                             editable={editable}
                             revision={revision}
                             revisionNote={revisionNote}
+                            tashihRevision={tashihRevision}
                             requiredFiles={requiredFiles}
                             actionLoading={actionLoading}
                             showPhysicalReceipt={showPhysicalReceipt}
@@ -668,6 +671,7 @@ export function PublisherRegistrationDetailPage() {
                                     editable={editable}
                                     revision={revision}
                                     resubmitted={resubmitted}
+                                    tashihRevision={tashihRevision}
                                     requiredFiles={requiredFiles}
                                     submitError={submitError}
                                     uploadError={uploadError}

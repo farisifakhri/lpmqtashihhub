@@ -34,6 +34,7 @@ export function PublisherDigitalFilesTab({
     editable,
     revision,
     resubmitted = false,
+    tashihRevision = false,
     requiredFiles,
     submitError,
     submitDone,
@@ -411,7 +412,8 @@ export function PublisherDigitalFilesTab({
 
             {/* Kolom Kanan: Panduan Berkas & Langkah Tindak Lanjut */}
             <div className="space-y-6">
-                {resubmitted ? (
+                {/* Sudah disidang: tidak ada ajukan ulang; perbaikan dikirim sebagai naskah fisik. */}
+                {tashihRevision ? null : resubmitted ? (
                     <section role="status" className="rounded-2xl border border-brand-200 bg-brand-50/50 p-5 space-y-2 shadow-2xs">
                         <div className="flex items-center gap-2 text-brand-900 font-bold text-sm">
                             <CheckCircle2 className="w-4 h-4 text-brand-700" />
