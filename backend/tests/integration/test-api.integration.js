@@ -391,7 +391,8 @@ async function runTests() {
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${publisherToken}` },
             body: JSON.stringify({
               batch_no: 1, print_date: '2026-11-08', oplah_printed: 5, printer_name: 'PT Cetak',
-              printer_location: 'Kudus', exemplar_sent: true, exemplar_tracking_no: 'JNE-1', notes: 'uji',
+              printer_location: 'Kudus', exemplar_sent: true, exemplar_courier: 'JNE', exemplar_tracking_no: 'JNE-1',
+              exemplar_dispatch_date: '2026-11-09', notes: 'uji',
             }),
           });
           assert.strictEqual(res.status, 201, await res.text());

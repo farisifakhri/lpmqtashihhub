@@ -51,8 +51,8 @@ describe('ShippingLabelDialog', () => {
     const isian = screen.getByLabelText(/Alamat Penerbit/i);
     fireEvent.change(isian, { target: { value: 'Jl. Menara No. 25, Kauman, Kudus' } });
 
-    // Pratinjau langsung memakai alamat yang diketik, bukan penanda belum terdata.
-    expect(screen.getByText('Penerima', { selector: 'td' }).nextElementSibling)
+    // Pratinjau langsung memakai alamat yang diketik (blok pengirim), bukan penanda belum terdata.
+    expect(screen.getByText('Pengirim', { selector: 'td' }).nextElementSibling)
       .toHaveTextContent('Jl. Menara No. 25, Kauman, Kudus');
     expect(screen.queryByText(/ALAMAT PENERBIT BELUM TERDATA/)).not.toBeInTheDocument();
 
@@ -70,11 +70,12 @@ describe('ShippingLabelDialog', () => {
     expect(screen.queryByLabelText(/Alamat Penerbit/i)).not.toBeInTheDocument();
   });
 
-  it('membalik pengirim dan penerima untuk label naskah perbaikan yang dipulangkan ke penerbit', () => {
+  it('label naskah perbaikan dari penerbit tetap dialamatkan ke LPMQ', () => {
     render(<ShippingLabelDialog isOpen={true} onClose={vi.fn()} registration={{ ...mockRegistration, status: 'REVISION_REQUIRED' }} />);
 
-    expect(barisPihak('Penerima')).toHaveTextContent('PT Percetakan Menara Kudus');
-    expect(barisPihak('Pengirim')).toHaveTextContent('Lajnah Pentashihan Mushaf');
+    expect(screen.getByText('Label Pengiriman Naskah Perbaikan ke LPMQ')).toBeInTheDocument();
+    expect(barisPihak('Penerima')).toHaveTextContent('Lajnah Pentashihan Mushaf');
+    expect(barisPihak('Pengirim')).toHaveTextContent('PT Percetakan Menara Kudus');
   });
 
   it('mempertahankan arah penerbit ke LPMQ untuk label pendaftaran perdana', () => {

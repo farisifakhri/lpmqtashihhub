@@ -354,6 +354,13 @@ export const createPrintingReport = (id, data, user, req) => prisma.$transaction
 
   const currentReports = Array.isArray(existingMeta.printing_reports) ? existingMeta.printing_reports : [];
 
+  // Izin oplah di STT adalah batas keras: total laporan cetak tidak boleh melebihinya (izin 0 = belum tercatat, tidak dibatasi).
+  const { summary: quota } = summarizePrintingState({ official_documents: hasStt ? [hasStt] : [] }, existingMeta);
+  const requested = Number(data.oplah_printed);
+  if (quota.total_oplah_allowed > 0 && quota.total_oplah_printed + requested > quota.total_oplah_allowed) {
+    fail(422, `Jumlah oplah melebihi sisa kuota izin STT. Sisa kuota: ${quota.remaining_oplah.toLocaleString('id-ID')} eksemplar dari izin ${quota.total_oplah_allowed.toLocaleString('id-ID')} eksemplar.`);
+  }
+
   const newReport = {
     id: randomUUID(),
     batch_no: Number(data.batch_no || currentReports.length + 1),
@@ -362,7 +369,9 @@ export const createPrintingReport = (id, data, user, req) => prisma.$transaction
     printer_name: data.printer_name,
     printer_location: data.printer_location,
     exemplar_sent: Boolean(data.exemplar_sent),
-    exemplar_tracking_no: data.exemplar_tracking_no || null,
+    exemplar_courier: data.exemplar_sent ? (data.exemplar_courier || null) : null,
+    exemplar_dispatch_date: data.exemplar_sent ? (data.exemplar_dispatch_date || null) : null,
+    exemplar_tracking_no: data.exemplar_sent ? (data.exemplar_tracking_no || null) : null,
     notes: data.notes || '',
     created_at: new Date().toISOString(),
     created_by: { id: user.id, name: user.name, role: user.roles[0] },

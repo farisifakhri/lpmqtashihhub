@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/Button';
 import { formatRegistrationStatus } from '@/lib/glossary';
 import { registrationNoLabel } from '@/lib/registration-number';
 import { storedFileName } from '@/lib/stored-file-name';
+import { COURIER_OPTIONS } from '@/lib/couriers';
 
 // Koreksi resi keluar setelah tercatat: nomor resi kerap salah ketik atau diganti kurir,
 // dan tetap dapat diperbaiki meski tahapannya sudah selesai.
@@ -568,12 +569,7 @@ export function PublisherPhysicalMasterTab({
                     }}
                     className="w-full rounded-lg border border-line-strong p-2 text-xs bg-white"
                   >
-                    <option value="LOKET_LPMQ">Antar Langsung ke LPMQ TMII</option>
-                    <option value="JNE">JNE Express</option>
-                    <option value="POS_INDONESIA">Pos Indonesia</option>
-                    <option value="TIKI">TIKI</option>
-                    <option value="SICEPAT">SiCepat</option>
-                    <option value="LAINNYA">Kurir / Ekspedisi Lainnya</option>
+                    {COURIER_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                   </select>
                 </div>
 

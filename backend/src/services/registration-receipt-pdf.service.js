@@ -424,13 +424,17 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   const h1 = 'SISTEM INFORMASI LAYANAN TASHIH';
   const h2 = 'KEMENTERIAN AGAMA REPUBLIK INDONESIA';
   const rawVariant = (options.variant || reg.revision_kind || (reg.status === 'REVISION_REQUIRED' || reg.revision_source === 'TASHIH_REVISION' || (reg.revision_round && reg.revision_round > 0) ? 'perbaikan' : 'perdana')).toString().toLowerCase();
+  // Eksemplar: 5 mushaf hasil cetak dikirim penerbit ke LPMQ setelah STT terbit (arah penerbit -> LPMQ).
+  const isExemplar = rawVariant === 'eksemplar';
   const isDummy = rawVariant === 'dumi' || rawVariant === 'dummy' || rawVariant === 'naskah_dumi';
-  const isRevision = rawVariant === 'perbaikan' || rawVariant === 'revision' || rawVariant === 'naskah_perbaikan' || (!isDummy && rawVariant !== 'perdana' && (reg.status === 'REVISION_REQUIRED' || (reg.revision_round && reg.revision_round > 0)));
+  const isRevision = !isExemplar && (rawVariant === 'perbaikan' || rawVariant === 'revision' || rawVariant === 'naskah_perbaikan' || (!isDummy && rawVariant !== 'perdana' && (reg.status === 'REVISION_REQUIRED' || (reg.revision_round && reg.revision_round > 0))));
   const revisionRound = options.revisionRound || reg.revision_round || (isRevision || isDummy ? 1 : 0);
 
   let h3 = "Pengiriman Berkas Pendaftaran Mushaf Al-Qur'an";
   let h3Color = rgb(0.08, 0.38, 0.28);
-  if (isDummy) {
+  if (isExemplar) {
+    h3 = 'Pengiriman 5 Eksemplar Mushaf Hasil Cetak (Dokumentasi STT)';
+  } else if (isDummy) {
     h3 = `Pengiriman Naskah Dumi (Pemeriksaan Cetak Akhir) - Iterasi #${revisionRound}`;
     h3Color = rgb(0.08, 0.22, 0.55);
   } else if (isRevision) {
@@ -504,7 +508,8 @@ export async function renderShippingLabelPdf(reg, options = {}) {
       { text: `Telp/WA: ${safeText(pjWa, font)}` },
     ],
   };
-  const isOutgoingToPublisher = isDummy || isRevision;
+  // toPublisher=false: penerbit mengirim naskah perbaikan/dumi ke LPMQ; default staf memulangkannya ke penerbit.
+  const isOutgoingToPublisher = (isDummy || isRevision) && options.toPublisher !== false;
   const recipientParty = isOutgoingToPublisher ? publisherParty : lpmqParty;
   const senderParty = isOutgoingToPublisher ? lpmqParty : publisherParty;
 
@@ -590,16 +595,24 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   let volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Master Naskah Fisik A4 per juz)`;
   let footerNotice = '* Tempelkan label ini secara jelas pada bagian luar kardus atau paket pengiriman fisik naskah.';
 
-  if (isDummy) {
+  if (isExemplar) {
+    itemTitle = "Mushaf Al-Qur'an Hasil Cetak (Eksemplar Dokumentasi)";
+    volumeDesc = 'Jumlah: 5 Eksemplar Mushaf Hasil Cetak';
+    footerNotice = '* Tempelkan label ini pada paket 5 eksemplar hasil cetak yang dikirim penerbit ke LPMQ.';
+  } else if (isDummy) {
     itemTitle = "Naskah Dumi Cetak Akhir (Model / Mock-up Mushaf)";
     itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Tahap: Dumi Final (Iterasi #${revisionRound})`;
     volumeDesc = `Jumlah: ${volumeCount || 1} Eksemplar Dumi Lengkap (Sesuai Ketentuan Sidang Tashih)`;
-    footerNotice = '* Tempelkan label ini pada paket naskah dumi yang dikembalikan LPMQ kepada penerbit.';
+    footerNotice = isOutgoingToPublisher
+      ? '* Tempelkan label ini pada paket naskah dumi yang dikembalikan LPMQ kepada penerbit.'
+      : '* Tempelkan label ini pada paket naskah dumi yang dikirim penerbit ke LPMQ.';
   } else if (isRevision) {
     itemTitle = "Naskah Fisik Perbaikan (Koreksi Lafazh, Rasm & Tanda Baca)";
     itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Perbaikan Ke-${revisionRound}`;
     volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Naskah Perbaikan Dilengkapi Lembar Koreksi)`;
-    footerNotice = '* Tempelkan label ini pada paket naskah perbaikan yang dikembalikan LPMQ kepada penerbit.';
+    footerNotice = isOutgoingToPublisher
+      ? '* Tempelkan label ini pada paket naskah perbaikan yang dikembalikan LPMQ kepada penerbit.'
+      : '* Tempelkan label ini pada paket naskah perbaikan yang dikirim penerbit ke LPMQ.';
   }
 
   const detailLines = [

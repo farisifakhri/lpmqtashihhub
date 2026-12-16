@@ -275,7 +275,20 @@ export const printingReportSchema = {
     printer_name: z.string().trim().min(2, 'Nama percetakan minimal 2 karakter').max(255),
     printer_location: z.string().trim().min(2, 'Lokasi percetakan minimal 2 karakter').max(255),
     exemplar_sent: z.boolean().optional().default(false),
+    // Pengiriman 5 eksemplar mengikuti aturan kirim naskah: metode wajib, resi wajib untuk ekspedisi.
+    exemplar_courier: z.enum(['LOKET_LPMQ', 'JNE', 'POS_INDONESIA', 'TIKI', 'SICEPAT', 'LAINNYA']).optional().nullable(),
+    exemplar_dispatch_date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal kirim harus YYYY-MM-DD').optional().nullable(),
     exemplar_tracking_no: z.string().trim().max(100).optional().nullable(),
     notes: z.string().trim().max(1000).optional().nullable(),
-  }).strict(),
+  }).strict().superRefine((d, ctx) => {
+    if (!d.exemplar_sent) return;
+    if (!d.exemplar_courier) {
+      ctx.addIssue({ code: 'custom', path: ['exemplar_courier'], message: 'Pilih metode pengiriman 5 eksemplar.' });
+    } else if (d.exemplar_courier !== 'LOKET_LPMQ' && !(d.exemplar_tracking_no || '').replace(/^-$/, '').trim()) {
+      ctx.addIssue({ code: 'custom', path: ['exemplar_tracking_no'], message: 'Nomor resi wajib diisi untuk pengiriman lewat ekspedisi.' });
+    }
+    if (!d.exemplar_dispatch_date) {
+      ctx.addIssue({ code: 'custom', path: ['exemplar_dispatch_date'], message: 'Tanggal kirim 5 eksemplar wajib diisi.' });
+    }
+  }),
 };

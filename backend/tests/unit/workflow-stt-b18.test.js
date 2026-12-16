@@ -434,3 +434,36 @@ test('createPrintingReport mengirim tautan notifikasi ke /internal/documents?id=
     prisma.$transaction = origTx;
   }
 });
+
+test('createPrintingReport menolak (422) oplah yang membuat total melebihi izin STT; tepat sama dengan sisa diterima', async () => {
+  const regId = 'reg-pr-quota-1';
+  let updated = 0;
+  const mockTx = {
+    $queryRaw: async () => [{ id: regId }],
+    registration: {
+      findUnique: async () => ({
+        id: regId, registration_no: 'REG-PR-Q', status: 'STT_ISSUED', publisher_id: 'pub-1',
+        foreign_metadata: { printing_reports: [{ id: 'r1', oplah_printed: 16 }] },
+      }),
+      update: async () => { updated += 1; return { id: regId }; },
+    },
+    officialDocument: { findFirst: async () => ({ id: 'stt-1', document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED', content_snapshot: { total_oplah: 5000 } }) },
+    documentationItem: { findFirst: async () => null, create: async ({ data }) => ({ id: 'di-1', ...data }) },
+    userRole: { findMany: async () => [] },
+    notification: { create: async ({ data }) => data },
+    auditLog: { create: async () => ({ id: 'audit-q' }) },
+  };
+  const origTx = prisma.$transaction;
+  prisma.$transaction = async (fn) => fn(mockTx);
+  const report = (oplah) => createPrintingReport(regId, {
+    batch_no: 2, print_date: '2026-12-16', oplah_printed: oplah, printer_name: 'PT Grafika', printer_location: 'Cirebon',
+  }, { id: 'pub-user-1', name: 'Penerbit', roles: ['PENERBIT'], publisherId: 'pub-1' });
+  try {
+    await assert.rejects(report(4999), (err) => err.statusCode === 422 && /Sisa kuota: 4\.984/.test(err.message));
+    assert.equal(updated, 0);
+    await report(4984);
+    assert.equal(updated, 1);
+  } finally {
+    prisma.$transaction = origTx;
+  }
+});

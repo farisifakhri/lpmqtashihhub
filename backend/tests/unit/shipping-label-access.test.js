@@ -97,3 +97,11 @@ test('pentashih bukan pihak yang mengirim naskah, jadi tidak boleh mengunduh lab
     );
   });
 });
+
+test('penerbit mengunduh label perbaikan miliknya tanpa wajib alamat: arahnya ke LPMQ', async () => {
+  await withPrisma({ reg: REG_TANPA_ALAMAT, lastLetter: PERBAIKAN }, async () => {
+    const { buffer, filename } = await generateShippingLabelPdf('reg-1', { roles: ['PENERBIT'], publisherId: 'pub-1' }, { variant: 'perbaikan' });
+    assert.equal(buffer.subarray(0, 5).toString(), '%PDF-');
+    assert.match(filename, /^Label-Pengiriman-Perbaikan-/);
+  });
+});
