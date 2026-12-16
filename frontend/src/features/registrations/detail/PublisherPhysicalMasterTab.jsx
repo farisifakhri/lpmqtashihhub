@@ -20,6 +20,7 @@ import { tashihApi } from '@/api/tashih.api';
 import { Button } from '@/components/ui/Button';
 import { formatRegistrationStatus } from '@/lib/glossary';
 import { registrationNoLabel } from '@/lib/registration-number';
+import { storedFileName } from '@/lib/stored-file-name';
 
 // Koreksi resi keluar setelah tercatat: nomor resi kerap salah ketik atau diganti kurir,
 // dan tetap dapat diperbaiki meski tahapannya sudah selesai.
@@ -348,7 +349,7 @@ export function PublisherPhysicalMasterTab({
                   {recapFileId && (
                     <button
                       type="button"
-                      onClick={() => fileApi.downloadPrivateFile(recapFileId, recapFileName || currentRecap?.recap_file?.file_name || `Rekap-Perbaikan-Ke-${recapRound}.pdf`).catch((err) => setUploadError(err.message || 'Gagal mengunduh berkas.'))}
+                      onClick={() => fileApi.downloadPrivateFile(recapFileId, recapFileName || storedFileName(currentRecap?.recap_file, `Rekap-Perbaikan-Ke-${recapRound}`)).catch((err) => setUploadError(err.message || 'Gagal mengunduh berkas.'))}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-white px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
                     >
                       <Download className="h-3.5 w-3.5" /> Unduh

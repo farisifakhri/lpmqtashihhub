@@ -5,6 +5,7 @@ import { DistributorReviewDialog, groupJuzItems } from './DistributorReviewDialo
 import * as AuthContextModule from '@/features/auth/AuthContext';
 import { registrationApi } from '@/api/registration.api';
 import { tashihApi } from '@/api/tashih.api';
+import { fileApi } from '@/api/file.api';
 
 // Langkah 1 "Selesai" -> langkah 2 pilih kartu kirim -> tombol submit.
 const SEND = /Simpan Keputusan Distributor|Kirim ke Pemaraf/i;
@@ -188,7 +189,7 @@ describe('DistributorReviewDialog Component (B-17)', () => {
       data: {
         id: 'reg-komp', title: 'Mushaf', status: 'TASHIH_IN_PROGRESS',
         official_documents: [{ id: 'srv-1', document_type: 'REVISION_RETURN_LETTER', version: 1, content_snapshot: { revision_round: 1, revision_kind: 'NASKAH_DUMI', notes: '' } }],
-        publisher_revision_recaps: [{ round_number: 1, recap_file_id: 'file-pub' }],
+        publisher_revision_recaps: [{ round_number: 1, recap_file_id: 'file-pub', created_at: '2026-12-16T05:00:00Z', recap_file: { file_name: 'rekap-perbaikan.docx', file_size: 20480, mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' } }],
         assignments: [
           { id: 'asg-1', iteration: 1, stage: 'INITIAL', period: '2026-12-1', status: 'COMPLETED', assignee: { name: 'Pentashih Satu' },
             reviews: [{ id: 'r1', result: 'REVISION_REQUIRED', notes: 'Cek waqaf' }],
@@ -203,7 +204,11 @@ describe('DistributorReviewDialog Component (B-17)', () => {
     expect(screen.getByText(/Catatan umum: Cek waqaf/)).toBeInTheDocument();
     expect(screen.queryByText('Juz 2:')).not.toBeInTheDocument();
     expect(screen.queryByText(/Arahan Koreksi Distributor/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Unduh Rekap Revisi Penerbit \(Iterasi #1\)/ })).toBeInTheDocument();
+    expect(screen.getByText('rekap-perbaikan.docx')).toBeInTheDocument();
+    expect(screen.getByText(/DOCX · 20 KB · diunggah 16 Desember 2026/)).toBeInTheDocument();
+    const unduh = vi.spyOn(fileApi, 'downloadPrivateFile').mockResolvedValue();
+    fireEvent.click(screen.getByRole('button', { name: /Unduh Rekap Revisi Penerbit \(Iterasi #1\)/ }));
+    expect(unduh).toHaveBeenCalledWith('file-pub', 'rekap-perbaikan.docx');
   });
 
   it('penugasan beberapa pekan dalam satu iterasi diberi label pekan dan diurutkan kronologis', async () => {
