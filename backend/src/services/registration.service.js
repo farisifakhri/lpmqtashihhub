@@ -3,7 +3,7 @@ import { OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { logAudit } from './audit.service.js';
 import { assertManuscriptAccess } from './file-access.service.js';
 import { ownedFile, COVER_IMAGE_MIMES } from './storage.service.js';
-import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound } from './workflow-utils.js';
+import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound, revisionResubmitted } from './workflow-utils.js';
 import { statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
@@ -1736,6 +1736,9 @@ export const submitRegistration = async (id, user, req) => {
     error.statusCode = 400;
     throw error;
   }
+  if (reg.status === 'REVISION_REQUIRED' && await revisionResubmitted(prisma, id)) {
+    fail(409, 'Perbaikan sudah diajukan ulang. Tunggu naskah fisik diterima LPMQ.');
+  }
 
   // Validasi status verifikasi profil penerbit
   if (reg.publisher && reg.publisher.verification_status !== 'VERIFIED') {
@@ -2695,6 +2698,8 @@ export const getDetail = async (id, user) => {
   } : null;
   // Alamat tujuan label pengiriman ke penerbit, otomatis dari data penerbit yang tersedia.
   reg.publisher_shipping_address = await resolvePublisherShippingAddress(reg);
+  // Penerbit sudah "Ajukan ulang perbaikan" dan fisik belum diterima: kartu ajukan ulang & unggah berkas disembunyikan.
+  reg.revision_resubmitted = reg.status === 'REVISION_REQUIRED' && await revisionResubmitted(prisma, reg.id);
 
   return reg;
 };

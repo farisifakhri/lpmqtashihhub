@@ -40,6 +40,15 @@ export async function move(tx, reg, status, user, notes, req = null) {
   await audit(tx, user, 'STATUS_TRANSITION', 'Registration', reg.id, { from: reg.status, to: status, notes }, req, { status: reg.status });
 }
 
+export const RESUBMIT_NOTE_PREFIX = 'Pengajuan perbaikan disubmit penerbit';
+
+// Penerbit sudah menekan "Ajukan ulang perbaikan" dan fisik belum diterima (riwayat terakhir = catatan submit penerbit):
+// berkas digital iterasi ini terkunci. Pengembalian fisik oleh Admin menulis catatan lain, jadi kunci terbuka lagi.
+export async function revisionResubmitted(db, registrationId) {
+  const last = await db.statusHistory?.findFirst?.({ where: { registration_id: registrationId }, orderBy: { changed_at: 'desc' }, select: { to_status: true, notes: true } });
+  return last?.to_status === 'REVISION_REQUIRED' && String(last?.notes || '').startsWith(RESUBMIT_NOTE_PREFIX);
+}
+
 export function requireStatus(reg, statuses) {
   if (!statuses.includes(reg.status)) fail(409, `Pengajuan saat ini berstatus "${statusLabel(reg.status)}". Tindakan ini tersedia pada status "${statuses.map(statusLabel).join('" atau "')}". Muat ulang detail pengajuan untuk melihat langkah berikutnya.`);
 }
