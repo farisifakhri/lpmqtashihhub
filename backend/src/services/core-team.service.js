@@ -236,7 +236,33 @@ export async function getCoreTeamConfig(user, year) {
     active_year: activeYear,
     selected_year: selected?.year ?? null,
     pending_assignment: await pendingVerifierAssignment(),
+    pointer_history: await pointerHistory(),
   };
+}
+
+// Jejak perpindahan giliran dari audit, agar loncatan pointer (mis. 9 -> 2) dapat ditelusuri.
+const POINTER_ACTIONS = ['ALLOCATE_CORE_TEAM', 'SET_NEXT_CORE_TEAM', 'CONFIGURE_CORE_TEAMS', 'ACTIVATE_CORE_TEAM_PERIOD'];
+export async function pointerHistory(take = 10, db = prisma) {
+  const logs = await db.auditLog.findMany({
+    where: { action: { in: POINTER_ACTIONS } },
+    orderBy: { created_at: 'desc' },
+    take,
+    select: { id: true, action: true, subject_id: true, after_json: true, before_json: true, created_at: true, actor: { select: { name: true } } },
+  });
+  const regIds = logs.filter(log => log.action === 'ALLOCATE_CORE_TEAM').map(log => log.subject_id);
+  const regNo = new Map((await db.registration.findMany({ where: { id: { in: regIds } }, select: { id: true, registration_no: true } }))
+    .map(reg => [reg.id, reg.registration_no]));
+  return logs.map(log => ({
+    id: log.id,
+    action: log.action,
+    at: log.created_at,
+    actor_name: log.actor?.name || null,
+    registration_no: regNo.get(log.subject_id) || null,
+    team_number: log.after_json?.core_team_number ?? null,
+    from_team_number: log.before_json?.next_team_number ?? null,
+    next_team_number: log.after_json?.next_team_number ?? null,
+    reason: log.after_json?.reason || null,
+  }));
 }
 
 // Naskah yang master fisiknya sudah diterima dan tinggal dipilihkan verifikator, urut tanggal diterima.
