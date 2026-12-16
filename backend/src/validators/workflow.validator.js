@@ -142,6 +142,10 @@ export const reviewSchema = { params, body: z.object({
   notes: z.preprocess(v => (v === null || v === undefined ? '' : String(v).trim()), z.string().max(10000)).default(''),
   // Rekap hasil telaah internal opsional; bila diisi harus ID berkas yang valid.
   recap_file_id: z.string().uuid('ID berkas rekap wajib berupa UUID valid.').optional().nullable(),
+  // Alternatif berkas: tautan rekapan (https saja agar tidak bisa javascript:/data:).
+  recap_link: z.preprocess(v => (typeof v === 'string' ? v.trim() || null : v),
+    z.string().max(1000, 'Tautan rekapan maksimal 1000 karakter.').url('Tautan rekapan tidak valid.')
+      .refine(v => /^https:\/\//i.test(v), 'Tautan rekapan harus diawali https://').optional().nullable()),
   recap_scope: z.enum(['TEAM', 'SELF']).default('SELF'),
   juz_items: z.array(z.object({
     id: z.string().uuid().optional(),

@@ -278,7 +278,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
 
   // B-06: Verifikasi dokumen rekap telaah internal
   const hasTeamRecap = activeAssignments.some(
-    (a) => Boolean(a.recap_file_id || a.reviews?.[0]?.recap_file_id || a.reviews?.[0]?.notes?.match(/\[RECAP_FILE:([a-f0-9\-]+)\]/i))
+    (a) => Boolean(a.recap_file_id || a.reviews?.[0]?.recap_file_id || a.reviews?.[0]?.recap_link || a.reviews?.[0]?.notes?.match(/\[RECAP_FILE:([a-f0-9\-]+)\]/i))
   );
 
   const canContinue = Boolean(onAddWeek && registration) && (!canAddWeek || canAddWeek(registration));
@@ -716,6 +716,20 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                                   <span>Unduh Berkas Rekapan Internal ({a.assignee?.name || 'Pentashih'})</span>
                                 </button>
                                 <span className="text-xs text-ink-muted">Kerahasiaan Internal</span>
+                              </div>
+                            )}
+
+                            {/^https:\/\//i.test(rev?.recap_link || '') && (
+                              <div className="pt-1.5 flex items-center gap-2">
+                                <a
+                                  href={rev.recap_link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs"
+                                >
+                                  <FileText className="w-3.5 h-3.5 text-brand-700" />
+                                  <span>Buka Tautan Rekapan Internal ({a.assignee?.name || 'Pentashih'})</span>
+                                </a>
                               </div>
                             )}
 

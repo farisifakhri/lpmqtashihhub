@@ -664,7 +664,7 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
     fail(409, 'Penugasan pentashih ini telah dicabut sehingga tidak dapat lagi menerima atau mengubah hasil sidang.');
   }
   const hasExistingReview = assignment.reviews.length > 0;
-  const isUpdatingMissingRecap = data.recap_file_id && hasExistingReview && assignment.reviews.some(r => !r.recap_file_id);
+  const isUpdatingMissingRecap = (data.recap_file_id || data.recap_link) && hasExistingReview && assignment.reviews.some(r => !r.recap_file_id && !r.recap_link);
   if (hasExistingReview && assignment.status === 'COMPLETED' && reg.status !== 'REVISION_REQUIRED') {
     if (!isUpdatingMissingRecap) {
       fail(409, 'Hasil sidang untuk penugasan ini sudah disimpan dan tidak dapat ditimpa. Buka riwayat hasil; hubungi distributor jika diperlukan penugasan lanjutan.');
@@ -672,11 +672,11 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
   }
 
   // Fallback: Jika penugasan tergabung dalam tim dan anggota lain telah mengunggah rekap TEAM, gunakan rekap tim jika pentashih belum mengunggah rekap mandiri
-  if (!data.recap_file_id && assignment.team_id) {
+  if (!data.recap_file_id && !data.recap_link && assignment.team_id) {
     const teamReview = await tx.tashihReview.findFirst({
       where: {
         recap_scope: 'TEAM',
-        recap_file_id: { not: null },
+        OR: [{ recap_file_id: { not: null } }, { recap_link: { not: null } }],
         assignment: {
           registration_id: assignment.registration_id,
           team_id: assignment.team_id,
@@ -684,9 +684,8 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
         },
       },
     });
-    if (teamReview?.recap_file_id) {
-      data.recap_file_id = teamReview.recap_file_id;
-    }
+    if (teamReview?.recap_file_id) data.recap_file_id = teamReview.recap_file_id;
+    if (teamReview?.recap_link) data.recap_link = teamReview.recap_link;
   }
 
   // Berkas rekapan internal opsional: pentashih boleh mengirim hasil telaah tanpa berkas.
@@ -726,7 +725,7 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
   // B-15: Penentuan lingkup rekap (recap_scope: TEAM vs SELF)
   // Pentashih individu mandiri (tanpa team_id) terkunci mutlak ke SELF. Rekap TEAM yang menuntaskan anggota lain
   // hanya berlaku bila berkas rekapnya diunggah; tanpa berkas, hasil telaah berlaku untuk pentashih ini saja.
-  const hasRecap = Boolean(recapFile || assignment.reviews[0]?.recap_file_id);
+  const hasRecap = Boolean(recapFile || data.recap_link || assignment.reviews[0]?.recap_file_id || assignment.reviews[0]?.recap_link);
   const recapScope = assignment.team_id && hasRecap ? (data.recap_scope === 'TEAM' ? 'TEAM' : 'SELF') : 'SELF';
 
   if (assignment.juz_items?.length) {
@@ -763,6 +762,7 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
         result: data.result || existingReview.result,
         notes: data.notes !== undefined ? data.notes : existingReview.notes,
         recap_file_id: data.recap_file_id || existingReview.recap_file_id,
+        recap_link: data.recap_link || existingReview.recap_link || null,
         recap_scope: recapScope,
       },
     });
@@ -775,6 +775,7 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
         result: data.result,
         notes: data.notes || null,
         recap_file_id: data.recap_file_id || null,
+        recap_link: data.recap_link || null,
         recap_scope: recapScope,
       },
     });
@@ -857,6 +858,7 @@ export async function listMyAssignments(user, query = {}) {
                   id: true,
                   recap_scope: true,
                   recap_file_id: true,
+                  recap_link: true,
                 },
               },
             },
@@ -877,7 +879,7 @@ export async function listMyAssignments(user, query = {}) {
 const teamRecapCovers = (tAssignments) => {
   const recap = tAssignments
     .flatMap(a => a.reviews || [])
-    .filter(r => r.recap_scope === 'TEAM' && r.recap_file_id)
+    .filter(r => r.recap_scope === 'TEAM' && (r.recap_file_id || r.recap_link))
     .sort((a, b) => new Date(b.completed_at || 0) - new Date(a.completed_at || 0))[0];
   if (!recap) return false;
   if (!recap.completed_at) return true;

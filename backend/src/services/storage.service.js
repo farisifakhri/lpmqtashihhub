@@ -15,7 +15,8 @@ export const MAX_ZIP_ENTRIES = 10000;
 
 // Batas 2 MB khusus berkas pendaftaran awal (surat permohonan, cover, contoh halaman) — field label dikirim via header x-file-label
 export const REDUCED_MAX_BYTES = 2 * 1024 * 1024;
-export const REDUCED_LIMIT_FIELD_LABELS = new Set(['Surat Permohonan', 'Contoh Halaman Mushaf']);
+export const RECAP_FIELD_LABEL = 'Berkas Rekapan Telaah';
+export const REDUCED_LIMIT_FIELD_LABELS = new Set(['Surat Permohonan', 'Contoh Halaman Mushaf', RECAP_FIELD_LABEL]);
 // Cover mushaf: batas 5 MB dan boleh semua format gambar umum. Format tambahan hanya untuk cover agar berkas lain
 // (logo, surat) yang dipakai di PDF tetap PNG/JPEG. SVG tidak diterima karena bisa memuat skrip.
 export const COVER_FIELD_LABEL = 'Gambar Cover / Sampul Mushaf';

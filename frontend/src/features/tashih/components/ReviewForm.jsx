@@ -8,10 +8,12 @@ import { formatFileType, layananLabel } from '@/lib/glossary';
 import { formatJuzCoverage } from '../utils/formatJuzCoverage';
 import { latestManuscriptFiles } from '@/lib/manuscript-files';
 
+const RECAP_MAX_BYTES = 2 * 1024 * 1024;
+
 export const ReviewForm = ({
   selectedAssignment, reviewResult, setReviewResult, reviewNotes, setReviewNotes,
   submitting, modalError, closeReviewModal, handleReviewSubmit, getStageLabel,
-  recapFileId, setRecapFileId, recapScope = 'SELF', setRecapScope,
+  recapFileId, setRecapFileId, recapLink = '', setRecapLink, recapScope = 'SELF', setRecapScope,
   juzItems, setJuzItems,
 }) => {
   const [uploadingRecap, setUploadingRecap] = useState(false);
@@ -50,10 +52,15 @@ export const ReviewForm = ({
   const handleFileUpload = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (file.size > RECAP_MAX_BYTES) {
+      setUploadError('Ukuran berkas rekapan maksimal 2 MB. Untuk berkas lebih besar, tempel tautan.');
+      event.target.value = '';
+      return;
+    }
     setUploadingRecap(true);
     setUploadError('');
     try {
-      const response = await fileApi.upload(file);
+      const response = await fileApi.upload(file, { fieldLabel: 'Berkas Rekapan Telaah' });
       const uploadedId = response?.data?.id || response?.id;
       if (setRecapFileId) {
         setRecapFileId(uploadedId);
@@ -292,7 +299,7 @@ export const ReviewForm = ({
                       Opsional
                     </span>
                   </div>
-                  <span className="text-xs text-ink-muted">Gambar (JPG/PNG) / PDF / Word (maks. 10 MB)</span>
+                  <span className="text-xs text-ink-muted">Gambar (JPG/PNG) / PDF / Word (maks. 2 MB) atau tautan</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line-strong bg-white hover:bg-surface-subtle cursor-pointer text-xs font-semibold text-ink shadow-2xs">
@@ -318,6 +325,21 @@ export const ReviewForm = ({
                   ) : (
                     <span className="text-xs text-ink-muted italic">Belum ada berkas rekapan (opsional, hasil telaah tetap bisa dikirim)</span>
                   )}
+                </div>
+                <div>
+                  <label htmlFor="recap-link" className="block text-xs text-ink-muted mb-1">
+                    Atau tempel tautan rekapan (mis. Google Drive, harus https://)
+                  </label>
+                  <input
+                    id="recap-link"
+                    type="url"
+                    inputMode="url"
+                    maxLength={1000}
+                    value={recapLink || ''}
+                    onChange={(e) => setRecapLink?.(e.target.value)}
+                    placeholder="https://drive.google.com/..."
+                    className="w-full px-3 py-2 rounded-lg border border-line-strong bg-white text-xs text-ink focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
                 </div>
                 {uploadError && <p className="text-xs text-civic-danger">{uploadError}</p>}
               </div>
