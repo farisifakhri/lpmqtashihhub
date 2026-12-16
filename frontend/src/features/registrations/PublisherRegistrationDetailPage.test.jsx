@@ -50,6 +50,14 @@ describe('Publisher detail and revision', () => {
     // Status dapat tetap REVISION_REQUIRED, jadi tombol harus hilang agar tidak terkirim dua kali.
     expect(screen.queryByRole('button', { name: 'Ajukan ulang perbaikan' })).not.toBeInTheDocument();
   }, 15000);
+  it('perbaikan sudah diajukan ulang: kartu ajukan ulang dan form unggah disembunyikan', async () => {
+    registrationApi.getDetail.mockResolvedValue({ data: { ...data, revision_resubmitted: true } });
+    show();
+    await screen.findByRole('heading', { name: 'Naskah perbaikan' });
+    expect(await screen.findByText('Perbaikan Sudah Diajukan')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajukan ulang perbaikan' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Pilih berkas naskah')).not.toBeInTheDocument();
+  }, 15000);
   it('shows resubmission errors directly above the resubmit button', async () => {
     registrationApi.submitRegistration.mockRejectedValueOnce(new Error('Berkas wajib belum lengkap'));
     show();

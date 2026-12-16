@@ -220,7 +220,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
     }
   }
 
-  // Tenggat pilihan distributor = jadwal kerja internal; penilaian SLA tetap memakai target menit kerja (sla_days × 450).
+  // Tenggat pilihan distributor = SLA pentashih (attachSlaDueAt); SLA utama naskah tetap sla_days × 450 menit kerja.
   const finalDueAt = new Date(`${targetDateStr}T23:59:59.999+07:00`);
 
   return {
@@ -1107,6 +1107,8 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
             publisher: reg.publisher?.legal_name,
             revision_round: revisionRound,
             revision_kind: revisionKind,
+            // Tahap sidang yang menghasilkan surat ini (judul surat), beda dengan revision_kind = naskah yang diminta berikutnya.
+            sidang_stage: last.stage,
             notes: data.notes || '',
             distributor_name: user.name,
             pemaraf_name: pemarafName,

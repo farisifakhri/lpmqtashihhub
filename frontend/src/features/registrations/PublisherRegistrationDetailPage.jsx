@@ -195,6 +195,8 @@ export function PublisherRegistrationDetailPage() {
     const editable =
         data && ["DRAFT", "REVISION_REQUIRED"].includes(data.status);
     const revision = data?.status === "REVISION_REQUIRED";
+    // Sudah "Ajukan ulang perbaikan" dan fisik belum diterima (dihitung backend): berkas digital terkunci.
+    const resubmitted = revision && Boolean(data?.revision_resubmitted);
     const action = data && publisherAction(data);
 
     const revisionNote = [...(data?.timeline || [])]
@@ -665,6 +667,7 @@ export function PublisherRegistrationDetailPage() {
                                     data={data}
                                     editable={editable}
                                     revision={revision}
+                                    resubmitted={resubmitted}
                                     requiredFiles={requiredFiles}
                                     submitError={submitError}
                                     uploadError={uploadError}

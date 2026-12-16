@@ -122,7 +122,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                       <FileText className="w-4 h-4 text-brand-fg shrink-0 mt-0.5" />
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-ink">{formatDocumentType(doc.document_type, doc.content_snapshot?.revision_kind)}</span>
+                          <span className="font-semibold text-ink">{formatDocumentType(doc.document_type, doc.content_snapshot)}</span>
                           <span className={clsx('px-2 py-0.5 rounded-full border text-[10px] font-semibold', DOC_STATUS_CLASS[doc.status] || DOC_STATUS_CLASS.DRAFT)}>
                             {formatDocumentStatus(doc.status)}
                           </span>
@@ -152,7 +152,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                         type="button"
                         onClick={() => downloadOfficialPdf(doc)}
                         title="Unduh PDF"
-                        aria-label={`Unduh PDF ${formatDocumentType(doc.document_type, doc.content_snapshot?.revision_kind)}`}
+                        aria-label={`Unduh PDF ${formatDocumentType(doc.document_type, doc.content_snapshot)}`}
                         className="inline-flex items-center justify-center p-1.5 text-ink-muted hover:text-brand-fg rounded-lg border border-line hover:bg-surface-subtle transition-colors cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -186,7 +186,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                     <FileText className="w-4 h-4 text-civic-info shrink-0 mt-0.5" />
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold text-ink">{formatDocumentType(doc.document_type, doc.content_snapshot?.revision_kind)}</span>
+                        <span className="font-semibold text-ink">{formatDocumentType(doc.document_type, doc.content_snapshot)}</span>
                         <span className={clsx('px-2 py-0.5 rounded-full border text-[10px] font-semibold', DOC_STATUS_CLASS[doc.status] || DOC_STATUS_CLASS.DRAFT)}>
                           {formatDocumentStatus(doc.status)}
                         </span>
@@ -211,7 +211,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                       type="button"
                       onClick={() => downloadVerificationPdf(doc)}
                       title="Unduh PDF"
-                      aria-label={`Unduh PDF ${formatDocumentType(doc.document_type, doc.content_snapshot?.revision_kind)}`}
+                      aria-label={`Unduh PDF ${formatDocumentType(doc.document_type, doc.content_snapshot)}`}
                       className="inline-flex items-center justify-center p-1.5 text-ink-muted hover:text-brand-fg rounded-lg border border-line hover:bg-surface-subtle transition-colors cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />

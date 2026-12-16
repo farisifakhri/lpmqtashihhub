@@ -105,8 +105,14 @@ describe('PublisherStatusAlerts: kotak Surat Hasil Sidang', () => {
     }
   });
 
-  it('surat untuk naskah dumi bernama Surat Hasil Sidang Dumi', () => {
-    renderAlerts([{ ...letter('dumi', 1, '2026-12-09T07:00:00Z'), content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 1 } }]);
+  it('naskah awal lanjut ke dumi: surat bernama Surat Hasil Sidang Naskah Awal', () => {
+    renderAlerts([{ ...letter('awal', 1, '2026-12-09T07:00:00Z'), content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 1, sidang_stage: 'INITIAL' } }]);
+    expect(screen.getByRole('region', { name: 'Surat Hasil Sidang Naskah Awal' })).toBeInTheDocument();
+    expect(screen.getByText(/Perbaikan Ke-1 \(Naskah Dumi\)/)).toBeInTheDocument();
+  });
+
+  it('sidang dumi: surat bernama Surat Hasil Sidang Dumi', () => {
+    renderAlerts([{ ...letter('dumi', 2, '2026-12-09T07:00:00Z'), content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 2, sidang_stage: 'DUMMY' } }]);
     expect(screen.getByRole('region', { name: 'Surat Hasil Sidang Dumi' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Unduh Surat Hasil Sidang Dumi/ })).toBeInTheDocument();
   });

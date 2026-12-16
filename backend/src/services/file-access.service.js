@@ -1,5 +1,5 @@
 import { prisma } from '../config/database.js';
-import { fail } from './workflow-utils.js';
+import { fail, revisionResubmitted } from './workflow-utils.js';
 
 export async function assertManuscriptAccess(reg, user, write = false, db = prisma) {
   if (!reg) fail(404, 'Pengajuan tidak ditemukan.');
@@ -7,6 +7,7 @@ export async function assertManuscriptAccess(reg, user, write = false, db = pris
   if (user.roles.includes('PENERBIT')) {
     if (!user.publisherId || reg.publisher_id !== user.publisherId) fail(403, 'Akses berkas ditolak.');
     if (write && !['DRAFT', 'REVISION_REQUIRED'].includes(reg.status)) fail(409, 'Naskah tidak dapat ditambahkan pada tahap ini. Unggah naskah saat pengajuan masih draf atau setelah petugas meminta perbaikan kepada penerbit.');
+    if (write && reg.status === 'REVISION_REQUIRED' && await revisionResubmitted(db, reg.id)) fail(409, 'Perbaikan sudah diajukan ulang; berkas naskah terkunci.');
     return;
   }
   if (write) fail(403, 'Berkas naskah hanya dapat ditambahkan oleh penerbit atau administrator.');

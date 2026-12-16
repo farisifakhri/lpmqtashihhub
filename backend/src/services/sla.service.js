@@ -434,17 +434,22 @@ export async function attachSlaDueAt(db, assignments = []) {
   const starts = metas.filter(m => m.start && m.days).map(m => m.start.getTime());
   if (!starts.length) return assignments.map(a => ({ ...a, sla_due_at: a.due_at || null }));
   const maxDays = Math.max(...metas.map(m => m.days));
-  const calendar = await workingCalendar(db, new Date(Math.min(...starts)), new Date(Math.max(...starts) + (maxDays * 2 + 30) * 86400000));
+  const lastDue = Math.max(0, ...assignments.map(a => (a.due_at ? new Date(a.due_at).getTime() : 0)));
+  const calendar = await workingCalendar(db, new Date(Math.min(...starts)), new Date(Math.max(Math.max(...starts) + (maxDays * 2 + 30) * 86400000, lastDue + 86400000)));
   return assignments.map((a, i) => {
     const has = metas[i].start && metas[i].days;
+    if (!has) return { ...a, sla_due_at: a.due_at || null, sla_started_at: null, sla_target_minutes: null, sla_holidays: [], sla_workdays: [] };
+    // SLA pentashih = tanggal target pilihan distributor (sampai jam kerja terakhir hari itu); SLA utama naskah tetap HK × 450.
+    const chosen = a.due_at ? Math.round(workMinutesBetween(metas[i].start, new Date(a.due_at), calendar.isWorkingDay)) : 0;
+    const target = chosen > 0 ? chosen : metas[i].days * MINUTES_PER_WORKDAY;
     return {
       ...a,
-      sla_due_at: has ? addWorkMinutes(metas[i].start, metas[i].days * MINUTES_PER_WORKDAY, calendar.isWorkingDay) : a.due_at || null,
+      sla_due_at: addWorkMinutes(metas[i].start, target, calendar.isWorkingDay),
       // Untuk badge "Memenuhi/Terlambat X%" yang dihitung langsung di frontend.
-      sla_started_at: has ? metas[i].start : null,
-      sla_target_minutes: has ? metas[i].days * MINUTES_PER_WORKDAY : null,
-      sla_holidays: has ? calendar.holidays : [],
-      sla_workdays: has ? calendar.workdays : [],
+      sla_started_at: metas[i].start,
+      sla_target_minutes: target,
+      sla_holidays: calendar.holidays,
+      sla_workdays: calendar.workdays,
     };
   });
 }

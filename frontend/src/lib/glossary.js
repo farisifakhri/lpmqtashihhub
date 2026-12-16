@@ -160,10 +160,19 @@ export const USER_STATUS_LABELS = {
 /**
  * Format jenis dokumen resmi ke teks bahasa Indonesia yang ramah pengguna.
  */
-// Surat hasil sidang dibedakan menurut jenis naskah yang dikembalikan (content_snapshot.revision_kind).
-export function formatDocumentType(type, revisionKind) {
+const SIDANG_STAGE_LETTER = { INITIAL: 'Surat Hasil Sidang Naskah Awal', REVISION: 'Surat Hasil Sidang Perbaikan', DUMMY: 'Surat Hasil Sidang Dumi' };
+
+// Judul surat hasil sidang mengikuti tahap sidang yang baru selesai (content_snapshot.sidang_stage).
+// snapshot boleh berupa content_snapshot surat atau string revision_kind (pemanggil lama).
+export function formatDocumentType(type, snapshot) {
   if (!type) return '-';
-  if (type === 'REVISION_RETURN_LETTER' && revisionKind === 'NASKAH_DUMI') return 'Surat Hasil Sidang Dumi';
+  if (type === 'REVISION_RETURN_LETTER') {
+    const snap = typeof snapshot === 'string' ? { revision_kind: snapshot } : (snapshot || {});
+    // shortcut: surat lama tanpa sidang_stage; surat ke-1 yang meminta dumi dianggap hasil sidang naskah awal (salah untuk permohonan perpanjangan lama).
+    const stage = snap.sidang_stage
+      || (snap.revision_kind === 'NASKAH_DUMI' ? (Number(snap.revision_round) === 1 ? 'INITIAL' : 'DUMMY') : null);
+    if (SIDANG_STAGE_LETTER[stage]) return SIDANG_STAGE_LETTER[stage];
+  }
   return DOCUMENT_TYPE_LABELS[type] || String(type).replace(/_/g, ' ');
 }
 

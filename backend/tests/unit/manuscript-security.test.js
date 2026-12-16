@@ -630,3 +630,17 @@ test('SEC-11: Fee & SLA Tampering - Server mengabaikan fee / sla buatan client d
     origPrisma.$transaction = origTx;
   }
 });
+
+test('Perbaikan sudah diajukan ulang: penerbit tidak bisa menambah berkas sampai pengembalian fisik membuka kunci', async () => {
+  const reg = { id: 'reg-rev', publisher_id: 'pub-a', status: 'REVISION_REQUIRED' };
+  const user = { id: 'u', publisherId: 'pub-a', roles: ['PENERBIT'] };
+  const dbWith = (notes) => ({ statusHistory: { findFirst: async () => ({ to_status: 'REVISION_REQUIRED', notes }) } });
+
+  await assert.rejects(
+    () => assertManuscriptAccess(reg, user, true, dbWith('Pengajuan perbaikan disubmit penerbit; menunggu naskah fisik diterima Admin Internal')),
+    (err) => err.statusCode === 409 && /sudah diajukan ulang/.test(err.message),
+  );
+  await assertManuscriptAccess(reg, user, true, dbWith('Perlu perbaikan naskah oleh penerbit'));
+  await assertManuscriptAccess(reg, user, true, dbWith('Master fisik dikembalikan di LPMQ'));
+  await assertManuscriptAccess(reg, user, false, dbWith('Pengajuan perbaikan disubmit penerbit'));
+});
