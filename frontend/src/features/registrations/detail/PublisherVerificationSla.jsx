@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock } from 'lucide-react';
 import { formatWorkMinutes } from '@/lib/work-minutes';
+import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 
 // Hasil SLA telaah verifikasi dari backend (enum VerificationSlaOutcome).
 const OUTCOME = {
@@ -38,9 +39,20 @@ export function PublisherVerificationSla({ assignments, sla = null }) {
             Target penyelesaian 2 hari kerja (15 jam kerja) sejak verifikator ditugaskan
           </p>
         </div>
-        <span className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-bold ${outcome.cls}`}>
-          {outcome.label}
-        </span>
+        {sla?.started_at && sla?.target_minutes ? (
+          <SlaPercentBadge
+            className="shrink-0 font-bold"
+            startAt={sla.started_at}
+            endAt={sla.locked ? sla.cutoff_at : null}
+            targetMinutes={sla.target_minutes}
+            holidays={sla.holidays}
+            workdays={sla.workdays}
+          />
+        ) : (
+          <span className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-bold ${outcome.cls}`}>
+            {outcome.label}
+          </span>
+        )}
       </div>
 
       <dl className="grid gap-3 text-xs sm:grid-cols-3">

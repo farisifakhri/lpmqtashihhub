@@ -433,8 +433,16 @@ export async function attachSlaDueAt(db, assignments = []) {
   if (!starts.length) return assignments.map(a => ({ ...a, sla_due_at: a.due_at || null }));
   const maxDays = Math.max(...metas.map(m => m.days));
   const calendar = await workingCalendar(db, new Date(Math.min(...starts)), new Date(Math.max(...starts) + (maxDays * 2 + 30) * 86400000));
-  return assignments.map((a, i) => ({
-    ...a,
-    sla_due_at: metas[i].start && metas[i].days ? addWorkMinutes(metas[i].start, metas[i].days * MINUTES_PER_WORKDAY, calendar.isWorkingDay) : a.due_at || null,
-  }));
+  return assignments.map((a, i) => {
+    const has = metas[i].start && metas[i].days;
+    return {
+      ...a,
+      sla_due_at: has ? addWorkMinutes(metas[i].start, metas[i].days * MINUTES_PER_WORKDAY, calendar.isWorkingDay) : a.due_at || null,
+      // Untuk badge "Memenuhi/Terlambat X%" yang dihitung langsung di frontend.
+      sla_started_at: has ? metas[i].start : null,
+      sla_target_minutes: has ? metas[i].days * MINUTES_PER_WORKDAY : null,
+      sla_holidays: has ? calendar.holidays : [],
+      sla_workdays: has ? calendar.workdays : [],
+    };
+  });
 }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Clock, CheckCircle2, ShieldCheck, Search, RefreshCw, AlertCircle, BookOpen, FileText, Calendar, AlertTriangle } from 'lucide-react';
@@ -212,7 +213,15 @@ export const AssignmentListPanel = ({
                           {juzCoverage}
                         </span>
                       )}
-                      {!hasReview && slaDueAt && (isOverdue ? (
+                      {!hasReview && assignment.sla_started_at && assignment.sla_target_minutes ? (
+                        <SlaPercentBadge
+                          className="rounded-md px-2 py-0.5 font-bold"
+                          startAt={assignment.sla_started_at}
+                          targetMinutes={assignment.sla_target_minutes}
+                          holidays={assignment.sla_holidays}
+                          workdays={assignment.sla_workdays}
+                        />
+                      ) : !hasReview && slaDueAt && (isOverdue ? (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md bg-civic-dangerSoft text-civic-danger border border-civic-dangerLine">
                           <AlertTriangle className="w-3 h-3" /> Terlambat
                         </span>

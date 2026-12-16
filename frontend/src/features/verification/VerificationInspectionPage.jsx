@@ -20,7 +20,7 @@ import { MushafContentReviewTable } from './components/MushafContentReviewTable'
 import { CHECKLIST_DEFINITIONS } from './checklist-definitions';
 import { InspectionDocumentStudio } from './components/InspectionDocumentStudio';
 import { latestManuscriptFiles } from '@/lib/manuscript-files';
-import { formatWorkMinutes, makeCalendar, workMinutesBetween } from '@/lib/work-minutes';
+import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import { VerificationCalculatorTab } from './components/VerificationCalculatorTab';
 import { useInspection } from './hooks/useInspection';
 import { getInspectionDraft, getInspectionViewModel } from './inspection-view-model';
@@ -1434,19 +1434,15 @@ export const VerificationInspectionPage = () => {
                   </p>
                 </div>
               </div>
-              {assignment?.sla_outcome && (
-                <span className={`px-2.5 py-1 rounded-full text-xs font-bold font-mono border self-start sm:self-auto ${
-                  assignment.sla_outcome === 'EARLY'
-                    ? 'bg-civic-successSoft text-civic-success border-civic-successLine'
-                    : assignment.sla_outcome === 'ON_TIME'
-                    ? 'bg-brand-100 text-brand-900 border-brand-300'
-                    : 'bg-civic-dangerSoft text-civic-danger border-civic-dangerLine'
-                }`}>
-                  SLA: {assignment.sla_outcome === 'EARLY' ? 'Lebih Cepat' : assignment.sla_outcome === 'ON_TIME' ? 'Tepat Waktu' : 'Terlambat'}
-                  {assignment.sla?.started_at && assignment.completed_at
-                    ? ` (${formatWorkMinutes(workMinutesBetween(assignment.sla.started_at, assignment.completed_at, makeCalendar(assignment.sla.holidays, assignment.sla.workdays)))} dari ${formatWorkMinutes(assignment.sla.target_minutes ?? 900)} kerja)`
-                    : ` (${assignment.sla_working_days_used ?? 1} HK)`}
-                </span>
+              {assignment?.sla_outcome && assignment.sla?.started_at && (
+                <SlaPercentBadge
+                  className="self-start sm:self-auto font-bold font-mono"
+                  startAt={assignment.sla.started_at}
+                  endAt={assignment.completed_at}
+                  targetMinutes={assignment.sla.target_minutes ?? 900}
+                  holidays={assignment.sla.holidays}
+                  workdays={assignment.sla.workdays}
+                />
               )}
             </div>
           )}

@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import { MINUTES_PER_WORKDAY, formatWorkMinutes, isWorkingNow, jakartaDay, makeCalendar, workMinutesBetween } from '@/lib/work-minutes';
 
 // Jam berjalan selama SLA aktif agar sisa menit kerja ikut berkurang tanpa muat ulang.
-function useNow(active) {
+export function useNow(active) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!active) return undefined;

@@ -14,7 +14,7 @@ describe('AccountSlaSummary', () => {
     }} />);
     expect(screen.getByText('Pemeriksaan putaran ke-3')).toBeInTheDocument();
     expect(screen.getByText(/^Lebih Cepat 7 jam 30 menit kerja/)).toBeInTheDocument();
-    expect(screen.getByText(/Total 3 putaran: 19 jam dari 45 jam kerja · 100% · Memenuhi SLA/)).toBeInTheDocument();
+    expect(screen.getByText(/Total 3 putaran: 19 jam dari 45 jam kerja · Memenuhi 42,2%/)).toBeInTheDocument();
   });
 
   it('jeda saat berkas di tangan penerbit', () => {
