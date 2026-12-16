@@ -434,7 +434,7 @@ export function PublisherRegistrationDetailPage() {
                         />
 
                         {/* STT terbit: ditaruh paling atas supaya langsung terlihat penerbit */}
-                        <SttIssuedBanner data={data} />
+                        <SttIssuedBanner data={data} handleTabChange={handleTabChange} />
 
                         {/* 2. Hero Next Action Card & Status Banners */}
                         <PublisherStatusAlerts
