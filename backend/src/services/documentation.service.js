@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../config/database.js';
-import { fail, requireRole, registration, audit, move } from './workflow-utils.js';
+import { fail, requireRole, registration, audit, move, requireCoreTeamMember, documenterRecipientIds } from './workflow-utils.js';
 
 const parseMetadata = (raw) => {
   if (typeof raw === 'object' && raw !== null) return raw;
@@ -54,6 +54,7 @@ const summarizePrintingState = (reg, meta) => {
       exemplar_received_by_lpmq: isExemplarReceived,
       target_exemplars: 5,
       actual_exemplars_received: exemplarItem?.quantity_actual || 0,
+      exemplar_receipt: meta.exemplar_receipt || null,
     },
     reports: reports.sort((a, b) => new Date(b.created_at || b.print_date) - new Date(a.created_at || a.print_date)),
   };
@@ -131,6 +132,7 @@ export async function getDocumentationDetail(id, user) {
   });
 
   if (!reg) fail(404, 'Pengajuan tidak ditemukan.');
+  requireCoreTeamMember(reg, user);
 
   const metadata = parseMetadata(reg.foreign_metadata);
   const docArchive = metadata.documentation_archive || null;
@@ -180,6 +182,7 @@ export async function getDocumentationDetail(id, user) {
 export const recordDocumentationArchive = (id, data, user, req) => prisma.$transaction(async tx => {
   requireRole(user, ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN']);
   const reg = await registration(tx, id);
+  requireCoreTeamMember(reg, user);
 
   const isBothYes = Boolean(data.has_master_documentation && data.has_received_5_exemplars);
 
@@ -283,6 +286,70 @@ export const recordDocumentationArchive = (id, data, user, req) => prisma.$trans
   };
 }, { isolationLevel: 'ReadCommitted' });
 
+// Dokumentator tim inti langsung mencatat 5 eksemplar hasil cetak yang tiba di LPMQ.
+export const receiveExemplars = (id, data, user, req) => prisma.$transaction(async tx => {
+  requireRole(user, ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN']);
+  const reg = await registration(tx, id);
+  requireCoreTeamMember(reg, user);
+  if (!['STT_ISSUED', 'DOCUMENTATION_IN_PROGRESS', 'COMPLETED'].includes(reg.status)) {
+    fail(409, 'Penerimaan 5 eksemplar baru dapat dicatat setelah Surat Tanda Tashih (STT) terbit.');
+  }
+
+  let docItem = await tx.documentationItem.findFirst({
+    where: { registration_id: id, item_type: 'PHYSICAL_EXEMPLAR_RECEIVED' },
+  });
+  if (docItem && (docItem.status === 'RECEIVED' || docItem.quantity_actual >= 5)) {
+    fail(409, '5 eksemplar untuk pengajuan ini sudah tercatat diterima.');
+  }
+  const itemData = { quantity_actual: 5, status: 'RECEIVED', checked_by: user.id, checked_at: new Date() };
+  docItem = docItem
+    ? await tx.documentationItem.update({ where: { id: docItem.id }, data: itemData })
+    : await tx.documentationItem.create({ data: { registration_id: id, item_type: 'PHYSICAL_EXEMPLAR_RECEIVED', quantity_target: 5, ...itemData } });
+
+  const existingMeta = parseMetadata(reg.foreign_metadata);
+  const lastShipment = (existingMeta.printing_reports || []).filter(r => r.exemplar_sent).at(-1) || null;
+  const receipt = {
+    received_date: data.received_date,
+    notes: data.notes || null,
+    courier: lastShipment?.exemplar_courier || null,
+    tracking_no: lastShipment?.exemplar_tracking_no || null,
+    received_by: { id: user.id, name: user.name },
+    recorded_at: new Date().toISOString(),
+  };
+  // Arsip yang sudah diisi ikut ditandai sudah menerima eksemplar agar formulir arsip tidak berlawanan.
+  const archive = existingMeta.documentation_archive
+    ? { ...existingMeta.documentation_archive, has_received_5_exemplars: true }
+    : undefined;
+  await tx.registration.update({
+    where: { id },
+    data: { foreign_metadata: { ...existingMeta, exemplar_receipt: receipt, ...(archive ? { documentation_archive: archive } : {}) } },
+  });
+
+  if (reg.status === 'STT_ISSUED') {
+    await move(tx, reg, 'DOCUMENTATION_IN_PROGRESS', user, '5 eksemplar hasil cetak diterima Dokumentator LPMQ', req);
+  }
+
+  const publisherUser = await tx.publisher.findUnique({ where: { id: reg.publisher_id }, select: { user_id: true } });
+  if (publisherUser?.user_id) {
+    await tx.notification.create({
+      data: {
+        user_id: publisherUser.user_id,
+        registration_id: reg.id,
+        type: 'EXEMPLAR_RECEIVED',
+        title: '5 Eksemplar Hasil Cetak Diterima LPMQ',
+        payload: {
+          link: `/publisher/registrations/${reg.id}`,
+          registration_no: reg.registration_no,
+          message: `5 eksemplar ${reg.title} telah diterima Dokumentator LPMQ pada ${data.received_date}.`,
+        },
+      },
+    });
+  }
+
+  await audit(tx, user, 'RECEIVE_EXEMPLARS', 'Registration', id, receipt, req);
+  return { documentation_item: docItem, exemplar_receipt: receipt };
+}, { isolationLevel: 'ReadCommitted' });
+
 export async function getPrintingReports(id, user) {
   requireRole(user, ['PENERBIT', 'DOKUMENTATOR', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN']);
   const reg = await prisma.registration.findUnique({
@@ -306,6 +373,8 @@ export async function getPrintingReports(id, user) {
     if (!user.publisherId || reg.publisher_id !== user.publisherId) {
       fail(403, 'Anda tidak memiliki hak akses untuk melihat data pencetakan permohonan ini.');
     }
+  } else {
+    requireCoreTeamMember(reg, user);
   }
 
   const meta = parseMetadata(reg.foreign_metadata);
@@ -407,14 +476,16 @@ export const createPrintingReport = (id, data, user, req) => prisma.$transaction
     });
   }
 
-  const internalStaff = await tx.userRole.findMany({
-    where: { role: { code: { in: ['DOKUMENTATOR', 'ADMIN_INTERNAL'] } } },
+  // Laporan cetak diteruskan ke dokumentator tim inti (yang menerima eksemplar) dan Admin yang memantau.
+  const admins = await tx.userRole.findMany({
+    where: { role: { code: 'ADMIN_INTERNAL' } },
     select: { user_id: true },
   });
-  for (const staff of internalStaff) {
+  const recipientIds = [...new Set([...(await documenterRecipientIds(tx, reg)), ...admins.map(a => a.user_id)])];
+  for (const recipientId of recipientIds) {
     await tx.notification.create({
       data: {
-        user_id: staff.user_id,
+        user_id: recipientId,
         registration_id: id,
         type: 'PRINTING_REPORT_SUBMITTED',
         title: 'Laporan Pencetakan Al-Qur\'an Diterima',

@@ -2199,7 +2199,8 @@ export const buildRegistrationScopeWhere = (user) => {
     if (!user.publisherId) fail(403, 'Akun Anda belum terhubung ke penerbit. Hubungi pengelola layanan.');
     where.publisher_id = user.publisherId;
   }
-  if (!publisherScope && !user.roles.some(role => ['ADMIN_INTERNAL', 'DOKUMENTATOR', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))) {
+  // Dokumentator ikut dibatasi ke tim intinya, sama seperti verifikator dan distributor.
+  if (!publisherScope && !user.roles.some(role => ['ADMIN_INTERNAL', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))) {
     if (user.roles.includes('VERIFIKATOR')) where.core_verifier_id = user.id;
     else if (user.roles.includes('DISTRIBUTOR')) where.core_distributor_id = user.id;
     else if (user.roles.includes('DOKUMENTATOR')) where.core_documenter_id = user.id;
@@ -2529,7 +2530,7 @@ export const getDetail = async (id, user) => {
     throw error;
   }
 
-  if (!user.roles.some(role => ['ADMIN_INTERNAL', 'DOKUMENTATOR', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))
+  if (!user.roles.some(role => ['ADMIN_INTERNAL', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))
       && reg.publisher_id !== user.publisherId
       && ![reg.core_verifier_id, reg.core_distributor_id, reg.core_documenter_id].includes(user.id)
       && !reg.assignments.some(item => item.assignee_id === user.id)

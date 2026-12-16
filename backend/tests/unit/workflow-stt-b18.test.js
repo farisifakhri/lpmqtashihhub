@@ -177,6 +177,7 @@ test('B18-05: Kepala LPMQ menandatangani STT definitif (signDocument) setelah pa
         title: 'Mushaf Al-Qur\'an',
         status: 'READY_FOR_STT',
         publisher_id: 'pub-1',
+        core_documenter_id: 'dok-1',
       }),
       updateMany: async ({ data }) => {
         regUpdatedStatus = data.status;
@@ -387,7 +388,7 @@ test('createPrintingReport mengirim tautan notifikasi ke /internal/documents?id=
   const mockTx = {
     $queryRaw: async () => [{ id: regId }],
     registration: {
-      findUnique: async () => ({ id: regId, registration_no: 'REG-PR-1', status: 'STT_ISSUED', publisher_id: 'pub-1', foreign_metadata: {} }),
+      findUnique: async () => ({ id: regId, registration_no: 'REG-PR-1', status: 'STT_ISSUED', publisher_id: 'pub-1', core_documenter_id: 'dok-1', foreign_metadata: {} }),
       update: async () => ({ id: regId }),
     },
     officialDocument: {
@@ -442,7 +443,7 @@ test('createPrintingReport menolak (422) oplah yang membuat total melebihi izin 
     $queryRaw: async () => [{ id: regId }],
     registration: {
       findUnique: async () => ({
-        id: regId, registration_no: 'REG-PR-Q', status: 'STT_ISSUED', publisher_id: 'pub-1',
+        id: regId, registration_no: 'REG-PR-Q', status: 'STT_ISSUED', publisher_id: 'pub-1', core_documenter_id: 'dok-1',
         foreign_metadata: { printing_reports: [{ id: 'r1', oplah_printed: 16 }] },
       }),
       update: async () => { updated += 1; return { id: regId }; },

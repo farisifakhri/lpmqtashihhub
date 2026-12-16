@@ -1,6 +1,10 @@
 import { apiClient, getAuthToken } from './client';
 
 export const documentationApi = {
+  receiveExemplars: async (registrationId, payload) => {
+    return apiClient(`/registrations/${encodeURIComponent(registrationId)}/exemplar-receipt`, { method: 'POST', body: payload });
+  },
+
   getDocumentationDetail: async (registrationId) => {
     return apiClient(`/registrations/${encodeURIComponent(registrationId)}/documentation`);
   },

@@ -89,6 +89,14 @@ export const assignmentSchema = { params, body: z.object({
 
 const DOCUMENTATION_QUALITY_ENUM = z.enum(['SANGAT_BAIK', 'BAIK', 'CUKUP', 'KURANG']);
 
+export const exemplarReceiptSchema = {
+  params,
+  body: z.object({
+    received_date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal terima harus YYYY-MM-DD'),
+    notes: z.string().trim().max(1000).optional().nullable(),
+  }).strict(),
+};
+
 export const documentationArchiveSchema = {
   params,
   body: z.object({
