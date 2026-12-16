@@ -250,6 +250,25 @@ describe('PentashihWorkspacePage Component', () => {
     });
   });
 
+  it('juz ditandai Perlu Perbaikan otomatis memilih Perlu Perbaikan Naskah dan mengunci opsi Lolos', async () => {
+    render(
+      <MemoryRouter>
+        <PentashihWorkspacePage />
+      </MemoryRouter>
+    );
+    await waitFor(() => {
+      expect(screen.getAllByText('Buka Lembar Telaah')[1]).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getAllByText('Buka Lembar Telaah')[1]);
+    const passedRadio = await screen.findByDisplayValue('PASSED');
+    expect(passedRadio).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Perlu Perbaikan' }));
+    expect(screen.getByDisplayValue('REVISION_REQUIRED')).toBeChecked();
+    expect(passedRadio).toBeDisabled();
+    expect(screen.getByText(/ada juz yang ditandai Perlu Perbaikan/)).toBeInTheDocument();
+  });
+
   it('dapat beralih ke tab riwayat selesai', async () => {
     render(
       <MemoryRouter>

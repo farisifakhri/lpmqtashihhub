@@ -140,6 +140,17 @@ test('B-06: recordReview requires existing StoredFile and updates all assigned j
       }
     );
 
+    // 1b. Ada juz Perlu Perbaikan tapi hasil umum Lolos -> 422, tidak ada juz yang ditulis
+    await assert.rejects(
+      () => recordReview(
+        'assign-1',
+        { result: 'PASSED', juz_items: [{ juz_number: 1, result: 'PASSED' }, { juz_number: 2, result: 'REVISION_REQUIRED' }] },
+        { id: 'pentashih-1', roles: ['PENTASHIH'] }
+      ),
+      (err) => err.statusCode === 422 && /Perlu Perbaikan Naskah/.test(err.message)
+    );
+    assert.equal(updatedJuz, null);
+
     // 2. Berkas rekap valid -> sukses, juz_items diupdate keseluruhan, tashih_review tersimpan
     const res = await recordReview(
       'assign-1',
