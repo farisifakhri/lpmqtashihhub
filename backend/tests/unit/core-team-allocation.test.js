@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocateCoreTeam, consumeRotationTurn, teamSnapshotForVerifier, suggestNextCoreTeam } from '../../src/services/core-team.service.js';
+import { allocateCoreTeam, consumeRotationTurn, pointerHistory, teamSnapshotForVerifier, suggestNextCoreTeam } from '../../src/services/core-team.service.js';
 
 // Aturan tim inti: tim pada giliran tetap dipakai. Posisi yang akunnya nonaktif (mis. cuti) diisi petugas
 // posisi yang sama dari tim berikutnya (distributor tim 1 cuti -> distributor tim 2).
@@ -100,4 +100,18 @@ test('tim inti dinonaktifkan: pengajuan tidak diberi tim dan rotasi tidak berges
   assert.equal(calls.audits[0].action, 'ALLOCATE_CORE_TEAM_SKIPPED');
   await consumeRotationTurn(tx);
   assert.equal(calls.rotationUpdate, null);
+});
+
+test('riwayat giliran: alokasi menampilkan nomor registrasi & tim, set manual menampilkan dari-ke & alasan', async () => {
+  const logs = [
+    { id: 'a2', action: 'SET_NEXT_CORE_TEAM', subject_id: '1', created_at: new Date('2026-12-16T02:00:00Z'), before_json: { next_team_number: 1 }, after_json: { next_team_number: 5, reason: 'Koreksi urutan' }, actor: { name: 'Super Admin' } },
+    { id: 'a1', action: 'ALLOCATE_CORE_TEAM', subject_id: 'reg-9', created_at: new Date('2026-12-16T01:00:00Z'), before_json: null, after_json: { core_team_number: 9 }, actor: { name: 'Admin' } },
+  ];
+  const db = {
+    auditLog: { findMany: async ({ where, take }) => { assert.ok(where.action.in.includes('ALLOCATE_CORE_TEAM')); return logs.slice(0, take); } },
+    registration: { findMany: async ({ where }) => where.id.in.map(id => ({ id, registration_no: `REG-${id}` })) },
+  };
+  const [manual, alloc] = await pointerHistory(10, db);
+  assert.deepEqual([manual.from_team_number, manual.next_team_number, manual.reason], [1, 5, 'Koreksi urutan']);
+  assert.deepEqual([alloc.registration_no, alloc.team_number], ['REG-reg-9', 9]);
 });

@@ -17,6 +17,8 @@ export function CoreTeamPage() {
   const [teams, setTeams] = useState(emptyTeams);
   const [users, setUsers] = useState({});
   const [reason, setReason] = useState('');
+  const [pointerTeam, setPointerTeam] = useState('');
+  const [pointerReason, setPointerReason] = useState('');
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [actionErrorPath, setActionErrorPath] = useState('');
@@ -97,6 +99,7 @@ export function CoreTeamPage() {
       await reload();
       if (refreshUsers) await loadUsers();
       if (path === '/core-teams/roster') setReason('');
+      if (path === '/core-teams/next') { setPointerTeam(''); setPointerReason(''); }
       setMessage(success);
     } catch (err) {
       setActionError(err.message || 'Gagal menyimpan perubahan.');
@@ -146,6 +149,35 @@ export function CoreTeamPage() {
             <span className="font-mono">{item.registration_no}</span>
             <span>{teamLabel(item)}</span>
             <span>{item.verifier_name || '(dipilih Admin)'}</span>
+          </li>)}
+        </ol>
+      </>}
+    </section>
+    <section className="border rounded-xl p-4 space-y-3">
+      <h2 className="font-semibold">Giliran tim</h2>
+      <p className="text-sm">Giliran saat ini: <strong>Tim {config?.next_team_number ?? '—'}</strong>. Giliran maju satu tim tiap verifikator ditugaskan, kembali ke Tim 1 setelah tim terakhir.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-sm font-medium">Pindahkan giliran ke
+          <select aria-label="Pindahkan giliran ke tim" value={pointerTeam} onChange={event => setPointerTeam(event.target.value)} className="block border rounded p-2 mt-1">
+            <option value="">Pilih tim</option>
+            {savedRosters.map(row => <option key={row.team_number} value={row.team_number}>Tim {row.team_number}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-medium grow">Alasan
+          <input aria-label="Alasan pindah giliran" value={pointerReason} onChange={event => setPointerReason(event.target.value)} maxLength={1000} className="block border rounded p-2 mt-1 w-full" />
+        </label>
+        <button type="button" disabled={busy || !isActivePeriod || !pointerTeam || pointerReason.trim().length < 5}
+          onClick={() => save('/core-teams/next', { next_team_number: Number(pointerTeam), reason: pointerReason.trim() }, { success: `Giliran dipindahkan ke Tim ${pointerTeam}.` })}
+          className="rounded bg-brand-700 px-3 py-2 text-sm text-white disabled:opacity-50">Pindahkan giliran</button>
+      </div>
+      {actionErrorPath === '/core-teams/next' && actionError && <p role="alert" className="text-sm text-civic-danger">{actionError}</p>}
+      {config?.pointer_history?.length > 0 && <>
+        <h3 className="text-sm font-semibold pt-2">Riwayat giliran (10 terakhir)</h3>
+        <ol className="text-xs border rounded divide-y">
+          {config.pointer_history.map(item => <li key={item.id} className="flex flex-wrap gap-x-3 p-2">
+            <span className="font-mono text-ink-muted">{new Date(item.at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB</span>
+            <span>{pointerHistoryLabel(item)}</span>
+            {item.actor_name && <span className="text-ink-muted">oleh {item.actor_name}</span>}
           </li>)}
         </ol>
       </>}
@@ -216,6 +248,13 @@ export function CoreTeamPage() {
     </section>
   </main>;
 }
+
+const pointerHistoryLabel = (item) => {
+  if (item.action === 'ALLOCATE_CORE_TEAM') return `${item.registration_no || 'Naskah'} mendapat Tim ${item.team_number ?? '—'}`;
+  if (item.action === 'SET_NEXT_CORE_TEAM') return `Giliran dipindahkan manual${item.from_team_number ? ` dari Tim ${item.from_team_number}` : ''} ke Tim ${item.next_team_number}${item.reason ? ` · ${item.reason}` : ''}`;
+  if (item.action === 'ACTIVATE_CORE_TEAM_PERIOD') return `Tim inti diaktifkan, giliran ke Tim ${item.next_team_number ?? '—'}`;
+  return `Roster disimpan${item.reason ? ` · ${item.reason}` : ''}`;
+};
 
 const teamLabel = (item) => `${item.team_year ? `Tim Inti ${item.team_year} · ` : ''}Tim ${item.team_number ?? '—'}`;
 

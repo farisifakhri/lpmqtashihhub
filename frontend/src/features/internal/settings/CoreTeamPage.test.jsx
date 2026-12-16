@@ -74,6 +74,27 @@ describe('CoreTeamPage (rotasi tim inti)', () => {
     await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams/members/v1/leave', { method: 'PUT', body: { on_leave: true } }));
   });
 
+  it('memindahkan giliran manual dengan alasan dan menampilkan riwayat giliran', async () => {
+    apiClient.mockResolvedValue({ data: {
+      active_version: 3, next_team_number: 2, selected_year: 2026, active_year: 2026,
+      periods: [{ year: 2026, version: 3, team_count: 2, is_active: true }],
+      rosters: roster,
+      pointer_history: [
+        { id: 'h2', action: 'ALLOCATE_CORE_TEAM', at: '2026-12-16T02:00:00Z', registration_no: 'REG-202612-0050', team_number: 1, actor_name: 'Admin' },
+        { id: 'h1', action: 'ALLOCATE_CORE_TEAM', at: '2026-12-16T01:00:00Z', registration_no: 'REG-202612-0049', team_number: 9, actor_name: 'Admin' },
+      ],
+    } });
+    render(<CoreTeamPage />);
+    expect(await screen.findByText('REG-202612-0050 mendapat Tim 1')).toBeInTheDocument();
+    expect(screen.getByText('REG-202612-0049 mendapat Tim 9')).toBeInTheDocument();
+    const move = screen.getByRole('button', { name: 'Pindahkan giliran' });
+    fireEvent.change(screen.getByLabelText('Pindahkan giliran ke tim'), { target: { value: '1' } });
+    expect(move).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Alasan pindah giliran'), { target: { value: 'Koreksi urutan' } });
+    fireEvent.click(move);
+    await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams/next', { method: 'PUT', body: { next_team_number: 1, reason: 'Koreksi urutan' } }));
+  });
+
   it('menampilkan antrean berikutnya ditugaskan dan menyorot timnya di tabel', async () => {
     apiClient.mockResolvedValue({ data: {
       active_version: 3, next_team_number: 1,
