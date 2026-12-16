@@ -80,7 +80,7 @@ describe('ReviewProgressPanel Component', () => {
     expect(screen.getByRole('button', { name: /Reviu Hasil Sidang/i })).toBeInTheDocument();
   });
 
-  it('menampilkan Anggota Sidang langsung tanpa dropdown', () => {
+  it('menampilkan Anggota Sidang per pekan: kartu pekan terbuka berisi pentashih, cakupan juz, dan status', () => {
     render(
       <ReviewProgressPanel
         distLoading={false}
@@ -94,12 +94,14 @@ describe('ReviewProgressPanel Component', () => {
       />
     );
 
-    // Tidak ada tombol buka/tutup; nama pentashih langsung terlihat.
-    expect(screen.queryByRole('button', { name: /Anggota Sidang/i })).toBeNull();
+    // Iterasi berjalan: kartu pekan terbuka, pentashih langsung terlihat dengan statusnya.
     expect(screen.getByText('Anggota Sidang')).toBeInTheDocument();
+    const week = document.querySelector('details');
+    expect(week).toHaveAttribute('open');
     expect(screen.getByText('H. Mustopa, M.Si')).toBeInTheDocument();
     expect(screen.getByText('Alvita Eka Rahmah, S.Ag')).toBeInTheDocument();
-    expect(screen.getByText(/Bagas Aji Handriyan, S.Ag \(Dicabut\)/i)).toBeInTheDocument();
+    expect(screen.getByText('Bagas Aji Handriyan, S.Ag')).toBeInTheDocument();
+    expect(screen.getAllByText(/Dicabut/).length).toBeGreaterThan(0);
   });
 
   it('SLA berjalan ditulis dalam menit kerja dengan batas SLA, bukan tenggat pilihan distributor', () => {
@@ -303,5 +305,22 @@ describe('ReviewProgressPanel: label paraf keputusan sidang (U-08)', () => {
     unmount();
     render(<ReviewProgressPanel {...props} inProgressRegistrations={[{ ...dumiReg, distribution_paraf_result: 'REVISION_REQUIRED' }]} />);
     expect(screen.queryByRole('button', { name: /Draf STT/ })).toBeNull();
+  });
+});
+
+describe('ReviewProgressPanel kartu pekan', () => {
+  it('baris pentashih menampilkan cakupan juz dan status; pekan selesai ditandai', () => {
+    const reg = {
+      id: 'reg-juz', registration_no: 'REG-1', title: 'Mushaf', sla: {},
+      assignments: [
+        { id: 'j1', status: 'COMPLETED', iteration: 1, stage: 'INITIAL', period: '2026-12-2', created_at: '2026-12-08T03:00:00Z', assignee: { name: 'Umi Masruroh, S.Ag' }, juz_items: Array.from({ length: 15 }, (_, i) => ({ juz_number: i + 1 })), reviews: [{ result: 'PASSED', completed_at: '2026-12-09T03:00:00Z' }] },
+        { id: 'j2', status: 'IN_PROGRESS', iteration: 1, stage: 'INITIAL', period: '2026-12-1', created_at: '2026-12-01T03:00:00Z', assignee: { name: 'Umi Masruroh, S.Ag' }, juz_items: Array.from({ length: 15 }, (_, i) => ({ juz_number: i + 16 })), reviews: [] },
+      ],
+    };
+    render(<ReviewProgressPanel inProgressRegistrations={[reg]} fetchDistributionData={vi.fn()} setReviewDialogRegId={vi.fn()} />);
+    expect(screen.getByText('Juz 1–15 · Selesai')).toBeInTheDocument();
+    expect(screen.getByText('Juz 16–30 · Belum Selesai')).toBeInTheDocument();
+    expect(screen.getByText('1 Penugasan • Selesai')).toBeInTheDocument();
+    expect(screen.getByText('Pekan 1 · Desember 2026')).toBeInTheDocument();
   });
 });

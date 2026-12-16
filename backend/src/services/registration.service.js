@@ -2335,6 +2335,7 @@ export const listRegistrations = async ({
             revocation_reason: true,
             assignee_id: true,
             assignee: { select: { id: true, name: true, email: true } },
+            juz_items: { select: { juz_number: true }, orderBy: { juz_number: 'asc' } },
             reviews: {
               select: { id: true, result: true, notes: true, completed_at: true },
               orderBy: { completed_at: 'desc' },
