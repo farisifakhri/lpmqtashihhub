@@ -166,15 +166,16 @@ export function buildSignatureChain(resultDoc, pemaraf, baSignatories = []) {
   const sigs = resultDoc?.signatories?.length ? resultDoc.signatories : baSignatories;
   if (!sigs?.length) return [];
   const sorted = [...sigs].sort((a, b) => (a.sign_order || 0) - (b.sign_order || 0));
-  const row = (sig, label) => ({ id: sig.id, label, name: snapshotName(sig), status: sig.status, signed_at: sig.signed_at });
+  const row = (sig, label, signedText, pendingText) => ({ id: sig.id, label, name: snapshotName(sig), status: sig.status, signed_at: sig.signed_at, signedText, pendingText });
   const verifier = sorted.find(sig => (sig.sign_order || 1) === 1);
   const head = sorted.find(sig => (sig.sign_order || 1) >= 2);
   return [
-    verifier && row(verifier, 'Verifikator'),
+    // Verifikator tidak menandatangani surat; tahapnya adalah mengajukan hasil pemeriksaan.
+    verifier && row(verifier, 'Verifikator', 'Diajukan', 'Belum diajukan'),
     ...(pemaraf || []).map(p => ({
       id: `paraf-${p.id}`, label: 'Pemaraf', name: p.name, status: p.signed_at ? 'SIGNED' : 'PENDING', signed_at: p.signed_at,
       signedText: 'Diparaf', pendingText: 'Menunggu paraf',
     })),
-    head ? row(head, 'Kepala LPMQ') : { id: 'head-pending', label: 'Kepala LPMQ', name: null, status: 'PENDING', pendingText: 'Menunggu pengesahan' },
+    head ? row(head, 'Kepala LPMQ', 'Disahkan', 'Menunggu pengesahan') : { id: 'head-pending', label: 'Kepala LPMQ', name: null, status: 'PENDING', pendingText: 'Menunggu pengesahan' },
   ].filter(Boolean);
 }

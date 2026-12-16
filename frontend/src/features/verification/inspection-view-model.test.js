@@ -74,6 +74,7 @@ describe('buildSignatureChain (progres tanda tangan sesuai data verifikator)', (
     const doc = { signatories: [...resultDoc.signatories, { id: 's2', sign_order: 2, status: 'SIGNED', signed_at: '2026-12-16T05:00:00Z', name_position_snapshot: 'Dr. Kepala (Kepala LPMQ)' }] };
     const chain = buildSignatureChain(doc, [{ id: 'p1', name: 'Budi Pemaraf', signed_at: '2026-12-16T04:10:00Z' }]);
     expect(chain[1]).toMatchObject({ label: 'Pemaraf', status: 'SIGNED', signed_at: '2026-12-16T04:10:00Z', signedText: 'Diparaf' });
+    expect(chain[0]).toMatchObject({ label: 'Verifikator', signedText: 'Diajukan' });
     expect(chain[2]).toMatchObject({ label: 'Kepala LPMQ', name: 'Dr. Kepala', status: 'SIGNED' });
   });
 
