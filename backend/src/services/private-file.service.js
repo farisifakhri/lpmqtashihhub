@@ -29,7 +29,22 @@ export async function readPrivateFile(id, user) {
         },
         include: { assignment: true },
       });
-      if (recapReview) {
+      const pubRecap = recapReview ? null : await prisma.publisherRevisionRecap.findFirst({
+        where: { recap_file_id: file.id },
+        include: { registration: { select: { id: true, publisher_id: true } } },
+      });
+      if (pubRecap) {
+        // Rekap perbaikan penerbit: penerbit pemilik, petugas sidang, dan pentashih yang ditugaskan pada naskah ini.
+        const reg = pubRecap.registration;
+        const isStaff = ['SUPERADMIN', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'KEPALA_LPMQ'].some(r => user.roles.includes(r));
+        const isOwnerPublisher = user.roles.includes('PENERBIT') && reg?.publisher_id === user.publisherId;
+        const isAssignedPentashih = !isStaff && !isOwnerPublisher && user.roles.includes('PENTASHIH')
+          ? await prisma.assignment.findFirst({ where: { registration_id: reg?.id, assignee_id: user.id } })
+          : null;
+        if (!isStaff && !isOwnerPublisher && !isAssignedPentashih) {
+          fail(403, 'Akses berkas rekap perbaikan penerbit ditolak.');
+        }
+      } else if (recapReview) {
         const isAuthorizedRecapReader =
           file.owner_id === user.id ||
           recapReview.assignment?.assignee_id === user.id ||

@@ -182,6 +182,47 @@ describe('DistributorReviewDialog Component (B-17)', () => {
     fireEvent.click(screen.getByRole('button', { name: SEND }));
     expect(screen.getByText(/Keputusan Tindak Lanjut Distributor/i)).toBeInTheDocument();
   });
+  it('komparasi menampilkan temuan sidang pentashih dari iterasi surat, bukan hanya catatan distributor', async () => {
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue({
+      success: true,
+      data: {
+        id: 'reg-komp', title: 'Mushaf', status: 'TASHIH_IN_PROGRESS',
+        official_documents: [{ id: 'srv-1', document_type: 'REVISION_RETURN_LETTER', version: 1, content_snapshot: { revision_round: 1, revision_kind: 'NASKAH_DUMI', notes: '' } }],
+        publisher_revision_recaps: [{ round_number: 1, recap_file_id: 'file-pub' }],
+        assignments: [
+          { id: 'asg-1', iteration: 1, stage: 'INITIAL', period: '2026-12-1', status: 'COMPLETED', assignee: { name: 'Pentashih Satu' },
+            reviews: [{ id: 'r1', result: 'REVISION_REQUIRED', notes: 'Cek waqaf' }],
+            juz_items: [{ id: 'j1', juz_number: 1, result: 'REVISION_REQUIRED', notes: 'Harakat ayat 5 salah' }, { id: 'j2', juz_number: 2, result: 'PASSED' }] },
+          { id: 'asg-2', iteration: 2, stage: 'DUMMY', period: '2026-12-3', status: 'ASSIGNED', assignee: { name: 'Pentashih Dua' }, reviews: [] },
+        ],
+      },
+    });
+    render(<DistributorReviewDialog registrationId="reg-komp" onClose={vi.fn()} onSuccess={vi.fn()} />);
+    expect(await screen.findByText(/Temuan Sidang Pentashih \(Iterasi #1\)/)).toBeInTheDocument();
+    expect(screen.getByText('Harakat ayat 5 salah')).toBeInTheDocument();
+    expect(screen.getByText(/Catatan umum: Cek waqaf/)).toBeInTheDocument();
+    expect(screen.queryByText('Juz 2:')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Arahan Koreksi Distributor/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Unduh Rekap Revisi Penerbit \(Iterasi #1\)/ })).toBeInTheDocument();
+  });
+
+  it('penugasan beberapa pekan dalam satu iterasi diberi label pekan dan diurutkan kronologis', async () => {
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue({
+      success: true,
+      data: {
+        id: 'reg-pekan', title: 'Mushaf', status: 'TASHIH_IN_PROGRESS', official_documents: [],
+        assignments: [
+          { id: 'asg-p3', iteration: 2, stage: 'DUMMY', period: '2026-12-3', status: 'COMPLETED', assignee: { name: 'Pentashih Pekan Tiga' }, reviews: [{ id: 'r3', result: 'PASSED' }] },
+          { id: 'asg-p2', iteration: 2, stage: 'DUMMY', period: '2026-12-2', status: 'COMPLETED', assignee: { name: 'Pentashih Pekan Dua' }, reviews: [{ id: 'r2', result: 'REVISION_REQUIRED' }] },
+        ],
+      },
+    });
+    render(<DistributorReviewDialog registrationId="reg-pekan" onClose={vi.fn()} onSuccess={vi.fn()} />);
+    const pekan2 = await screen.findByText(/^Pekan 2 · /);
+    const pekan3 = screen.getByText(/^Pekan 3 · /);
+    expect(pekan2.compareDocumentPosition(pekan3) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText('(DUMMY)')).not.toBeInTheDocument();
+  });
   it('Selesai membuka tampilan tindak lanjut: Sidang Kembali membuka pemilihan pekan tanpa mengirim keputusan', async () => {
     const reg = {
       id: 'reg-week', title: 'Mushaf Pekan', status: 'TASHIH_IN_PROGRESS', official_documents: [],
