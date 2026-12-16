@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PublisherPhysicalMasterTab, labelVariant } from './PublisherPhysicalMasterTab';
 import { registrationApi } from '@/api/registration.api';
@@ -9,6 +9,7 @@ import { registrationApi } from '@/api/registration.api';
 const data = {
   id: 'reg-1', registration_no: 'REG-202612-0007', status: 'REVISION_REQUIRED', revision_source: 'TASHIH_REVISION',
   foreign_metadata: {}, publisher_revision_recaps: [],
+  official_documents: [{ id: 'srv-2', document_type: 'REVISION_RETURN_LETTER', version: 2, content_snapshot: { revision_round: 2 } }],
 };
 const renderTab = (overrides = {}) => render(
   <MemoryRouter>
@@ -65,6 +66,28 @@ describe('PublisherPhysicalMasterTab: formulir pengiriman naskah perbaikan', () 
     renderTab();
     fireEvent.click(screen.getByRole('button', { name: /^Unduh Label Pengiriman$/ }));
     expect(await screen.findByText('Alamat penerbit belum terdata.')).toBeInTheDocument();
+  });
+
+  it('rekapitulasi hanya diunggah di satu kartu; formulir kirim menampilkan status dan tautan ke kartu', () => {
+    renderTab();
+    const kartu = screen.getByRole('region', { name: 'Rekapitulasi perbaikan penerbit' });
+    expect(kartu).toHaveTextContent('Wajib diunggah');
+    expect(kartu).toHaveTextContent('Perbaikan Ke-2');
+    expect(document.querySelectorAll('input[type="file"]')).toHaveLength(1);
+    kartu.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByRole('button', { name: /Unggah/ }));
+    expect(kartu.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('rekap putaran berjalan tampil sebagai berkas tersimpan; rekap putaran lama tidak dihitung', () => {
+    renderTab({ publisher_revision_recaps: [{ round_number: 1, recap_file_id: 'old', recap_file: { file_name: 'lama.pdf' } }] });
+    expect(screen.getByRole('region', { name: 'Rekapitulasi perbaikan penerbit' })).toHaveTextContent('Wajib diunggah');
+    cleanup();
+    renderTab({ publisher_revision_recaps: [{ round_number: 2, recap_file_id: 'baru', recap_file: { file_name: 'rekap-ke-2.docx' } }] });
+    const kartu = screen.getByRole('region', { name: 'Rekapitulasi perbaikan penerbit' });
+    expect(kartu).toHaveTextContent('Tersimpan');
+    expect(screen.getAllByText('rekap-ke-2.docx')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /Unduh$/ })).toBeInTheDocument();
   });
 
   it('varian label mengikuti tahap pengajuan', () => {
