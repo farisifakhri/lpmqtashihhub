@@ -752,6 +752,8 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
       started_at: assignment.started_at,
       due_at: assignment.due_at,
       completed_at: assignment.completed_at,
+      sla_outcome: assignment.sla_outcome,
+      sla_working_days_used: assignment.sla_working_days_used,
       review_submitted_at: assignment.review_submitted_at,
       revoked_at: assignment.revoked_at,
       revoked_by: assignment.revoked_by,

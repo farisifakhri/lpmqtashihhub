@@ -65,19 +65,7 @@ export const GreetingHeroCard = ({
     hour12: false,
   });
 
-  const minuteFormatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: activeZoneConfig.iana,
-    minute: 'numeric',
-  });
-
-  const weekdayFormatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: activeZoneConfig.iana,
-    weekday: 'short',
-  });
-
   const localHour = parseInt(hourFormatter.format(time), 10);
-  const localMinute = parseInt(minuteFormatter.format(time), 10);
-  const localWeekday = weekdayFormatter.format(time); // 'Mon', 'Tue', ... 'Sat', 'Sun'
 
   const timeGreeting =
     localHour < 11
@@ -87,11 +75,6 @@ export const GreetingHeroCard = ({
       : localHour < 18
       ? { text: 'Selamat sore' }
       : { text: 'Selamat malam' };
-
-  // Jam kerja kedinasan Kemenag RI: Senin - Jumat, 07:30 - 16:00 waktu setempat
-  const isWeekend = localWeekday === 'Sat' || localWeekday === 'Sun';
-  const timeInMinutes = localHour * 60 + localMinute;
-  const isWorkingHours = !isWeekend && timeInMinutes >= 7 * 60 + 30 && timeInMinutes <= 16 * 60;
 
   const timeString = timeFormatter.format(time);
   const dateString = dateFormatter.format(time);

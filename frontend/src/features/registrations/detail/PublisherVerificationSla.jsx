@@ -1,5 +1,6 @@
 import React from 'react';
 import { Clock } from 'lucide-react';
+import { formatWorkMinutes } from '@/lib/work-minutes';
 
 // Hasil SLA telaah verifikasi dari backend (enum VerificationSlaOutcome).
 const OUTCOME = {
@@ -10,14 +11,15 @@ const OUTCOME = {
 const RUNNING = { label: 'Sedang Berjalan', cls: 'bg-civic-infoSoft text-civic-info border-civic-infoLine' };
 
 const formatDate = (value) => (value
-  ? `${new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })}`
+  ? `${new Date(value).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} WIB`
   : '-');
 
 /**
  * Ketepatan waktu telaah verifikasi untuk penerbit. Angka dihitung backend saat Kepala LPMQ
- * mengesahkan hasil; di sini hanya ditampilkan. Target = due_at (2 hari kerja sejak penugasan).
+ * mengesahkan hasil; di sini hanya ditampilkan. Target = due_at (2 HK = 900 menit kerja sejak penugasan).
+ * `sla` = verification_sla dari backend (menit kerja efektif); tanpa itu jatuh ke hitungan hari.
  */
-export function PublisherVerificationSla({ assignments }) {
+export function PublisherVerificationSla({ assignments, sla = null }) {
   // Penugasan terbaru: yang paling akhir ditugaskan.
   const latest = (assignments || [])
     .slice()
@@ -33,7 +35,7 @@ export function PublisherVerificationSla({ assignments }) {
         <div>
           <h2 className="font-bold text-ink text-sm">Ketepatan waktu telaah verifikasi</h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Target penyelesaian 2 hari kerja sejak verifikator ditugaskan
+            Target penyelesaian 2 hari kerja (15 jam kerja) sejak verifikator ditugaskan
           </p>
         </div>
         <span className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-bold ${outcome.cls}`}>
@@ -55,7 +57,9 @@ export function PublisherVerificationSla({ assignments }) {
         <div>
           <dt className="text-ink-muted">Lama telaah</dt>
           <dd className="mt-0.5 font-mono font-semibold text-ink">
-            {typeof latest.sla_working_days_used === 'number'
+            {Number.isFinite(sla?.used_minutes)
+              ? `${formatWorkMinutes(sla.used_minutes)} kerja`
+              : typeof latest.sla_working_days_used === 'number'
               ? `${latest.sla_working_days_used} hari kerja`
               : '-'}
           </dd>

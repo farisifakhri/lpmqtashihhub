@@ -261,7 +261,9 @@ const renderCardFooter = (reg) => {
   const sla = reg.sla || {};
   const elapsedDays = sla.elapsed_working_days ?? reg.elapsed_working_days ?? 0;
   const targetDays = sla.target_working_days ?? reg.target_working_days ?? (reg.fee_sla_snapshot?.working_days || 5);
-  const dueAt = sla.due_at || reg.due_at || reg.tashih_due_at;
+  // Batas SLA = mulai tahap + HK × 450 menit kerja (sama dengan SlaIndicator), bukan tenggat pilihan distributor.
+  const dueAt = sla.sla_due_at || sla.due_at || reg.due_at || reg.tashih_due_at;
+  const hasMinutes = Number.isFinite(sla.used_minutes) && Number.isFinite(sla.target_minutes);
   const formattedDueDate = formatDueDate(dueAt);
   const slaStatus = sla.sla_status || reg.sla_status || 'ON_TIME';
   const slaStatusLabel = sla.sla_status_label || reg.sla_status_label || (
@@ -303,7 +305,10 @@ const renderCardFooter = (reg) => {
           <div className="flex items-center gap-2 mt-1.5">
             <Calendar className="w-4 h-4 text-ink-muted shrink-0" />
             <span className="text-xs sm:text-sm font-medium text-ink">
-              {elapsedDays} dari {targetDays} hari <span className="text-ink-muted mx-1">•</span> Jatuh tempo: {formattedDueDate}
+              {hasMinutes
+                ? `${formatWorkMinutes(sla.used_minutes)} dari ${formatWorkMinutes(sla.target_minutes)} kerja`
+                : `${elapsedDays} dari ${targetDays} hari`}
+              <span className="text-ink-muted mx-1">•</span> Batas SLA: {formattedDueDate}
             </span>
           </div>
           {sla.due_at && slaStatus !== 'PAUSED' && (
