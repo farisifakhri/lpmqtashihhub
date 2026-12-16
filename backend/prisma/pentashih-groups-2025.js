@@ -117,8 +117,8 @@ export function matchMember(targetName, users) {
   const names = users.map(u => ({ user: u, norm: normalizeName(u.name) }));
   const exact = names.filter(n => n.norm === target || n.norm.split(',')[0].trim() === target);
   if (exact.length === 1) return { user: exact[0].user };
-  if (exact.length > 1) return { ambiguous: exact.map(n => n.user.name) };
+  if (exact.length > 1) return { ambiguous: exact.map(n => n.user.name), candidates: exact.map(n => n.user) };
   const prefix = names.filter(n => n.norm.startsWith(`${target} `) || n.norm.startsWith(`${target},`));
   if (prefix.length === 1) return { user: prefix[0].user };
-  return prefix.length > 1 ? { ambiguous: prefix.map(n => n.user.name) } : {};
+  return prefix.length > 1 ? { ambiguous: prefix.map(n => n.user.name), candidates: prefix.map(n => n.user) } : {};
 }

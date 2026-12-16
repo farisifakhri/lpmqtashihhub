@@ -13,17 +13,32 @@ const LEGACY_ID = 'team-pentashihan-2026-default';
 async function main() {
   const pentashih = await prisma.user.findMany({
     where: { status: 'ACTIVE', roles: { some: { role: { code: 'PENTASHIH' } } } },
-    select: { id: true, name: true },
+    select: {
+      id: true, name: true, email: true, nip: true, created_at: true,
+      _count: { select: { assignments: true } },
+      team_memberships: { where: { status: 'ACTIVE' }, select: { team_id: true } },
+    },
   });
+  const used = u => u._count.assignments > 0 || u.team_memberships.length > 0;
+  const describe = u => `${u.name} <${u.email}> NIP ${u.nip || '-'} · dibuat ${u.created_at.toISOString().slice(0, 10)} · ${u._count.assignments} penugasan · ${u.team_memberships.length} kelompok aktif`;
 
   // Semua nama harus cocok tepat satu akun sebelum ada yang ditulis.
+  // Akun ganda: dipilih otomatis hanya bila tepat satu yang pernah dipakai (penugasan/anggota kelompok).
   const problems = [];
   const plan = PENTASHIH_GROUPS_2025.map(group => ({
     ...group,
     users: group.members.map(name => {
       const result = matchMember(name, pentashih);
-      if (!result.user) problems.push(`${group.name}: "${name}" ${result.ambiguous ? `ambigu (${result.ambiguous.join(' / ')})` : 'tidak ditemukan sebagai akun PENTASHIH aktif'}`);
-      return result.user;
+      if (result.user) return result.user;
+      const active = (result.candidates || []).filter(used);
+      if (active.length === 1) {
+        console.log(`Akun ganda "${name}": dipilih ${describe(active[0])}`);
+        return active[0];
+      }
+      problems.push(result.candidates
+        ? `${group.name}: "${name}" punya ${result.candidates.length} akun, pilih satu lalu nonaktifkan yang lain:\n    ${result.candidates.map(describe).join('\n    ')}`
+        : `${group.name}: "${name}" tidak ditemukan sebagai akun PENTASHIH aktif`);
+      return null;
     }),
   }));
   if (problems.length) {

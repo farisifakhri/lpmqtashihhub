@@ -21,6 +21,8 @@ test('matchMember: nama persis menang atas awalan, gelar diabaikan', () => {
 test('matchMember: tidak ditemukan atau ambigu tidak memilih akun', () => {
   assert.equal(matchMember('Numan Sabit', users).user, undefined);
   assert.deepEqual(matchMember('Bayu', [{ id: 1, name: 'Bayu A' }, { id: 2, name: 'Bayu B' }]).ambiguous, ['Bayu A', 'Bayu B']);
+  // Akun ganda bernama sama: kandidat dikembalikan agar skrip sinkron bisa memilih akun yang dipakai.
+  assert.deepEqual(matchMember('Abdul Wahid', [{ id: 1, name: 'Abdul Wahid, Lc' }, { id: 2, name: 'Abdul Wahid, Lc' }]).candidates.map(u => u.id), [1, 2]);
 });
 
 test('daftar kelompok CPNS 2025: 6 kelompok, 62 anggota unik', () => {
