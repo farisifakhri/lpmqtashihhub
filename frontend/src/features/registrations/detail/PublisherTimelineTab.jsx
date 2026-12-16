@@ -5,7 +5,7 @@ import { PublisherVerificationSla } from './PublisherVerificationSla';
 export function PublisherTimelineTab({ data }) {
   return (
     <>
-    <PublisherVerificationSla assignments={data.verification_assignments} />
+    <PublisherVerificationSla assignments={data.verification_assignments} sla={data.verification_sla} />
     <section className="rounded-xl border border-line bg-white p-5 space-y-4 shadow-2xs mt-4">
       <div className="border-b border-line pb-3">
         <h2 className="font-bold text-ink text-sm">Riwayat proses</h2>

@@ -234,7 +234,8 @@ export function PublisherPhysicalMasterTab({
               <p className="font-bold text-ink">Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ)</p>
               <p>Gedung Bayt Al-Qur'an & Museum Istiqlal, Jl. Raya TMII Pintu I</p>
               <p>Kel. Pinang Ranti, Kec. Makasar, Jakarta Timur 13560</p>
-              <p className="pt-1 text-ink">Jam Layanan: Senin – Jumat, 08.00 – 15.00 WIB</p>
+              <p className="pt-1 text-ink">Jam Layanan: Senin – Kamis 07.30 – 16.00 WIB, Jumat 07.30 – 16.30 WIB</p>
+              <p>Istirahat: Senin – Kamis 12.00 – 13.00, Jumat 11.30 – 13.00</p>
             </div>
           </div>
         </div>

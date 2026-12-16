@@ -102,6 +102,16 @@ describe('ReviewProgressPanel Component', () => {
     expect(screen.getByText(/Bagas Aji Handriyan, S.Ag \(Dicabut\)/i)).toBeInTheDocument();
   });
 
+  it('SLA berjalan ditulis dalam menit kerja dengan batas SLA, bukan tenggat pilihan distributor', () => {
+    const reg = {
+      ...dummyInProgressReg,
+      sla: { ...dummyInProgressReg.sla, used_minutes: 750, target_minutes: 2250, sla_due_at: '2026-11-27T09:00:00.000Z' },
+    };
+    render(<ReviewProgressPanel inProgressRegistrations={[reg]} fetchDistributionData={vi.fn()} setReviewDialogRegId={vi.fn()} />);
+    expect(screen.getByText(/12 jam 30 menit dari 37 jam 30 menit kerja/)).toBeInTheDocument();
+    expect(screen.getByText(/Batas SLA: 27 Nov 2026/)).toBeInTheDocument();
+  });
+
   it('iterasi sebelumnya tetap tampil, per iterasi seperti Riwayat Penugasan (terbaru di atas)', () => {
     const reg = {
       ...dummyInProgressReg,
