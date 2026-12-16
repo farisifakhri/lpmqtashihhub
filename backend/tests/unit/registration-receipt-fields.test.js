@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReceiptFields } from '../../src/services/registration-receipt-pdf.service.js';
+import { buildReceiptFields, renderRegistrationReceiptPdf } from '../../src/services/registration-receipt-pdf.service.js';
 
 // Tanda terima harus sama persis dengan isian penerbit, tanpa nilai contoh/karangan.
 const reg = {
@@ -49,4 +49,18 @@ test('buildReceiptFields merinci oplah per ukuran, tidak dijumlahkan', () => {
   const multi = { ...reg, manuscripts: [{ title: 'AL-Quran', items: [], variants: [{ ukuran: '21 x 29', oplah: 1000 }, { ukuran: '15 x 21', oplah: 1000 }, { ukuran: '10 x 14', oplah: 1000 }] }] };
   const data = Object.fromEntries(buildReceiptFields(multi).dataMushaf);
   assert.equal(data['Oplah'], '1.000 / 1.000 / 1.000');
+});
+
+test('dokumen mushaf memakai nama berkas asli kiriman penerbit, bukan URL', () => {
+  const dokumen = Object.fromEntries(buildReceiptFields(reg).dokumen);
+  assert.equal(dokumen['Surat Permohonan Tanda tashih mushaf baru *'], 'permohonan.pdf');
+  assert.equal(dokumen['Gambar cover mushaf *'], 'cover.jpg');
+  assert.equal(dokumen['Gambar contoh halaman naskah *'], 'Belum diunggah');
+  for (const value of Object.values(dokumen)) assert.ok(!/https?:\/\//.test(value), value);
+});
+
+test('nama berkas sangat panjang tetap dapat dirender (dibungkus ke baris berikut)', async () => {
+  const long = { ...reg, uploaded_files: { f1: { file_name: `${'Surat_Permohonan_Tanda_Tashih_'.repeat(6)}.pdf` }, f2: { file_name: 'cover.jpg' } } };
+  const buffer = await renderRegistrationReceiptPdf(long);
+  assert.ok(buffer.length > 1000);
 });
