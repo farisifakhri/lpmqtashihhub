@@ -90,5 +90,20 @@ describe('U-16 / B-10: PrintingReportSection', () => {
       }));
     });
   });
+
+  it('menolak oplah melebihi sisa kuota izin STT tanpa mengirim ke server', async () => {
+    vi.spyOn(documentationApi, 'getPrintingReports').mockResolvedValue({ data: mockData });
+    const create = vi.spyOn(documentationApi, 'createPrintingReport').mockResolvedValue({ success: true });
+    render(<PrintingReportSection registrationId="reg-123" isPublisher={true} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Laporkan Pencetakan Baru/i }));
+    const oplah = screen.getByPlaceholderText(/Contoh: 5000/i);
+    expect(oplah).toHaveAttribute('max', '7000');
+    fireEvent.change(oplah, { target: { value: '7001' } });
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: PT Percetakan Grafika/i), { target: { value: 'PT Solo Grafika' } });
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: Kudus, Jawa Tengah/i), { target: { value: 'Surakarta' } });
+    fireEvent.submit(oplah.closest('form'));
+    expect(await screen.findByText(/melebihi sisa kuota izin STT \(7\.000 eksemplar\)/)).toBeInTheDocument();
+    expect(create).not.toHaveBeenCalled();
+  });
 });
 

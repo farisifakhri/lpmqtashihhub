@@ -75,6 +75,12 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
       setFormError('Jumlah oplah dicetak minimal 1 eksemplar.');
       return;
     }
+    // Izin oplah STT adalah batas keras (server juga menolak); izin 0 = belum tercatat, tidak dibatasi.
+    const quota = data?.summary || {};
+    if (quota.total_oplah_allowed > 0 && oplahNum > (quota.remaining_oplah || 0)) {
+      setFormError(`Jumlah oplah melebihi sisa kuota izin STT (${Number(quota.remaining_oplah || 0).toLocaleString('id-ID')} eksemplar).`);
+      return;
+    }
     if (!form.printer_name.trim()) {
       setFormError('Nama perusahaan percetakan wajib diisi.');
       return;
@@ -386,6 +392,7 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
                 <input
                   type="number"
                   min="1"
+                  max={summary.total_oplah_allowed > 0 ? summary.remaining_oplah : undefined}
                   required
                   placeholder="Contoh: 5000"
                   value={form.oplah_printed}
