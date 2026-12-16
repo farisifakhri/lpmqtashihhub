@@ -317,14 +317,14 @@ const renderCardFooter = (reg) => {
             <Calendar className="w-4 h-4 text-ink-muted shrink-0" />
             <span className="text-xs sm:text-sm font-medium text-ink">
               {hasMinutes
-                ? `${formatWorkMinutes(sla.used_minutes)} dari ${formatWorkMinutes(sla.target_minutes)}`
+                ? `Target ${formatWorkMinutes(sla.target_minutes)} · Berjalan ${formatWorkMinutes(sla.used_minutes)}`
                 : `${elapsedDays} dari ${targetDays} hari`}
               <span className="text-ink-muted mx-1">•</span> Batas SLA: {formattedDueDate}
             </span>
           </div>
           {sla.total && (
             <p className="mt-1 text-[11px] text-ink-muted" data-testid="sla-total-pentashihan">
-              SLA total pentashihan ({sla.total.stages.length} tahap): {formatWorkMinutes(sla.total.used_minutes)} dari {formatWorkMinutes(sla.total.target_minutes)} · {slaPercent(sla.total.used_minutes, sla.total.target_minutes).label}
+              SLA total pentashihan ({sla.total.stages.length} tahap): Target {formatWorkMinutes(sla.total.target_minutes)} · Berjalan {formatWorkMinutes(sla.total.used_minutes)} · {slaPercent(sla.total.used_minutes, sla.total.target_minutes).label}
             </p>
           )}
         </div>

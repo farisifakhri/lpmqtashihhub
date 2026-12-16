@@ -27,7 +27,7 @@ export function AccountSlaSummary({ sla, className, showProgress = true }) {
       />
       {total?.rounds > 1 && (
         <p className="mt-1 text-[11px] text-ink-muted">
-          Total {total.rounds} putaran: {formatWorkMinutes(total.used_minutes)} dari {formatWorkMinutes(total.target_minutes)} ·{' '}
+          Total {total.rounds} putaran: Target {formatWorkMinutes(total.target_minutes)} · Berjalan {formatWorkMinutes(total.used_minutes)} ·{' '}
           {slaPercent(total.used_minutes, total.target_minutes).label}
         </p>
       )}
