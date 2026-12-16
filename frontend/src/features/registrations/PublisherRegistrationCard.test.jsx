@@ -173,3 +173,28 @@ describe('PublisherRegistrationCard pelacak 4 tahap', () => {
     expect(tahap()[3]).toBe('4. STTPenerbitan STT');
   });
 });
+
+describe('PublisherRegistrationCard SLA pentashihan', () => {
+  const sla = {
+    stage: 'INITIAL', sla_status: 'ON_TIME', started_at: '2026-12-16T05:21:00Z', completed_at: null,
+    target_minutes: 37 * 450, used_minutes: 120, sla_due_at: '2027-02-12T09:00:00Z', holidays: [], workdays: [],
+  };
+
+  it('menampilkan SLA pentashihan setelah naskah diterima distributor', () => {
+    card({ status: 'WAITING_DISTRIBUTION', sla });
+    expect(screen.getByRole('region', { name: 'SLA Pentashihan' })).toBeInTheDocument();
+    expect(screen.getByText(/SLA Pentashihan · Naskah Awal/)).toBeInTheDocument();
+    expect(screen.getByText('Target 37 HK · Berjalan 2 jam')).toBeInTheDocument();
+    expect(screen.getByTestId('pentashihan-sla-badge')).toHaveTextContent(/Memenuhi/);
+  });
+
+  it('dijeda saat naskah perbaikan di tangan penerbit', () => {
+    card({ status: 'REVISION_REQUIRED', revision_source: 'TASHIH_REVISION', sla: { ...sla, sla_status: 'PAUSED' } });
+    expect(screen.getByTestId('pentashihan-sla-badge')).toHaveTextContent('Jeda');
+  });
+
+  it('tidak tampil saat masih verifikasi', () => {
+    card({ status: 'IN_VERIFICATION', sla });
+    expect(screen.queryByRole('region', { name: 'SLA Pentashihan' })).not.toBeInTheDocument();
+  });
+});
