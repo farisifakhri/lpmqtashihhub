@@ -774,10 +774,9 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
   }
 
   // B-15: Penentuan lingkup rekap (recap_scope: TEAM vs SELF)
-  // Pentashih individu mandiri (tanpa team_id) terkunci mutlak ke SELF. Rekap TEAM yang menuntaskan anggota lain
-  // hanya berlaku bila berkas rekapnya diunggah; tanpa berkas, hasil telaah berlaku untuk pentashih ini saja.
-  const hasRecap = Boolean(recapFile || data.recap_link || assignment.reviews[0]?.recap_file_id || assignment.reviews[0]?.recap_link);
-  const recapScope = assignment.team_id && hasRecap ? (data.recap_scope === 'TEAM' ? 'TEAM' : 'SELF') : 'SELF';
+  // Pentashih individu mandiri (tanpa team_id) terkunci mutlak ke SELF. "Rekapan Keseluruhan (Kelompok)" mewakili
+  // seluruh anggota kelompok, dengan atau tanpa berkas rekap (berkas rekap opsional).
+  const recapScope = assignment.team_id && data.recap_scope === 'TEAM' ? 'TEAM' : 'SELF';
 
   if (assignment.juz_items?.length) {
     if (data.juz_items && Array.isArray(data.juz_items) && data.juz_items.length && tx.assignmentJuz?.updateMany) {
@@ -834,15 +833,15 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
     await audit(tx, user, 'TASHIH_REVIEW', 'TashihReview', finalReview.id, finalReview);
   }
 
-  // B-15 Solusi A2: Jika rekap berlingkup TEAM, gugurkan kewajiban unggah anggota lain
-  // di kelompok yang sama dengan menandai penugasan aktif mereka menjadi COMPLETED
+  // B-15 Solusi A2: Rekap TEAM mewakili seluruh kelompok: proses anggota lain digugurkan (penugasan aktifnya,
+  // termasuk yang terlambat, dinyatakan selesai) dan hasil kelompok untuk keputusan diambil dari rekap ini.
   if (recapScope === 'TEAM' && assignment.team_id && tx.assignment?.updateMany) {
     await tx.assignment.updateMany({
       where: {
         registration_id: assignment.registration_id,
         team_id: assignment.team_id,
         iteration: assignment.iteration,
-        status: { in: ['ASSIGNED', 'IN_PROGRESS'] },
+        status: { in: BUSY_ASSIGNMENT_STATUSES },
         id: { not: id },
       },
       data: { status: 'COMPLETED' },
@@ -927,14 +926,34 @@ export async function listMyAssignments(user, query = {}) {
 
 // Rekap kelompok (TEAM) hanya menuntaskan anggota yang sudah ditugaskan saat rekap dibuat;
 // penugasan pekan tambahan sesudahnya wajib selesai sendiri sebelum keputusan distributor.
+const latestTeamRecap = (tAssignments) => tAssignments
+  .flatMap(a => a.reviews || [])
+  .filter(r => r.recap_scope === 'TEAM')
+  .sort((a, b) => new Date(b.completed_at || 0) - new Date(a.completed_at || 0))[0] || null;
+
 const teamRecapCovers = (tAssignments) => {
-  const recap = tAssignments
-    .flatMap(a => a.reviews || [])
-    .filter(r => r.recap_scope === 'TEAM' && (r.recap_file_id || r.recap_link))
-    .sort((a, b) => new Date(b.completed_at || 0) - new Date(a.completed_at || 0))[0];
+  const recap = latestTeamRecap(tAssignments);
   if (!recap) return false;
   if (!recap.completed_at) return true;
   return tAssignments.every(a => a.status === 'COMPLETED' || !a.created_at || new Date(a.created_at) <= new Date(recap.completed_at));
+};
+
+// Hasil telaah yang berlaku untuk keputusan: kelompok yang terwakili rekap TEAM memakai rekap itu saja
+// (hasil anggota lain digugurkan); pentashih mandiri dan kelompok tanpa rekap TEAM memakai hasil masing-masing.
+export const effectiveReviews = (assignments) => {
+  const active = assignments.filter(a => a.status !== 'REVOKED');
+  const teams = new Map();
+  const reviews = [];
+  for (const a of active) {
+    if (!a.team_id) { reviews.push(...(a.reviews || [])); continue; }
+    if (!teams.has(a.team_id)) teams.set(a.team_id, []);
+    teams.get(a.team_id).push(a);
+  }
+  for (const list of teams.values()) {
+    if (teamRecapCovers(list)) reviews.push(latestTeamRecap(list));
+    else reviews.push(...list.flatMap(a => a.reviews || []));
+  }
+  return reviews;
 };
 
 export const assertDistributionReviewCompleteness = (assignments, { requireAllPassed = false, allowIncomplete = false } = {}) => {
@@ -948,7 +967,7 @@ export const assertDistributionReviewCompleteness = (assignments, { requireAllPa
   }
 
   if (allowIncomplete) {
-    if (requireAllPassed && activeAssignments.some(item => item.reviews?.some(review => review.result !== 'PASSED'))) {
+    if (requireAllPassed && effectiveReviews(activeAssignments).some(review => review.result !== 'PASSED')) {
       fail(409, 'Pengajuan belum dapat direkomendasikan untuk STT karena masih ada hasil sidang yang tidak lulus. Periksa catatan pentashih dan tindak lanjuti perbaikan naskah.');
     }
     return;
@@ -978,7 +997,7 @@ export const assertDistributionReviewCompleteness = (assignments, { requireAllPa
   }
 
   // Tahap 2: Verifikasi hasil keputusan telaah (semua review aktif wajib PASSED jika requireAllPassed = true)
-  if (requireAllPassed && activeAssignments.some(item => item.reviews?.some(review => review.result !== 'PASSED'))) {
+  if (requireAllPassed && effectiveReviews(activeAssignments).some(review => review.result !== 'PASSED')) {
     fail(409, 'Pengajuan belum dapat direkomendasikan untuk STT karena masih ada hasil sidang yang tidak lulus. Periksa catatan pentashih dan tindak lanjuti perbaikan naskah.');
   }
 
@@ -1062,7 +1081,7 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
 
   // Agregasi putusan sidang: jika tahap DUMMY dan mau ke STT, seluruh hasil sidang wajib PASSED
   if (isEligibleForStt) {
-    const allReviews = assignments.flatMap(a => a.reviews || []);
+    const allReviews = effectiveReviews(assignments);
     const hasRevisionRequired = allReviews.some(r => r.result === 'REVISION_REQUIRED' || r.result === 'REJECTED');
     if (hasRevisionRequired) {
       fail(409, 'Pengajuan belum dapat direkomendasikan untuk STT karena masih ada hasil sidang yang tidak lulus (perlu perbaikan). Periksa catatan pentashih dan tindak lanjuti perbaikan naskah.');

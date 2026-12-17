@@ -257,7 +257,7 @@ export const ReviewForm = ({
                       <div>
                         <div className="font-bold text-xs text-ink">Rekapan Keseluruhan (Kelompok)</div>
                         <div className="text-[11px] text-ink-muted mt-0.5 leading-snug">
-                          Mewakili seluruh anggota tim. Kewajiban unggah anggota lain otomatis terpenuhi.
+                          Mewakili seluruh anggota kelompok. Proses anggota lain digugurkan dan hasil kelompok mengikuti rekapan ini.
                         </div>
                       </div>
                     </label>
