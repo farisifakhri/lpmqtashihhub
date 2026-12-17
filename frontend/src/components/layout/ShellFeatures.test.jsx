@@ -1,11 +1,17 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { CommandSearchDialog } from './CommandSearchDialog';
 import { NotificationCenter } from './NotificationCenter';
 import * as AuthContextModule from '@/features/auth/AuthContext';
 import { notificationApi } from '@/api/notification.api';
+import { registrationApi } from '@/api/registration.api';
+
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="current-location">{`${location.pathname}${location.search}`}</div>;
+}
 
 describe('App Shell Components: CommandSearch & NotificationCenter', () => {
   beforeEach(() => {
@@ -21,6 +27,10 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
     vi.spyOn(notificationApi, 'getUnreadCount').mockResolvedValue({
       success: true,
       data: 0,
+    });
+    vi.spyOn(registrationApi, 'quickSearchRegistrations').mockResolvedValue({
+      success: true,
+      data: [],
     });
   });
 
@@ -107,6 +117,173 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
     fireEvent.change(pubInput, { target: { value: 'simponi' } });
     expect(screen.getByText('Tagihan PNBP & Kode Billing')).toBeInTheDocument();
     expect(screen.queryByText('Pusat Kendali Operasional')).not.toBeInTheDocument();
+  });
+
+  it('CommandSearchDialog mengisolasi menu berdasarkan activeRole akun multi-role dan mereset query saat ganti peran', () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: {
+        id: 'u-multi',
+        name: 'Petugas Multi Peran',
+        role: 'PENTASHIH',
+        activeRole: 'PENTASHIH',
+        roles: ['VERIFIKATOR', 'PENTASHIH'],
+      },
+    });
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <CommandSearchDialog isOpen={true} onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Ruang Kerja Sidang Pentashihan')).toBeInTheDocument();
+    expect(screen.queryByText('Tugas Verifikasi Naskah')).not.toBeInTheDocument();
+    expect(screen.queryByText('Verifikasi Pembayaran PNBP')).not.toBeInTheDocument();
+
+    const searchInput = screen.getByLabelText('Cari perintah atau halaman');
+    fireEvent.change(searchInput, { target: { value: 'Revisi' } });
+    expect(screen.getByText('Sidang Pentashihan · Tashih Revisi & Dumi')).toBeInTheDocument();
+
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: {
+        id: 'u-multi',
+        name: 'Petugas Multi Peran',
+        role: 'VERIFIKATOR',
+        activeRole: 'VERIFIKATOR',
+        roles: ['VERIFIKATOR', 'PENTASHIH'],
+      },
+    });
+
+    rerender(
+      <MemoryRouter>
+        <CommandSearchDialog isOpen={true} onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText('Cari perintah atau halaman')).toHaveValue('');
+    expect(screen.getByText('Tugas Verifikasi Naskah')).toBeInTheDocument();
+    expect(screen.queryByText('Ruang Kerja Sidang Pentashihan')).not.toBeInTheDocument();
+  });
+
+  it('CommandSearchDialog menemukan item Tab dan mengarahkan langsung ke query URL tab target', () => {
+    const handleClose = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/internal']}>
+        <LocationProbe />
+        <CommandSearchDialog isOpen={true} onClose={handleClose} />
+      </MemoryRouter>
+    );
+
+    const searchInput = screen.getByLabelText('Cari perintah atau halaman');
+    fireEvent.change(searchInput, { target: { value: 'Perlu Verifikasi' } });
+
+    const tabItem = screen.getByText('Pembayaran PNBP · Perlu Verifikasi');
+    fireEvent.click(tabItem);
+
+    expect(handleClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/internal/payments?tab=PAID');
+  });
+
+  it('CommandSearchDialog melakukan live search nomor registrasi (REG-...) dan mendukung navigasi keyboard gabungan', async () => {
+    const quickSearchSpy = vi
+      .spyOn(registrationApi, 'quickSearchRegistrations')
+      .mockResolvedValue({
+        success: true,
+        data: [
+          {
+            id: 'reg-1',
+            registration_no: 'REG-202612-0001',
+            title: 'Mushaf Standar Indonesia 30 Juz',
+            status: 'IN_VERIFICATION',
+            publisher_name: 'PT Pustaka Mulia',
+            target_path: '/internal/verifications/va-1',
+          },
+        ],
+      });
+
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: {
+        id: 'sup-1',
+        name: 'Super Admin',
+        role: 'SUPERADMIN',
+        roles: ['SUPERADMIN'],
+      },
+    });
+
+    const handleClose = vi.fn();
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/internal']}>
+        <LocationProbe />
+        <CommandSearchDialog isOpen={true} onClose={handleClose} />
+      </MemoryRouter>
+    );
+
+    const searchInput = screen.getByLabelText('Cari perintah atau halaman');
+    // "Mushaf" cocok ke menu ("Permohonan Master") sekaligus hasil registrasi API
+    fireEvent.change(searchInput, { target: { value: 'Mushaf' } });
+
+    expect(await screen.findByText('REG-202612-0001')).toBeInTheDocument();
+    expect(screen.getByText('Mushaf Standar Indonesia 30 Juz')).toBeInTheDocument();
+    expect(screen.getByText('PT Pustaka Mulia')).toBeInTheDocument();
+    expect(quickSearchSpy).toHaveBeenCalledWith('Mushaf', 'SUPERADMIN', expect.objectContaining({ limit: 8 }));
+
+    const options = screen.getAllByRole('option');
+    const regOptionIndex = options.findIndex((opt) => within(opt).queryByText('REG-202612-0001'));
+    expect(regOptionIndex).toBeGreaterThan(0);
+
+    // Pindah panah bawah hingga mencapai item registrasi, uji ArrowUp lalu ArrowDown kembali
+    for (let i = 0; i < regOptionIndex; i += 1) {
+      fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
+    }
+    expect(options[regOptionIndex]).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(searchInput, { key: 'ArrowUp' });
+    expect(options[regOptionIndex - 1]).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
+    expect(options[regOptionIndex]).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+    expect(handleClose).toHaveBeenCalled();
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/internal/verifications/va-1');
+    unmount();
+
+    // Verifikasi alur PENERBIT menuju /publisher/registrations/:id
+    quickSearchSpy.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          id: 'reg-pub-9',
+          registration_no: 'REG-202612-0009',
+          title: 'Mushaf Penerbit Mandiri',
+          status: 'SUBMITTED',
+          publisher_name: null,
+          target_path: '/publisher/registrations/reg-pub-9',
+        },
+      ],
+    });
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: {
+        id: 'pub-u-1',
+        name: 'Akun Penerbit',
+        role: 'PENERBIT',
+        roles: ['PENERBIT'],
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/publisher']}>
+        <LocationProbe />
+        <CommandSearchDialog isOpen={true} onClose={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    const pubInput = screen.getByLabelText('Cari perintah atau halaman');
+    fireEvent.change(pubInput, { target: { value: 'REG-202612-0009' } });
+
+    const pubRegTitle = await screen.findByText('Mushaf Penerbit Mandiri');
+    fireEvent.click(pubRegTitle);
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/publisher/registrations/reg-pub-9');
   });
 
   it('NotificationCenter membuka panel notifikasi dan berpindah tab dengan data API riil', async () => {

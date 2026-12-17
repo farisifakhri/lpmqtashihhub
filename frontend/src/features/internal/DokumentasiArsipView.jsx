@@ -179,17 +179,26 @@ export const DokumentasiArsipView = () => {
   const canRecordArchive = userRoles.some((role) => ARCHIVE_RECORDER_ROLES.includes(role));
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('id');
+  const urlSearch = searchParams.get('search') || '';
 
   const [registrations, setRegistrations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [search, setSearch] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
   const [card, setCard] = useState('ALL');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [jenis, setJenis] = useState('ALL');
   const listRequestId = React.useRef(0);
+
+  useEffect(() => {
+    const nextSearch = searchParams.get('search');
+    if (nextSearch !== null && nextSearch !== search) {
+      setSearch(nextSearch);
+      setDebouncedSearch(nextSearch.trim());
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);

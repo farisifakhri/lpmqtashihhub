@@ -37,10 +37,14 @@ import {
   ChevronRight,
 } from 'lucide-react';
 
+const VALID_PAYMENT_TABS = ['PAID', 'UNPAID', 'VERIFIED', 'ALL'];
+
 export const InternalPaymentQueuePage = () => {
   const { currentUser } = useAuth();
   const [searchParams] = useSearchParams();
   const requestedPaymentId = searchParams.get('payment_id');
+  const urlTab = searchParams.get('tab');
+  const urlSearch = searchParams.get('search') || '';
 
   const [payments, setPayments] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
@@ -49,11 +53,25 @@ export const InternalPaymentQueuePage = () => {
   const [error, setError] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
 
-  const [activeTab, setActiveTab] = useState('PAID'); // default 'PAID' (perlu verifikasi)
-  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState(VALID_PAYMENT_TABS.includes(urlTab) ? urlTab : 'PAID'); // default 'PAID' (perlu verifikasi)
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
   const [copiedBilling, setCopiedBilling] = useState(null);
-  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState(urlSearch);
   const requestId = useRef(0);
+
+  useEffect(() => {
+    const nextTab = searchParams.get('tab');
+    const nextSearch = searchParams.get('search') || '';
+    if (nextTab && VALID_PAYMENT_TABS.includes(nextTab) && nextTab !== activeTab) {
+      setActiveTab(nextTab);
+      setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+    }
+    if (nextSearch !== submittedSearch) {
+      setSearchQuery(nextSearch);
+      setSubmittedSearch(nextSearch);
+      setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+    }
+  }, [searchParams]);
 
   // Selected payment for detail workspace
   const [selectedPaymentId, setSelectedPaymentId] = useState(null);

@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import { UNSAFE_LocationContext } from 'react-router-dom';
 import {
   FileText,
   Plus,
@@ -100,10 +101,35 @@ const COMPLAINT_SUBMENUS = [
 
 export const LandingPageManagementPage = () => {
   const { currentUser } = useAuth();
+  const locationCtx = useContext(UNSAFE_LocationContext);
+  const initialParams = new URLSearchParams(locationCtx?.location?.search || '');
+  const initialTab = initialParams.get('tab');
+  const initialSub = initialParams.get('sub');
 
-  const [activeMainMenu, setActiveMainMenu] = useState('informasi');
-  const [activeInformationSubmenu, setActiveInformationSubmenu] = useState('regulasi');
-  const [activeComplaintSubmenu, setActiveComplaintSubmenu] = useState('kesalahan-cetak');
+  const [activeMainMenu, setActiveMainMenu] = useState(
+    MAIN_NAV_ITEMS.some((m) => m.id === initialTab) ? initialTab : 'informasi'
+  );
+  const [activeInformationSubmenu, setActiveInformationSubmenu] = useState(
+    INFORMATION_SUBMENUS.some((s) => s.id === initialSub) ? initialSub : 'regulasi'
+  );
+  const [activeComplaintSubmenu, setActiveComplaintSubmenu] = useState(
+    COMPLAINT_SUBMENUS.some((s) => s.id === initialSub) ? initialSub : 'kesalahan-cetak'
+  );
+
+  useEffect(() => {
+    const params = new URLSearchParams(locationCtx?.location?.search || '');
+    const nextTab = params.get('tab');
+    const nextSub = params.get('sub');
+    if (nextTab && MAIN_NAV_ITEMS.some((m) => m.id === nextTab)) {
+      setActiveMainMenu(nextTab);
+    }
+    if (nextSub && INFORMATION_SUBMENUS.some((s) => s.id === nextSub)) {
+      setActiveInformationSubmenu(nextSub);
+    }
+    if (nextSub && COMPLAINT_SUBMENUS.some((s) => s.id === nextSub)) {
+      setActiveComplaintSubmenu(nextSub);
+    }
+  }, [locationCtx?.location?.search]);
 
   // Data states
   const [regulations, setRegulations] = useState([]);
