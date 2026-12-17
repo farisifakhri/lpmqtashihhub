@@ -165,5 +165,106 @@ describe('DokumentatorArchivePage Component', () => {
     expect(screen.getByText(/Draf dokumen resmi disusun/i)).toBeInTheDocument();
     expect(screen.getByText(/Naskah dumi bersih disetujui/i)).toBeInTheDocument();
   });
+
+  it('memakai stage_counts server, mengirim filter tahap + pagination ke API, dan menyinkronkan panel detail kanan', async () => {
+    const syuhada = {
+      id: 'reg-syuhada',
+      registration_no: 'REG-202612-0010',
+      title: 'Mushaf Syuhada',
+      status: 'READY_FOR_STT',
+      publisher: { legal_name: 'PT Syuhada' },
+      service_type: { name: 'Mushaf Standar Usmani' },
+      created_at: '2026-12-01T08:00:00Z',
+      official_documents: [],
+    };
+    const jaelani = {
+      id: 'reg-jaelani',
+      registration_no: 'REG-202612-0058',
+      title: 'Mushaf Jaelani',
+      status: 'STT_ISSUED',
+      publisher: { legal_name: 'PT Jaelani' },
+      service_type: { name: 'Mushaf Standar Usmani' },
+      created_at: '2026-12-10T08:00:00Z',
+      official_documents: [{ id: 'doc-j', document_type: 'SURAT_TANDA_TASHIH', document_no: '058/STT/2026', status: 'ISSUED' }],
+    };
+
+    const serverCounts = {
+      ALL: 60,
+      READY_FOR_STT: 20,
+      WAITING_TU: 10,
+      STT_ISSUED: 18,
+      PENDING: 12,
+      ARCHIVED: 12,
+      COMPLETED: 12,
+    };
+
+    const listSpy = vi.spyOn(RegistrationApiModule.registrationApi, 'listRegistrations').mockImplementation(async (params = {}) => {
+      if (params.stage === 'STT_ISSUED') {
+        return {
+          data: [jaelani],
+          pagination: { total: 18, page: params.page || 1, limit: 20, totalPages: 1 },
+          stage_counts: serverCounts,
+        };
+      }
+      if (params.stage === 'ARCHIVED') {
+        return {
+          data: [],
+          pagination: { total: 0, page: 1, limit: 20, totalPages: 1 },
+          stage_counts: { ...serverCounts, ARCHIVED: 0 },
+        };
+      }
+      return {
+        data: [syuhada],
+        pagination: { total: 60, page: params.page || 1, limit: 20, totalPages: 3 },
+        stage_counts: serverCounts,
+      };
+    });
+
+    const detailSpy = vi.spyOn(DocumentationApiModule.documentationApi, 'getDocumentationDetail').mockImplementation(async (id) => {
+      const reg = id === 'reg-jaelani' ? jaelani : syuhada;
+      return {
+        data: {
+          ...mockDetail,
+          registration: reg,
+          publisher: reg.publisher,
+          service_type: reg.service_type,
+        },
+      };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/internal/documents']}>
+        <DokumentatorArchivePage />
+      </MemoryRouter>
+    );
+
+    // 1. Awalnya panel kanan menampilkan Mushaf Syuhada & chip "Semua" menampilkan 60 (bukan mentok 50)
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: 'Mushaf Syuhada' })).toBeInTheDocument();
+    });
+    expect(screen.getByRole('tab', { name: /Semua/i })).toHaveTextContent('60');
+    expect(screen.getByRole('tab', { name: /STT Terbit/i })).toHaveTextContent('18');
+
+    // Pagination >1 halaman aktif dan tombol Berikutnya mengirim page=2
+    fireEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(expect.objectContaining({ page: 2, stage: 'ALL', include_stage_counts: 'true' }));
+    });
+
+    // 2. Klik tab "STT Terbit": reset page=1, kirim stage=STT_ISSUED, dan panel kanan otomatis berpindah ke Mushaf Jaelani
+    fireEvent.click(screen.getByRole('tab', { name: /STT Terbit/i }));
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(expect.objectContaining({ page: 1, stage: 'STT_ISSUED', include_stage_counts: 'true' }));
+      expect(detailSpy).toHaveBeenCalledWith('reg-jaelani');
+      expect(screen.getByRole('heading', { level: 2, name: 'Mushaf Jaelani' })).toBeInTheDocument();
+    });
+
+    // 3. Klik tab kosong ("Arsip Rapi"): panel kanan tidak meninggalkan Mushaf Jaelani, tampilkan state kosong
+    fireEvent.click(screen.getByRole('tab', { name: /Arsip Rapi/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Belum ada naskah dipilih')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 2, name: 'Mushaf Jaelani' })).not.toBeInTheDocument();
+    });
+  });
 });
 
