@@ -418,3 +418,34 @@ test('B17-07: recordReview mengizinkan perbaikan review lama jika recap_file_id 
   assert.ok(res);
   assert.equal(reviewUpdated, true);
 });
+
+test('B17-06b: naskah dikembalikan ke penerbit me-reset riwayat & jeda pengingat (dihitung per iterasi)', async () => {
+  const regId = 'reg-b17-06b';
+  const updates = [];
+  const mockTx = {
+    $queryRaw: async () => [{ id: regId }],
+    registration: {
+      findUnique: async () => ({
+        id: regId, status: 'TASHIH_IN_PROGRESS', publisher_id: 'pub-1',
+        foreign_metadata: { nama_mushaf: 'Mushaf X', reminder_count: 2, last_reminder_at: '2026-12-16T05:35:00Z' },
+      }),
+      update: async ({ data }) => { updates.push(data); return { id: regId }; },
+      updateMany: async () => ({ count: 1 }),
+    },
+    assignment: {
+      findFirst: async () => ({ id: 'asg-1', iteration: 1, stage: 'REVISION' }),
+      findMany: async () => [{ id: 'asg-1', team_id: null, status: 'COMPLETED', reviews: [{ id: 'rev-1', result: 'REVISION_REQUIRED' }] }],
+      update: async () => ({ id: 'asg-1' }),
+    },
+    statusHistory: { create: async () => ({}) },
+    physicalMasterIntake: { updateMany: async () => ({ count: 1 }) },
+    officialDocument: { count: async () => 1, create: async ({ data }) => ({ id: 'doc-1', ...data }) },
+    publisher: { findUnique: async () => ({ user_id: 'usr-pub' }) },
+    notification: { create: async () => ({}) },
+    auditLog: { create: async () => ({}) },
+  };
+  prisma.$transaction = async (fn) => fn(mockTx);
+  await approveDistribution(regId, { result: 'REVISION_REQUIRED', notes: 'Perbaiki lagi' }, { id: 'usr-dist', roles: ['DISTRIBUTOR'], name: 'Distributor' });
+  const meta = updates.find(d => d.foreign_metadata)?.foreign_metadata;
+  assert.deepEqual(meta, { nama_mushaf: 'Mushaf X', reminder_count: 0, last_reminder_at: null });
+});
