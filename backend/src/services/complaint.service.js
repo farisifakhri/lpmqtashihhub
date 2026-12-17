@@ -22,10 +22,8 @@ import {
   COMPLAINT_ASSIGNEE_ROLES,
   COMPLAINT_MAX_ERROR_ITEMS,
   COMPLAINT_MAX_FILE_BYTES,
-  COMPLAINT_SERVICE_CATEGORIES,
   COMPLAINT_STATUS_LABELS,
   COMPLAINT_TYPE_LABELS,
-  PRINT_ERROR_TYPES,
   createPrintErrorComplaintSchema,
   createServiceComplaintSchema,
 } from '../validators/complaint.validator.js';
@@ -162,14 +160,70 @@ async function emailReporter(complaint, event, extra = '') {
 // Publik: referensi, kirim pengaduan, lacak
 // ---------------------------------------------------------------------------
 
-export function getComplaintReference() {
+// ---- Kategori pengaduan (dikelola admin) ----
+const categoryNames = async (type) => (await prisma.complaintCategory.findMany({
+  where: { type },
+  select: { name: true },
+  orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+})).map((item) => item.name);
+
+/** Pilihan pengadu harus salah satu kategori yang saat ini tersedia untuk jenis pengaduan tersebut. */
+async function assertCategories(type, names, label) {
+  const valid = new Set(await categoryNames(type));
+  if (names.some((name) => !valid.has(name))) {
+    fail(400, `${label} tidak tersedia lagi. Muat ulang halaman, lalu pilih kategori kembali.`);
+  }
+}
+
+export async function getComplaintReference() {
+  const [pelayanan, kesalahanCetak] = await Promise.all([categoryNames('PELAYANAN'), categoryNames('KESALAHAN_CETAK')]);
   return {
-    jenis_pengaduan_pelayanan: COMPLAINT_SERVICE_CATEGORIES,
-    jenis_kesalahan_cetak: PRINT_ERROR_TYPES,
+    jenis_pengaduan_pelayanan: pelayanan,
+    jenis_kesalahan_cetak: kesalahanCetak,
     maks_ukuran_berkas: COMPLAINT_MAX_FILE_BYTES,
     maks_informasi_kesalahan: COMPLAINT_MAX_ERROR_ITEMS,
     format_berkas: ['JPG', 'JPEG', 'PNG', 'PDF'],
   };
+}
+
+export function listComplaintCategories(type) {
+  return prisma.complaintCategory.findMany({ where: { type }, orderBy: [{ sort_order: 'asc' }, { name: 'asc' }] });
+}
+
+const duplicateCategory = (error) => {
+  if (error?.code === 'P2002') fail(409, 'Kategori dengan nama tersebut sudah ada pada jenis pengaduan ini.');
+  throw error;
+};
+
+export async function createComplaintCategory(data, user, req) {
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.complaintCategory.create({ data: { type: data.type, name: data.name, sort_order: data.sort_order } });
+    await audit(tx, user, 'COMPLAINT_CATEGORY_CREATED', 'ComplaintCategory', created.id, created, req);
+    return created;
+  }).catch(duplicateCategory);
+}
+
+export async function updateComplaintCategory(id, data, user, req) {
+  return prisma.$transaction(async (tx) => {
+    const before = await tx.complaintCategory.findUnique({ where: { id } });
+    if (!before) fail(404, 'Kategori pengaduan tidak ditemukan.');
+    // Pengaduan yang sudah masuk menyimpan salinan nama lama, jadi riwayat tidak berubah.
+    const updated = await tx.complaintCategory.update({ where: { id }, data: { name: data.name, sort_order: data.sort_order } });
+    await audit(tx, user, 'COMPLAINT_CATEGORY_UPDATED', 'ComplaintCategory', id, updated, req, before);
+    return updated;
+  }).catch(duplicateCategory);
+}
+
+export async function deleteComplaintCategory(id, user, req) {
+  return prisma.$transaction(async (tx) => {
+    const before = await tx.complaintCategory.findUnique({ where: { id } });
+    if (!before) fail(404, 'Kategori pengaduan tidak ditemukan.');
+    if (await tx.complaintCategory.count({ where: { type: before.type } }) <= 1) {
+      fail(400, 'Kategori terakhir tidak dapat dihapus. Formulir pengaduan memerlukan minimal satu kategori.');
+    }
+    await tx.complaintCategory.delete({ where: { id } });
+    await audit(tx, user, 'COMPLAINT_CATEGORY_DELETED', 'ComplaintCategory', id, { deleted: true }, req, before);
+  });
 }
 
 function reporterData(data) {
@@ -223,6 +277,7 @@ export async function createPrintErrorComplaint(body, files = {}) {
   const data = createPrintErrorComplaintSchema.body.parse(body);
   verifyCaptcha(data.captcha_token, data.captcha_jawaban);
   const reporter = reporterData(data);
+  await assertCategories('KESALAHAN_CETAK', data.kesalahan.map((item) => item.jenis_kesalahan), 'Kategori kesalahan');
 
   // Periksa semua berkas lebih dulu sebelum ada yang disimpan
   const tashihFiles = filesOf(files, 'gambar_surat_tashih');
@@ -303,6 +358,7 @@ export async function createServiceComplaint(body) {
   const data = createServiceComplaintSchema.body.parse(body);
   verifyCaptcha(data.captcha_token, data.captcha_jawaban);
   const reporter = reporterData(data);
+  await assertCategories('PELAYANAN', [data.jenis_pengaduan], 'Kategori pengaduan');
   const complaint = await createWithUniqueCode('PELAYANAN', (code) => prisma.complaint.create({
     data: {
       complaint_code: code,

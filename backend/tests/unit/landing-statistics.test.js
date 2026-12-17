@@ -39,11 +39,11 @@ test('landing-statistics: countIssuedStt menghitung registrasi dengan status STT
   }
 });
 
-test('landing-statistics: countPublishers menghitung pengguna dengan role PENERBIT', async () => {
-  const origCount = prisma.user.count;
+test('landing-statistics: countPublishers menghitung penerbit VERIFIED (sama dengan direktori)', async () => {
+  const origCount = prisma.publisher.count;
   let capturedWhere = null;
 
-  prisma.user.count = async ({ where }) => {
+  prisma.publisher.count = async ({ where }) => {
     capturedWhere = where;
     return 15;
   };
@@ -51,9 +51,9 @@ test('landing-statistics: countPublishers menghitung pengguna dengan role PENERB
   try {
     const result = await countPublishers();
     assert.equal(result, 15);
-    assert.ok(capturedWhere?.roles?.some?.role);
+    assert.deepEqual(capturedWhere, { verification_status: 'VERIFIED' });
   } finally {
-    prisma.user.count = origCount;
+    prisma.publisher.count = origCount;
   }
 });
 
@@ -78,11 +78,12 @@ test('landing-statistics: countPentashih menghitung pengguna dengan role PENTASH
 test('landing-statistics: getPublicLandingStatistics mengembalikan angka agregat tanpa data pengguna / dokumen internal', async () => {
   const origRegCount = prisma.registration.count;
   const origUserCount = prisma.user.count;
+  const origPubCount = prisma.publisher.count;
 
   prisma.registration.count = async () => 10;
+  prisma.publisher.count = async () => 20;
   prisma.user.count = async ({ where }) => {
     const roleClause = JSON.stringify(where);
-    if (roleClause.includes('PENERBIT')) return 20;
     if (roleClause.includes('PENTASHIH')) return 35;
     return 0;
   };
@@ -106,17 +107,19 @@ test('landing-statistics: getPublicLandingStatistics mengembalikan angka agregat
   } finally {
     prisma.registration.count = origRegCount;
     prisma.user.count = origUserCount;
+    prisma.publisher.count = origPubCount;
   }
 });
 
 test('landing-statistics: getLandingStatistics controller mengirimkan HTTP 200 dengan no-cache', async () => {
   const origRegCount = prisma.registration.count;
   const origUserCount = prisma.user.count;
+  const origPubCount = prisma.publisher.count;
 
   prisma.registration.count = async () => 7;
+  prisma.publisher.count = async () => 12;
   prisma.user.count = async ({ where }) => {
     const roleClause = JSON.stringify(where);
-    if (roleClause.includes('PENERBIT')) return 12;
     if (roleClause.includes('PENTASHIH')) return 18;
     return 0;
   };
@@ -153,5 +156,6 @@ test('landing-statistics: getLandingStatistics controller mengirimkan HTTP 200 d
   } finally {
     prisma.registration.count = origRegCount;
     prisma.user.count = origUserCount;
+    prisma.publisher.count = origPubCount;
   }
 });

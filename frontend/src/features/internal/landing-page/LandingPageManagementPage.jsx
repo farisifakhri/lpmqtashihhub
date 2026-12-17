@@ -29,6 +29,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { InformationGuideManagement } from './InformationGuideManagement';
 import { ServiceDocumentManagement } from './ServiceDocumentManagement';
 import { ComplaintManagement } from '@/features/complaints/ComplaintManagement';
+import { ComplaintCategoryManagement } from '@/features/complaints/ComplaintCategoryManagement';
 import { FaqManagement } from './FaqManagement';
 import { HeroSlideManagement } from './HeroSlideManagement';
 import { QuickLinkManagement } from './QuickLinkManagement';
@@ -97,6 +98,7 @@ const INFORMATION_SUBMENUS = [
 const COMPLAINT_SUBMENUS = [
   { id: 'kesalahan-cetak', label: "Pengaduan Kesalahan Cetak Mushaf Al-Qur'an", type: 'KESALAHAN_CETAK' },
   { id: 'pelayanan', label: 'Pengaduan Pelayanan Surat Tanda Tashih/Izin Edar', type: 'PELAYANAN' },
+  { id: 'kategori', label: 'Kategori Pengaduan' },
 ];
 
 export const LandingPageManagementPage = () => {
@@ -551,8 +553,9 @@ export const LandingPageManagementPage = () => {
       {activeMainMenu === 'akses-cepat' && <QuickLinkManagement />}
       {activeMainMenu === 'maklumat-pelayanan' && <ServiceContentManagement />}
 
-      {activeMainMenu === 'pengaduan' && (
-        <ComplaintManagement type={COMPLAINT_SUBMENUS.find((item) => item.id === activeComplaintSubmenu)?.type || 'KESALAHAN_CETAK'} />
+      {activeMainMenu === 'pengaduan' && (activeComplaintSubmenu === 'kategori'
+        ? <ComplaintCategoryManagement />
+        : <ComplaintManagement type={COMPLAINT_SUBMENUS.find((item) => item.id === activeComplaintSubmenu)?.type || 'KESALAHAN_CETAK'} />
       )}
 
       {activeMainMenu === 'informasi' &&

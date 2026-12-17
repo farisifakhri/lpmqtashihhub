@@ -8,9 +8,10 @@ const handle = (fn) => async (req, res, next) => {
 const noStore = (res) => res.set('Cache-Control', 'no-store');
 
 // ---- Publik ----
-export const getReference = handle((req, res) => {
-  res.set('Cache-Control', 'public, max-age=3600');
-  return res.json({ success: true, data: complaintService.getComplaintReference() });
+export const getReference = handle(async (req, res) => {
+  // Kategori dapat diubah admin kapan saja; jangan disimpan lama di cache peramban.
+  res.set('Cache-Control', 'no-cache');
+  return res.json({ success: true, data: await complaintService.getComplaintReference() });
 });
 
 export const getCaptcha = handle((req, res) => {
@@ -93,3 +94,22 @@ export const assign = handle(async (req, res) => res.json({
   message: 'Penindaklanjut berhasil ditetapkan.',
   data: await complaintService.assignComplaint(req.params.id, req.body, req.user, req),
 }));
+
+// ---- Kategori pengaduan (admin) ----
+export const listCategories = handle(async (req, res) =>
+  res.json({ success: true, data: await complaintService.listComplaintCategories(req.query.type) }));
+
+export const createCategory = handle(async (req, res) => res.status(201).json({
+  success: true, message: 'Kategori pengaduan berhasil ditambahkan.',
+  data: await complaintService.createComplaintCategory(req.body, req.user, req),
+}));
+
+export const updateCategory = handle(async (req, res) => res.json({
+  success: true, message: 'Kategori pengaduan berhasil diperbarui.',
+  data: await complaintService.updateComplaintCategory(req.params.id, req.body, req.user, req),
+}));
+
+export const deleteCategory = handle(async (req, res) => {
+  await complaintService.deleteComplaintCategory(req.params.id, req.user, req);
+  return res.json({ success: true, message: 'Kategori pengaduan berhasil dihapus.' });
+});

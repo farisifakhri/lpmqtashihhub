@@ -220,10 +220,10 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
                 <tr>
                   <th scope="col" className="w-14 px-4 py-3">No</th>
                   <th scope="col" className="w-48 px-4 py-3">Nama Penerbit</th>
-                  <th scope="col" className="px-4 py-3">Alamat</th>
-                  <th scope="col" className="w-44 px-4 py-3">Penanggung Jawab</th>
-                  <th scope="col" className="w-36 px-4 py-3">Telepon</th>
-                  <th scope="col" className="w-52 px-4 py-3">Email</th>
+                  <th scope="col" className="px-4 py-3">Alamat Penerbit</th>
+                  <th scope="col" className="w-44 px-4 py-3">Penanggung Jawab Penerbit</th>
+                  <th scope="col" className="w-36 px-4 py-3">Telepon Penerbit</th>
+                  <th scope="col" className="w-52 px-4 py-3">Email Penerbit</th>
                   <th scope="col" className="w-20 px-4 py-3 text-center">Aksi</th>
                 </tr>
               </thead>

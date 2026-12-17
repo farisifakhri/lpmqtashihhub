@@ -16,11 +16,14 @@ import {
   assignComplaintSchema,
   completeComplaintSchema,
   createFollowUpSchema,
+  createComplaintCategorySchema,
   createPrintErrorComplaintSchema,
   createServiceComplaintSchema,
+  listComplaintCategoriesSchema,
   listComplaintsSchema,
   rejectComplaintSchema,
   trackComplaintSchema,
+  updateComplaintCategorySchema,
   updateComplaintStatusSchema,
 } from '../validators/complaint.validator.js';
 
@@ -71,6 +74,12 @@ const managementRoutes = (base, auth, handlers) => {
   router.post(`${base}/:id/follow-ups`, ...auth, upload.single('berkas'), validate(createFollowUpSchema), handlers.followUp);
   router.post(`${base}/:id/complete`, ...auth, validate(completeComplaintSchema), handlers.complete);
 };
+
+// Kategori pengaduan (Kelola Landing Page > Pengaduan > Kategori Pengaduan)
+router.get('/admin/complaint-categories', ...adminAuth, validate(listComplaintCategoriesSchema), controller.listCategories);
+router.post('/admin/complaint-categories', ...adminAuth, validate(createComplaintCategorySchema), controller.createCategory);
+router.patch('/admin/complaint-categories/:id', ...adminAuth, validate(updateComplaintCategorySchema), controller.updateCategory);
+router.delete('/admin/complaint-categories/:id', ...adminAuth, controller.deleteCategory);
 
 managementRoutes('/admin/complaints', adminAuth, controller.admin);
 router.post('/admin/complaints/:id/accept', ...adminAuth, validate(acceptComplaintSchema), controller.accept);

@@ -22,6 +22,8 @@ import {
   createComplaintFollowUp,
   createPrintErrorComplaint,
   createServiceComplaint,
+  createComplaintCategory,
+  deleteComplaintCategory,
   detectComplaintFileType,
   generateComplaintCode,
   getComplaintAttachment,
@@ -56,6 +58,16 @@ async function withDelegates(delegates, fn) {
     }
   }
 }
+
+// Kategori pengaduan di DB (tiruan) — dipakai createServiceComplaint/createPrintErrorComplaint
+const CATEGORIES = {
+  PELAYANAN: ['Kesalahan penetapan biaya PNBP layanan tashih', 'Pengaduan Lainnya'],
+  KESALAHAN_CETAK: ['Kesalahan huruf', 'Kata atau ayat hilang'],
+};
+Object.defineProperty(prisma, 'complaintCategory', {
+  configurable: true,
+  value: { findMany: async ({ where }) => CATEGORIES[where.type].map((name) => ({ name })) },
+});
 
 const PNG = Buffer.from('89504E470D0A1A0A0000000D49484452000000010000000108060000001F15C4890000000D49444154789C6360000002000105FE02FEA7D5A00000000049454E44AE426082', 'hex');
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(32), Buffer.from([0xff, 0xd9])]);
@@ -92,7 +104,7 @@ const serviceBody = () => {
     ...reporter,
     nomor_pendaftaran: 'REG-2026-0001',
     penerbit_pendaftar: 'PT Mushaf Nusantara',
-    jenis_pengaduan: 'BIAYA_PNBP',
+    jenis_pengaduan: 'Kesalahan penetapan biaya PNBP layanan tashih',
     deskripsi: 'Biaya PNBP yang ditagihkan tidak sesuai jumlah halaman.',
     captcha_token: captcha.token,
     captcha_jawaban: answerOf(captcha.token).toLowerCase(),
@@ -192,16 +204,16 @@ test('validasi formulir kesalahan cetak: minimal satu kesalahan, jenis kesalahan
   assert.equal(parsed.email, 'ahmad@example.com');
   assert.throws(() => createPrintErrorComplaintSchema.body.parse({ ...base, kesalahan: '[]' }), /Minimal satu informasi kesalahan/);
   assert.throws(() => createPrintErrorComplaintSchema.body.parse({
-    ...base, kesalahan: JSON.stringify([{ surah_ayat: 'X1', jenis_kesalahan: 'Bebas', deskripsi: 'Deskripsi panjang.' }]),
-  }), /Jenis kesalahan wajib dipilih/);
+    ...base, kesalahan: JSON.stringify([{ surah_ayat: 'X1', jenis_kesalahan: '', deskripsi: 'Deskripsi panjang.' }]),
+  }), /Kategori kesalahan wajib dipilih/);
   // Honeypot terisi -> ditolak
   assert.throws(() => createPrintErrorComplaintSchema.body.parse({ ...base, website: 'http://spam', kesalahan: '[]' }));
 });
 
 test('validasi formulir pelayanan, pelacakan, dan keputusan', () => {
   const body = serviceBody();
-  assert.equal(createServiceComplaintSchema.body.parse(body).jenis_pengaduan, 'BIAYA_PNBP');
-  assert.throws(() => createServiceComplaintSchema.body.parse({ ...body, jenis_pengaduan: 'LAIN' }), /Jenis pengaduan wajib dipilih/);
+  assert.equal(createServiceComplaintSchema.body.parse(body).jenis_pengaduan, 'Kesalahan penetapan biaya PNBP layanan tashih');
+  assert.throws(() => createServiceComplaintSchema.body.parse({ ...body, jenis_pengaduan: ' ' }), /Kategori pengaduan wajib dipilih/);
   assert.throws(() => createServiceComplaintSchema.body.parse({ ...body, usia: '5' }), /minimal 10 tahun/);
   assert.equal(trackComplaintSchema.body.parse({ kode: ' adu-pl-1 ' }).kode, 'ADU-PL-1');
   assert.throws(() => rejectComplaintSchema.body.parse({ alasan: 'pendek' }), /minimal 10 karakter/);
@@ -241,6 +253,15 @@ test('pengaduan pelayanan tersimpan dengan kode unik, status awal, dan riwayat p
   assert.equal(saved.histories.create.status, 'MENUNGGU_VERIFIKASI');
   assert.equal(sent[0].to, 'ahmad@example.com');
   assert.match(sent[0].payload.message, new RegExp(saved.complaint_code));
+});
+
+test('kategori yang tidak ada di daftar admin ditolak sebelum pengaduan disimpan', async () => {
+  let called = false;
+  await withDelegates({ complaint: { create: async () => { called = true; } } }, async () => {
+    await assert.rejects(createServiceComplaint({ ...serviceBody(), jenis_pengaduan: 'Kategori dihapus' }),
+      (err) => err.statusCode === 400 && /Kategori pengaduan tidak tersedia/.test(err.message));
+  });
+  assert.equal(called, false);
 });
 
 test('CAPTCHA salah: pengaduan tidak disimpan', async () => {
@@ -572,4 +593,27 @@ test('validasi tindak lanjut dan penindaklanjut', () => {
   assert.throws(() => createFollowUpSchema.body.parse({ tindak_lanjut: 'ok' }), /minimal 10 karakter/);
   assert.throws(() => assignComplaintSchema.body.parse({ user_ids: [] }), /Pilih minimal satu penindaklanjut/);
   assert.deepEqual(assignComplaintSchema.body.parse({ user_ids: ['a', 'a', 'b'] }).user_ids, ['a', 'b']);
+});
+
+test('kategori pengaduan: nama ganda -> 409, kategori terakhir tidak dapat dihapus', async () => {
+  const user = { id: 'u-1' };
+  const dup = { $transaction: async () => { throw Object.assign(new Error('dup'), { code: 'P2002' }); } };
+  await withDelegates(dup, () => assert.rejects(
+    createComplaintCategory({ type: 'PELAYANAN', name: 'Pengaduan Lainnya', sort_order: 0 }, user),
+    (err) => err.statusCode === 409));
+
+  let deleted = false;
+  const tx = (count) => ({
+    complaintCategory: {
+      findUnique: async () => ({ id: 'k-1', type: 'PELAYANAN', name: 'Pengaduan Lainnya' }),
+      count: async () => count,
+      delete: async () => { deleted = true; },
+    },
+    auditLog: { create: async () => ({}) },
+  });
+  await withDelegates({ $transaction: async (fn) => fn(tx(1)) }, () => assert.rejects(
+    deleteComplaintCategory('k-1', user), (err) => err.statusCode === 400 && /terakhir/.test(err.message)));
+  assert.equal(deleted, false);
+  await withDelegates({ $transaction: async (fn) => fn(tx(2)) }, () => deleteComplaintCategory('k-1', user));
+  assert.equal(deleted, true);
 });

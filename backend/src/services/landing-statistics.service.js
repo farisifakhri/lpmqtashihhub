@@ -29,24 +29,11 @@ export const countIssuedStt = async () => {
 };
 
 /**
- * 2. Menghitung jumlah entitas/nama yang memiliki Role sebagai "Penerbit"
- * dari modul Identitas dan Akses (User Management).
+ * 2. Menghitung penerbit terverifikasi — kriteria sama dengan Direktori Penerbit
+ * (publisher.service.js::getPublisherDirectory) agar angka beranda dan direktori selalu sama.
  */
 export const countPublishers = async () => {
-  return prisma.user.count({
-    where: {
-      roles: {
-        some: {
-          role: {
-            OR: [
-              { code: 'PENERBIT' },
-              { name: { contains: 'Penerbit' } },
-            ],
-          },
-        },
-      },
-    },
-  });
+  return prisma.publisher.count({ where: { verification_status: 'VERIFIED' } });
 };
 
 /**

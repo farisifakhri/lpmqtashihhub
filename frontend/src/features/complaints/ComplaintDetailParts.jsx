@@ -77,7 +77,7 @@ export function PrintErrorBlocks({ complaint: c, onOpen, onError }) {
               <p className="mb-2 text-xs font-bold text-ink">Kesalahan {item.position}</p>
               <dl className="grid gap-3 sm:grid-cols-2">
                 <Detail label="Surah dan Ayat">{item.surah_ayat}</Detail>
-                <Detail label="Jenis Kesalahan">{item.error_type}</Detail>
+                <Detail label="Kategori Kesalahan">{item.error_type}</Detail>
                 <Detail label="Deskripsi Kesalahan" wide>{item.description}</Detail>
               </dl>
               <div className="mt-2 sm:w-1/2">

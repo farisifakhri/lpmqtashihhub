@@ -427,10 +427,19 @@ enum ComplaintGender {
   PEREMPUAN
 }
 
-enum ComplaintServiceCategory {
-  BIAYA_PNBP
-  KETERLAMBATAN_PENTASHIHAN
-  LAINNYA
+// Kategori pengaduan yang dikelola admin (Kelola Landing Page > Pengaduan > Kategori Pengaduan).
+// Pengaduan menyimpan salinan teks nama kategori, sehingga mengubah/menghapus kategori tidak mengubah riwayat.
+model ComplaintCategory {
+  id         String        @id @default(uuid())
+  type       ComplaintType
+  name       String        @db.VarChar(120)
+  sort_order Int           @default(0)
+  created_at DateTime      @default(now())
+  updated_at DateTime      @updatedAt
+
+  @@unique([type, name], map: "complaint_categories_type_name_key")
+  @@index([type, sort_order], map: "complaint_categories_type_order_idx")
+  @@map("complaint_categories")
 }
 
 enum ComplaintAttachmentType {
@@ -470,7 +479,7 @@ model Complaint {
   // Pengaduan pelayanan Surat Tanda Tashih/Izin Edar
   registration_number  String?                   @db.VarChar(120)
   registrant_publisher String?                   @db.VarChar(255)
-  service_category     ComplaintServiceCategory?
+  service_category     String?                   @db.VarChar(120) // salinan nama ComplaintCategory (PELAYANAN)
   description          String?                   @db.Text
 
   // Keputusan verifikasi (terima/tolak)
