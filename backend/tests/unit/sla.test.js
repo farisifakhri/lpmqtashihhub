@@ -374,3 +374,37 @@ test('attachSlaDueAt: SLA pentashih memakai tanggal target pilihan distributor, 
   assert.equal(withMeta.sla_started_at.toISOString(), wib('2026-11-16T08:00').toISOString());
   assert.equal(legacy.sla_target_minutes, null);
 });
+
+test('computeRegistrationSla: iterasi perbaikan kelompok tetap muncul di SLA total walau anggota tanpa due_meta/hasil telaah', async () => {
+  const wib = s => new Date(`${s}+07:00`);
+  const reg = {
+    status: 'TASHIH_IN_PROGRESS',
+    fee_sla_snapshot: { sla_initial_days: 19, sla_revision_days: 12, sla_dummy_days: 9 },
+    assignments: [
+      { iteration: 1, stage: 'INITIAL', status: 'COMPLETED', due_meta: { start: wib('2026-11-02T08:10'), sla_days: 19 }, reviews: [{ completed_at: wib('2026-11-24T14:00') }] },
+      // Kelompok perbaikan: pemegang rekap + anggota yang digugurkan (tanpa hasil, tanpa due_meta).
+      { iteration: 2, stage: 'REVISION', status: 'COMPLETED', team_id: 't1', created_at: wib('2026-11-26T09:05'), updated_at: wib('2026-11-27T10:00'), due_meta: null, reviews: [] },
+      { iteration: 2, stage: 'REVISION', status: 'COMPLETED', team_id: 't1', created_at: wib('2026-11-26T09:00'), due_meta: { start: wib('2026-11-26T09:00'), sla_days: 12 }, reviews: [{ recap_scope: 'TEAM', completed_at: wib('2026-11-27T10:00') }] },
+      { iteration: 3, stage: 'DUMMY', status: 'IN_PROGRESS', due_meta: { start: wib('2026-12-01T09:00'), sla_days: 9 }, reviews: [] },
+    ],
+  };
+  const result = await computeRegistrationSla(fullCalendarDb(), reg, wib('2026-12-02T09:00'));
+  assert.deepEqual(result.total.stages.map(s => [s.iteration, s.stage, s.target_minutes]), [[1, 'INITIAL', 19 * 450], [2, 'REVISION', 12 * 450], [3, 'DUMMY', 9 * 450]]);
+  const revision = result.total.stages[1];
+  assert.equal(revision.completed_at, wib('2026-11-27T10:00').toISOString());
+  assert.equal(revision.used_minutes, 360 + 150, 'Kamis 09.00–16.00 (360) + Jumat 07.30–10.00 (150)');
+});
+
+test('computeRegistrationSla: iterasi lama tanpa due_meta tetap dihitung (mulai = dibuat, target = HK tahap)', async () => {
+  const wib = s => new Date(`${s}+07:00`);
+  const reg = {
+    status: 'TASHIH_IN_PROGRESS',
+    fee_sla_snapshot: { sla_initial_days: 19, sla_revision_days: 12 },
+    assignments: [
+      { iteration: 1, stage: 'INITIAL', status: 'COMPLETED', team_id: 't1', created_at: wib('2026-11-02T08:10'), reviews: [{ completed_at: wib('2026-11-03T08:10') }] },
+      { iteration: 2, stage: 'REVISION', status: 'IN_PROGRESS', due_meta: { start: wib('2026-11-26T09:00'), sla_days: 12 }, reviews: [] },
+    ],
+  };
+  const result = await computeRegistrationSla(fullCalendarDb(), reg, wib('2026-11-27T09:00'));
+  assert.deepEqual(result.total.stages.map(s => [s.iteration, s.target_minutes]), [[1, 19 * 450], [2, 12 * 450]]);
+});

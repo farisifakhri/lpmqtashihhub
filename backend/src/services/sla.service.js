@@ -198,16 +198,7 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
     .sort((a, b) => new Date(b.received_at) - new Date(a.received_at))[0] || null;
 
   // 1. Target working days (HK): SLA yang dipakai saat penugasan (due_meta), lalu hasil kalkulator verifikator
-  const slaKey = `sla_${stage.toLowerCase()}_days`;
-  let targetWorkingDays = dueMeta.sla_days || item.fee_sla_snapshot?.[slaKey];
-  if (!targetWorkingDays && item.service_type) {
-    targetWorkingDays = stage === 'INITIAL'
-      ? item.service_type.duration_initial
-      : stage === 'REVISION'
-      ? item.service_type.duration_revision
-      : item.service_type.duration_dummy;
-  }
-  targetWorkingDays = Number(targetWorkingDays) || (stage === 'INITIAL' ? 15 : stage === 'REVISION' ? 7 : 3);
+  let targetWorkingDays = Number(dueMeta.sla_days) || stageSlaDays(item, stage);
 
   // 2. Start Date: awal yang sama dengan perhitungan tenggat penugasan
   let startDate = dueMeta.start
@@ -305,13 +296,21 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
     sla_ratio: slaRatio(targetMinutes, usedMinutes),
     holidays: calendar.holidays,
     workdays: calendar.workdays,
-    total: await pentashihanTotal(db, assignments, now),
+    total: await pentashihanTotal(db, assignments, now, item),
   };
 }
 
 // SLA total pentashihan (§4.5): total target vs total durasi seluruh tahap yang sudah berjalan
 // (Awal/Revisi/Dumi). Jeda saat naskah di tangan penerbit tidak dihitung.
-async function pentashihanTotal(db, assignments, now) {
+// HK tahap dari kalkulator verifikator, lalu durasi layanan, lalu bawaan.
+function stageSlaDays(item, stage) {
+  const days = item.fee_sla_snapshot?.[`sla_${stage.toLowerCase()}_days`]
+    || (item.service_type && (stage === 'INITIAL' ? item.service_type.duration_initial
+      : stage === 'REVISION' ? item.service_type.duration_revision : item.service_type.duration_dummy));
+  return Number(days) || (stage === 'INITIAL' ? 15 : stage === 'REVISION' ? 7 : 3);
+}
+
+async function pentashihanTotal(db, assignments, now, item = {}) {
   const rounds = new Map();
   for (const a of assignments) {
     if (a.status === 'REVOKED') continue;
@@ -320,13 +319,18 @@ async function pentashihanTotal(db, assignments, now) {
   }
   const stages = [];
   for (const [iteration, list] of [...rounds].sort((x, y) => (x[0] || 0) - (y[0] || 0))) {
-    const meta = list[0].due_meta || {};
-    const start = meta.start || list[0].created_at;
-    const days = Number(meta.sla_days);
-    if (!start || !days) continue;
+    // Kelompok: banyak penugasan per iterasi, tidak semua membawa due_meta lengkap. Jangan sampai iterasinya hilang.
+    const meta = (list.find(a => Number(a.due_meta?.sla_days)) || list.find(a => a.due_meta?.start) || {}).due_meta || {};
+    const createdTimes = list.map(a => new Date(a.created_at).getTime()).filter(Number.isFinite);
+    const start = meta.start || (createdTimes.length ? Math.min(...createdTimes) : null);
+    if (!start) continue;
+    const stage = list[0].stage;
+    const days = Number(meta.sla_days) || stageSlaDays(item, stage);
     const done = list.every(a => a.status === 'COMPLETED');
-    const finished = Math.max(0, ...list.flatMap(a => a.reviews || []).filter(r => r.completed_at).map(r => new Date(r.completed_at).getTime()));
-    stages.push({ iteration, stage: list[0].stage, start: new Date(start), end: done && finished ? new Date(finished) : now, done, target_minutes: days * MINUTES_PER_WORKDAY });
+    // Anggota kelompok yang digugurkan rekap/keputusan distributor tidak punya hasil telaah: pakai waktu penutupannya.
+    const finished = Math.max(0, ...list.flatMap(a => a.reviews || []).filter(r => r.completed_at).map(r => new Date(r.completed_at).getTime()),
+      ...(done ? list.filter(a => !(a.reviews || []).length && a.updated_at).map(a => new Date(a.updated_at).getTime()) : []));
+    stages.push({ iteration, stage, start: new Date(start), end: done && finished ? new Date(finished) : now, done, target_minutes: days * MINUTES_PER_WORKDAY });
   }
   if (!stages.length) return null;
   const calendar = await workingCalendar(db, stages[0].start, now);

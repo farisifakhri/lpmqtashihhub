@@ -2459,6 +2459,7 @@ const buildRegistrationListInclude = (publisherScope) => ({
       due_meta: true,
       period: true,
       created_at: true,
+      updated_at: true,
       revoked_at: true,
       revocation_reason: true,
       assignee_id: true,
