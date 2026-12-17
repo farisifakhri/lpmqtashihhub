@@ -439,7 +439,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                         <div>
                           <div className="font-bold text-xs text-ink">
                             {currentAssignments[0]?.stage === 'DUMMY'
-                              ? 'Rekomendasikan Penetapan STT'
+                              ? 'Surat Penerbitan STT'
                               : 'Loloskan Telaah & Alihkan ke Tahap Dumi'}
                           </div>
                           <div className="text-xs text-ink-muted mt-0.5 leading-snug">
