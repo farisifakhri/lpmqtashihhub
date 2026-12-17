@@ -87,14 +87,15 @@ describe('PublisherStatusAlerts: kotak Surat Hasil Sidang', () => {
     expect(screen.getByText(/Pengembalian Naskah: Perbaikan Ke-2 \(Naskah Dumi\)/)).toBeInTheDocument();
   });
 
-  it('Lihat di tab Dokumen menggulir ke dokumen resmi; badge Perlu Revisi Penerbit ke formulir kirim naskah', () => {
+  it('Lihat di tab Dokumen menggulir ke dokumen resmi; tombol CTA Perlu Revisi Penerbit ke formulir kirim naskah atau berkas digital', () => {
     vi.useFakeTimers();
     const official = Object.assign(document.createElement('div'), { id: 'section-official-docs', scrollIntoView: vi.fn() });
     const form = Object.assign(document.createElement('section'), { id: 'form-kirim-naskah', scrollIntoView: vi.fn() });
-    document.body.append(official, form);
+    const digital = Object.assign(document.createElement('section'), { id: 'section-digital-files', scrollIntoView: vi.fn() });
+    document.body.append(official, form, digital);
     try {
       const tab = vi.fn();
-      render(
+      const { rerender } = render(
         <MemoryRouter>
           <PublisherStatusAlerts data={{ id: 'reg-1', status: 'REVISION_REQUIRED', official_documents: [letter('srv', 1, '2026-12-09')] }} revision tashihRevision handleTabChange={tab} />
         </MemoryRouter>,
@@ -102,13 +103,31 @@ describe('PublisherStatusAlerts: kotak Surat Hasil Sidang', () => {
       fireEvent.click(screen.getByRole('button', { name: /Lihat di tab Dokumen/ }));
       vi.runAllTimers();
       expect(official.scrollIntoView).toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: /Perlu Revisi Penerbit/ }));
+
+      const ctaButton = screen.getByRole('button', { name: /Perlu Revisi Penerbit/ });
+      expect(ctaButton).toHaveAttribute('type', 'button');
+      expect(ctaButton).toHaveClass('bg-civic-warning', 'text-white', 'rounded-lg', 'shadow-sm');
+      expect(ctaButton.querySelector('svg')).toHaveClass('group-hover:translate-y-0.5');
+
+      fireEvent.click(ctaButton);
       expect(tab).toHaveBeenLastCalledWith('dokumen', 'physical');
       vi.runAllTimers();
       expect(form.scrollIntoView).toHaveBeenCalled();
+
+      // Mode non-tashih (revisi verifikasi): menggulir ke berkas digital
+      rerender(
+        <MemoryRouter>
+          <PublisherStatusAlerts data={{ id: 'reg-1', status: 'REVISION_REQUIRED', official_documents: [] }} revision tashihRevision={false} handleTabChange={tab} />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Perlu Revisi Penerbit/ }));
+      expect(tab).toHaveBeenLastCalledWith('dokumen', 'digital');
+      vi.runAllTimers();
+      expect(digital.scrollIntoView).toHaveBeenCalled();
     } finally {
       official.remove();
       form.remove();
+      digital.remove();
       vi.useRealTimers();
     }
   });
