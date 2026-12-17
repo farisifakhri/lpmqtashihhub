@@ -273,11 +273,16 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
   // B-19b: penugasan yang dilepas (REVOKED) tidak lagi menjadi syarat kelengkapan sidang
   const activeAssignments = currentAssignments.filter((a) => a.status !== 'REVOKED');
 
+  // Rekapan Keseluruhan (TEAM) mewakili seluruh kelompok: anggota lainnya dianggap selesai dan hasilnya digugurkan.
+  const teamRecapIds = new Set(activeAssignments
+    .filter((a) => a.team_id && a.reviews?.some((r) => r.recap_scope === 'TEAM'))
+    .map((a) => a.team_id));
   const allCompleted =
     activeAssignments.length > 0 &&
-    activeAssignments.every((a) => a.status === 'COMPLETED' && a.reviews?.length > 0);
+    activeAssignments.every((a) => a.status === 'COMPLETED' && (a.reviews?.length > 0 || teamRecapIds.has(a.team_id)));
 
   const hasRevisionRequested = activeAssignments.some((a) =>
+    (!teamRecapIds.has(a.team_id) || a.reviews?.some((r) => r.recap_scope === 'TEAM')) &&
     a.reviews?.some((r) => r.result === 'REVISION_REQUIRED')
   );
 

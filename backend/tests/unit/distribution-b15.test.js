@@ -309,12 +309,12 @@ test('B15-06: Pentashih dapat mengirim hasil telaah tanpa berkas rekap (opsional
   assert.equal(calls.created.recap_file_id, null);
   assert.equal(calls.created.recap_scope, 'SELF');
 
-  // Lingkup TEAM tanpa berkas rekap tidak menuntaskan anggota kelompok lain.
+  // Rekapan Keseluruhan (TEAM) mewakili seluruh kelompok walau tanpa berkas rekap: anggota lain dituntaskan.
   const team = reviewTx({ teamId: 'team-1' });
   prisma.$transaction = async (fn) => fn(team.tx);
   await recordReview('asg-1', { result: 'PASSED', recap_scope: 'TEAM' }, user);
-  assert.equal(team.calls.created.recap_scope, 'SELF');
-  assert.equal(team.calls.teamCompleted, false);
+  assert.equal(team.calls.created.recap_scope, 'TEAM');
+  assert.equal(team.calls.teamCompleted, true);
 });
 
 test('B15-06b: Berkas rekap berupa gambar (JPG/PNG) diterima; format lain tetap ditolak', async () => {
@@ -343,4 +343,22 @@ test('B15-07: Endpoint recordJuzChecklist mengembalikan 410 (dialihkan ke dokume
     recordJuzChecklist('asg-1', 1, { result: 'PASSED' }, user),
     (err) => err.statusCode === 410 && /dialihkan/i.test(err.message)
   );
+});
+
+test('B15-07: Rekapan Keseluruhan (TEAM) menggugurkan hasil anggota lain; pentashih mandiri tetap dihitung sendiri', async () => {
+  const { effectiveReviews } = await import('../../src/services/distribution.service.js');
+  const teamRecap = { result: 'PASSED', recap_scope: 'TEAM', completed_at: '2026-12-17T05:00:00Z' };
+  const memberSelf = { result: 'REVISION_REQUIRED', recap_scope: 'SELF', completed_at: '2026-12-17T04:00:00Z' };
+  const solo = { result: 'PASSED', recap_scope: 'SELF' };
+  const reviews = effectiveReviews([
+    { team_id: 't1', status: 'COMPLETED', created_at: '2026-12-16T00:00:00Z', reviews: [teamRecap] },
+    { team_id: 't1', status: 'COMPLETED', created_at: '2026-12-16T00:00:00Z', reviews: [memberSelf] },
+    { team_id: 't1', status: 'COMPLETED', created_at: '2026-12-16T00:00:00Z', reviews: [] },
+    { team_id: null, status: 'COMPLETED', reviews: [solo] },
+    { team_id: null, status: 'REVOKED', reviews: [{ result: 'REVISION_REQUIRED' }] },
+  ]);
+  assert.deepEqual(reviews, [solo, teamRecap]);
+
+  // Kelompok tanpa rekap TEAM: seluruh hasil anggotanya tetap berlaku.
+  assert.deepEqual(effectiveReviews([{ team_id: 't2', status: 'COMPLETED', reviews: [memberSelf] }]), [memberSelf]);
 });
