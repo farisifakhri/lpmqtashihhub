@@ -67,12 +67,13 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('navbar Pengaduan', () => {
-  it('berisi tiga submenu pengaduan dengan halaman sendiri', () => {
+  it('berisi tiga submenu pengaduan dengan halaman sendiri, plus WBS Kemenag di tab baru', () => {
     const pengaduan = PUBLIC_NAV_ITEMS.find((item) => item.label === 'Pengaduan');
     expect(pengaduan.children).toEqual([
       { label: "Pengaduan Kesalahan Cetak Mushaf Al-Qur'an", href: '/pengaduan/kesalahan-cetak-mushaf' },
       { label: 'Pengaduan Pelayanan Surat Tanda Tashih/Izin Edar', href: '/pengaduan/pelayanan-surat-tanda-tashih' },
       { label: 'Lacak Pengaduan', href: '/pengaduan/lacak' },
+      { label: 'Whistle Blowing System (WBS)', href: 'https://simdumas.kemenag.go.id/', external: true },
     ]);
   });
 });

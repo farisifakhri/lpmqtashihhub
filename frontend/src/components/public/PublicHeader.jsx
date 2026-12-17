@@ -26,6 +26,7 @@ export const PUBLIC_NAV_ITEMS = [
       { label: "Pengaduan Kesalahan Cetak Mushaf Al-Qur'an", href: '/pengaduan/kesalahan-cetak-mushaf' },
       { label: 'Pengaduan Pelayanan Surat Tanda Tashih/Izin Edar', href: '/pengaduan/pelayanan-surat-tanda-tashih' },
       { label: 'Lacak Pengaduan', href: '/pengaduan/lacak' },
+      { label: 'Whistle Blowing System (WBS)', href: 'https://simdumas.kemenag.go.id/', external: true },
     ],
   },
   { label: 'FAQ', href: '/faq' },
@@ -130,6 +131,7 @@ export const PublicHeader = ({
                             <a
                               key={childIndex}
                               href={child.href}
+                              {...(child.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                               onClick={(event) => handleChildClick(child, event)}
                               className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-lpmq-nav hover:bg-lpmq-soft hover:text-lpmq-green transition-colors ${
                                 isCurrent ? 'bg-lpmq-soft text-lpmq-green' : ''
@@ -256,6 +258,7 @@ export const PublicHeader = ({
                           <a
                             key={childIndex}
                             href={child.href}
+                            {...(child.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                             onClick={(event) => handleChildClick(child, event)}
                             className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:text-lpmq-green hover:bg-lpmq-soft transition-colors ${
                               child.href === activeHref
