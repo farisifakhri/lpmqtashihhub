@@ -232,10 +232,22 @@ export const VerifikatorInboxPage = () => {
     const rawTab = searchParams.get('tab');
     const tabFromUrl = normalizeTab(rawTab);
     const targetTab = tabFromUrl || defaultTab;
+    const subviewFromUrl = searchParams.get('subview');
+    const searchFromUrl = searchParams.get('search');
+
     if (targetTab && targetTab !== activeTab) {
       setActiveTab(targetTab);
       setPagination((p) => ({ ...p, page: 1 }));
       setSelectedId(null);
+    }
+    if (subviewFromUrl && ['UNASSIGNED', 'ASSIGNED'].includes(subviewFromUrl) && subviewFromUrl !== assignmentSubView) {
+      setAssignmentSubView(subviewFromUrl);
+      setPagination((p) => ({ ...p, page: 1 }));
+    }
+    if (searchFromUrl !== null && searchFromUrl !== submittedSearch) {
+      setSearchQuery(searchFromUrl);
+      setSubmittedSearch(searchFromUrl);
+      setPagination((p) => ({ ...p, page: 1 }));
     }
   }, [searchParams, defaultTab]);
 

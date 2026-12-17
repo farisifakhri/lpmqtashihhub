@@ -141,6 +141,9 @@ export const DokumentatorArchivePage = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedParamId = searchParams.get('id');
+  const urlTab = searchParams.get('tab');
+  const urlSearch = searchParams.get('search') || '';
+  const VALID_DOC_TABS = ['ALL', 'READY_FOR_STT', 'WAITING_TU', 'STT_ISSUED', 'COMPLETED', 'PENDING', 'ARCHIVED'];
 
   const [registrations, setRegistrations] = useState([]);
   const [selectedId, setSelectedId] = useState(selectedParamId || null);
@@ -150,10 +153,22 @@ export const DokumentatorArchivePage = () => {
   const [detailError, setDetailError] = useState(null);
   const [sttSubmitTarget, setSttSubmitTarget] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [tabFilter, setTabFilter] = useState('ALL'); // ALL, READY_FOR_STT, WAITING_TU, STT_ISSUED, COMPLETED, PENDING, ARCHIVED
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
+  const [tabFilter, setTabFilter] = useState(VALID_DOC_TABS.includes(urlTab) ? urlTab : 'ALL'); // ALL, READY_FOR_STT, WAITING_TU, STT_ISSUED, COMPLETED, PENDING, ARCHIVED
   const listRequestId = useRef(0);
+
+  useEffect(() => {
+    const nextTab = searchParams.get('tab');
+    const nextSearch = searchParams.get('search');
+    if (nextTab && VALID_DOC_TABS.includes(nextTab) && nextTab !== tabFilter) {
+      setTabFilter(nextTab);
+    }
+    if (nextSearch !== null && nextSearch !== searchQuery) {
+      setSearchQuery(nextSearch);
+      setDebouncedSearch(nextSearch.trim());
+    }
+  }, [searchParams]);
 
   // Quick Filters (Paket B-11)
   const [yearFilter, setYearFilter] = useState('ALL');

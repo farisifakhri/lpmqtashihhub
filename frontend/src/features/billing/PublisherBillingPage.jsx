@@ -110,8 +110,22 @@ export const PublisherBillingPage = () => {
   const [successMessage, setSuccessMessage] = useState(null);
 
   const [activeTab, setActiveTab] = useState(BILLING_TABS.includes(requestedTab) ? requestedTab : 'ALL');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
+  const [submittedSearch, setSubmittedSearch] = useState(searchParams.get('search') || '');
+
+  useEffect(() => {
+    const nextTab = searchParams.get('tab');
+    const nextSearch = searchParams.get('search');
+    if (nextTab && BILLING_TABS.includes(nextTab) && nextTab !== activeTab) {
+      setActiveTab(nextTab);
+      setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+    }
+    if (nextSearch !== null && nextSearch !== submittedSearch) {
+      setSearchQuery(nextSearch);
+      setSubmittedSearch(nextSearch);
+      setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+    }
+  }, [searchParams]);
   const requestId = useRef(0);
   const [copiedBilling, setCopiedBilling] = useState(null);
   const [downloadingDocId, setDownloadingDocId] = useState(null);
