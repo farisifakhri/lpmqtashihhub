@@ -317,6 +317,30 @@ async function cancelOpenDistributionParaf(tx, reg, user, reason, { notifyDistri
 
 const ASSIGNMENT_CHANGED_REASON = 'Penugasan pentashih berubah saat keputusan sidang menunggu paraf. Distributor perlu menyimpan ulang keputusan setelah seluruh pentashih selesai.';
 
+export const BUSY_ASSIGNMENT_STATUSES = ['ASSIGNED', 'IN_PROGRESS', 'OVERDUE'];
+
+// Map user_id -> { name, registration_nos } untuk pentashih yang masih bertugas di naskah selain exceptRegistrationId.
+export async function busyPentashih(db, userIds, exceptRegistrationId = null) {
+  if (!userIds.length) return new Map();
+  const rows = await db.assignment.findMany({
+    where: {
+      assignee_id: { in: userIds },
+      status: { in: BUSY_ASSIGNMENT_STATUSES },
+      ...(exceptRegistrationId ? { registration_id: { not: exceptRegistrationId } } : {}),
+    },
+    select: { assignee_id: true, assignee: { select: { name: true } }, registration: { select: { registration_no: true, title: true } } },
+  });
+  const map = new Map();
+  for (const row of rows) {
+    const item = map.get(row.assignee_id) || { name: row.assignee?.name || 'Pentashih', registration_nos: [] };
+    // Naskah draf belum bernomor: pakai judulnya agar pesan tidak kosong.
+    const no = row.registration?.registration_no || (row.registration?.title ? `"${row.registration.title}"` : 'naskah lain');
+    if (no && !item.registration_nos.includes(no)) item.registration_nos.push(no);
+    map.set(row.assignee_id, item);
+  }
+  return map;
+}
+
 export const createAssignments = (id, data, user) => prisma.$transaction(async tx => {
   const reg = await registration(tx, id);
   if (reg.core_team_number) {
@@ -444,6 +468,29 @@ export const createAssignments = (id, data, user) => prisma.$transaction(async t
         fail(400, 'Ada pentashih yang bukan pentashih aktif atau akunnya tidak aktif. Periksa daftar anggota dan pastikan seluruh pentashih memiliki peran PENTASHIH aktif.');
       }
     }
+  }
+
+  // Pentashih yang masih bertugas di naskah lain tidak boleh ditugaskan (dihitung dari status penugasan saat ini).
+  // Mandiri: bebas begitu tugasnya selesai. Kelompok: seluruh anggota aktif harus sudah bebas (selesai bersama).
+  const teamIds = [...new Set(entries.map(e => (e.team_id !== undefined ? e.team_id : (data.is_individual ? null : (data.team_id || null)))).filter(Boolean))];
+  const teamMembers = new Map();
+  for (const tid of teamIds) {
+    const t = await getTeam(tid);
+    teamMembers.set(tid, t.members.filter(m => m.status === 'ACTIVE' && m.user?.status === 'ACTIVE' && m.user?.roles?.some(r => r.role?.code === 'PENTASHIH')));
+  }
+  const checkIds = [...new Set([...entries.map(e => e.assignee_id), ...[...teamMembers.values()].flat().map(m => m.user_id)])];
+  const busy = await busyPentashih(tx, checkIds, id);
+  for (const tid of teamIds) {
+    const blocker = teamMembers.get(tid).find(m => busy.has(m.user_id));
+    if (blocker) {
+      const b = busy.get(blocker.user_id);
+      fail(409, `Kelompok ${teamCache.get(tid)?.name || ''} belum dapat ditugaskan: ${b.name} masih mentashih ${b.registration_nos.join(', ')}. Kelompok baru dapat ditugaskan setelah seluruh anggotanya selesai.`);
+    }
+  }
+  const busyEntry = entries.find(e => busy.has(e.assignee_id));
+  if (busyEntry) {
+    const b = busy.get(busyEntry.assignee_id);
+    fail(409, `${b.name} masih mentashih ${b.registration_nos.join(', ')}. Pentashih baru dapat ditugaskan lagi setelah tugas tersebut selesai.`);
   }
 
   // Validasi matematis cakupan rentang 30 juz (B-05)
@@ -1219,6 +1266,15 @@ export const approveDistribution = (id, { pemaraf_id: _ignored, pemaraf_ids, ...
   if (!(await pemarafGateActive(tx))) return applyDistributionDecision(tx, id, decision, user);
 
   const reg = await applyDistributionDecision(tx, id, decision, user, { dryRun: true });
+  // Keputusan distributor menutup sidang saat itu juga (absolut): pentashih iterasi ini langsung bebas
+  // untuk naskah lain, tidak menunggu paraf/pengesahan. REVOKED tetap REVOKED (B-19b).
+  const last = await tx.assignment.findFirst({ where: { registration_id: id }, orderBy: { iteration: 'desc' } });
+  if (last && tx.assignment.updateMany) {
+    await tx.assignment.updateMany({
+      where: { registration_id: id, iteration: last.iteration, status: { notIn: ['COMPLETED', 'REVOKED'] } },
+      data: { status: 'COMPLETED' },
+    });
+  }
   const designated = await resolveDesignatedPemaraf(tx, pemaraf_ids, { excludeUserId: user.id });
   // Keputusan baru/ulang: paraf & pengesahan sebelumnya tidak berlaku lagi.
   await openParafRequest(tx, 'DISTRIBUTOR_REVIEW', id, designated, {

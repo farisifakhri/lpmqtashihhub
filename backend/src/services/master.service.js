@@ -526,7 +526,7 @@ export const getPentashihCandidates = async ({ search, team_id } = {}) => {
         where: {
           status: { in: ['ASSIGNED', 'IN_PROGRESS', 'OVERDUE'] },
         },
-        select: { id: true },
+        select: { id: true, registration_id: true, registration: { select: { registration_no: true, title: true } } },
       },
     },
     orderBy: { name: 'asc' },
@@ -539,6 +539,8 @@ export const getPentashihCandidates = async ({ search, team_id } = {}) => {
     email: u.email,
     status: u.status,
     active_assignments_count: u.assignments ? u.assignments.length : 0,
+    // Naskah yang sedang ditashih; dialog penugasan mengabaikan naskah yang sedang dibuka.
+    active_registrations: [...new Map((u.assignments || []).map(a => [a.registration_id, { id: a.registration_id, registration_no: a.registration?.registration_no || `"${a.registration?.title || 'naskah lain'}"` }])).values()],
     teams: (u.team_memberships || []).map(tm => ({
       id: tm.team.id,
       name: tm.team.name,

@@ -251,6 +251,7 @@ test('B19A-06: comparison_notes opsional pada penugasan naskah revisi masuk; dis
     assignment: {
       // Iterasi perbaikan baru: belum ada penugasan setelah surat pengembalian (filter created_at)
       findFirst: async ({ where }) => (where?.created_at ? null : { id: 'asg-round-1', iteration: 1, stage: 'INITIAL' }),
+      findMany: async () => [], // tidak ada pentashih yang sibuk di naskah lain
       create: async ({ data }) => ({ id: 'asg-new-1', ...data }),
     },
     officialDocument: {
