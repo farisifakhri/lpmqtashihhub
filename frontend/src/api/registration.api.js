@@ -10,6 +10,17 @@ export const registrationApi = {
     if (params.limit) query.append('limit', params.limit);
     if (params.segment) query.append('segment', params.segment);
     if (params.queue_only !== undefined) query.append('queue_only', params.queue_only);
+    if (params.stage) query.append('stage', params.stage);
+    if (params.archive_stage) query.append('archive_stage', params.archive_stage);
+    if (params.sort) query.append('sort', params.sort);
+    if (params.year && params.year !== 'ALL') query.append('year', params.year);
+    if (params.month && params.month !== 'ALL') query.append('month', params.month);
+    if (params.standard && params.standard !== 'ALL') query.append('standard', params.standard);
+    if (params.category && params.category !== 'ALL') query.append('category', params.category);
+    if (params.jenis && params.jenis !== 'ALL') query.append('jenis', params.jenis);
+    if (params.date_from) query.append('date_from', params.date_from);
+    if (params.date_to) query.append('date_to', params.date_to);
+    if (params.include_stage_counts !== undefined) query.append('include_stage_counts', params.include_stage_counts);
 
     const queryString = query.toString();
     const endpoint = queryString ? `/registrations?${queryString}` : '/registrations';

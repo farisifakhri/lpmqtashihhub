@@ -2209,6 +2209,269 @@ export const buildRegistrationScopeWhere = (user) => {
   return where;
 };
 
+const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+const DOCUMENTATION_STAGE_KEYS = [
+  'READY_FOR_STT',
+  'WAITING_TU',
+  'STT_ISSUED',
+  'PENDING',
+  'ARCHIVED',
+  'COMPLETED',
+];
+
+const DOC_STAGE_ALIASES = {
+  ALL: 'ALL',
+  READY_FOR_STT: 'READY_FOR_STT',
+  READY_FOR_STT_DRAFT: 'READY_FOR_STT',
+  WAITING_TU: 'WAITING_TU',
+  IN_APPROVAL: 'WAITING_TU',
+  STT_ISSUED: 'STT_ISSUED',
+  PENDING: 'PENDING',
+  UNARCHIVED: 'PENDING',
+  ARCHIVED: 'ARCHIVED',
+  COMPLETED: 'COMPLETED',
+};
+
+const ARCHIVE_STAGE_ALIASES = {
+  ALL: 'ALL',
+  UNSEEN: 'UNSEEN',
+  DONE: 'DONE',
+};
+
+const parseForeignMetadata = (raw) => {
+  if (typeof raw === 'object' && raw !== null) return raw;
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw || '{}'); } catch { return {}; }
+  }
+  return {};
+};
+
+const getDocumentationArchiveCode = (reg) => {
+  const meta = parseForeignMetadata(reg?.foreign_metadata);
+  const code = meta?.documentation_archive?.storage_location?.archive_code;
+  if (typeof code === 'string') return code.trim();
+  return code ? String(code) : '';
+};
+
+const isDocumentationArchiveFilled = (reg) => Boolean(parseForeignMetadata(reg?.foreign_metadata)?.documentation_archive);
+
+const getRegistrationJenis = (reg) => {
+  const kind = reg?.registration_category || reg?.registration_type;
+  return ['NEW', 'EXTENSION', 'FOREIGN_MANUSCRIPT'].includes(kind) ? kind : 'NEW';
+};
+
+const toJakartaParts = (value) => {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const shifted = new Date(parsed.getTime() + JAKARTA_OFFSET_MS);
+  const year = String(shifted.getUTCFullYear());
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = shifted.toISOString().slice(0, 10);
+  return { year, month, day };
+};
+
+export function normalizeDocumentationStage(stage) {
+  if (!stage) return 'ALL';
+  return DOC_STAGE_ALIASES[String(stage).trim().toUpperCase()] || 'ALL';
+}
+
+export function normalizeArchiveRecordStage(archiveStage) {
+  if (!archiveStage) return 'ALL';
+  return ARCHIVE_STAGE_ALIASES[String(archiveStage).trim().toUpperCase()] || 'ALL';
+}
+
+export function matchesDocumentationStage(reg, stage = 'ALL') {
+  const key = normalizeDocumentationStage(stage);
+  if (key === 'ALL') return true;
+  const sttDoc = reg?.official_documents?.find((d) => d.document_type === 'SURAT_TANDA_TASHIH') || null;
+  const isArchived = Boolean(getDocumentationArchiveCode(reg));
+  if (key === 'READY_FOR_STT') return reg.status === 'READY_FOR_STT' && !sttDoc;
+  if (key === 'WAITING_TU') {
+    return Boolean(sttDoc)
+      && sttDoc.status !== 'ISSUED'
+      && !['STT_ISSUED', 'DOCUMENTATION_IN_PROGRESS', 'COMPLETED'].includes(reg.status);
+  }
+  if (key === 'STT_ISSUED') return reg.status === 'STT_ISSUED' || reg.status === 'DOCUMENTATION_IN_PROGRESS';
+  if (key === 'COMPLETED') return reg.status === 'COMPLETED';
+  if (key === 'ARCHIVED') return isArchived;
+  if (key === 'PENDING') return ['STT_ISSUED', 'DOCUMENTATION_IN_PROGRESS'].includes(reg.status) && !isArchived;
+  return true;
+}
+
+export function matchesArchiveRecordStage(reg, archiveStage = 'ALL') {
+  const key = normalizeArchiveRecordStage(archiveStage);
+  if (key === 'UNSEEN') return !isDocumentationArchiveFilled(reg);
+  if (key === 'DONE') return isDocumentationArchiveFilled(reg);
+  return true;
+}
+
+const buildDocumentationFilterConditions = ({ standard, category }) => {
+  const conditions = [];
+  const cleanStandard = normalizeSearch(standard);
+  if (cleanStandard && cleanStandard.toUpperCase() !== 'ALL') {
+    conditions.push({
+      OR: [
+        { service_type: { name: { contains: cleanStandard } } },
+        { title: { contains: cleanStandard } },
+      ],
+    });
+  }
+
+  const cleanCategory = normalizeSearch(category).toUpperCase();
+  if (cleanCategory === 'BARU') {
+    conditions.push({
+      OR: [
+        { service_type: { name: { contains: 'baru' } } },
+        { service_type: { service_kind: 'REGULAR' } },
+      ],
+    });
+  } else if (cleanCategory === 'PERPANJANGAN') {
+    conditions.push({
+      OR: [
+        { service_type: { name: { contains: 'perpanjangan' } } },
+        { service_type: { service_kind: 'PERPANJANGAN' } },
+      ],
+    });
+  } else if (cleanCategory === 'LUAR_NEGERI') {
+    conditions.push({
+      OR: [
+        { service_type: { name: { contains: 'luar negeri' } } },
+        { service_type: { service_kind: 'LUAR_NEGERI' } },
+      ],
+    });
+  }
+  return conditions;
+};
+
+const buildDateRangeConditions = ({ year, month, dateFrom, dateTo }) => {
+  const conditions = [];
+  const cleanYear = normalizeSearch(year);
+  const cleanMonth = normalizeSearch(month);
+  if (/^\d{4}$/.test(cleanYear)) {
+    const yr = Number(cleanYear);
+    if (/^(0[1-9]|1[0-2])$/.test(cleanMonth)) {
+      const m = Number(cleanMonth);
+      const start = new Date(`${cleanYear}-${cleanMonth}-01T00:00:00+07:00`);
+      const nextYear = m === 12 ? yr + 1 : yr;
+      const nextMonth = m === 12 ? '01' : String(m + 1).padStart(2, '0');
+      const end = new Date(`${nextYear}-${nextMonth}-01T00:00:00+07:00`);
+      conditions.push({ created_at: { gte: start, lt: end } });
+    } else {
+      conditions.push({
+        created_at: {
+          gte: new Date(`${yr}-01-01T00:00:00+07:00`),
+          lt: new Date(`${yr + 1}-01-01T00:00:00+07:00`),
+        },
+      });
+    }
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateFrom || '')) {
+    conditions.push({ created_at: { gte: new Date(`${dateFrom}T00:00:00+07:00`) } });
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateTo || '')) {
+    conditions.push({ created_at: { lte: new Date(`${dateTo}T23:59:59.999+07:00`) } });
+  }
+  return conditions;
+};
+
+const matchesDocumentationDropdownFilters = (
+  reg,
+  { year, month, standard, category, jenis, dateFrom, dateTo },
+  { ignoreYearMonth = false } = {}
+) => {
+  const parts = toJakartaParts(reg.created_at);
+  if (!ignoreYearMonth) {
+    if (year && year !== 'ALL' && parts?.year !== String(year)) return false;
+    if (month && month !== 'ALL' && parts?.month !== String(month).padStart(2, '0')) return false;
+  }
+  if (dateFrom && (!parts || parts.day < dateFrom)) return false;
+  if (dateTo && (!parts || parts.day > dateTo)) return false;
+
+  if (standard && standard !== 'ALL') {
+    const std = String(standard).toLowerCase();
+    const serviceName = (reg.service_type?.name || '').toLowerCase();
+    const title = (reg.title || '').toLowerCase();
+    if (!serviceName.includes(std) && !title.includes(std)) return false;
+  }
+
+  if (category && category !== 'ALL') {
+    const kind = reg.service_type?.service_kind || '';
+    const name = (reg.service_type?.name || '').toLowerCase();
+    if (category === 'BARU' && !name.includes('baru') && kind !== 'REGULAR') return false;
+    if (category === 'PERPANJANGAN' && !name.includes('perpanjangan') && kind !== 'PERPANJANGAN') return false;
+    if (category === 'LUAR_NEGERI' && !name.includes('luar negeri') && kind !== 'LUAR_NEGERI') return false;
+  }
+
+  if (jenis && jenis !== 'ALL' && getRegistrationJenis(reg) !== jenis) return false;
+  return true;
+};
+
+const buildRegistrationListInclude = (publisherScope) => ({
+  official_documents: publisherScope
+    ? {
+        where: { document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' },
+        select: { id: true, document_no: true, document_type: true, status: true, file_id: true, issued_at: true, valid_until: true },
+        orderBy: { version: 'desc' },
+      }
+    : {
+        select: {
+          id: true,
+          document_no: true,
+          document_type: true,
+          version: true,
+          status: true,
+          file_id: true,
+          issued_at: true,
+          valid_until: true,
+          content_snapshot: true,
+          signatories: {
+            select: { id: true, name_position_snapshot: true, signing_status: true, signed_at: true },
+          },
+        },
+        orderBy: { version: 'desc' },
+      },
+  publisher: { select: { id: true, legal_name: true, entity_type: true, address: true } },
+  service_type: { select: { id: true, name: true, service_kind: true, duration_initial: true, duration_revision: true, duration_dummy: true } },
+  verification_assignments: {
+    take: 1,
+    orderBy: { assigned_at: 'desc' },
+    include: { verifier: { select: { id: true, name: true } } },
+  },
+  physical_master_intake: { select: { status: true, format: true, binding_method: true, volume_count: true, sent_at: true, delivery_method: true, receipt_no: true, received_at: true } },
+  physical_handovers: {
+    where: { status: 'RECEIVED' },
+    orderBy: { received_at: 'desc' },
+    take: 3,
+    include: {
+      to_user: { select: { id: true, name: true, email: true } },
+      from_user: { select: { id: true, name: true, email: true } },
+    },
+  },
+  assignments: {
+    select: {
+      id: true,
+      stage: true,
+      iteration: true,
+      status: true,
+      due_at: true,
+      due_meta: true,
+      period: true,
+      created_at: true,
+      revoked_at: true,
+      revocation_reason: true,
+      assignee_id: true,
+      assignee: { select: { id: true, name: true, email: true } },
+      juz_items: { select: { juz_number: true }, orderBy: { juz_number: 'asc' } },
+      reviews: {
+        select: { id: true, result: true, notes: true, completed_at: true },
+        orderBy: { completed_at: 'desc' },
+      },
+    },
+  },
+});
+
 export const listRegistrations = async ({
   user,
   myTasks = false,
@@ -2216,6 +2479,17 @@ export const listRegistrations = async ({
   search,
   segment,
   queueOnly = false,
+  stage,
+  archiveStage,
+  sort,
+  year,
+  month,
+  standard,
+  category,
+  jenis,
+  dateFrom,
+  dateTo,
+  includeStageCounts = false,
   page = 1,
   limit = 10,
 }) => {
@@ -2248,15 +2522,16 @@ export const listRegistrations = async ({
   } else if (segment === 'TASHIH_HISTORY') {
     // Riwayat penugasan sidang: naskah yang sudah pernah ditugaskan, termasuk yang sidangnya selesai.
     where.assignments = { some: {} };
-  } else if (REGISTRATION_SEGMENTS[segment]) {
+  } else if (segment && segment !== 'DOCUMENTATION_ARCHIVE' && REGISTRATION_SEGMENTS[segment]) {
     where.status = { in: REGISTRATION_SEGMENTS[segment] };
   } else if (queueOnly === true || queueOnly === 'true') {
     where.status = { in: ACTIVE_REGISTRATION_STATUSES };
   }
 
+  const andConditions = [];
   const cleanSearch = normalizeSearch(search);
   if (cleanSearch) {
-    where.AND = [{ OR: [
+    andConditions.push({ OR: [
       { registration_no: { contains: cleanSearch } },
       { title: { contains: cleanSearch } },
       { publisher: { legal_name: { contains: cleanSearch } } },
@@ -2274,88 +2549,150 @@ export const listRegistrations = async ({
         { assignments: { some: { team: { is: { name: { contains: cleanSearch } } } } } },
         { physical_handovers: { some: { to_user: { is: { name: { contains: cleanSearch } } } } } },
       ] : []),
-    ] }];
+    ] });
   }
+
+  const docFilterConditions = buildDocumentationFilterConditions({ standard, category });
+  if (docFilterConditions.length > 0) {
+    andConditions.push(...docFilterConditions);
+  }
+  const searchAndDocWhere = andConditions.length > 0 ? { ...where, AND: andConditions } : { ...where };
+
+  const dateRangeConditions = buildDateRangeConditions({ year, month, dateFrom, dateTo });
+  const fullAndConditions = [...andConditions, ...dateRangeConditions];
+  if (fullAndConditions.length > 0) {
+    where.AND = fullAndConditions;
+  }
+
+  const useDocumentationMode = Boolean(
+    stage
+    || archiveStage
+    || includeStageCounts === true
+    || includeStageCounts === 'true'
+    || segment === 'DOCUMENTATION_ARCHIVE'
+  );
 
   const paging = queuePagination({ page, limit });
   const { skip, limit: take } = paging;
-  // Riwayat dibaca dari yang terbaru; antrean kerja tetap FIFO.
-  const fifo = !['TASHIH_HISTORY', 'DISTRIBUTION_ARCHIVE'].includes(segment) && (!user.roles.includes('PENERBIT') || user.roles.includes('SUPERADMIN'));
+  // Riwayat & dokumentasi dibaca dari progres terbaru; antrean kerja tetap FIFO.
+  const latestOrder = sort === 'latest' || useDocumentationMode || ['TASHIH_HISTORY', 'DISTRIBUTION_ARCHIVE'].includes(segment);
+  const fifo = sort === 'fifo' || (!latestOrder && (!user.roles.includes('PENERBIT') || user.roles.includes('SUPERADMIN')));
+  const includeSpec = buildRegistrationListInclude(publisherScope);
 
-  const [total, items, counts, issuedSTT] = await Promise.all([
-    prisma.registration.count({ where }),
-    prisma.registration.findMany({
-      where,
-      skip,
-      take,
-      include: {
-        official_documents: publisherScope
-          ? {
-              where: { document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' },
-              select: { id: true, document_no: true, document_type: true, status: true, file_id: true, issued_at: true, valid_until: true },
-              orderBy: { version: 'desc' },
-            }
-          : {
-              select: {
-                id: true,
-                document_no: true,
-                document_type: true,
-                version: true,
-                status: true,
-                file_id: true,
-                issued_at: true,
-                valid_until: true,
-                content_snapshot: true,
-                signatories: {
-                  select: { id: true, name_position_snapshot: true, signing_status: true, signed_at: true },
-                },
-              },
-              orderBy: { version: 'desc' },
-            },
-        publisher: { select: { id: true, legal_name: true, entity_type: true, address: true } },
-        service_type: { select: { id: true, name: true, service_kind: true, duration_initial: true, duration_revision: true, duration_dummy: true } },
-        verification_assignments: {
+  let total = 0;
+  let items = [];
+  let stageCounts = null;
+  let archiveCounts = null;
+  let availableYears = null;
+
+  if (useDocumentationMode) {
+    // Klasifikasi & rekap per tahap dihitung dari SELURUH data yang lolos filter aktif di database (tanpa terpotong limit halaman).
+    const allMetaRows = await prisma.registration.findMany({
+      where: searchAndDocWhere,
+      orderBy: [{ updated_at: 'desc' }, { stage_entered_at: 'desc' }, { created_at: 'desc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        status: true,
+        title: true,
+        created_at: true,
+        updated_at: true,
+        stage_entered_at: true,
+        registration_type: true,
+        registration_category: true,
+        foreign_metadata: true,
+        service_type: { select: { name: true, service_kind: true } },
+        official_documents: {
+          where: { document_type: 'SURAT_TANDA_TASHIH' },
+          select: { id: true, status: true, version: true },
+          orderBy: { version: 'desc' },
           take: 1,
-          orderBy: { assigned_at: 'desc' },
-          include: { verifier: { select: { id: true, name: true } } },
-        },
-        physical_master_intake: { select: { status: true, format: true, binding_method: true, volume_count: true, sent_at: true, delivery_method: true, receipt_no: true, received_at: true } },
-        physical_handovers: {
-          where: { status: 'RECEIVED' },
-          orderBy: { received_at: 'desc' },
-          take: 3,
-          include: {
-            to_user: { select: { id: true, name: true, email: true } },
-            from_user: { select: { id: true, name: true, email: true } },
-          },
-        },
-        assignments: {
-          select: {
-            id: true,
-            stage: true,
-            iteration: true,
-            status: true,
-            due_at: true,
-            due_meta: true,
-            period: true,
-            created_at: true,
-            revoked_at: true,
-            revocation_reason: true,
-            assignee_id: true,
-            assignee: { select: { id: true, name: true, email: true } },
-            juz_items: { select: { juz_number: true }, orderBy: { juz_number: 'asc' } },
-            reviews: {
-              select: { id: true, result: true, notes: true, completed_at: true },
-              orderBy: { completed_at: 'desc' },
-            },
-          },
         },
       },
-      orderBy: fifo ? [{ stage_entered_at: 'asc' }, { id: 'asc' }] : [{ created_at: 'desc' }, { id: 'asc' }],
-    }),
-    prisma.registration.groupBy({ by: ['status'], where: { ...summaryWhere, ...(cleanSearch ? { AND: where.AND } : {}) }, _count: true }),
-    publisherScope ? prisma.registration.count({ where: { ...summaryWhere, ...(cleanSearch ? { AND: where.AND } : {}), official_documents: { some: { document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' } } } }) : Promise.resolve(null),
+    });
+
+    const filterParams = { year, month, standard, category, jenis, dateFrom, dateTo };
+    const yearPoolRows = allMetaRows.filter((row) =>
+      matchesDocumentationDropdownFilters(row, filterParams, { ignoreYearMonth: true })
+    );
+    const yearSet = new Set([String(toJakartaParts(new Date())?.year || new Date().getFullYear())]);
+    for (const row of yearPoolRows) {
+      const parts = toJakartaParts(row.created_at);
+      if (parts?.year) yearSet.add(parts.year);
+    }
+    availableYears = [...yearSet].sort((a, b) => Number(b) - Number(a));
+
+    const filteredMetaRows = yearPoolRows.filter((row) =>
+      matchesDocumentationDropdownFilters(row, filterParams)
+    );
+
+    stageCounts = {
+      ALL: filteredMetaRows.length,
+      READY_FOR_STT: 0,
+      WAITING_TU: 0,
+      STT_ISSUED: 0,
+      PENDING: 0,
+      ARCHIVED: 0,
+      COMPLETED: 0,
+    };
+    archiveCounts = {
+      ALL: filteredMetaRows.length,
+      UNSEEN: 0,
+      DONE: 0,
+    };
+
+    for (const row of filteredMetaRows) {
+      for (const key of DOCUMENTATION_STAGE_KEYS) {
+        if (matchesDocumentationStage(row, key)) {
+          stageCounts[key] += 1;
+        }
+      }
+      if (isDocumentationArchiveFilled(row)) {
+        archiveCounts.DONE += 1;
+      } else {
+        archiveCounts.UNSEEN += 1;
+      }
+    }
+
+    const stageRows = filteredMetaRows.filter(
+      (row) => matchesDocumentationStage(row, stage) && matchesArchiveRecordStage(row, archiveStage)
+    );
+    total = stageRows.length;
+    const pagedIds = stageRows.slice(skip, skip + take).map((row) => row.id);
+
+    if (pagedIds.length > 0) {
+      const hydrated = await prisma.registration.findMany({
+        where: { id: { in: pagedIds } },
+        include: includeSpec,
+      });
+      const hydratedMap = new Map(hydrated.map((row) => [row.id, row]));
+      items = pagedIds.map((id) => hydratedMap.get(id)).filter(Boolean);
+    }
+  }
+
+  const summaryWhereScoped = {
+    ...summaryWhere,
+    ...(fullAndConditions.length > 0 ? { AND: fullAndConditions } : {}),
+  };
+
+  const [standardTotal, standardItems, counts, issuedSTT] = await Promise.all([
+    useDocumentationMode ? Promise.resolve(total) : prisma.registration.count({ where }),
+    useDocumentationMode
+      ? Promise.resolve(items)
+      : prisma.registration.findMany({
+          where,
+          skip,
+          take,
+          include: includeSpec,
+          orderBy: sort === 'latest'
+            ? [{ updated_at: 'desc' }, { created_at: 'desc' }, { id: 'asc' }]
+            : (fifo ? [{ stage_entered_at: 'asc' }, { id: 'asc' }] : [{ created_at: 'desc' }, { id: 'asc' }]),
+        }),
+    prisma.registration.groupBy({ by: ['status'], where: summaryWhereScoped, _count: true }),
+    publisherScope ? prisma.registration.count({ where: { ...summaryWhereScoped, official_documents: { some: { document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' } } } }) : Promise.resolve(null),
   ]);
+
+  total = standardTotal;
+  items = standardItems;
 
   const teamUserIds = [...new Set(
     items.flatMap(item => [item.core_verifier_id, item.core_distributor_id, item.core_documenter_id]).filter(Boolean)
@@ -2454,6 +2791,9 @@ export const listRegistrations = async ({
       limit: take,
       totalPages: Math.ceil(total / take),
     },
+    ...(stageCounts ? { stage_counts: stageCounts } : {}),
+    ...(archiveCounts ? { archive_counts: archiveCounts } : {}),
+    ...(availableYears ? { available_years: availableYears } : {}),
   };
 };
 

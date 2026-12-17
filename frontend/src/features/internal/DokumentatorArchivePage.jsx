@@ -21,6 +21,7 @@ import {
 import { useAuth } from '@/features/auth/AuthContext';
 import { registrationApi } from '@/api/registration.api';
 import { documentationApi } from '@/api/documentation.api';
+import { invalidateQueueCounts } from '@/api/queue.api';
 import { sttParafProgress } from '@/lib/stt-paraf';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
@@ -156,17 +157,28 @@ export const DokumentatorArchivePage = () => {
   const [searchQuery, setSearchQuery] = useState(urlSearch);
   const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
   const [tabFilter, setTabFilter] = useState(VALID_DOC_TABS.includes(urlTab) ? urlTab : 'ALL'); // ALL, READY_FOR_STT, WAITING_TU, STT_ISSUED, COMPLETED, PENDING, ARCHIVED
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
+  const [serverStageCounts, setServerStageCounts] = useState(null);
+  const [serverYears, setServerYears] = useState(null);
   const listRequestId = useRef(0);
+  const filterTouchedRef = useRef(false);
+  const prevDebouncedSearchRef = useRef(urlSearch);
 
   useEffect(() => {
     const nextTab = searchParams.get('tab');
     const nextSearch = searchParams.get('search');
     if (nextTab && VALID_DOC_TABS.includes(nextTab) && nextTab !== tabFilter) {
       setTabFilter(nextTab);
+      setPage(1);
+    } else if (nextTab === null && tabFilter !== 'ALL' && !filterTouchedRef.current) {
+      setTabFilter('ALL');
+      setPage(1);
     }
     if (nextSearch !== null && nextSearch !== searchQuery) {
       setSearchQuery(nextSearch);
       setDebouncedSearch(nextSearch.trim());
+      setPage(1);
     }
   }, [searchParams]);
 
@@ -183,24 +195,56 @@ export const DokumentatorArchivePage = () => {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery.trim());
+      const next = searchQuery.trim();
+      setDebouncedSearch(next);
+      if (prevDebouncedSearchRef.current !== next) {
+        prevDebouncedSearchRef.current = next;
+        filterTouchedRef.current = true;
+        setPage(1);
+      }
     }, 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const fetchRegistrations = async () => {
+  const fetchRegistrations = async ({ targetPage = page, syncSelection = false } = {}) => {
     const req = ++listRequestId.current;
     setLoadingList(true);
     try {
       const res = await registrationApi.listRegistrations({
+        page: targetPage,
+        limit: 20,
+        sort: 'latest',
+        stage: tabFilter,
+        include_stage_counts: 'true',
         search: debouncedSearch || undefined,
-        limit: 50,
+        year: yearFilter !== 'ALL' ? yearFilter : undefined,
+        month: monthFilter !== 'ALL' ? monthFilter : undefined,
+        standard: standardFilter !== 'ALL' ? standardFilter : undefined,
+        category: categoryFilter !== 'ALL' ? categoryFilter : undefined,
       });
       if (req !== listRequestId.current) return;
       const items = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
+      const respPagination = res?.pagination || res?.data?.pagination || null;
+      const nextStageCounts = res?.stage_counts || res?.data?.stage_counts || null;
+      const nextYears = res?.available_years || res?.data?.available_years || null;
+
       setRegistrations(items);
-      if (!selectedId && items.length > 0) {
-        setSelectedId(items[0].id);
+      setServerStageCounts(nextStageCounts);
+      setServerYears(nextYears);
+      if (respPagination) {
+        const limitVal = Number(respPagination.limit) || 20;
+        const totalVal = Number(respPagination.total ?? items.length);
+        setPagination({
+          total: totalVal,
+          page: Number(respPagination.page) || targetPage,
+          limit: limitVal,
+          totalPages: Math.max(1, Number(respPagination.totalPages) || Math.ceil(totalVal / limitVal) || 1),
+        });
+      } else {
+        setPagination({ total: items.length, page: targetPage, limit: 20, totalPages: 1 });
+      }
+      if (syncSelection) {
+        filterTouchedRef.current = true;
       }
     } catch (err) {
       if (req === listRequestId.current) {
@@ -212,9 +256,9 @@ export const DokumentatorArchivePage = () => {
   };
 
   useEffect(() => {
-    fetchRegistrations();
+    fetchRegistrations({ targetPage: page });
     return () => { listRequestId.current += 1; };
-  }, [debouncedSearch]);
+  }, [page, tabFilter, debouncedSearch, yearFilter, monthFilter, standardFilter, categoryFilter]);
 
   const loadDetail = async (id) => {
     if (!id) return;
@@ -247,20 +291,32 @@ export const DokumentatorArchivePage = () => {
         nextParams.set('id', selectedId);
         setSearchParams(nextParams, { replace: true });
       }
+    } else {
+      setDetail(null);
+      setDetailError(null);
+      if (selectedParamId) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('id');
+        setSearchParams(nextParams, { replace: true });
+      }
     }
   }, [selectedId]);
 
   const availableYears = useMemo(() => {
+    if (Array.isArray(serverYears) && serverYears.length > 0) {
+      return serverYears;
+    }
     const years = new Set([new Date().getFullYear().toString()]);
     for (const reg of registrations) {
       const yr = reg.created_at ? new Date(reg.created_at).getFullYear() : NaN;
       if (Number.isFinite(yr)) years.add(String(yr));
     }
     return [...years].sort((a, b) => Number(b) - Number(a));
-  }, [registrations]);
+  }, [serverYears, registrations]);
 
-  // Pencarian + filter dropdown; filter tab diterapkan terpisah agar jumlah per tab ikut filter dropdown
+  // Fallback klien hanya aktif bila respons mock lama belum menyertakan stage_counts dari server.
   const baseFilteredRegistrations = useMemo(() => {
+    if (serverStageCounts) return registrations;
     return registrations.filter((reg) => {
       // Search
       if (searchQuery.trim()) {
@@ -312,26 +368,64 @@ export const DokumentatorArchivePage = () => {
 
       return true;
     });
-  }, [registrations, searchQuery, yearFilter, monthFilter, standardFilter, categoryFilter]);
+  }, [serverStageCounts, registrations, searchQuery, yearFilter, monthFilter, standardFilter, categoryFilter]);
 
-  const tabCounts = useMemo(
-    () => Object.fromEntries(TABS.map((tab) => [tab.key, baseFilteredRegistrations.filter((reg) => matchesTab(reg, tab.key)).length])),
-    [baseFilteredRegistrations]
-  );
+  const tabCounts = useMemo(() => {
+    if (serverStageCounts) {
+      return Object.fromEntries(TABS.map((tab) => [tab.key, Number(serverStageCounts[tab.key] ?? 0)]));
+    }
+    return Object.fromEntries(TABS.map((tab) => [tab.key, baseFilteredRegistrations.filter((reg) => matchesTab(reg, tab.key)).length]));
+  }, [serverStageCounts, baseFilteredRegistrations]);
 
-  const filteredRegistrations = useMemo(
-    () => baseFilteredRegistrations.filter((reg) => matchesTab(reg, tabFilter)),
-    [baseFilteredRegistrations, tabFilter]
-  );
+  const filteredRegistrations = useMemo(() => {
+    if (serverStageCounts) return registrations;
+    return baseFilteredRegistrations.filter((reg) => matchesTab(reg, tabFilter));
+  }, [serverStageCounts, registrations, baseFilteredRegistrations, tabFilter]);
 
+  // Sinkronkan panel detail kanan dengan daftar hasil filter aktif.
+  useEffect(() => {
+    if (loadingList) return;
+    if (filteredRegistrations.length === 0) {
+      if (!selectedParamId || filterTouchedRef.current) {
+        if (selectedId !== null) setSelectedId(null);
+      }
+      return;
+    }
+    const stillVisible = selectedId && filteredRegistrations.some((item) => item.id === selectedId);
+    if (stillVisible) return;
+    if (!selectedId || filterTouchedRef.current || !selectedParamId) {
+      setSelectedId(filteredRegistrations[0].id);
+    }
+  }, [loadingList, filteredRegistrations, selectedId, selectedParamId]);
+
+  const totalMatchingCount = serverStageCounts ? pagination.total : filteredRegistrations.length;
   const activeDropdownCount = [yearFilter, monthFilter, standardFilter, categoryFilter]
     .filter((value) => value !== 'ALL').length;
   const hasActiveFilter = activeDropdownCount > 0;
+
+  const handleTabChange = (nextTab) => {
+    filterTouchedRef.current = true;
+    setTabFilter(nextTab);
+    setPage(1);
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextTab === 'ALL') nextParams.delete('tab');
+    else nextParams.set('tab', nextTab);
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const handleDropdownFilterChange = (setter) => (e) => {
+    filterTouchedRef.current = true;
+    setter(e.target.value);
+    setPage(1);
+  };
+
   const resetFilters = () => {
+    filterTouchedRef.current = true;
     setYearFilter('ALL');
     setMonthFilter('ALL');
     setStandardFilter('ALL');
     setCategoryFilter('ALL');
+    setPage(1);
   };
 
   const handleCreateDraftStt = async (regId, sttVolumes) => {
@@ -340,7 +434,8 @@ export const DokumentatorArchivePage = () => {
       await documentationApi.createOfficialDocument(regId, { document_type: 'SURAT_TANDA_TASHIH', stt_volumes: sttVolumes });
       showToast('Draf Surat Tanda Tashih (STT) berhasil dibuat.', 'success');
       setCreateDraftModalReg(null);
-      await fetchRegistrations();
+      invalidateQueueCounts();
+      await fetchRegistrations({ targetPage: page, syncSelection: true });
       if (selectedId === regId) await loadDetail(regId);
     } catch (err) {
       showToast(err.message || 'Gagal membuat draf STT.', 'error');
@@ -355,7 +450,8 @@ export const DokumentatorArchivePage = () => {
       await documentationApi.submitToTu(documentId, pemarafIds.length ? { pemaraf_ids: pemarafIds } : {});
       setSttSubmitTarget(null);
       showToast('Draf STT berhasil diteruskan ke Pemaraf untuk dibubuhi paraf.', 'success');
-      await fetchRegistrations();
+      invalidateQueueCounts();
+      await fetchRegistrations({ targetPage: page, syncSelection: true });
       if (selectedId) await loadDetail(selectedId);
     } catch (err) {
       showToast(err.message || 'Gagal mengirim draf STT ke Pemaraf.', 'error');
@@ -398,7 +494,7 @@ export const DokumentatorArchivePage = () => {
             variant="outline"
             size="sm"
             onClick={() => {
-              fetchRegistrations();
+              fetchRegistrations({ targetPage: page, syncSelection: true });
               if (selectedId) loadDetail(selectedId);
             }}
             disabled={loadingList}
@@ -422,7 +518,7 @@ export const DokumentatorArchivePage = () => {
                 Daftar Naskah
               </h2>
               <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-fg tabular-nums">
-                {filteredRegistrations.length} naskah
+                {totalMatchingCount} naskah
               </span>
             </div>
 
@@ -471,7 +567,7 @@ export const DokumentatorArchivePage = () => {
                 <select
                   aria-label="Tahun"
                   value={yearFilter}
-                  onChange={(e) => setYearFilter(e.target.value)}
+                  onChange={handleDropdownFilterChange(setYearFilter)}
                   className={FILTER_SELECT}
                 >
                   <option value="ALL">Semua Tahun</option>
@@ -484,7 +580,7 @@ export const DokumentatorArchivePage = () => {
                 <select
                   aria-label="Bulan"
                   value={monthFilter}
-                  onChange={(e) => setMonthFilter(e.target.value)}
+                  onChange={handleDropdownFilterChange(setMonthFilter)}
                   className={FILTER_SELECT}
                 >
                   <option value="ALL">Semua Bulan</option>
@@ -506,7 +602,7 @@ export const DokumentatorArchivePage = () => {
                 <select
                   aria-label="Standar Mushaf"
                   value={standardFilter}
-                  onChange={(e) => setStandardFilter(e.target.value)}
+                  onChange={handleDropdownFilterChange(setStandardFilter)}
                   className={FILTER_SELECT}
                 >
                   <option value="ALL">Semua Standar</option>
@@ -520,7 +616,7 @@ export const DokumentatorArchivePage = () => {
                 <select
                   aria-label="Kategori"
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  onChange={handleDropdownFilterChange(setCategoryFilter)}
                   className={FILTER_SELECT}
                 >
                   <option value="ALL">Semua Kategori</option>
@@ -554,7 +650,7 @@ export const DokumentatorArchivePage = () => {
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setTabFilter(tab.key)}
+                      onClick={() => handleTabChange(tab.key)}
                       className={clsx(
                         'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1',
                         active
@@ -579,7 +675,7 @@ export const DokumentatorArchivePage = () => {
            </div>
 
             {/* Registration Cards */}
-            {loadingList ? (
+            {loadingList && registrations.length === 0 ? (
               <div className="py-12 flex justify-center">
                 <TashihLoader label="Memuat naskah..." />
               </div>
@@ -592,7 +688,7 @@ export const DokumentatorArchivePage = () => {
                 <p className="text-xs text-ink-muted mt-1">Coba ubah kata kunci, filter, atau tab tahap.</p>
               </div>
             ) : (
-              <div className="space-y-3 p-3 max-h-[calc(100vh-15rem)] overflow-y-auto">
+              <div className={clsx('space-y-3 p-3 max-h-[calc(100vh-15rem)] overflow-y-auto transition-opacity', loadingList && 'opacity-60')}>
                 {filteredRegistrations.map((item) => {
                   const isSelected = item.id === selectedId;
                   const archiveCode = getArchiveCode(item);
@@ -702,6 +798,41 @@ export const DokumentatorArchivePage = () => {
                 })}
               </div>
             )}
+            {!loadingList && pagination.totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-line bg-surface-subtle/50 text-xs">
+                <span className="text-ink-muted tabular-nums">
+                  Halaman {pagination.page} dari {pagination.totalPages} ({totalMatchingCount} naskah)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={pagination.page <= 1}
+                    onClick={() => {
+                      filterTouchedRef.current = true;
+                      setPage((prev) => Math.max(1, prev - 1));
+                    }}
+                    className={CARD_BUTTON}
+                  >
+                    Sebelumnya
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={pagination.page >= pagination.totalPages}
+                    onClick={() => {
+                      filterTouchedRef.current = true;
+                      setPage((prev) => Math.min(pagination.totalPages, prev + 1));
+                    }}
+                    className={CARD_BUTTON}
+                  >
+                    Berikutnya
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -791,7 +922,11 @@ export const DokumentatorArchivePage = () => {
                   printingReports={detail.printing_reports}
                   printingSummary={detail.printing_summary}
                   canReceive={canRecordArchive}
-                  onReceived={async () => { await loadDetail(detail.registration.id); await fetchRegistrations(); }}
+                  onReceived={async () => {
+                    invalidateQueueCounts();
+                    await loadDetail(detail.registration.id);
+                    await fetchRegistrations({ targetPage: page, syncSelection: true });
+                  }}
                 />
                 {/* Archive Status Notification */}
                 {detail.documentation_archive?.storage_location ? (

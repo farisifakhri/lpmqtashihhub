@@ -190,29 +190,66 @@ export const DokumentasiArsipView = () => {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [jenis, setJenis] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
+  const [serverArchiveCounts, setServerArchiveCounts] = useState(null);
   const listRequestId = React.useRef(0);
+  const prevSearchRef = React.useRef(urlSearch);
 
   useEffect(() => {
     const nextSearch = searchParams.get('search');
     if (nextSearch !== null && nextSearch !== search) {
       setSearch(nextSearch);
       setDebouncedSearch(nextSearch.trim());
+      setPage(1);
     }
   }, [searchParams]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    const timer = setTimeout(() => {
+      const next = search.trim();
+      setDebouncedSearch(next);
+      if (prevSearchRef.current !== next) {
+        prevSearchRef.current = next;
+        setPage(1);
+      }
+    }, 300);
     return () => clearTimeout(timer);
   }, [search]);
 
-  const fetchList = async () => {
+  const fetchList = async ({ targetPage = page } = {}) => {
     const req = ++listRequestId.current;
     setLoading(true);
     try {
-      // shortcut: filter & hitungan kartu dihitung di klien atas 100 pendaftaran terbaru; pindah ke query backend bila arsip melebihi itu
-      const res = await registrationApi.listRegistrations({ search: debouncedSearch || undefined, limit: 100 });
+      const res = await registrationApi.listRegistrations({
+        page: targetPage,
+        limit: 20,
+        sort: 'latest',
+        archive_stage: card,
+        include_stage_counts: 'true',
+        search: debouncedSearch || undefined,
+        jenis: jenis !== 'ALL' ? jenis : undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+      });
       if (req !== listRequestId.current) return;
-      setRegistrations(Array.isArray(res?.data) ? res.data : (res?.data?.items || []));
+      const items = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
+      const respPagination = res?.pagination || res?.data?.pagination || null;
+      const nextArchiveCounts = res?.archive_counts || res?.data?.archive_counts || null;
+      setRegistrations(items);
+      setServerArchiveCounts(nextArchiveCounts);
+      if (respPagination) {
+        const limitVal = Number(respPagination.limit) || 20;
+        const totalVal = Number(respPagination.total ?? items.length);
+        setPagination({
+          total: totalVal,
+          page: Number(respPagination.page) || targetPage,
+          limit: limitVal,
+          totalPages: Math.max(1, Number(respPagination.totalPages) || Math.ceil(totalVal / limitVal) || 1),
+        });
+      } else {
+        setPagination({ total: items.length, page: targetPage, limit: 20, totalPages: 1 });
+      }
       setError('');
     } catch (err) {
       if (req === listRequestId.current) setError(err.message || 'Gagal memuat daftar arsip.');
@@ -222,23 +259,28 @@ export const DokumentasiArsipView = () => {
   };
 
   useEffect(() => {
-    fetchList();
+    fetchList({ targetPage: page });
     return () => { listRequestId.current += 1; };
-  }, [debouncedSearch]);
+  }, [page, card, debouncedSearch, jenis, dateFrom, dateTo]);
 
-  const baseFiltered = useMemo(() => registrations.filter((reg) => {
-    if (jenis !== 'ALL' && getJenis(reg) !== jenis) return false;
-    const day = reg.created_at ? localDay(reg.created_at) : '';
-    if (dateFrom && day < dateFrom) return false;
-    if (dateTo && day > dateTo) return false;
-    return true;
-  }), [registrations, jenis, dateFrom, dateTo]);
+  const baseFiltered = useMemo(() => {
+    if (serverArchiveCounts) return registrations;
+    return registrations.filter((reg) => {
+      if (jenis !== 'ALL' && getJenis(reg) !== jenis) return false;
+      const day = reg.created_at ? localDay(reg.created_at) : '';
+      if (dateFrom && day < dateFrom) return false;
+      if (dateTo && day > dateTo) return false;
+      return true;
+    });
+  }, [serverArchiveCounts, registrations, jenis, dateFrom, dateTo]);
 
-  const counts = useMemo(
-    () => Object.fromEntries(STATUS_CARDS.map((c) => [c.key, baseFiltered.filter((reg) => matchesCard(reg, c.key)).length])),
-    [baseFiltered]
-  );
-  const visible = useMemo(() => baseFiltered.filter((reg) => matchesCard(reg, card)), [baseFiltered, card]);
+  const counts = useMemo(() => {
+    if (serverArchiveCounts) {
+      return Object.fromEntries(STATUS_CARDS.map((c) => [c.key, Number(serverArchiveCounts[c.key] ?? 0)]));
+    }
+    return Object.fromEntries(STATUS_CARDS.map((c) => [c.key, baseFiltered.filter((reg) => matchesCard(reg, c.key)).length]));
+  }, [serverArchiveCounts, baseFiltered]);
+  const visible = useMemo(() => (serverArchiveCounts ? registrations : baseFiltered.filter((reg) => matchesCard(reg, card))), [serverArchiveCounts, registrations, baseFiltered, card]);
 
   const hasFilter = jenis !== 'ALL' || dateFrom || dateTo;
   const openDetail = (id) => setSearchParams({ id });
@@ -277,7 +319,7 @@ export const DokumentasiArsipView = () => {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setCard(c.key)}
+                  onClick={() => { setCard(c.key); setPage(1); }}
                   className={clsx(
                     'text-left rounded-xl border p-4 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700',
                     active ? 'border-brand-700 ring-1 ring-brand-700 bg-brand-50/40 shadow-sm' : 'border-line bg-surface hover:border-line-strong hover:shadow-sm'
@@ -304,15 +346,15 @@ export const DokumentasiArsipView = () => {
             </div>
             <label className="md:col-span-2 text-[11px] font-semibold text-ink-muted">
               Dari tanggal
-              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={clsx(FIELD, 'w-full mt-1')} />
+              <input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} className={clsx(FIELD, 'w-full mt-1')} />
             </label>
             <label className="md:col-span-2 text-[11px] font-semibold text-ink-muted">
               Sampai tanggal
-              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={clsx(FIELD, 'w-full mt-1')} />
+              <input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} className={clsx(FIELD, 'w-full mt-1')} />
             </label>
             <label className="md:col-span-3 text-[11px] font-semibold text-ink-muted">
               Jenis pendaftaran
-              <select value={jenis} onChange={(e) => setJenis(e.target.value)} className={clsx(FIELD, 'w-full mt-1')}>
+              <select value={jenis} onChange={(e) => { setJenis(e.target.value); setPage(1); }} className={clsx(FIELD, 'w-full mt-1')}>
                 <option value="ALL">Semua Jenis Pendaftaran</option>
                 {JENIS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
@@ -321,7 +363,7 @@ export const DokumentasiArsipView = () => {
               {hasFilter && (
                 <button
                   type="button"
-                  onClick={() => { setJenis('ALL'); setDateFrom(''); setDateTo(''); }}
+                  onClick={() => { setJenis('ALL'); setDateFrom(''); setDateTo(''); setPage(1); }}
                   className="h-9 text-xs font-semibold text-brand-fg hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
                 >
                   Reset
@@ -332,7 +374,7 @@ export const DokumentasiArsipView = () => {
 
           {error && <p role="alert" className="text-sm text-civic-danger p-3 bg-civic-dangerSoft rounded-lg border border-civic-dangerLine">{error}</p>}
 
-          {loading ? (
+          {loading && registrations.length === 0 ? (
             <div className="py-12 flex justify-center"><TashihLoader label="Memuat arsip..." /></div>
           ) : !visible.length ? (
             <div className="text-center py-12 rounded-xl border border-dashed border-line-strong bg-surface">
@@ -340,7 +382,7 @@ export const DokumentasiArsipView = () => {
               <p className="text-sm text-ink-muted mt-2">Tidak ada arsip yang cocok dengan filter.</p>
             </div>
           ) : (
-            <ul className="bg-surface rounded-xl border border-line divide-y divide-line">
+            <ul className={clsx('bg-surface rounded-xl border border-line divide-y divide-line transition-opacity', loading && 'opacity-60')}>
               {visible.map((reg) => (
                 <li key={reg.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4">
                   <div className="min-w-0 flex-1">
@@ -365,6 +407,33 @@ export const DokumentasiArsipView = () => {
                 </li>
               ))}
             </ul>
+          )}
+          {!loading && pagination.totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-xs">
+              <span className="text-ink-muted tabular-nums">
+                Halaman {pagination.page} dari {pagination.totalPages} ({pagination.total} arsip)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={pagination.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Sebelumnya
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={pagination.page >= pagination.totalPages}
+                  onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                >
+                  Berikutnya
+                </Button>
+              </div>
+            </div>
           )}
         </>
       )}
