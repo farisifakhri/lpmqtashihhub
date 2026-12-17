@@ -328,12 +328,13 @@ export async function busyPentashih(db, userIds, exceptRegistrationId = null) {
       status: { in: BUSY_ASSIGNMENT_STATUSES },
       ...(exceptRegistrationId ? { registration_id: { not: exceptRegistrationId } } : {}),
     },
-    select: { assignee_id: true, assignee: { select: { name: true } }, registration: { select: { registration_no: true } } },
+    select: { assignee_id: true, assignee: { select: { name: true } }, registration: { select: { registration_no: true, title: true } } },
   });
   const map = new Map();
   for (const row of rows) {
     const item = map.get(row.assignee_id) || { name: row.assignee?.name || 'Pentashih', registration_nos: [] };
-    const no = row.registration?.registration_no;
+    // Naskah draf belum bernomor: pakai judulnya agar pesan tidak kosong.
+    const no = row.registration?.registration_no || (row.registration?.title ? `"${row.registration.title}"` : 'naskah lain');
     if (no && !item.registration_nos.includes(no)) item.registration_nos.push(no);
     map.set(row.assignee_id, item);
   }
