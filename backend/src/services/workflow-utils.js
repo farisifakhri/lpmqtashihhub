@@ -68,6 +68,17 @@ export async function revisionResubmitted(db, registrationId) {
   return last?.to_status === 'REVISION_REQUIRED' && String(last?.notes || '').startsWith(RESUBMIT_NOTE_PREFIX);
 }
 
+// Berkas perbaikan hanya sekali kirim per putaran perbaikan: sudah ada berkas sejak naskah terakhir dikembalikan.
+export async function revisionFileUploaded(db, registrationId) {
+  const since = await db.statusHistory?.findFirst?.({
+    where: { registration_id: registrationId, to_status: 'REVISION_REQUIRED' },
+    orderBy: { changed_at: 'desc' },
+    select: { changed_at: true },
+  });
+  if (!since?.changed_at || !db.manuscriptFile?.count) return false;
+  return (await db.manuscriptFile.count({ where: { registration_id: registrationId, created_at: { gt: since.changed_at } } })) > 0;
+}
+
 export function requireStatus(reg, statuses) {
   if (!statuses.includes(reg.status)) fail(409, `Pengajuan saat ini berstatus "${statusLabel(reg.status)}". Tindakan ini tersedia pada status "${statuses.map(statusLabel).join('" atau "')}". Muat ulang detail pengajuan untuk melihat langkah berikutnya.`);
 }

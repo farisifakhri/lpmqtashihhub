@@ -330,7 +330,7 @@ export function PublisherDigitalFilesTab({
                     )}
 
                     {/* Form Unggah Tambahan: Hanya muncul saat permohonan dalam tahap perbaikan / revisi (U-07 & U-08) */}
-                    {revision && !resubmitted ? (
+                    {revision && !resubmitted && !data?.revision_file_uploaded ? (
                         <form
                             onSubmit={upload}
                             className="space-y-3.5 border-t border-line pt-4"
@@ -404,6 +404,8 @@ export function PublisherDigitalFilesTab({
                         <p className="text-xs text-ink-muted italic pt-1">
                             {resubmitted
                                 ? "Perbaikan sudah diajukan ulang. Berkas digital terkunci; tidak bisa menambah berkas lagi."
+                                : data?.revision_file_uploaded
+                                ? "Berkas perbaikan sudah dikirim. Berkas perbaikan hanya dapat diunggah satu kali."
                                 : data?.verification_sla?.locked
                                 ? "Berkas digital naskah sudah diverifikasi verifikator sehingga tidak dapat diunggah lagi."
                                 : "Berkas digital naskah telah tersimpan resmi dan terkunci selama proses verifikasi berlangsung."}

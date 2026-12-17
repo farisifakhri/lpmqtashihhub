@@ -58,6 +58,14 @@ describe('Publisher detail and revision', () => {
     expect(screen.queryByRole('button', { name: 'Ajukan ulang perbaikan' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Pilih berkas naskah')).not.toBeInTheDocument();
   }, 15000);
+  it('berkas perbaikan sudah dikirim: form unggah hilang, ajukan ulang tetap tersedia', async () => {
+    registrationApi.getDetail.mockResolvedValue({ data: { ...data, revision_file_uploaded: true } });
+    show();
+    await screen.findByRole('heading', { name: 'Naskah perbaikan' });
+    expect(await screen.findByText(/Berkas perbaikan hanya dapat diunggah satu kali/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Pilih berkas naskah')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ajukan ulang perbaikan' })).toBeInTheDocument();
+  }, 15000);
   it('naskah sudah disidang: kartu ajukan ulang dihapus', async () => {
     registrationApi.getDetail.mockResolvedValue({ data: { ...data, official_documents: [{ id: 'srv', document_type: 'REVISION_RETURN_LETTER', version: 1, status: 'DRAFT', content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 1, sidang_stage: 'INITIAL' } }] } });
     show();
