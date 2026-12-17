@@ -445,7 +445,7 @@ export async function attachSlaDueAt(db, assignments = []) {
     return {
       ...a,
       sla_due_at: addWorkMinutes(metas[i].start, target, calendar.isWorkingDay),
-      // Untuk badge "Memenuhi/Terlambat X%" yang dihitung langsung di frontend.
+      // Untuk badge "Tepat Waktu/Terlambat X%" yang dihitung langsung di frontend.
       sla_started_at: metas[i].start,
       sla_target_minutes: target,
       sla_holidays: calendar.holidays,

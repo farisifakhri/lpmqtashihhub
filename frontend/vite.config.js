@@ -23,16 +23,9 @@ export default defineConfig({
     },
   },
   build: {
+    // Tanpa manualChunks: memaksa @tiptap ke chunk sendiri ikut menarik React ke sana,
+    // sehingga editor 600 KB terunduh di setiap halaman. Tiptap sudah terpisah lewat lazy import.
     chunkSizeWarningLimit: 800,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('@tiptap')) {
-            return 'vendor-tiptap';
-          }
-        },
-      },
-    },
   },
   test: {
     globals: true,

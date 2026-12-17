@@ -119,6 +119,14 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
 
   const team = teams.find(item => item.id === teamId);
 
+  // Pentashih yang masih bertugas di naskah lain (status penugasan saat ini); naskah yang sedang dibuka tidak dihitung.
+  const busyById = useMemo(() => new Map(allCandidates
+    .map(c => [c.id, (c.active_registrations || []).filter(r => r.id !== id).map(r => r.registration_no)])
+    .filter(([, nos]) => nos.length)), [allCandidates, id]);
+  const busyLabel = userId => (busyById.has(userId) ? `Sedang mentashih ${busyById.get(userId).join(', ')}` : '');
+  // Kelompok baru dapat ditugaskan bila seluruh anggota pentashih aktifnya sudah selesai.
+  const teamBlocker = item => (item.members || []).find(member => member.status === 'ACTIVE' && member.user?.status === 'ACTIVE' && busyById.has(member.user_id));
+
   // Pool pentashih yang tersedia: jika kelompok dipilih, ambil dari kelompok itu; jika mode individu, ambil seluruh kandidat
   // Penugasan aktif pada iterasi & tahap yang sedang berjalan; REVOKED/COMPLETED tidak termasuk.
   const alreadyAssignedIds = useMemo(() => {
@@ -401,7 +409,15 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
         </button>
       </div>
 
-      <form onSubmit={submit} noValidate className="space-y-5 p-5 sm:p-6">
+      <form
+        onSubmit={submit}
+        // Enter di kolom isian tidak boleh langsung menjalankan sidang; penugasan hanya lewat tombol.
+        onKeyDown={event => {
+          if (event.key === 'Enter' && !['TEXTAREA', 'BUTTON'].includes(event.target.tagName)) event.preventDefault();
+        }}
+        noValidate
+        className="space-y-5 p-5 sm:p-6"
+      >
         {loading ? (
           <p role="status" className="text-sm text-ink-muted">Memuat data kelompok dan kelayakan pengajuan…</p>
         ) : registration && (
@@ -670,11 +686,14 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                   className="w-full rounded-lg border border-line-strong px-3 py-2.5 text-sm bg-surface"
                 >
                   <option value="">-- Pilih Kelompok Kerja Pentashihan --</option>
-                  {teams.map(item => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} · {item.decree_no}
-                    </option>
-                  ))}
+                  {teams.map(item => {
+                    const blocker = teamBlocker(item);
+                    return (
+                      <option key={item.id} value={item.id} disabled={Boolean(blocker)}>
+                        {item.name} · {item.decree_no}{blocker ? ` (${blocker.user?.name}: ${busyLabel(blocker.user_id)})` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
                 {!teams.length && (
                   <p className="text-xs text-civic-warning mt-1.5">Belum ada kelompok kerja aktif. Hubungi Super Admin.</p>
@@ -871,6 +890,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                   const currentFrom = rangeInputs[member.id]?.from ?? (userJuz[0] || 1);
                   const currentTo = rangeInputs[member.id]?.to ?? (userJuz[userJuz.length - 1] || 10);
                   const isChecked = selected.includes(member.id);
+                  const busyText = busyLabel(member.id);
 
                   return (
                     <div
@@ -885,6 +905,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                             type="checkbox"
                             aria-label={member.name}
                             checked={isChecked}
+                            disabled={Boolean(busyText) && !isChecked}
                             onChange={event => toggleMember(member.id, event.target.checked)}
                             className="h-4 w-4 accent-brand-700"
                           />
@@ -892,6 +913,9 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                             <span className="text-ink font-semibold">{member.name}</span>
                             {member.nip && (
                               <span className="block text-[11px] text-ink-muted">NIP: {member.nip}</span>
+                            )}
+                            {busyText && (
+                              <span className="block text-[11px] font-semibold text-civic-warning">{busyText}</span>
                             )}
                           </div>
                         </label>

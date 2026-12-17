@@ -83,7 +83,13 @@ try {
 
   const start = new Date(`${jakartaDate(new Date())}T00:00:00Z`);
   await prisma.workingDay.createMany({ data: Array.from({ length: 30 }, (_, i) => ({ date: new Date(start.getTime() + (i + 1) * 86400000), is_working_day: true, source: 'ADMIN_RBAC_TEST' })), skipDuplicates: true });
+  // Tes ini menguji hak akses, bukan aturan pentashih sibuk: bebaskan anggota kelompok dari tugas tes sebelumnya.
+  const freeTeam = () => prisma.assignment.updateMany({
+    where: { assignee_id: { in: team.members.map(m => m.user_id) }, status: { in: ['ASSIGNED', 'IN_PROGRESS', 'OVERDUE'] } },
+    data: { status: 'COMPLETED' },
+  });
   for (const role of ['ADMIN_INTERNAL', 'SUPERADMIN']) {
+    await freeTeam();
     const reg = await create(role);
     await prisma.paymentRecord.create({ data: { registration_id: reg.id, billing_no: `ADMIN_INTERNAL-BILL-${role}`, amount: 100, status: 'VERIFIED' } });
     await call(`/registrations/${reg.id}/assignments`, tokens.PENERBIT, 'POST', data, 403);
@@ -102,6 +108,7 @@ try {
   await prisma.paymentRecord.create({ data: { registration_id: invalidTeam.id, billing_no: 'ADMIN_INTERNAL-BILL-invalid', amount: 100, status: 'VERIFIED' } });
   await call(`/registrations/${invalidTeam.id}/assignments`, tokens.ADMIN_INTERNAL, 'POST', { ...data, assignee_ids: [verifier.id] }, 400);
   await call(`/registrations/${invalidTeam.id}/assignments`, tokens.ADMIN_INTERNAL, 'POST', { ...data, team_id: 'missing-team' }, 409);
+  await freeTeam();
   const competing = await create('competing');
   await prisma.paymentRecord.create({ data: { registration_id: competing.id, billing_no: 'ADMIN_INTERNAL-BILL-competing', amount: 100, status: 'VERIFIED' } });
   const attempts = await Promise.all([tokens.ADMIN_INTERNAL, tokens.SUPERADMIN].map(token => fetch(`${base}/registrations/${competing.id}/assignments`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(data) }).then(res => res.status)));

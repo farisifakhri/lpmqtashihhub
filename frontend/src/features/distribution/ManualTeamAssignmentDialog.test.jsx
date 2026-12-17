@@ -90,6 +90,31 @@ describe('Manual team assignment (B-05)', () => {
     expect(screen.getByRole('checkbox', { name: 'Pentashih dua' })).toBeInTheDocument();
   });
 
+  it('Enter di kolom isian tidak menjalankan sidang; pentashih/kelompok yang sedang mentashih naskah lain terkunci', async () => {
+    masterApi.getPentashihCandidates.mockResolvedValue({
+      data: [
+        { id: 'u1', name: 'Pentashih satu', active_registrations: [{ id: 'r9', registration_no: 'REG-09' }] },
+        { id: 'u2', name: 'Pentashih dua', active_registrations: [{ id: 'r1', registration_no: 'REG-01' }] }, // naskah ini sendiri: tidak dihitung
+      ],
+    });
+    render(<ManualTeamAssignmentDialog id="r1" onClose={vi.fn()} onAssigned={vi.fn()} />);
+    await screen.findByText('Naskah siap distribusi');
+    fireEvent.click(screen.getByRole('button', { name: /^Januari/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pekan 1' }));
+
+    // fireEvent mengembalikan false bila preventDefault dipanggil.
+    const search = screen.getByPlaceholderText('Cari berdasarkan nama, NIP, atau email...');
+    expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false);
+    expect(registrationApi.createAssignments).not.toHaveBeenCalled();
+
+    expect(screen.getByRole('option', { name: /Kelompok Reguler.*Sedang mentashih REG-09/ })).toBeDisabled();
+
+    fireEvent.click(screen.getByText('Pentashih Pribadi (Mandiri / Non-Tim)'));
+    expect(screen.getByRole('checkbox', { name: 'Pentashih satu' })).toBeDisabled();
+    expect(screen.getByText('Sedang mentashih REG-09')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Pentashih dua' })).toBeEnabled();
+  });
+
   it('automatically checks all active team members upon team selection and allows unchecking absent members', async () => {
     const assigned = vi.fn();
     const invalidateSpy = vi.spyOn(QueueApiModule, 'invalidateQueueCounts');
