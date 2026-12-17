@@ -550,14 +550,6 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                   loading="eager"
                   className="absolute inset-0 h-full w-full object-cover object-center"
                 />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-10"
-                  style={{
-                    background:
-                      'linear-gradient(to right, #143001 0%, rgba(20, 48, 1, 0.85) 30%, rgba(20, 48, 1, 0.4) 60%, transparent 100%)',
-                  }}
-                />
                 {(slide.title || slide.description) && (
                   <div className="absolute inset-0 z-20 flex items-center justify-start px-16 py-10 text-left sm:px-20 lg:px-24">
                     <div className="w-full max-w-2xl">
