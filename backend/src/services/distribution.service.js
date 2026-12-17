@@ -1,4 +1,5 @@
 import { prisma } from '../config/database.js';
+import { randomUUID } from 'node:crypto';
 import { attachSlaDueAt, calculateDueAt, jakartaDate } from './sla.service.js';
 import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound, sidangFindings, documenterRecipientIds } from './workflow-utils.js';
 import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.middleware.js';
@@ -1190,8 +1191,7 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
         data: {
           registration_id: id,
           document_type: 'REVISION_RETURN_LETTER',
-          // Nomor urut surat keluar B-xxxx dibagi dengan surat hasil verifikasi agar tidak ada nomor ganda.
-          document_no: await getNextDocumentNumber(tx, 'SURAT_HASIL_VERIFIKASI'),
+          document_no: await getNextDocumentNumber(tx, 'SURAT_HASIL_SIDANG'),
           version: revisionRound,
           // Terbit saat dibuat: keputusan sidang sudah final (disahkan Kepala bila lewat paraf) dan PDF memuat tanda tangan.
           status: 'ISSUED',
@@ -1249,7 +1249,8 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
       await tx.officialDocument.create({ data: {
         registration_id: id,
         document_type: 'DUMMY_RESULT_LETTER',
-        document_no: `PSTT-${reg.registration_no || id}`,
+        // Nomor surat keluar baru diberikan saat terbit bersama STT.
+        document_no: `DRAFT-${randomUUID()}`,
         version: 1,
         status: 'DRAFT',
         content_snapshot: snapshot,

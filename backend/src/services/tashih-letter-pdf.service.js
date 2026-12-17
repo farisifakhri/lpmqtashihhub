@@ -152,7 +152,8 @@ export async function renderTashihLetter(document, snap) {
     : (kind === 'dumi' ? 'Hasil Sidang Pentashihan dan Pengiriman Naskah Dumi' : 'Hasil Sidang Pentashihan dan Pengembalian Naskah Perbaikan');
   const sttCount = Number(facts.stt_count) || 1;
   const meta = [
-    ['Nomor', document.document_no || '-'],
+    // Draf belum bernomor: nomor surat keluar diberikan saat terbit.
+    ['Nomor', document.document_no && !/^(DRAFT|PSTT)-/.test(document.document_no) ? document.document_no : '-'],
     ['Sifat', 'Biasa'],
     ['Lampiran', isIssuance ? `${sttCount} Surat Tanda Tashih` : '-'],
     ['Hal', hal],

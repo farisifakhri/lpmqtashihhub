@@ -8,6 +8,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { prisma } from '../config/database.js';
 import { ENV } from '../config/env.js';
+import { getNextDocumentNumber } from './document-number.service.js';
 import { fail, requireRole, registration, requireStatus, audit, move, requireCoreTeamMember, documenterRecipientIds } from './workflow-utils.js';
 import { readStoredFile } from './storage.service.js';
 import { drawLetterQr } from './letter-link.service.js';
@@ -1063,7 +1064,7 @@ export const signDocument = async (id, user, req) => {
     const letterSnap = typeof letter.content_snapshot === 'string' ? JSON.parse(letter.content_snapshot) : (letter.content_snapshot || {});
     await tx.officialDocument.update({
       where: { id: letter.id },
-      data: { status: 'ISSUED', issued_at: now, content_snapshot: {
+      data: { status: 'ISSUED', issued_at: now, document_no: await getNextDocumentNumber(tx, 'SURAT_PENERBITAN_STT', now), content_snapshot: {
         ...letterSnap,
         stt_no: officialDocNo,
         stt_count: Array.isArray(snapshot.stt_volumes) && snapshot.stt_volumes.length ? snapshot.stt_volumes.length : 1,

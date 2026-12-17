@@ -9,6 +9,16 @@ export const ROMAN_MONTHS = [
   'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'
 ];
 
+// Semua surat keluar buatan sistem memakai satu nomor urut tahunan (terpisah dari nomor registrasi).
+export const OUTGOING_LETTER_SEQUENCE = 'SURAT_KELUAR';
+export const OUTGOING_LETTER_TYPES = [
+  'SURAT_HASIL_VERIFIKASI',
+  'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI',
+  'SURAT_PERSETUJUAN_MASTER',
+  'SURAT_HASIL_SIDANG',
+  'SURAT_PENERBITAN_STT',
+];
+
 const DISPOSITION_SEQUENCE_TYPE = 'VERIFICATION_DISPOSITION_GLOBAL';
 const DISPOSITION_DOCUMENT_TYPE = 'NOTA_DINAS_VERIFIKASI';
 const JAKARTA_TIME_ZONE = 'Asia/Jakarta';
@@ -143,6 +153,8 @@ export function formatOfficialDocumentNumber(documentType, sequence, date = new 
   switch (documentType) {
     case 'SURAT_HASIL_VERIFIKASI':
     case 'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI':
+    case 'SURAT_HASIL_SIDANG':
+    case 'SURAT_PENERBITAN_STT':
       return `B-${pad4}/LPMQ.01/TL.01/${romanMonth}/${year}`;
 
     case 'BERITA_ACARA_VERIFIKASI':
@@ -177,20 +189,31 @@ export function formatOfficialDocumentNumber(documentType, sequence, date = new 
  */
 export async function getNextDocumentNumber(tx, documentType, date = new Date()) {
   const year = date.getFullYear();
-  const sequenceKey = `${documentType}_${year}`;
+  const isLetter = OUTGOING_LETTER_TYPES.includes(documentType);
+  const sequenceKey = isLetter ? `${OUTGOING_LETTER_SEQUENCE}_${year}` : `${documentType}_${year}`;
 
   let nextSequence = 1;
 
   // 1. Coba update/upsert secara atomik di DocumentNumberSequence
   try {
     if (tx.documentNumberSequence) {
+      // Urutan surat keluar bersama dimulai setelah nomor tertinggi counter per-jenis lama, agar tidak ada nomor ganda.
+      let firstNumber = 1;
+      if (isLetter && tx.documentNumberSequence.findMany
+        && !(await tx.documentNumberSequence.findUnique?.({ where: { sequence_key: sequenceKey } }))) {
+        const legacy = await tx.documentNumberSequence.findMany({
+          where: { sequence_key: { in: OUTGOING_LETTER_TYPES.map(type => `${type}_${year}`) } },
+          select: { last_number: true },
+        });
+        firstNumber = Math.max(0, ...legacy.map(row => row.last_number || 0)) + 1;
+      }
       const record = await tx.documentNumberSequence.upsert({
         where: { sequence_key: sequenceKey },
         create: {
           sequence_key: sequenceKey,
-          document_type: documentType,
+          document_type: isLetter ? OUTGOING_LETTER_SEQUENCE : documentType,
           year,
-          last_number: 1,
+          last_number: firstNumber,
         },
         update: {
           last_number: { increment: 1 },
@@ -219,13 +242,11 @@ export async function getNextDocumentNumber(tx, documentType, date = new Date())
 
   // 3. Pastikan keunikan terhadap database (Collision prevention loop)
   let candidateNo = formatOfficialDocumentNumber(documentType, nextSequence, date);
-  if (tx.verificationDocument) {
+  if (tx.verificationDocument || tx.officialDocument) {
     let attempts = 0;
     while (attempts < 10) {
-      const existing = await tx.verificationDocument.findFirst({
-        where: { document_no: candidateNo },
-        select: { id: true },
-      });
+      const where = { where: { document_no: candidateNo }, select: { id: true } };
+      const existing = (await tx.verificationDocument?.findFirst?.(where)) || (await tx.officialDocument?.findFirst?.(where));
       if (!existing) break;
       nextSequence += 1;
       candidateNo = formatOfficialDocumentNumber(documentType, nextSequence, date);

@@ -141,3 +141,31 @@ test('pratinjau nomor disposisi tidak mencadangkan nomor dan melanjutkan nomor h
   assert.equal(await getNextDispositionNumber(db, date), 'ND.010/LPMQ.01/TP.26/11/2026');
 });
 
+
+test('surat keluar: semua jenis surat berbagi satu nomor urut, mulai setelah counter per-jenis lama', async () => {
+  const { getNextDocumentNumber: next } = await import('../../src/services/document-number.service.js');
+  const rows = new Map([
+    ['SURAT_HASIL_VERIFIKASI_2026', { last_number: 7 }],
+    ['SURAT_PERSETUJUAN_MASTER_2026', { last_number: 3 }],
+    ['BERITA_ACARA_VERIFIKASI_2026', { last_number: 50 }],
+  ]);
+  const tx = {
+    documentNumberSequence: {
+      findUnique: async ({ where }) => rows.get(where.sequence_key) || null,
+      findMany: async ({ where }) => where.sequence_key.in.filter(k => rows.has(k)).map(k => rows.get(k)),
+      upsert: async ({ where, create, update }) => {
+        const row = rows.get(where.sequence_key);
+        if (row) { row.last_number += update.last_number.increment; return row; }
+        rows.set(where.sequence_key, { last_number: create.last_number });
+        return rows.get(where.sequence_key);
+      },
+    },
+    officialDocument: { findFirst: async () => null },
+  };
+  const date = new Date('2026-12-17T03:00:00Z');
+  assert.equal(await next(tx, 'SURAT_HASIL_SIDANG', date), 'B-0008/LPMQ.01/TL.01/XII/2026');
+  assert.equal(await next(tx, 'SURAT_HASIL_VERIFIKASI', date), 'B-0009/LPMQ.01/TL.01/XII/2026');
+  assert.equal(await next(tx, 'SURAT_PERSETUJUAN_MASTER', date), 'B-0010/LPMQ.01/HM.01/XII/2026');
+  assert.equal(await next(tx, 'SURAT_PENERBITAN_STT', date), 'B-0011/LPMQ.01/TL.01/XII/2026');
+  assert.equal(await next(tx, 'BERITA_ACARA_VERIFIKASI', date), 'BA-0051/LPMQ.01/TL.01/XII/2026', 'berita acara tetap urutan sendiri');
+});
