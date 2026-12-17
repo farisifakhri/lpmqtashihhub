@@ -224,7 +224,7 @@ describe('ReportDashboardPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rekap STT' }));
     expect(await screen.findByText('ڤنربيت')).toHaveAttribute('dir', 'rtl');
     expect(screen.getByText('PT Satu')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ekspor PDF' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Ekspor PDF' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Ekspor Excel' })).toBeEnabled();
   });
 

@@ -451,8 +451,7 @@ export function ReportDashboardPage() {
                   size="sm"
                   variant="outline"
                   icon={FileText}
-                  disabled={!canLoadPeriod || Boolean(exportingFormat) || selectedReport.excelOnly}
-                  title={selectedReport.excelOnly ? 'Teks Pegon hanya dapat diekspor ke Excel.' : undefined}
+                  disabled={!canLoadPeriod || Boolean(exportingFormat)}
                   aria-live="polite"
                   onClick={() => exportReport('pdf')}
                 >

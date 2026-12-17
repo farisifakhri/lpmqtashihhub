@@ -18,6 +18,7 @@ import {
   getSlaDashboardFullReport,
 } from './dashboard-report.service.js';
 import { fail, requireRole } from './workflow-utils.js';
+import { drawRtlWords, pegonFontPath, wrapRtlLines } from './stt-pegon-pdf.service.js';
 
 const REPORT_ROLES = ['ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN'];
 const EXPORT_PAGE_SIZE = 100;
@@ -25,6 +26,9 @@ const TIME_ZONE = 'Asia/Jakarta';
 const INSTITUTION = "Lajnah Pentashihan Mushaf Al-Qur'an";
 const PDF_UNICODE_FONT = 'LpmqUnicode';
 const PDF_UNICODE_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/DejaVuSans.ttf', import.meta.url));
+const PDF_PEGON_FONT = 'Pegon';
+const PDF_PEGON_FONT_SIZE = 10; // huruf Arab terlalu kecil dibaca pada 7pt
+const PDF_PEGON_LINE_HEIGHT = 15;
 const GREEN_DARK = '#1A3017';
 const GREEN_BRAND = '#60960A';
 const GREEN_LIGHT = '#F2F8E9';
@@ -260,8 +264,6 @@ const reports = {
     title: 'Rekap Surat Tanda Tashih (STT)',
     fileSlug: 'laporan-rekap-stt',
     statuses: [],
-    // Teks Pegon (Arab, kanan-ke-kiri) tidak dapat disusun benar oleh tabel PDF generik; Excel menampilkannya apa adanya.
-    excelOnly: true,
     loader: listSttRecap,
     sections: [{ title: 'Detail Data', columns: [
       column('publisher_name', 'Nama penerbit'),
@@ -627,6 +629,12 @@ const drawPdfDataRow = (doc, values, columns, widths, left, top, rowNumber, next
   const fontSize = 7;
   const font = PDF_UNICODE_FONT;
   const remaining = values.map(normalizedText);
+  // Sel Pegon (kanan-ke-kiri) digambar per kata oleh drawRtlWords; selnya pendek, jadi tidak dipecah antarhalaman.
+  const pegonLines = columns.map((item, index) => {
+    if (item.type !== 'pegon' || values[index] === normalizedValue(null, item)) return null; // kosong: tampil "Belum tercatat" biasa
+    doc.font(PDF_PEGON_FONT).fontSize(PDF_PEGON_FONT_SIZE);
+    return wrapRtlLines(doc, values[index], widths[index] - padding * 2);
+  });
   let y = top;
 
   while (remaining.some(Boolean)) {
@@ -635,17 +643,28 @@ const drawPdfDataRow = (doc, values, columns, widths, left, top, rowNumber, next
       y = nextPage();
       continue;
     }
-    const parts = remaining.map((value, index) => (
-      splitTextToFit(doc, value, widths[index] - padding * 2, availableHeight, font, fontSize)
+    const parts = remaining.map((value, index) => (pegonLines[index]
+      ? { part: value, rest: '' }
+      : splitTextToFit(doc, value, widths[index] - padding * 2, availableHeight, font, fontSize)
     ));
-    const heights = parts.map((part, index) => (
-      heightForText(doc, part.part, widths[index] - padding * 2, font, fontSize)
+    const heights = parts.map((part, index) => (pegonLines[index]
+      ? (part.part ? pegonLines[index].length * PDF_PEGON_LINE_HEIGHT : 0)
+      : heightForText(doc, part.part, widths[index] - padding * 2, font, fontSize)
     ));
     const rowHeight = Math.max(fontSize + padding * 2, ...heights.map((height) => height + padding * 2));
     let x = left;
     columns.forEach((item, index) => {
       const fill = rowFill || (rowNumber % 2 === 0 ? '#F2F8E9' : '#FFFFFF');
       doc.rect(x, y, widths[index], rowHeight).fillAndStroke(fill, '#C8D9B3');
+      if (pegonLines[index]) {
+        if (parts[index].part) {
+          doc.fillColor('#243746').font(PDF_PEGON_FONT).fontSize(PDF_PEGON_FONT_SIZE);
+          pegonLines[index].forEach((line, lineIndex) => (
+            drawRtlWords(doc, line, x + widths[index] - padding, y + padding + lineIndex * PDF_PEGON_LINE_HEIGHT)));
+        }
+        x += widths[index];
+        return;
+      }
       doc.fillColor('#243746').font(font).fontSize(fontSize)
         .text(parts[index].part, x + padding, y + padding, {
           width: widths[index] - padding * 2,
@@ -667,6 +686,7 @@ const writePdf = async (response, report, sections, filters, generatedAt, user) 
   const margins = { top: 24, right: 32, bottom: 40, left: 32 };
   const doc = new PDFDocument({ size: 'A4', layout, margins, compress: true });
   doc.registerFont(PDF_UNICODE_FONT, PDF_UNICODE_FONT_PATH);
+  doc.registerFont(PDF_PEGON_FONT, pegonFontPath());
   const responseDone = finished(response);
   let pageNumber = 1;
   doc.pipe(response);
@@ -729,7 +749,6 @@ export const exportDashboardReport = async (reportId, query, user, response) => 
   if (query.status && !report.statuses.includes(query.status)) {
     fail(400, 'Status tidak tersedia untuk jenis laporan ini.');
   }
-  if (query.format === 'pdf' && report.excelOnly) fail(400, 'Laporan ini hanya dapat diekspor ke Excel.');
 
   const { format, ...filters } = query;
   const sections = await prepareSections(report, filters, user);

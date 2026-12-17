@@ -235,9 +235,8 @@ export const REPORTS = [
     label: 'Rekap STT',
     exportFileSlug: 'laporan-rekap-stt',
     dateBasis: 'Tanggal penerbitan STT',
-    limitation: 'Satu baris = satu ukuran/volume dari tabel draf STT (Pegon) pada STT yang sudah terbit. STT lama tanpa tabel draf Pegon tidak ditampilkan. Ekspor hanya Excel.',
+    limitation: 'Satu baris = satu ukuran/volume dari tabel draf STT (Pegon) pada STT yang sudah terbit. STT lama tanpa tabel draf Pegon tidak ditampilkan.',
     statuses: [],
-    excelOnly: true,
     columns: [
       column('publisher_name', 'Nama penerbit'),
       column('registration_no', 'Nomor registrasi'),
