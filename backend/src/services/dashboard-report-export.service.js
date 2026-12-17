@@ -21,7 +21,7 @@ import { fail, requireRole } from './workflow-utils.js';
 const REPORT_ROLES = ['ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN'];
 const EXPORT_PAGE_SIZE = 100;
 const TIME_ZONE = 'Asia/Jakarta';
-const INSTITUTION = "Lembaga Pentashihan Mushaf Al-Qur'an";
+const INSTITUTION = "Lajnah Pentashihan Mushaf Al-Qur'an";
 const PDF_UNICODE_FONT = 'LpmqUnicode';
 const PDF_UNICODE_FONT_PATH = fileURLToPath(new URL('../../assets/fonts/DejaVuSans.ttf', import.meta.url));
 const GREEN_DARK = '#1A3017';

@@ -90,13 +90,13 @@ export const writeExcel = async (response, query, summary, activities, generated
     useStyles: true,
     useSharedStrings: false,
   });
-  workbook.creator = "Lembaga Pentashihan Mushaf Al-Qur'an";
+  workbook.creator = "Lajnah Pentashihan Mushaf Al-Qur'an";
 
   const summarySheet = workbook.addWorksheet('Ringkasan', {
     properties: { defaultRowHeight: 18 },
   });
   summarySheet.columns = [{ width: 28 }, { width: 20 }, { width: 42 }];
-  summarySheet.addRow(["Lembaga Pentashihan Mushaf Al-Qur'an"]);
+  summarySheet.addRow(["Lajnah Pentashihan Mushaf Al-Qur'an"]);
   summarySheet.addRow(['Laporan Aktivitas Pengguna']);
   summarySheet.addRow([`Diekspor: ${formatDate(generatedAt)} WIB`]);
   summarySheet.addRow([`Periode: ${normalizedPeriod(query)}`]);
@@ -137,7 +137,7 @@ export const writeExcel = async (response, query, summary, activities, generated
     header: label,
     width: key === 'no' ? 6 : Math.min(28, Math.max(12, label.length + 4)),
   }));
-  detailSheet.addRow(["Lembaga Pentashihan Mushaf Al-Qur'an"]);
+  detailSheet.addRow(["Lajnah Pentashihan Mushaf Al-Qur'an"]);
   detailSheet.addRow(['Laporan Aktivitas Pengguna']);
   detailSheet.addRow([`Periode: ${normalizedPeriod(query)}`]);
   detailSheet.addRow([`Role: ${query.role ? roleLabel(query.role) : 'Semua role terizinkan'}`]);
@@ -185,7 +185,7 @@ export const writePdf = async (response, query, summary, activities, generatedAt
   let y = 24;
 
   doc.fillColor(`#${GREEN_ACCENT}`).font('LpmqUnicode').fontSize(8)
-    .text("Lembaga Pentashihan Mushaf Al-Qur'an", left, y, { width });
+    .text("Lajnah Pentashihan Mushaf Al-Qur'an", left, y, { width });
   y += 18;
   doc.fillColor(`#${GREEN_DARK}`).font('LpmqUnicode').fontSize(15)
     .text('Laporan Aktivitas Pengguna', left, y, { width });
