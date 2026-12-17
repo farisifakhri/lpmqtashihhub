@@ -1266,6 +1266,15 @@ export const approveDistribution = (id, { pemaraf_id: _ignored, pemaraf_ids, ...
   if (!(await pemarafGateActive(tx))) return applyDistributionDecision(tx, id, decision, user);
 
   const reg = await applyDistributionDecision(tx, id, decision, user, { dryRun: true });
+  // Keputusan distributor menutup sidang saat itu juga (absolut): pentashih iterasi ini langsung bebas
+  // untuk naskah lain, tidak menunggu paraf/pengesahan. REVOKED tetap REVOKED (B-19b).
+  const last = await tx.assignment.findFirst({ where: { registration_id: id }, orderBy: { iteration: 'desc' } });
+  if (last && tx.assignment.updateMany) {
+    await tx.assignment.updateMany({
+      where: { registration_id: id, iteration: last.iteration, status: { notIn: ['COMPLETED', 'REVOKED'] } },
+      data: { status: 'COMPLETED' },
+    });
+  }
   const designated = await resolveDesignatedPemaraf(tx, pemaraf_ids, { excludeUserId: user.id });
   // Keputusan baru/ulang: paraf & pengesahan sebelumnya tidak berlaku lagi.
   await openParafRequest(tx, 'DISTRIBUTOR_REVIEW', id, designated, {
