@@ -457,7 +457,7 @@ export const PublisherBillingPage = () => {
       <div className="bg-brand-900 text-white rounded-xl border border-brand-800 shadow-2xs p-6 sm:p-7 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <span className="text-xs font-mono uppercase tracking-widest text-civicGold-700 font-bold bg-white/10 px-2.5 py-0.5 rounded border border-white/20">
+            <span className="text-xs font-mono uppercase tracking-widest text-civicGold-100 font-bold bg-white/10 px-2.5 py-0.5 rounded border border-white/20">
               Penerimaan Negara Bukan Pajak (PNBP)
             </span>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
@@ -472,7 +472,7 @@ export const PublisherBillingPage = () => {
             onClick={fetchPayments}
             disabled={loading}
             variant="outline"
-            className="text-xs border-brand-700/50 text-white hover:bg-brand-800/60 shrink-0 self-start sm:self-center"
+            className="text-xs border-brand-200/70 !text-civicGold-100 hover:!bg-brand-800/60 hover:!text-white shrink-0 self-start sm:self-center"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
             Muat Ulang
