@@ -54,7 +54,26 @@ export const transitionStatus = async (req, res, next) => {
 
 export const listRegistrations = async (req, res, next) => {
   try {
-    const { my_tasks, status, search, page, limit, segment, queue_only } = req.query;
+    const {
+      my_tasks,
+      status,
+      search,
+      page,
+      limit,
+      segment,
+      queue_only,
+      stage,
+      archive_stage,
+      sort,
+      year,
+      month,
+      standard,
+      category,
+      jenis,
+      date_from,
+      date_to,
+      include_stage_counts,
+    } = req.query;
     const result = await registrationService.listRegistrations({
       user: req.user,
       myTasks: my_tasks,
@@ -64,6 +83,17 @@ export const listRegistrations = async (req, res, next) => {
       limit,
       segment,
       queueOnly: queue_only,
+      stage,
+      archiveStage: archive_stage,
+      sort,
+      year,
+      month,
+      standard,
+      category,
+      jenis,
+      dateFrom: date_from,
+      dateTo: date_to,
+      includeStageCounts: include_stage_counts,
     });
 
     res.status(200).json({
@@ -71,6 +101,9 @@ export const listRegistrations = async (req, res, next) => {
       data: result.items,
       pagination: result.pagination,
       summary: result.summary,
+      ...(result.stage_counts ? { stage_counts: result.stage_counts } : {}),
+      ...(result.archive_counts ? { archive_counts: result.archive_counts } : {}),
+      ...(result.available_years ? { available_years: result.available_years } : {}),
     });
   } catch (error) {
     next(error);
