@@ -1147,6 +1147,10 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
         outgoing_tracking_no: data.outgoing_tracking_no || null,
         outgoing_dispatch_date: outgoingDate,
         outgoing_notes: data.outgoing_notes || null,
+        // Pengingat dihitung per iterasi: riwayat & jeda pengingat iterasi lalu tidak terbawa.
+        ...(reg.foreign_metadata && typeof reg.foreign_metadata === 'object'
+          ? { foreign_metadata: { ...reg.foreign_metadata, last_reminder_at: null, reminder_count: 0 } }
+          : {}),
       },
     });
 
