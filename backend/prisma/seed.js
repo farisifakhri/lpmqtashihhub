@@ -96,7 +96,7 @@ async function main() {
       roles: ['DOKUMENTATOR', 'PENTASHIH'],
     },
     {
-      name: 'H. Abdul Aziz Sidqi, M.Ag. (Kepala LPMQ)',
+      name: 'Dr. H. Abdul Aziz Sidqi, M.Ag. (Kepala LPMQ)',
       email: 'kepala@lpmq.kemenag.go.id',
       nip: '197106061998031006',
       roles: ['KEPALA_LPMQ'],

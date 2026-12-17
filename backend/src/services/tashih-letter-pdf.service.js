@@ -12,7 +12,7 @@ import { drawLetterQr } from './letter-link.service.js';
 // - REVISION_RETURN_LETTER: Hasil sidang ke penerbit (naskah perbaikan / naskah dumi).
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 const KEPALA_TITLE = "Kepala Lajnah Pentashihan Mushaf Al-Qur'an";
-const KEPALA_NAME = 'H. Abdul Aziz Sidqi, M.Ag.';
+const KEPALA_NAME = 'Dr. H. Abdul Aziz Sidqi, M.Ag.';
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const UNSUPPORTED = 'PDF draf belum dapat dibuat karena ada karakter, misalnya huruf Arab, yang belum didukung. Data draf tetap tersimpan. Hubungi administrator untuk dukungan huruf pada dokumen; jangan mengubah isi naskah hanya untuk mengatasi kendala ini.';
 
@@ -45,18 +45,20 @@ async function legacyFindings(document, snap) {
 
 // Jumlah ukuran STT & alamat penerbit dibekukan saat surat terbit; untuk draf diambil dari data terkini.
 async function liveFacts(document, snap) {
-  if (!document.registration_id || (snap.stt_count && snap.publisher_address)) return {};
+  if (!document.registration_id || (snap.stt_count && snap.publisher_address && snap.publisher)) return {};
   const [stt, reg] = await Promise.all([
     prisma.officialDocument.findFirst({
       where: { registration_id: document.registration_id, document_type: 'SURAT_TANDA_TASHIH' },
       orderBy: { version: 'desc' }, select: { content_snapshot: true },
     }),
-    prisma.registration.findUnique({ where: { id: document.registration_id }, select: { publisher: { select: { address: true } } } }),
+    prisma.registration.findUnique({ where: { id: document.registration_id }, select: { publisher: { select: { address: true, legal_name: true } } } }),
   ]);
   const volumes = stt?.content_snapshot?.stt_volumes;
   return {
     stt_count: Array.isArray(volumes) && volumes.length ? volumes.length : undefined,
     publisher_address: reg?.publisher?.address || undefined,
+    // Surat lama terbit tanpa nama penerbit (relasi tidak termuat): ambil dari data terkini.
+    publisher: reg?.publisher?.legal_name || undefined,
   };
 }
 
@@ -204,8 +206,8 @@ export async function renderTashihLetter(document, snap) {
       `Mengirimkan naskah dumi cetak beserta rekapitulasi tindak lanjut catatan ke kantor LPMQ dan mengonfirmasi pengirimannya melalui Sistem Informasi Tashih (${site}),`,
       'Tidak mencetak mushaf secara massal sebelum Surat Tanda Tashih diterbitkan.',
     ] : [
-      'Memperbaiki naskah sesuai catatan hasil sidang pentashihan di atas,',
-      `Mengirimkan kembali naskah perbaikan beserta rekapitulasi perbaikan ke kantor LPMQ dan mengonfirmasi pengirimannya melalui Sistem Informasi Tashih (${site}) sesuai batas waktu yang ditentukan.`,
+      'Memperbaiki naskah sesuai catatan hasil sidang pentashihan,',
+      `Mengirimkan naskah awal dan naskah yang telah diperbaiki beserta rekapitulasi perbaikan ke kantor LPMQ dan mengonfirmasi pengirimannya melalui Sistem Informasi Tashih (${site}).`,
     ], bodyX + 4);
   }
   y -= LEAD * 0.7;

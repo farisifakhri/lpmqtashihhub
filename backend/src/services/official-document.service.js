@@ -362,7 +362,7 @@ export async function renderSttPdf(document, { draft = false } = {}) {
   }
 
   y -= 54;
-  page.drawText('H. Abdul Aziz Sidqi, M.Ag.', { x: sigX, y, font: bold, size: 9, color: black });
+  page.drawText('Dr. H. Abdul Aziz Sidqi, M.Ag.', { x: sigX, y, font: bold, size: 9, color: black });
   y -= 11;
   page.drawText('NIP. 197106061998031006', { x: sigX, y, font, size: 8.5, color: black });
 
@@ -1008,7 +1008,7 @@ export const signDocument = async (id, user, req) => {
   }
 
   snapshot.final_signature = {
-    signed_by: { id: user.id, name: 'H. Abdul Aziz Sidqi, M.Ag.', nip: '197106061998031006', title: 'Kepala Lajnah Pentashihan Mushaf Al-Qur\'an' },
+    signed_by: { id: user.id, name: 'Dr. H. Abdul Aziz Sidqi, M.Ag.', nip: '197106061998031006', title: 'Kepala Lajnah Pentashihan Mushaf Al-Qur\'an' },
     signed_at: now.toISOString(),
     method: 'INTERNAL_DIGITAL_SIGNATURE',
     valid_until: validUntil.toISOString(),
