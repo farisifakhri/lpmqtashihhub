@@ -3,7 +3,7 @@ import { OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { logAudit } from './audit.service.js';
 import { assertManuscriptAccess } from './file-access.service.js';
 import { ownedFile, COVER_IMAGE_MIMES } from './storage.service.js';
-import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound, revisionResubmitted } from './workflow-utils.js';
+import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound, revisionResubmitted, revisionFileUploaded } from './workflow-utils.js';
 import { statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
@@ -3046,6 +3046,8 @@ export const getDetail = async (id, user) => {
   reg.publisher_shipping_address = await resolvePublisherShippingAddress(reg);
   // Penerbit sudah "Ajukan ulang perbaikan" dan fisik belum diterima: kartu ajukan ulang & unggah berkas disembunyikan.
   reg.revision_resubmitted = reg.status === 'REVISION_REQUIRED' && await revisionResubmitted(prisma, reg.id);
+  // Berkas perbaikan sudah dikirim pada putaran ini: form unggah perbaikan disembunyikan.
+  reg.revision_file_uploaded = reg.status === 'REVISION_REQUIRED' && await revisionFileUploaded(prisma, reg.id);
 
   return reg;
 };
@@ -3075,6 +3077,9 @@ export const addManuscriptFile = async (registrationId, data, user, req) => {
   const manuscript = await prisma.$transaction(async tx => {
     const current = await lockRegistration(tx, registrationId);
     await assertManuscriptAccess(current, user, true, tx);
+    if (current.status === 'REVISION_REQUIRED' && await revisionFileUploaded(tx, registrationId)) {
+      fail(409, 'Berkas perbaikan sudah dikirim. Berkas perbaikan hanya dapat diunggah satu kali.');
+    }
     const file = await ownedFile(tx, data.file_id, user);
     if (data.manuscript_id) {
       const manuscriptRecord = await tx.manuscript.findFirst({
