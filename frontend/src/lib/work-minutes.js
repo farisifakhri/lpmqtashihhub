@@ -46,7 +46,7 @@ export function formatWorkMinutes(minutes) {
   return [hk && `${hk} HK`, h && `${h} jam`, m && `${m} menit`].filter(Boolean).join(' ');
 }
 
-// Nilai SLA (menit kerja efektif): Memenuhi 100% selama dalam target; lewat target turun = target ÷ terpakai
+// Nilai SLA (menit kerja efektif): Tepat Waktu 100% selama dalam target; lewat target turun = target ÷ terpakai
 // (sama dengan slaRatio backend), mis. target 900, terpakai 1080 -> Terlambat 83,3%.
 export function slaPercent(usedMinutes, targetMinutes) {
   const target = Math.max(1, targetMinutes || 0);
@@ -54,5 +54,5 @@ export function slaPercent(usedMinutes, targetMinutes) {
   const late = used > target;
   const value = late ? (target / used) * 100 : 100;
   const text = value.toLocaleString('id-ID', { maximumFractionDigits: 1 });
-  return { late, value, label: `${late ? 'Terlambat' : 'Memenuhi'} ${text}%` };
+  return { late, value, label: `${late ? 'Terlambat' : 'Tepat Waktu'} ${text}%` };
 }

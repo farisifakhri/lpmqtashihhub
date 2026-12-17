@@ -185,7 +185,7 @@ describe('PublisherRegistrationCard SLA pentashihan', () => {
     expect(screen.getByRole('region', { name: 'SLA Pentashihan' })).toBeInTheDocument();
     expect(screen.getByText(/SLA Pentashihan · Naskah Awal/)).toBeInTheDocument();
     expect(screen.getByText('Target 37 HK · Berjalan 2 jam')).toBeInTheDocument();
-    expect(screen.getByTestId('pentashihan-sla-badge')).toHaveTextContent(/Memenuhi/);
+    expect(screen.getByTestId('pentashihan-sla-badge')).toHaveTextContent(/Tepat Waktu/);
   });
 
   it('dijeda saat naskah perbaikan di tangan penerbit', () => {
