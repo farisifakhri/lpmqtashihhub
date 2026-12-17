@@ -26,24 +26,10 @@ export const COMPLAINT_STATUS_LABELS = {
   SELESAI: 'Selesai',
 };
 
-export const COMPLAINT_SERVICE_CATEGORIES = [
-  { kode: 'BIAYA_PNBP', label: 'Kesalahan penetapan biaya PNBP layanan tashih' },
-  { kode: 'KETERLAMBATAN_PENTASHIHAN', label: 'Keterlambatan proses pentashihan master mushaf' },
-  { kode: 'LAINNYA', label: 'Pengaduan Lainnya' },
-];
-
-// Jenis kesalahan cetak yang dapat dipilih pengadu (label disimpan apa adanya)
-export const PRINT_ERROR_TYPES = [
-  'Kesalahan huruf',
-  'Kesalahan harakat atau tanda baca',
-  'Kesalahan tanda waqaf',
-  'Kata atau ayat hilang',
-  'Kata atau ayat berulang',
-  'Urutan halaman/ayat tidak sesuai',
-  'Halaman hilang, rusak, atau tidak terbaca',
-  'Kesalahan penomoran ayat/surah/juz',
-  'Lainnya',
-];
+// Kategori pengaduan (kesalahan cetak & pelayanan) dikelola admin di tabel complaint_categories;
+// kecocokan pilihan pengadu dengan kategori yang ada diperiksa oleh complaint service.
+const categoryField = (label) => z.string({ error: `${label} wajib dipilih.` }).trim()
+  .min(1, `${label} wajib dipilih.`).max(120, `${label} tidak valid.`);
 
 export const COMPLAINT_MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 MB per berkas
 export const COMPLAINT_MAX_ERROR_ITEMS = 20;
@@ -82,8 +68,7 @@ export const reporterFields = {
 
 const errorItemSchema = z.object({
   surah_ayat: text('Surah dan ayat', 2, 255),
-  jenis_kesalahan: z.string({ error: 'Jenis kesalahan wajib dipilih.' })
-    .refine((value) => PRINT_ERROR_TYPES.includes(value), 'Jenis kesalahan wajib dipilih.'),
+  jenis_kesalahan: categoryField('Kategori kesalahan'),
   deskripsi: text('Deskripsi kesalahan', 10, 3000),
 });
 
@@ -114,7 +99,7 @@ export const createServiceComplaintSchema = {
     ...reporterFields,
     nomor_pendaftaran: text('Nomor pendaftaran mushaf', 3, 120),
     penerbit_pendaftar: text('Penerbit pendaftar mushaf', 2, 255),
-    jenis_pengaduan: z.enum(COMPLAINT_SERVICE_CATEGORIES.map((item) => item.kode), { error: 'Jenis pengaduan wajib dipilih.' }),
+    jenis_pengaduan: categoryField('Kategori pengaduan'),
     deskripsi: text('Deskripsi pengaduan', 10, 5000),
     ...captchaFields,
   }),
@@ -135,6 +120,25 @@ export const listComplaintsSchema = {
     status: z.enum(COMPLAINT_STATUSES).optional(),
     search: z.string().trim().max(100).optional(),
   }),
+};
+
+// CRUD kategori pengaduan (admin)
+const categoryBody = {
+  name: text('Nama kategori', 2, 120),
+  sort_order: z.coerce.number({ error: 'Urutan harus berupa angka.' }).int('Urutan harus berupa bilangan bulat.')
+    .min(0, 'Urutan minimal 0.').max(9999, 'Urutan maksimal 9999.').default(0),
+};
+
+export const listComplaintCategoriesSchema = {
+  query: z.object({ type: z.enum(COMPLAINT_TYPES, { error: 'Jenis pengaduan tidak valid.' }) }),
+};
+
+export const createComplaintCategorySchema = {
+  body: z.object({ type: z.enum(COMPLAINT_TYPES, { error: 'Jenis pengaduan tidak valid.' }), ...categoryBody }),
+};
+
+export const updateComplaintCategorySchema = {
+  body: z.object(categoryBody),
 };
 
 // Peran yang dapat dipilih sebagai penindaklanjut untuk tiap jenis pengaduan

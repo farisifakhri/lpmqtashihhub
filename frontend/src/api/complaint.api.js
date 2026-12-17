@@ -45,6 +45,10 @@ export const complaintApi = {
     apiClient(`/admin/complaints/${enc(id)}/status`, { method: 'POST', body: { status, keterangan } }),
   listCandidates: (id) => apiClient(`/admin/complaints/${enc(id)}/assignee-candidates`),
   assign: (id, userIds) => apiClient(`/admin/complaints/${enc(id)}/assignees`, { method: 'POST', body: { user_ids: userIds } }),
+  listCategories: (type) => apiClient(`/admin/complaint-categories?type=${enc(type)}`),
+  createCategory: (body) => apiClient('/admin/complaint-categories', { method: 'POST', body }),
+  updateCategory: (id, body) => apiClient(`/admin/complaint-categories/${enc(id)}`, { method: 'PATCH', body }),
+  deleteCategory: (id) => apiClient(`/admin/complaint-categories/${enc(id)}`, { method: 'DELETE' }),
 };
 
 /** Menu Pengaduan penindaklanjut (verifikator, distributor, dokumentator, pentashih). */

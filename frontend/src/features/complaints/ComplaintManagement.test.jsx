@@ -75,7 +75,7 @@ describe('ComplaintManagement', () => {
     render(<ComplaintManagement type="PELAYANAN" />);
     expect(await screen.findByText('Kesalahan penetapan biaya PNBP layanan tashih')).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
-      'No', 'Kode Pengaduan', 'Nama Pengadu', 'Nomor Pendaftaran Mushaf', 'Penerbit', 'Jenis Pengaduan', 'Tanggal Pengaduan', 'Status', 'Aksi',
+      'No', 'Kode Pengaduan', 'Nama Pengadu', 'Nomor Pendaftaran Mushaf', 'Penerbit', 'Kategori Pengaduan', 'Tanggal Pengaduan', 'Status', 'Aksi',
     ]);
   });
 

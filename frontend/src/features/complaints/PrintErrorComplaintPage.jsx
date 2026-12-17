@@ -45,7 +45,7 @@ export function validatePrintErrorForm({ reporter, mushaf, files, items, captcha
   items.forEach((item, index) => {
     const prefix = `kesalahan.${index}`;
     requireText(errors, `${prefix}.surah_ayat`, item.surah_ayat, 'Surah dan ayat', 2);
-    if (!item.jenis_kesalahan) errors[`${prefix}.jenis_kesalahan`] = 'Jenis kesalahan wajib dipilih.';
+    if (!item.jenis_kesalahan) errors[`${prefix}.jenis_kesalahan`] = 'Kategori kesalahan wajib dipilih.';
     requireText(errors, `${prefix}.deskripsi`, item.deskripsi, 'Deskripsi kesalahan', 10);
     const fileError = validateComplaintFile(item.gambar, 'Gambar halaman salah');
     if (fileError) errors[`${prefix}.gambar`] = fileError;
@@ -255,12 +255,12 @@ export function PrintErrorComplaintPage() {
                         aria-invalid={Boolean(errors[key('surah_ayat')])} aria-describedby={describedBy(errors, key('surah_ayat'))}
                         className={inputClass(errors[key('surah_ayat')])} />
                     </Field>
-                    <Field id={key('jenis_kesalahan')} label="Jenis Kesalahan" error={errors[key('jenis_kesalahan')]}>
+                    <Field id={key('jenis_kesalahan')} label="Kategori Kesalahan" error={errors[key('jenis_kesalahan')]}>
                       <select id={key('jenis_kesalahan')} name={key('jenis_kesalahan')} value={item.jenis_kesalahan}
                         onChange={(e) => setItemField(index, 'jenis_kesalahan', e.target.value)}
                         aria-invalid={Boolean(errors[key('jenis_kesalahan')])} aria-describedby={describedBy(errors, key('jenis_kesalahan'))}
                         className={inputClass(errors[key('jenis_kesalahan')])}>
-                        <option value="">Pilih jenis kesalahan</option>
+                        <option value="">Pilih kategori kesalahan</option>
                         {errorTypes.map((type) => <option key={type} value={type}>{type}</option>)}
                       </select>
                     </Field>

@@ -304,7 +304,7 @@ function ComplaintDetailModal({ api, assigned, complaintId, initialMode, onClose
               <dl className="grid gap-3 sm:grid-cols-2">
                 <Detail label="Nomor Pendaftaran Mushaf">{c.registration_number}</Detail>
                 <Detail label="Penerbit Pendaftar Mushaf">{c.registrant_publisher}</Detail>
-                <Detail label="Jenis Pengaduan" wide>{serviceCategoryLabel(c.service_category)}</Detail>
+                <Detail label="Kategori Pengaduan" wide>{serviceCategoryLabel(c.service_category)}</Detail>
                 <Detail label="Deskripsi Pengaduan" wide>{c.description}</Detail>
               </dl>
             </Block>
@@ -496,7 +496,7 @@ export function ComplaintManagement({ type, assigned = false }) {
                 <>
                   <th scope="col" className="px-4 py-3 font-bold">Nomor Pendaftaran Mushaf</th>
                   <th scope="col" className="px-4 py-3 font-bold">Penerbit</th>
-                  <th scope="col" className="px-4 py-3 font-bold">Jenis Pengaduan</th>
+                  <th scope="col" className="px-4 py-3 font-bold">Kategori Pengaduan</th>
                 </>
               )}
               <th scope="col" className="px-4 py-3 font-bold">Tanggal Pengaduan</th>

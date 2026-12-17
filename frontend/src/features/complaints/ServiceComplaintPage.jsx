@@ -30,7 +30,7 @@ export function validateServiceForm({ reporter, service, captcha }) {
   const errors = validateReporter(reporter);
   requireText(errors, 'nomor_pendaftaran', service.nomor_pendaftaran, 'Nomor pendaftaran mushaf', 3);
   requireText(errors, 'penerbit_pendaftar', service.penerbit_pendaftar, 'Penerbit pendaftar mushaf', 2);
-  if (!service.jenis_pengaduan) errors.jenis_pengaduan = 'Jenis pengaduan wajib dipilih.';
+  if (!service.jenis_pengaduan) errors.jenis_pengaduan = 'Kategori pengaduan wajib dipilih.';
   requireText(errors, 'deskripsi', service.deskripsi, 'Deskripsi pengaduan', 10);
   if (!String(captcha || '').trim()) errors.captcha_jawaban = 'Kode verifikasi wajib diisi.';
   return errors;
@@ -155,19 +155,19 @@ export function ServiceComplaintPage() {
           </div>
         </SectionCard>
 
-        <SectionCard letter="C" title="Jenis Pengaduan">
+        <SectionCard letter="C" title="Kategori Pengaduan">
           <div className="space-y-5">
-            <Field id="jenis_pengaduan" label="Jenis Pengaduan" error={errors.jenis_pengaduan} as="fieldset">
+            <Field id="jenis_pengaduan" label="Kategori Pengaduan" error={errors.jenis_pengaduan} as="fieldset">
               <div className="grid gap-2" role="radiogroup" aria-describedby={describedBy(errors, 'jenis_pengaduan')}>
                 {categories.map((item) => (
-                  <label key={item.kode} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm transition ${
-                    service.jenis_pengaduan === item.kode
+                  <label key={item} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm transition ${
+                    service.jenis_pengaduan === item
                       ? 'border-lpmq-green bg-lpmq-soft font-semibold text-lpmq-dark'
                       : errors.jenis_pengaduan ? 'border-civic-danger' : 'border-line hover:border-line-strong'
                   }`}>
-                    <input type="radio" name="jenis_pengaduan" value={item.kode} checked={service.jenis_pengaduan === item.kode}
+                    <input type="radio" name="jenis_pengaduan" value={item} checked={service.jenis_pengaduan === item}
                       onChange={setServiceField('jenis_pengaduan')} className="h-4 w-4 accent-lpmq-green" />
-                    {item.label}
+                    {item}
                   </label>
                 ))}
               </div>

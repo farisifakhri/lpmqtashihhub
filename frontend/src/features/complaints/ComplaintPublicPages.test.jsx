@@ -160,7 +160,7 @@ describe('PrintErrorComplaintPage', () => {
     for (const index of [0, 1]) {
       const item = within(screen.getByRole('listitem', { name: `Informasi kesalahan ${index + 1}` }));
       fireEvent.change(item.getByLabelText(/Surah dan Ayat/), { target: { value: `Al-Baqarah: ${index + 1}` } });
-      fireEvent.change(item.getByLabelText(/Jenis Kesalahan/), { target: { value: 'Kesalahan huruf' } });
+      fireEvent.change(item.getByLabelText(/Kategori Kesalahan/), { target: { value: 'Kesalahan huruf' } });
       fireEvent.change(item.getByLabelText(/Deskripsi Kesalahan/), { target: { value: `Huruf pada kata ke-${index + 1} salah cetak.` } });
       fireEvent.change(item.getByLabelText(/Gambar Halaman Salah/), { target: { files: [png(`hal-${index + 1}.png`)] } });
     }
@@ -209,7 +209,7 @@ describe('ServiceComplaintPage', () => {
 
     expect(await screen.findAllByText('Kode verifikasi tidak sesuai.')).not.toHaveLength(0);
     await waitFor(() => expect(complaintApi.getCaptcha).toHaveBeenCalledTimes(2));
-    expect(submit.mock.calls[0][0].get('jenis_pengaduan')).toBe('KETERLAMBATAN_PENTASHIHAN');
+    expect(submit.mock.calls[0][0].get('jenis_pengaduan')).toBe('Keterlambatan proses pentashihan master mushaf');
 
     fireEvent.change(screen.getByLabelText(/Kode Verifikasi/), { target: { value: 'AB3CD' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kirim Pengaduan' }));

@@ -199,6 +199,7 @@ describe('LandingPageManagementPage navigation', () => {
     expect(complaintNavigation.getAllByRole('button').map((button) => button.textContent)).toEqual([
       "Pengaduan Kesalahan Cetak Mushaf Al-Qur'an",
       'Pengaduan Pelayanan Surat Tanda Tashih/Izin Edar',
+      'Kategori Pengaduan',
     ]);
     expect(screen.getByRole('heading', { name: "Pengaduan Kesalahan Cetak Mushaf Al-Qur'an" })).toBeInTheDocument();
     expect(screen.queryByText('Segera Hadir')).not.toBeInTheDocument();

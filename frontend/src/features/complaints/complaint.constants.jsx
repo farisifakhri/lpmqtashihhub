@@ -16,10 +16,11 @@ export const COMPLAINT_ROUTES = {
   LACAK: '/pengaduan/lacak',
 };
 
+// Cadangan bila referensi gagal dimuat; daftar resmi dikelola admin (Kelola Landing Page > Pengaduan > Kategori Pengaduan)
 export const SERVICE_CATEGORIES = [
-  { kode: 'BIAYA_PNBP', label: 'Kesalahan penetapan biaya PNBP layanan tashih' },
-  { kode: 'KETERLAMBATAN_PENTASHIHAN', label: 'Keterlambatan proses pentashihan master mushaf' },
-  { kode: 'LAINNYA', label: 'Pengaduan Lainnya' },
+  'Kesalahan penetapan biaya PNBP layanan tashih',
+  'Keterlambatan proses pentashihan master mushaf',
+  'Pengaduan Lainnya',
 ];
 
 export const PRINT_ERROR_TYPES = [
@@ -34,7 +35,13 @@ export const PRINT_ERROR_TYPES = [
   'Lainnya',
 ];
 
-export const serviceCategoryLabel = (kode) => SERVICE_CATEGORIES.find((item) => item.kode === kode)?.label || kode || '-';
+// Pengaduan menyimpan nama kategori; kode lama dipetakan hanya untuk data sebelum migrasi kategori.
+const LEGACY_SERVICE_CATEGORY = {
+  BIAYA_PNBP: 'Kesalahan penetapan biaya PNBP layanan tashih',
+  KETERLAMBATAN_PENTASHIHAN: 'Keterlambatan proses pentashihan master mushaf',
+  LAINNYA: 'Pengaduan Lainnya',
+};
+export const serviceCategoryLabel = (value) => LEGACY_SERVICE_CATEGORY[value] || value || '-';
 
 export const COMPLAINT_STATUS_META = {
   MENUNGGU_VERIFIKASI: { label: 'Menunggu Verifikasi', className: 'border-civic-infoLine bg-civic-infoSoft text-civic-info' },
