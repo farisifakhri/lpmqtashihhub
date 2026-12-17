@@ -19,7 +19,7 @@ const label = {
   BERITA_ACARA_VERIFIKASI: 'BERITA ACARA VERIFIKASI',
 };
 const KEPALA_TITLE = "Kepala Lajnah Pentashihan Mushaf Al-Qur'an";
-const KEPALA_NAME = 'H. Abdul Aziz Sidqi, M.Ag.';
+const KEPALA_NAME = 'Dr. H. Abdul Aziz Sidqi, M.Ag.';
 const KEPALA_NIP = '197106061998031006';
 
 // "9 Desember 2026 Pukul 08.21 WIB"; weekday=true -> "Rabu, 9 Desember 2026 Pukul 08.21 WIB"
@@ -608,7 +608,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
       : defaultVerifierName;
     const vNip = content.verifier_nip || defaultVerifierNip;
 
-    const defaultKepalaName = 'H. Abdul Aziz Sidqi, M.Ag.';
+    const defaultKepalaName = 'Dr. H. Abdul Aziz Sidqi, M.Ag.';
     const defaultKepalaNip = '197106061998031006';
     const kName = (approver && approver.name && !approver.name.includes('Super Admin'))
       ? approver.name

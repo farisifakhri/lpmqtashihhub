@@ -225,7 +225,7 @@ export async function renderPublisherCertificatePdf(publisherData) {
 
   signY -= 54;
 
-  const defaultSignerName = 'H. Abdul Aziz Sidqi, M.Ag.';
+  const defaultSignerName = 'Dr. H. Abdul Aziz Sidqi, M.Ag.';
   const defaultSignerNip = '197106061998031006';
 
   page.drawText(defaultSignerName, {

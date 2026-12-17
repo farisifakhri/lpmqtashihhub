@@ -5,6 +5,7 @@ import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.midd
 import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf, assertCanDispense, hasParafedPersonally, assignedPemarafIds, parafSigners, OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { buildMyAssignmentsWhere } from './queue-filters.js';
 import { normalizeSearch } from '../utils/search.js';
+import { getNextDocumentNumber } from './document-number.service.js';
 
 const STAGE_LABELS = { INITIAL: 'Penugasan Awal', REVISION: 'Penugasan Perbaikan', DUMMY: 'Penugasan Dumi' };
 // Format berkas rekap hasil telaah internal pentashih: gambar (foto/pindaian), PDF, Word, atau ZIP.
@@ -956,6 +957,19 @@ export const effectiveReviews = (assignments) => {
   return reviews;
 };
 
+// Sumber temuan surat: kelompok yang terwakili rekap TEAM hanya memakai penugasan pemegang rekap (anggota lain digugurkan).
+export const findingAssignments = (assignments) => {
+  const teams = new Map();
+  for (const a of assignments) if (a.team_id) teams.set(a.team_id, [...(teams.get(a.team_id) || []), a]);
+  const dropped = new Set();
+  for (const list of teams.values()) {
+    if (!teamRecapCovers(list)) continue;
+    const recap = latestTeamRecap(list);
+    for (const a of list) if (!(a.reviews || []).includes(recap)) dropped.add(a.id);
+  }
+  return assignments.filter(a => !dropped.has(a.id));
+};
+
 export const assertDistributionReviewCompleteness = (assignments, { requireAllPassed = false, allowIncomplete = false } = {}) => {
   const allJuzInIteration = new Set(
     assignments.flatMap(a => (a.juz_items || []).map(j => j.juz_number))
@@ -1125,6 +1139,8 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
     : (data.notes || (data.result === 'PASSED' ? 'Disetujui untuk penetapan Surat Tanda Tashih (STT)' : 'Perlu perbaikan naskah oleh penerbit'));
 
   await move(tx, reg, status, user, decisionNotes);
+  // registration() tidak memuat relasi penerbit; nama penerbit wajib ada di surat ke penerbit.
+  const publisherName = (await tx.registration.findUnique({ where: { id }, select: { publisher: { select: { legal_name: true } } } }))?.publisher?.legal_name;
 
   let revisionRound = null;
   let revisionKind = null;
@@ -1174,7 +1190,8 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
         data: {
           registration_id: id,
           document_type: 'REVISION_RETURN_LETTER',
-          document_no: `SRV-${reg.registration_no || id}-${revisionRound}`,
+          // Nomor urut surat keluar B-xxxx dibagi dengan surat hasil verifikasi agar tidak ada nomor ganda.
+          document_no: await getNextDocumentNumber(tx, 'SURAT_HASIL_VERIFIKASI'),
           version: revisionRound,
           // Terbit saat dibuat: keputusan sidang sudah final (disahkan Kepala bila lewat paraf) dan PDF memuat tanda tangan.
           status: 'ISSUED',
@@ -1182,13 +1199,13 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
           content_snapshot: {
             title: reg.title,
             registration_no: reg.registration_no,
-            publisher: reg.publisher?.legal_name,
+            publisher: publisherName,
             revision_round: revisionRound,
             revision_kind: revisionKind,
             // Tahap sidang yang menghasilkan surat ini (judul surat), beda dengan revision_kind = naskah yang diminta berikutnya.
             sidang_stage: last.stage,
             // Dibekukan saat terbit agar isi surat tetap sesuai hasil sidang walau data penugasan berubah kemudian.
-            findings: sidangFindings(assignments),
+            findings: sidangFindings(findingAssignments(assignments)),
             notes: data.notes || '',
             distributor_name: user.name,
             pemaraf_name: pemarafName,
@@ -1220,7 +1237,7 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
     const snapshot = {
       title: reg.title,
       registration_no: reg.registration_no,
-      publisher: reg.publisher?.legal_name,
+      publisher: publisherName,
       notes: data.notes || '',
       distributor_name: user.name,
       pemaraf_name: pemarafName,

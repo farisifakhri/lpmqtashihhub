@@ -493,6 +493,13 @@ test('approveDistribution creates official REVISION_RETURN_LETTER with round and
             { id: 'a1', status: 'COMPLETED', reviews: [{ id: 'r1', result: 'REVISION_REQUIRED', recap_file_id: 'file-1' }] },
           ],
         },
+        registration: {
+          findUnique: async ({ select } = {}) => (select?.publisher
+            ? { publisher: { legal_name: 'PT Penerbit Uji' } }
+            : { id: 'reg-1', status: 'TASHIH_IN_PROGRESS', publisher_id: 'pub-1' }),
+          updateMany: async () => ({ count: 1 }),
+          update: async ({ data }) => ({ id: 'reg-1', ...data }),
+        },
         officialDocument: {
           count: async () => 0,
           create: async ({ data }) => {
@@ -514,7 +521,8 @@ test('approveDistribution creates official REVISION_RETURN_LETTER with round and
     assert.equal(createdDoc.version, 1);
     assert.equal(createdDoc.content_snapshot.revision_round, 1);
     assert.equal(createdDoc.content_snapshot.revision_kind, 'NASKAH_DUMI');
-    assert.ok(createdDoc.document_no.startsWith('SRV-'));
+    assert.equal(createdDoc.content_snapshot.publisher, 'PT Penerbit Uji');
+    assert.match(createdDoc.document_no, /^B-\d{4}\/LPMQ\.01\/TL\.01\/[IVX]+\/\d{4}$/);
   } finally {
     prisma.$transaction = originalTx;
   }
