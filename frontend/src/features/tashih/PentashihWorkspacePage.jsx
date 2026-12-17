@@ -19,13 +19,16 @@ export const PentashihWorkspacePage = () => {
   const { currentUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawUrlTab = searchParams.get('tab');
+  const rawUrlSearch = searchParams.get('search') || '';
   const requestedAssignmentId = searchParams.get('assignment_id');
   const initialTab = rawUrlTab === 'REVISION' ? 'REVISION' : (rawUrlTab === 'COMPLETED' ? 'COMPLETED' : 'ACTIVE');
   const [activeTab, setActiveTab] = useState(initialTab);
   const [page, setPage] = useState(1);
+  const [searchQuery, setSearchQuery] = useState(rawUrlSearch);
 
   useEffect(() => {
     const tabFromUrl = searchParams.get('tab');
+    const searchFromUrl = searchParams.get('search');
     if (tabFromUrl === 'REVISION' && activeTab !== 'REVISION') {
       setActiveTab('REVISION');
       setPage(1);
@@ -36,9 +39,12 @@ export const PentashihWorkspacePage = () => {
       setActiveTab('ACTIVE');
       setPage(1);
     }
+    if (searchFromUrl !== null && searchFromUrl !== searchQuery) {
+      setSearchQuery(searchFromUrl);
+      setPage(1);
+    }
   }, [searchParams]);
 
-  const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebouncedValue(searchQuery, 300);
   const prevSearchRef = useRef(debouncedSearch);
 

@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { UNSAFE_LocationContext } from 'react-router-dom';
 import { FileText, ChevronRight, Search } from 'lucide-react';
 import { registrationApi } from '@/api/registration.api';
 import { DocumentArchive } from '@/components/common/DocumentArchive';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useAuth } from '@/features/auth/AuthContext';
+import { accessRoles } from '@/lib/roles';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { DokumentasiArsipView } from './DokumentasiArsipView';
 
@@ -12,20 +14,38 @@ const DOCUMENTATION_READER_ROLES = ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'DISTRIBUT
 
 export function DocumentArchivePage() {
   const { currentUser } = useAuth();
-  const roles = currentUser?.roles || (currentUser?.role ? [currentUser.role] : []);
+  const rawRoles = currentUser?.roles || (currentUser?.role ? [currentUser.role] : []);
+  const roles = accessRoles(rawRoles, currentUser?.activeRole || currentUser?.role);
   return roles.some((r) => DOCUMENTATION_READER_ROLES.includes(r)) ? <DokumentasiArsipView /> : <RegistrationArchiveList />;
 }
 
 function RegistrationArchiveList() {
-  const [search, setSearch] = useState('');
+  const locationCtx = useContext(UNSAFE_LocationContext);
+  const urlParams = new URLSearchParams(locationCtx?.location?.search || '');
+  const urlSearch = urlParams.get('search') || '';
+  const urlId = urlParams.get('id') || null;
+  const [search, setSearch] = useState(urlSearch);
   const debouncedSearch = useDebouncedValue(search, 300);
   const [page, setPage] = useState(1);
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(urlId);
   const prevSearchRef = useRef(debouncedSearch);
+
+  useEffect(() => {
+    const nextParams = new URLSearchParams(locationCtx?.location?.search || '');
+    const nextSearch = nextParams.get('search');
+    const nextId = nextParams.get('id');
+    if (nextSearch !== null && nextSearch !== search) {
+      setSearch(nextSearch);
+      setPage(1);
+    }
+    if (nextId && nextId !== selectedId) {
+      setSelectedId(nextId);
+    }
+  }, [locationCtx?.location?.search]);
 
   useEffect(() => {
     if (prevSearchRef.current !== debouncedSearch) {

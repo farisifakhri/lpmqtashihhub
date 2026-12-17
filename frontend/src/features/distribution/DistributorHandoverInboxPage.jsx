@@ -109,9 +109,19 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
   const [successMessage, setSuccessMessage] = useState(null);
 
   const [activeTab, setActiveTab] = useState('PENDING'); // 'PENDING' | 'RECEIVED' | 'RETURNED' | 'ALL'
-  const [searchQuery, setSearchQuery] = useState('');
+  const urlSearch = searchParams.get('search') || '';
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
   const [copiedReceipt, setCopiedReceipt] = useState(null);
-  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState(urlSearch);
+
+  useEffect(() => {
+    const nextSearch = searchParams.get('search') || '';
+    if (nextSearch !== submittedSearch) {
+      setSearchQuery(nextSearch);
+      setSubmittedSearch(nextSearch);
+      setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+    }
+  }, [searchParams]);
   const [historyRefreshToken, setHistoryRefreshToken] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(false);
   const requestId = useRef(0);
