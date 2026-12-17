@@ -200,7 +200,7 @@ export function PublisherStatusAlerts({
       {/* 3. Revision Callout Box */}
       {revision && (
         <section className="rounded-xl border border-civic-warningLine bg-civic-warningSoft p-5 space-y-3 shadow-2xs">
-          <div className="flex items-center justify-between border-b border-civic-warningLine/70 pb-3">
+          <div className="flex items-center justify-between gap-4 flex-wrap md:flex-nowrap border-b border-civic-warningLine/70 pb-3">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-civic-warning shrink-0" />
               <h2 className="font-bold text-civic-warning text-sm">Catatan perbaikan</h2>
@@ -209,10 +209,10 @@ export function PublisherStatusAlerts({
               type="button"
               onClick={goToRevisionAction}
               title={tashihRevision ? 'Ke formulir kirim naskah fisik perbaikan' : 'Ke bagian unggah berkas perbaikan'}
-              className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded bg-white text-civic-warning border border-civic-warningLine hover:bg-civic-warningSoft cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-civic-warning"
+              className="group inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 bg-civic-warning hover:bg-civic-warning/90 active:bg-civic-warning/80 text-white font-semibold text-xs md:text-sm shadow-sm hover:shadow-md active:scale-[0.98] border border-civic-warning whitespace-nowrap cursor-pointer transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-civic-warning"
             >
-              Perlu Revisi Penerbit
-              <ArrowDown className="w-3 h-3" />
+              <span>Perlu Revisi Penerbit</span>
+              <ArrowDown className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-y-0.5" aria-hidden="true" />
             </button>
           </div>
           <p className="text-xs text-civic-warning whitespace-pre-wrap break-words leading-relaxed pl-7">

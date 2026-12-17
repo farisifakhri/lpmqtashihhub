@@ -76,7 +76,7 @@ export const PublicHeader = ({
   return (
     <header className="sticky top-0 z-50 w-full border-b border-lpmq-border bg-white backdrop-blur">
       <div className="mx-auto grid h-[76px] w-full max-w-[1400px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 px-5 sm:px-8 lg:px-12">
-        <nav className="col-start-1 hidden items-center gap-6 2xl:gap-8 2xl:flex" aria-label="Navigasi utama">
+        <nav className="col-start-1 hidden items-center gap-6 xl:gap-8 xl:flex" aria-label="Navigasi utama">
           {navItems.map((item, index) => {
             const hasChildren = item.children?.length > 0;
             const isOpen = activeDropdown === item.label;
@@ -178,7 +178,7 @@ export const PublicHeader = ({
           <img src={logoTashih} alt="Logo Tashih LPMQ" className="h-10 w-auto object-contain" />
         </a>
 
-        <div className="col-start-3 hidden items-center justify-self-end gap-3 2xl:flex">
+        <div className="col-start-3 hidden items-center justify-self-end gap-3 xl:flex">
           <a
             href={CONTACT.WHATSAPP_LINK}
             target="_blank"
@@ -201,7 +201,7 @@ export const PublicHeader = ({
         <button
           type="button"
           onClick={() => setMenuOpen((value) => !value)}
-          className="col-start-3 rounded-xl p-2 text-lpmq-green justify-self-end 2xl:hidden"
+          className="col-start-3 rounded-xl p-2 text-lpmq-green justify-self-end xl:hidden"
           aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'}
           aria-expanded={menuOpen}
         >
@@ -210,7 +210,7 @@ export const PublicHeader = ({
       </div>
 
       {menuOpen && (
-        <div className="border-t border-lpmq-border bg-white px-5 py-4 2xl:hidden">
+        <div className="border-t border-lpmq-border bg-white px-5 py-4 xl:hidden">
           <div className="flex flex-col gap-1">
             {navItems.map((item) => {
               const hasChildren = item.children?.length > 0;

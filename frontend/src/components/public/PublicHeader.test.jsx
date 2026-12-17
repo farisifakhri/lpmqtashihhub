@@ -5,6 +5,27 @@ import { describe, expect, it } from 'vitest';
 import { PublicHeader, PUBLIC_INFORMATION_NAV_ITEMS, PUBLIC_NAV_ITEMS } from './PublicHeader';
 
 describe('PublicHeader', () => {
+  it('shows the desktop navigation from the xl breakpoint and reserves hamburger for smaller screens', () => {
+    render(
+      <MemoryRouter>
+        <PublicHeader navItems={PUBLIC_NAV_ITEMS} />
+      </MemoryRouter>,
+    );
+
+    const desktopNav = screen.getByRole('navigation', { name: 'Navigasi utama' });
+    const headerGrid = desktopNav.parentElement;
+    const desktopActions = headerGrid.querySelector('div.col-start-3');
+    const menuButton = screen.getByRole('button', { name: 'Buka menu' });
+    fireEvent.click(menuButton);
+    const mobileMenu = headerGrid.parentElement.querySelector('div.border-t');
+
+    expect(desktopNav).toHaveClass('xl:flex');
+    expect(desktopNav).not.toHaveClass('2xl:flex');
+    expect(desktopActions).toHaveClass('xl:flex');
+    expect(menuButton).toHaveClass('xl:hidden');
+    expect(mobileMenu).toHaveClass('xl:hidden');
+  });
+
   it('does not show Permohonan Master in desktop or mobile navigation', () => {
     render(
       <MemoryRouter>
@@ -40,6 +61,9 @@ describe('PublicHeader', () => {
     const activeSubmenuLink = within(desktopNav).getByRole('link', { name: 'Siaran Pers' });
     expect(activeSubmenuLink.className).toContain('hover:bg-lpmq-soft');
     expect(activeSubmenuLink).toHaveClass('bg-lpmq-soft', 'text-lpmq-green');
+
+    fireEvent.mouseEnter(informationLink.parentElement);
+    expect(activeSubmenuLink.parentElement.parentElement.parentElement.className).toContain('opacity-100');
 
     fireEvent.click(screen.getByRole('button', { name: 'Buka menu' }));
     const mobileDropdownButton = screen.getByRole('button', { name: 'Toggle submenu Informasi' });

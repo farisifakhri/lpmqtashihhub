@@ -104,6 +104,20 @@ export const registrationApi = {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
+  quickSearchRegistrations: async (q, activeRole, options = {}) => {
+    const query = new URLSearchParams();
+    if (q && String(q).trim()) query.set('q', String(q).trim());
+    query.set('limit', String(options.limit || 8));
+    const headers = {
+      ...(options.headers || {}),
+      ...(activeRole ? { 'X-Active-Role': activeRole } : {}),
+    };
+    return apiClient(`/search/registrations?${query.toString()}`, {
+      ...options,
+      silent: true,
+      headers,
+    });
+  },
 };
 
 export default registrationApi;

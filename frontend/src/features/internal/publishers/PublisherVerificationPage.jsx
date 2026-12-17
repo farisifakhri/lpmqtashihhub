@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState, useContext } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
     Building2,
     ShieldCheck,
@@ -78,9 +79,28 @@ export const PublisherVerificationPage = () => {
     const userRoles = currentUser?.roles || (currentUser?.role ? [currentUser.role] : []);
     const isSuperAdmin = !authContext || userRoles.includes("SUPERADMIN") || currentUser?.role === "SUPERADMIN";
 
-    const [selectedStatus, setSelectedStatus] = useState("DIAJUKAN");
-    const [searchTerm, setSearchTerm] = useState("");
-    const [activeSearch, setActiveSearch] = useState("");
+    const [searchParams] = useSearchParams();
+    const urlPubTab = searchParams.get("tab");
+    const urlPubSearch = searchParams.get("search") || "";
+    const [selectedStatus, setSelectedStatus] = useState(
+        STATUS_TABS.some((t) => t.id === urlPubTab) ? urlPubTab : "DIAJUKAN"
+    );
+    const [searchTerm, setSearchTerm] = useState(urlPubSearch);
+    const [activeSearch, setActiveSearch] = useState(urlPubSearch);
+
+    useEffect(() => {
+        const nextTab = searchParams.get("tab");
+        const nextSearch = searchParams.get("search");
+        if (nextTab && STATUS_TABS.some((t) => t.id === nextTab) && nextTab !== selectedStatus) {
+            setSelectedStatus(nextTab);
+            setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+        }
+        if (nextSearch !== null && nextSearch !== activeSearch) {
+            setSearchTerm(nextSearch);
+            setActiveSearch(nextSearch);
+            setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+        }
+    }, [searchParams]);
     const [items, setItems] = useState([]);
     const [pagination, setPagination] = useState({
         page: 1,
