@@ -75,6 +75,7 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
     );
 
     expect(screen.getByText('Antrean Paraf & Pengesahan')).toBeInTheDocument();
+    expect(screen.queryByText('Kendali Operasional')).not.toBeInTheDocument();
     expect(screen.queryByText('Manajemen Pengguna & Peran')).not.toBeInTheDocument();
     unmount();
 

@@ -123,7 +123,7 @@ const DOKUMENTATOR_ITEMS = [
 ];
 
 const buildHeadOrPemarafItems = (isPemaraf) => [
-  { label: 'Kendali Operasional', desc: 'Dashboard pimpinan dan ringkasan antrean operasional', path: '/internal', icon: LayoutDashboard, category: isPemaraf ? 'Pemaraf' : 'Kepala LPMQ', keywords: ['dashboard', 'beranda', 'kendali'] },
+  ...(isPemaraf ? [] : [{ label: 'Kendali Operasional', desc: 'Dashboard pimpinan dan ringkasan antrean operasional', path: '/internal', icon: LayoutDashboard, category: 'Kepala LPMQ', keywords: ['dashboard', 'beranda', 'kendali'] }]),
   {
     label: 'Antrean Paraf & Pengesahan',
     desc: isPemaraf ? 'Centang & paraf banyak dokumen sekaligus sebelum pengesahan Kepala LPMQ' : 'Centang & sahkan dokumen yang parafnya sudah lengkap',

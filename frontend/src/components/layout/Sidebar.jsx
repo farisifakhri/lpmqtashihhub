@@ -387,12 +387,13 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                 {
                     title: "MANAJEMEN & PENGESAHAN",
                     items: [
-                        {
+                        // Pemaraf tidak memakai Kendali Operasional; halaman awalnya Antrean Paraf.
+                        ...(role === "PEMARAF" ? [] : [{
                             label: "Kendali Operasional",
                             path: "/internal",
                             icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
                             end: true,
-                        },
+                        }]),
                         // Satu antrean gabungan keempat alur: Pemaraf memaraf, Kepala mengesahkan yang parafnya lengkap.
                         (role === "PEMARAF" ? {
                             label: "Antrean Paraf",
