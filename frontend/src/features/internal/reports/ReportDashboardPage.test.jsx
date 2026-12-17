@@ -18,6 +18,8 @@ const summaryResponse = {
       pentashih_assignments: 7,
       issued_stt: 1,
       exemplar_receipts: 1,
+      issued_stt_volumes: 3,
+      pnbp_received: 1250000,
     },
   },
 };
@@ -206,6 +208,24 @@ describe('ReportDashboardPage', () => {
         expect.objectContaining({ status: 'DISETUJUI', page: 2, limit: 20 })
       );
     });
+  });
+
+  it('menampilkan kartu STT per volume & total PNBP, serta tab Rekap STT dengan kolom Pegon', async () => {
+    reportApi.getDashboardReport.mockImplementation(async (reportId) => (reportId === 'stt-recap'
+      ? { data: { items: [{ id: 'd-1:1', publisher_name: 'PT Satu', registration_no: 'REG-1', volume: 1, kode: 'A1', penerbit_pegon: 'ڤنربيت' }], pagination: { total: 1, page: 1, limit: 20, totalPages: 1 } } }
+      : reportResponse));
+    render(<MemoryRouter><ReportDashboardPage /></MemoryRouter>);
+
+    await screen.findByText('Penerbit Uji');
+    expect(screen.getByTestId('summary-issued_stt')).toHaveTextContent('Total Pendaftaran Mushaf yang Diterbitkan STT');
+    expect(screen.getByTestId('summary-issued_stt_volumes')).toHaveTextContent('3');
+    expect(screen.getByTestId('summary-pnbp_received')).toHaveTextContent(/Rp\s?1\.250\.000/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rekap STT' }));
+    expect(await screen.findByText('ڤنربيت')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByText('PT Satu')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ekspor PDF' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Ekspor Excel' })).toBeEnabled();
   });
 
   it('retries a failed table request without requiring a filter change', async () => {

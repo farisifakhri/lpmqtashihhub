@@ -30,8 +30,8 @@ const arabicDigits = (n) => String(n).replace(/(\d),(\d)/g, '$1،$2').replace(/\
 
 // fontkit menyusun huruf tiap kata dari kanan ke kiri; urutan antar-kata diatur di sini
 // dengan menaruh kata pertama paling kanan (angka/Latin di dalam kata tetap kiri ke kanan).
-const splitWords = (text) => String(text || '').trim().split(/\s+/).filter(Boolean);
-const wordsWidth = (doc, words) => words.reduce((sum, w) => sum + doc.widthOfString(w), 0)
+export const splitWords = (text) => String(text || '').trim().split(/\s+/).filter(Boolean);
+export const wordsWidth = (doc, words) => words.reduce((sum, w) => sum + doc.widthOfString(w), 0)
   + Math.max(words.length - 1, 0) * doc.widthOfString(' ');
 
 // Angka Arab (١٤،٨) tanpa huruf ikut dibalik fontkit sebagai teks RTL; dibalik dulu agar tampil berurutan.
@@ -39,7 +39,7 @@ const ARABIC_LETTER = /[ء-يٱ-ۓ]/;
 const ARABIC_DIGIT = /[٠-٩]/;
 const visualWord = (word) => (ARABIC_DIGIT.test(word) && !ARABIC_LETTER.test(word) ? [...word].reverse().join('') : word);
 
-const drawRtlWords = (doc, rawWords, right, y) => {
+export const drawRtlWords = (doc, rawWords, right, y) => {
   let x = right;
   // Seluruh teks Arab memakai angka Arab (١٢٣) agar seragam, termasuk tanggal dan isian bebas distributor.
   for (const word of rawWords.map((w) => visualWord(arabicDigits(w)))) {
@@ -145,6 +145,22 @@ const renderVolumePage = (doc, volume, { draft, documentNo, qrBuffer }) => {
   });
 };
 
+// Font yang diatur tapi filenya hilang tidak boleh menggagalkan dokumen: kembali ke Amiri bawaan.
+const fontOr = (configured, fallback) => (configured && existsSync(configured) ? configured : bundledFont(fallback));
+export const pegonFontPath = () => fontOr(ENV.STT_PEGON_FONT, 'Amiri-Regular.ttf');
+
+/** Pecah teks Pegon menjadi baris (daftar kata) yang muat dalam `width`, untuk digambar dengan drawRtlWords. */
+export const wrapRtlLines = (doc, text, width) => {
+  const lines = [];
+  let line = [];
+  for (const word of splitWords(text)) {
+    if (line.length && wordsWidth(doc, [...line, word]) > width) { lines.push(line); line = []; }
+    line.push(word);
+  }
+  if (line.length) lines.push(line);
+  return lines;
+};
+
 export async function renderPegonSttPdf(document, snap, { draft = false } = {}) {
   const volumes = snap.stt_volumes;
   let qrBuffer = null;
@@ -154,9 +170,7 @@ export async function renderPegonSttPdf(document, snap, { draft = false } = {}) 
   }
 
   const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false });
-  // Font yang diatur tapi filenya hilang tidak boleh menggagalkan STT: kembali ke Amiri bawaan.
-  const fontOr = (configured, fallback) => (configured && existsSync(configured) ? configured : bundledFont(fallback));
-  doc.registerFont('Pegon', fontOr(ENV.STT_PEGON_FONT, 'Amiri-Regular.ttf'));
+  doc.registerFont('Pegon', pegonFontPath());
   doc.registerFont('Pegon-Bold', fontOr(ENV.STT_PEGON_FONT_BOLD || ENV.STT_PEGON_FONT, 'Amiri-Bold.ttf'));
   const chunks = [];
   doc.on('data', (chunk) => chunks.push(chunk));

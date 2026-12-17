@@ -90,6 +90,8 @@ export const getDashboardSummary = async (filters, user) => {
     pentashihAssignments,
     issuedStt,
     exemplarReceipts,
+    issuedSttDocuments,
+    pnbpReceived,
   ] = await prisma.$transaction([
     prisma.publisher.count({ where: dateWhere('created_at', range) }),
     prisma.registration.count({ where: dateWhere('created_at', range) }),
@@ -127,6 +129,14 @@ export const getDashboardSummary = async (filters, user) => {
         quantity_actual: { gte: 5 },
       },
     }),
+    prisma.officialDocument.findMany({
+      where: { ...dateWhere('issued_at', range), document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' },
+      select: { content_snapshot: true },
+    }),
+    prisma.paymentRecord.aggregate({
+      where: { ...dateWhere('verified_at', range), status: 'VERIFIED' },
+      _sum: { amount: true },
+    }),
   ]);
 
   return {
@@ -141,6 +151,8 @@ export const getDashboardSummary = async (filters, user) => {
       pentashih_assignments: pentashihAssignments,
       issued_stt: issuedStt,
       exemplar_receipts: exemplarReceipts,
+      issued_stt_volumes: issuedSttDocuments.reduce((total, doc) => total + (sttVolumesOf(doc.content_snapshot).length || 1), 0),
+      pnbp_received: Number(pnbpReceived._sum.amount || 0),
     },
     definitions: {
       publisher_profiles: 'Profil Publisher dibuat pada periode terpilih.',
@@ -149,7 +161,9 @@ export const getDashboardSummary = async (filters, user) => {
       verification_results: 'Baris VerificationAssignment yang dibuat pada periode terpilih dan memiliki keputusan; seluruh riwayat penugasan dihitung.',
       verified_payments: 'PaymentRecord berstatus terkini VERIFIED dengan verified_at pada periode terpilih.',
       pentashih_assignments: 'Jumlah baris Assignment yang dibuat pada periode terpilih, termasuk status REVOKED.',
-      issued_stt: 'OfficialDocument jenis SURAT_TANDA_TASHIH berstatus ISSUED dengan issued_at pada periode terpilih.',
+      issued_stt: 'Pendaftaran mushaf yang STT-nya berstatus ISSUED dengan issued_at pada periode terpilih (satu per dokumen STT).',
+      issued_stt_volumes: 'Jumlah volume/ukuran pada STT berstatus ISSUED (satu baris tabel draf STT = satu STT); dokumen tanpa tabel volume dihitung satu.',
+      pnbp_received: 'Jumlah nominal PaymentRecord berstatus VERIFIED (dikonfirmasi verifikator) dengan verified_at pada periode terpilih.',
       exemplar_receipts: 'Baris DocumentationItem terkonfirmasi RECEIVED dengan quantity_actual minimal 5 dan checked_at pada periode terpilih.',
     },
   };
@@ -979,6 +993,55 @@ export const listOfficialDocuments = async (query, user) => {
       signatories: row.signatories.map((signatory) => signatory.name_position_snapshot),
     }),
   });
+};
+
+const sttVolumesOf = (snapshot) => {
+  const value = typeof snapshot === 'string' ? JSON.parse(snapshot || '{}') : snapshot;
+  return Array.isArray(value?.stt_volumes) ? value.stt_volumes : [];
+};
+
+// Rekap STT: satu baris per volume dari tabel draf STT (Pegon) pada STT yang sudah terbit.
+// shortcut: volume tersimpan di JSON content_snapshot, jadi dipaginasi di memori; pindah ke tabel tersendiri bila STT terbit mencapai puluhan ribu.
+export const listSttRecap = async (query, user) => {
+  requireReportAccess(user);
+  const where = buildWhere({
+    range: getReportDateRange(query),
+    dateFields: ['issued_at'],
+    search: query.search,
+    searchConditions: (search) => [
+      { document_no: { contains: search } },
+      { registration: { registration_no: { contains: search } } },
+      { registration: { publisher: { legal_name: { contains: search } } } },
+    ],
+  });
+  Object.assign(where, { document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' });
+  const documents = await prisma.officialDocument.findMany({
+    where,
+    orderBy: [{ issued_at: 'desc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      document_no: true,
+      issued_at: true,
+      content_snapshot: true,
+      registration: { select: { registration_no: true, publisher: { select: { legal_name: true } } } },
+    },
+  });
+  const rows = documents.flatMap((doc) => sttVolumesOf(doc.content_snapshot).map((volume, index) => ({
+    id: `${doc.id}:${index + 1}`,
+    publisher_name: doc.registration.publisher.legal_name,
+    registration_no: doc.registration.registration_no,
+    volume: volume.volume || index + 1,
+    kode: volume.kode || '',
+    jenis_mushaf_pegon: volume.jenis_mushaf_pegon || '',
+    penerbit_pegon: volume.penerbit_pegon || '',
+    ukuran_pegon: volume.ukuran_pegon || '',
+    masehi_pegon: volume.masehi_pegon || '',
+    hijri_pegon: volume.hijri_pegon || '',
+    document_no: doc.document_no,
+    issued_at: doc.issued_at,
+  })));
+  const skip = (query.page - 1) * query.limit;
+  return pageResult(rows.slice(skip, skip + query.limit), rows.length, query);
 };
 
 export const listPhysicalExemplarReceipts = async (query, user) => {

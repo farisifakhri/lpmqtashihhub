@@ -16,6 +16,7 @@ const toneForStatus = (value) => {
 };
 
 function CellValue({ value, type }) {
+  if (type === 'pegon' && value) return <span dir="rtl" lang="ar" className="block text-right text-base">{value}</span>;
   if (type !== 'status') return formatReportValue(value, type);
   return (
     <span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${toneForStatus(value)}`}>

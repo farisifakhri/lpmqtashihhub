@@ -11,6 +11,7 @@ import {
   dashboardSummaryQuerySchema,
   exemplarReportQuerySchema,
   officialDocumentReportQuerySchema,
+  sttRecapReportQuerySchema,
   paymentReportQuerySchema,
   publisherRegistrationReportQuerySchema,
   registrationReportQuerySchema,
@@ -90,6 +91,8 @@ router.get('/reports/pentashih-assignments', authenticate, reportAccess, validat
   action((req) => dashboardReportService.listPentashihAssignments(req.query, req.user)));
 router.get('/reports/official-documents', authenticate, reportAccess, validate(officialDocumentReportQuerySchema),
   action((req) => dashboardReportService.listOfficialDocuments(req.query, req.user)));
+router.get('/reports/stt-recap', authenticate, reportAccess, validate(sttRecapReportQuerySchema),
+  action((req) => dashboardReportService.listSttRecap(req.query, req.user)));
 router.get('/reports/physical-exemplar-receipts', authenticate, reportAccess, validate(exemplarReportQuerySchema),
   action((req) => dashboardReportService.listPhysicalExemplarReceipts(req.query, req.user)));
 router.get('/reports/user-activity/roles', authenticate, reportAccess,

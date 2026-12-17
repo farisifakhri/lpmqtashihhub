@@ -219,6 +219,23 @@ describe('Badge notifikasi sidebar', () => {
     expect(screen.queryByRole('link', { name: /Kendali Operasional/ })).toBeNull();
   });
 
+  it('Pemaraf tidak memiliki menu Kendali Operasional, Kepala LPMQ tetap memilikinya', () => {
+    const countsSpy = vi.spyOn(QueueCounts, 'useQueueCounts').mockReturnValue({ counts: {}, error: null });
+    mockBadges({});
+    const renderFor = (role) => {
+      vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ currentUser: { id: role, name: role, role, roles: [role] } });
+      return render(<MemoryRouter><Sidebar /></MemoryRouter>);
+    };
+    const pemaraf = renderFor('PEMARAF');
+    expect(screen.queryByRole('link', { name: /Kendali Operasional/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Antrean Paraf/ })).toBeInTheDocument();
+    pemaraf.unmount();
+    const kepala = renderFor('KEPALA_LPMQ');
+    expect(screen.getByRole('link', { name: /Kendali Operasional/ })).toBeInTheDocument();
+    kepala.unmount();
+    countsSpy.mockRestore();
+  });
+
   it('menampilkan badge dinamis Kepala untuk persetujuan dan tanda tangan saja', async () => {
     vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
       currentUser: { id: 'head-1', name: 'Kepala', role: 'KEPALA_LPMQ', roles: ['KEPALA_LPMQ'] },

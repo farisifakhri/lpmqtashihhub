@@ -11,7 +11,7 @@ import { dashboardReportExportSchema } from '../../src/validators/dashboard-repo
 
 test('export schema accepts only supported reports, formats, filters, and date ranges', () => {
   const reportIds = Object.keys(dashboardReportExportMetadata);
-  assert.equal(reportIds.length, 10);
+  assert.equal(reportIds.length, 11);
   for (const reportId of reportIds) {
     assert.equal(dashboardReportExportSchema.params.safeParse({ reportId }).success, true);
   }
@@ -97,4 +97,27 @@ test('PDF export embeds its Unicode font for Arabic report data', async () => {
     delegate.findMany = originalFindMany;
     if (!response.destroyed) response.destroy();
   }
+});
+
+test('Rekap STT: PDF khusus menggambar teks Pegon kanan-ke-kiri', async () => {
+  const volume = { volume: 1, kode: 'A1', jenis_mushaf_pegon: 'مصحف ستندر عثماني', penerbit_pegon: 'ڤنربيت جاي', ukuran_pegon: '١٥ × ٢١', masehi_pegon: '١ ديسمبر ٢٠٢٦', hijri_pegon: '' };
+  const original = Object.getOwnPropertyDescriptor(prisma, 'officialDocument');
+  Object.defineProperty(prisma, 'officialDocument', { configurable: true, value: { findMany: async () => [{
+    id: 'd-1', document_no: 'STT/1', issued_at: new Date('2026-12-01'), content_snapshot: { stt_volumes: [volume] },
+    registration: { registration_no: 'REG-1', publisher: { legal_name: 'PT Satu' } },
+  }] } });
+  const response = new PassThrough();
+  const headers = {};
+  Object.assign(response, { status() { return response; }, set(values) { Object.assign(headers, values); return response; }, flushHeaders() {} });
+  const chunks = [];
+  response.on('data', (chunk) => chunks.push(chunk));
+  try {
+    await exportDashboardReport('stt-recap', { format: 'pdf' }, { roles: ['SUPERADMIN'] }, response);
+  } finally {
+    if (original) Object.defineProperty(prisma, 'officialDocument', original); else delete prisma.officialDocument;
+  }
+  const pdf = Buffer.concat(chunks);
+  assert.equal(headers['Content-Type'], 'application/pdf');
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  assert.ok(pdf.length > 5000); // font Pegon ikut tertanam (dicek visual: urutan kata kanan-ke-kiri benar)
 });
