@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { InternalPaymentQueuePage } from './InternalPaymentQueuePage';
 import * as AuthContextModule from '@/features/auth/AuthContext';
 import * as PaymentApiModule from '@/api/payment.api';
+import { DATA_MUTATED_EVENT } from '@/api/client';
+import { queueCountsInvalidatedEvent } from '@/api/queue.api';
 
 describe('InternalPaymentQueuePage Component', () => {
   beforeEach(() => {
@@ -171,6 +173,53 @@ describe('InternalPaymentQueuePage Component', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Pembayaran belum dapat diverifikasi.');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Sahkan & Tetapkan Lunas').closest('button')).toBeEnabled();
+  });
+
+  it('memicu pembaruan badge antrean dan sidebar saat pembayaran disahkan atau ditolak', async () => {
+    vi.spyOn(PaymentApiModule.paymentApi, 'getPaymentDetail').mockResolvedValue({
+      data: { id: 'pay-1', status: 'PAID' },
+    });
+    vi.spyOn(PaymentApiModule.paymentApi, 'verifyPayment').mockResolvedValue({
+      success: true,
+      data: { id: 'pay-1', status: 'VERIFIED' },
+    });
+    vi.spyOn(PaymentApiModule.paymentApi, 'returnPayment').mockResolvedValue({
+      success: true,
+      data: { id: 'pay-1', status: 'UNPAID' },
+    });
+
+    const onQueueInvalidated = vi.fn();
+    const onDataMutated = vi.fn();
+    window.addEventListener(queueCountsInvalidatedEvent, onQueueInvalidated);
+    window.addEventListener(DATA_MUTATED_EVENT, onDataMutated);
+
+    try {
+      const { unmount } = render(<MemoryRouter><InternalPaymentQueuePage /></MemoryRouter>);
+      fireEvent.click(await screen.findByText('Sahkan Pembayaran (Lunas)'));
+      fireEvent.click(screen.getByText('Sahkan & Tetapkan Lunas'));
+
+      await waitFor(() => {
+        expect(onQueueInvalidated).toHaveBeenCalledTimes(1);
+        expect(onDataMutated).toHaveBeenCalledTimes(1);
+      });
+      unmount();
+
+      render(<MemoryRouter><InternalPaymentQueuePage /></MemoryRouter>);
+      fireEvent.click(await screen.findByText('Tolak Bukti Bayar'));
+      fireEvent.change(screen.getByPlaceholderText(/Bukti transfer buram/i), {
+        target: { value: 'Nominal transfer tidak sesuai tagihan billing.' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Kirim Penolakan Bukti/i }));
+
+      await waitFor(() => {
+        expect(PaymentApiModule.paymentApi.returnPayment).toHaveBeenCalled();
+        expect(onQueueInvalidated).toHaveBeenCalledTimes(2);
+        expect(onDataMutated).toHaveBeenCalledTimes(2);
+      });
+    } finally {
+      window.removeEventListener(queueCountsInvalidatedEvent, onQueueInvalidated);
+      window.removeEventListener(DATA_MUTATED_EVENT, onDataMutated);
+    }
   });
 });
 

@@ -223,6 +223,52 @@ describe('PentashihWorkspacePage Component', () => {
     });
   });
 
+  it('rekapan bisa berupa tautan https dan berkas >2 MB ditolak sebelum unggah', async () => {
+    render(
+      <MemoryRouter>
+        <PentashihWorkspacePage />
+      </MemoryRouter>
+    );
+    await waitFor(() => {
+      expect(screen.getAllByText('Buka Lembar Telaah')[1]).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getAllByText('Buka Lembar Telaah')[1]);
+    const linkInput = await screen.findByLabelText(/tempel tautan rekapan/i);
+
+    const big = new File(['x'], 'rekap.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 3 * 1024 * 1024 });
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [big] } });
+    expect(await screen.findByText(/maksimal 2 MB/)).toBeInTheDocument();
+
+    fireEvent.change(linkInput, { target: { value: ' https://drive.google.com/file/d/abc ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Kirim Hasil Telaah/ }));
+    await waitFor(() => {
+      expect(TashihApiModule.tashihApi.recordReview).toHaveBeenCalledWith(
+        'assign-juz',
+        expect.objectContaining({ recap_link: 'https://drive.google.com/file/d/abc' })
+      );
+    });
+  });
+
+  it('juz ditandai Perlu Perbaikan otomatis memilih Perlu Perbaikan Naskah dan mengunci opsi Lolos', async () => {
+    render(
+      <MemoryRouter>
+        <PentashihWorkspacePage />
+      </MemoryRouter>
+    );
+    await waitFor(() => {
+      expect(screen.getAllByText('Buka Lembar Telaah')[1]).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getAllByText('Buka Lembar Telaah')[1]);
+    const passedRadio = await screen.findByDisplayValue('PASSED');
+    expect(passedRadio).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Perlu Perbaikan' }));
+    expect(screen.getByDisplayValue('REVISION_REQUIRED')).toBeChecked();
+    expect(passedRadio).toBeDisabled();
+    expect(screen.getByText(/ada juz yang ditandai Perlu Perbaikan/)).toBeInTheDocument();
+  });
+
   it('dapat beralih ke tab riwayat selesai', async () => {
     render(
       <MemoryRouter>

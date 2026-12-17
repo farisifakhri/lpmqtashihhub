@@ -1,10 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
-import { createFaq, deleteFaq, listAdminFaqs, listPublicFaqs, updateFaq } from '../../src/services/faq.service.js';
-import { createFaqSchema, listFaqsSchema, updateFaqSchema } from '../../src/validators/faq.validator.js';
+import {
+  createFaq,
+  createFaqCategory,
+  deleteFaq,
+  deleteFaqCategory,
+  listAdminFaqCategories,
+  listAdminFaqs,
+  listPublicFaqs,
+  updateFaq,
+  updateFaqCategory,
+} from '../../src/services/faq.service.js';
+import { createFaqCategorySchema, createFaqSchema, listFaqsSchema, updateFaqCategorySchema, updateFaqSchema } from '../../src/validators/faq.validator.js';
 
-test('FAQ schemas restrict categories, validate pagination, and require complete creation data', () => {
+test('FAQ schemas accept dynamic category codes, validate pagination, and require complete creation data', () => {
   const parsedQuery = listFaqsSchema.query.parse({
     category: 'REGULASI',
     is_published: 'false',
@@ -18,7 +28,8 @@ test('FAQ schemas restrict categories, validate pagination, and require complete
     limit: 20,
   });
 
-  assert.equal(listFaqsSchema.query.safeParse({ category: 'GENERAL' }).success, false);
+  assert.equal(listFaqsSchema.query.safeParse({ category: 'LAYANAN_BARU' }).success, true);
+  assert.equal(listFaqsSchema.query.safeParse({ category: 'kategori baru' }).success, false);
   assert.equal(listFaqsSchema.query.safeParse({ limit: '101' }).success, false);
   assert.equal(createFaqSchema.body.safeParse({
     category: 'LAYANAN_TASHIH_ONLINE',
@@ -26,15 +37,18 @@ test('FAQ schemas restrict categories, validate pagination, and require complete
     answer: 'Ajukan melalui portal.',
   }).success, true);
   assert.equal(createFaqSchema.body.safeParse({
-    category: 'GENERAL',
+    category: 'GENERAL_CATEGORY',
     question: 'Pertanyaan?',
     answer: 'Jawaban.',
-  }).success, false);
+  }).success, true);
   assert.equal(createFaqSchema.body.safeParse({
     category: 'REGULASI',
     question: 'Pertanyaan?',
   }).success, false);
   assert.equal(updateFaqSchema.body.safeParse({}).success, false);
+  assert.equal(createFaqCategorySchema.body.safeParse({ name: 'Layanan Baru' }).success, true);
+  assert.equal(createFaqCategorySchema.body.safeParse({ name: 'A' }).success, false);
+  assert.equal(updateFaqCategorySchema.body.safeParse({ name: '   ' }).success, false);
 });
 
 test('public FAQ list always excludes drafts and supports search and category filters', async () => {
@@ -97,9 +111,11 @@ test('admin FAQ list can filter drafts and keeps creator fields available', asyn
 
 test('FAQ create persists audit identity and publication state in one transaction', async () => {
   const originalTransaction = prisma.$transaction;
+  const originalCategoryFindUnique = prisma.landingPageFaqCategory.findUnique;
   let createdData;
   let auditData;
   try {
+    prisma.landingPageFaqCategory.findUnique = async () => ({ code: 'REGULASI' });
     prisma.$transaction = async (callback) => callback({
       landingPageFaq: {
         create: async ({ data }) => {
@@ -139,6 +155,69 @@ test('FAQ create persists audit identity and publication state in one transactio
     assert.equal(auditData.actor_id, 'admin-1');
   } finally {
     prisma.$transaction = originalTransaction;
+    prisma.landingPageFaqCategory.findUnique = originalCategoryFindUnique;
+  }
+});
+
+test('FAQ categories support create, rename, delete, auditing, and usage protection', async () => {
+  const originalTransaction = prisma.$transaction;
+  const originalFindUnique = prisma.landingPageFaqCategory.findUnique;
+  const originalFindMany = prisma.landingPageFaqCategory.findMany;
+  const audits = [];
+  const previous = {
+    code: 'LAYANAN_BARU',
+    name: 'Layanan Lama',
+    created_at: new Date('2026-11-10T09:00:00.000Z'),
+    updated_at: new Date('2026-11-10T09:00:00.000Z'),
+  };
+  try {
+    prisma.landingPageFaqCategory.findMany = async () => [{ ...previous, _count: { faqs: 1 } }];
+    assert.deepEqual(await listAdminFaqCategories(), [{ ...previous, faq_count: 1 }]);
+
+    prisma.landingPageFaqCategory.findUnique = async () => previous;
+    prisma.$transaction = async (callback) => callback({
+      landingPageFaqCategory: {
+        create: async ({ data }) => ({ ...previous, ...data }),
+        update: async ({ data }) => ({ ...previous, ...data, _count: { faqs: 0 } }),
+        delete: async () => previous,
+      },
+      auditLog: {
+        create: async ({ data }) => { audits.push(data); return { id: `audit-${audits.length}` }; },
+      },
+    });
+
+    const created = await createFaqCategory({
+      data: { name: 'Kategori Baru' },
+      user: { id: 'admin-1' },
+      req: { headers: {} },
+    });
+    assert.equal(created.code, 'KATEGORI_BARU');
+    assert.equal(created.faq_count, 0);
+    assert.equal(audits[0].action, 'LANDING_PAGE_FAQ_CATEGORY_CREATED');
+
+    const updated = await updateFaqCategory({
+      code: previous.code,
+      data: { name: 'Layanan Baru' },
+      user: { id: 'admin-1' },
+      req: { headers: {} },
+    });
+    assert.equal(updated.name, 'Layanan Baru');
+    assert.equal(updated.code, previous.code);
+    assert.equal(audits[1].action, 'LANDING_PAGE_FAQ_CATEGORY_UPDATED');
+
+    prisma.landingPageFaqCategory.findUnique = async () => ({ ...previous, _count: { faqs: 0 } });
+    await deleteFaqCategory({ code: previous.code, user: { id: 'admin-1' }, req: { headers: {} } });
+    assert.equal(audits[2].action, 'LANDING_PAGE_FAQ_CATEGORY_DELETED');
+
+    prisma.landingPageFaqCategory.findUnique = async () => ({ ...previous, _count: { faqs: 2 } });
+    await assert.rejects(
+      deleteFaqCategory({ code: previous.code, user: { id: 'admin-1' }, req: { headers: {} } }),
+      { statusCode: 409 },
+    );
+  } finally {
+    prisma.$transaction = originalTransaction;
+    prisma.landingPageFaqCategory.findUnique = originalFindUnique;
+    prisma.landingPageFaqCategory.findMany = originalFindMany;
   }
 });
 

@@ -15,7 +15,9 @@ import { publisherAction, dateLabel } from './publisher-status';
 import { SlaBreakdown } from '@/components/ui/SlaBreakdown';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { VerificationSlaPanel } from './VerificationSlaPanel';
+import { PentashihanSlaPanel } from './PentashihanSlaPanel';
 import { registrationNoLabel } from '@/lib/registration-number';
+import { layananLabel } from '@/lib/glossary';
 
 // Tahap yang dihitung SLA verifikasi (2 HK sejak verifikator ditugaskan).
 const VERIFICATION_SLA_STATUSES = ['VERIFICATION_ASSIGNED', 'IN_VERIFICATION', 'WAITING_VERIFICATION_APPROVAL'];
@@ -59,7 +61,7 @@ export function PublisherRegistrationCard({ registration }) {
             <h3 className="font-bold text-ink text-base line-clamp-2">
               <Link to={`/publisher/registrations/${registration.id}`}>{registration.title}</Link>
             </h3>
-            <p className="text-xs text-ink-muted mt-1">{registration.foreign_metadata?.nama_mushaf || registration.service_type?.name || 'Permohonan Tanda Tashih'}</p>
+            <p className="text-xs text-ink-muted mt-1">{registration.foreign_metadata?.nama_mushaf || layananLabel(registration, 'Permohonan Tanda Tashih')}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-3">
@@ -113,6 +115,8 @@ export function PublisherRegistrationCard({ registration }) {
   const verificationSla = registration.verification_sla && registration.verification_sla.status !== 'NOT_STARTED'
     ? registration.verification_sla
     : null;
+  const showPentashihanSla = Boolean(registration.sla?.started_at)
+    && (['WAITING_DISTRIBUTION', 'TASHIH_IN_PROGRESS', 'READY_FOR_STT', ...STT_DONE_STATUSES].includes(status) || tashihRevision);
   const showVerificationSla = !verificationSla && (status === 'REVISION_REQUIRED' || (VERIFICATION_SLA_STATUSES.includes(status) && verificationDueAt));
 
   return (
@@ -135,7 +139,7 @@ export function PublisherRegistrationCard({ registration }) {
           </h3>
           <div className="flex flex-wrap items-center gap-2 mt-1">
             <span className="text-xs font-medium text-ink-muted">
-              {registration.service_type?.name || 'Reguler'}
+              {layananLabel(registration, 'Reguler')}
             </span>
             {registration.foreign_metadata?.nama_mushaf && (
               <span className="text-xs text-ink-muted bg-surface-subtle border border-line px-2 py-0.2 rounded-md">
@@ -158,7 +162,6 @@ export function PublisherRegistrationCard({ registration }) {
             <SlaIndicator
               dueAt={verificationDueAt}
               targetDuration="2 hari kerja"
-              totalTargetHours={48}
               showProgress={false}
               isPaused={status === 'REVISION_REQUIRED'}
             />
@@ -166,6 +169,9 @@ export function PublisherRegistrationCard({ registration }) {
         )}
 
         {verificationSla && <VerificationSlaPanel sla={verificationSla} />}
+
+        {/* SLA pentashihan mulai saat naskah diterima distributor (sama dengan panel distribusi). */}
+        {showPentashihanSla && <PentashihanSlaPanel sla={registration.sla} />}
       </div>
 
       {/* Pelacak 4 tahap */}

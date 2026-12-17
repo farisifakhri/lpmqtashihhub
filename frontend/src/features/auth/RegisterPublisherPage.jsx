@@ -31,6 +31,8 @@ import kemenagLogo from "@/assets/kemenag1.png";
 import lpmqLogo from "@/assets/logo-lpmq1.png";
 import Switcher from "../darkmode/Switcher";
 import { publisherRegistrationApi } from "@/api/publisher-registration.api";
+import { AccountSlaSummary } from "@/components/common/AccountSlaSummary";
+import { formatJakartaDateTime } from "@/lib/jakarta-time";
 import { SuratPendaftaranTemplateModal } from "./components/SuratPendaftaranTemplateModal";
 import { AddressAutocomplete } from "./components/AddressAutocomplete";
 import { UPLOAD_RESPONSE_LOST } from "@/api/client";
@@ -552,6 +554,15 @@ export const RegisterPublisherPage = () => {
                             </p>
                         </div>
 
+                        {successData.sla?.due_at && (
+                            <div className="p-4 rounded-xl bg-surface-subtle border border-line space-y-2" data-testid="account-sla">
+                                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                                    SLA Verifikasi Akun · batas {formatJakartaDateTime(successData.sla.due_at, { month: 'short' })} WIB
+                                </p>
+                                <AccountSlaSummary sla={successData.sla} />
+                            </div>
+                        )}
+
                         <div className="p-4 rounded-xl bg-surface-subtle border border-line text-xs text-ink-muted space-y-2">
                             <p className="font-bold text-ink flex items-center gap-1.5">
                                 <Clock className="w-4 h-4 text-brand-700" />
@@ -559,7 +570,8 @@ export const RegisterPublisherPage = () => {
                             </p>
                             <ul className="list-disc pl-5 space-y-1 leading-relaxed">
                                 <li>
-                                    Petugas verifikator administrasi LPMQ akan memeriksa kelengkapan dan keabsahan dokumen legalitas Anda.
+                                    Petugas verifikator administrasi LPMQ akan memeriksa kelengkapan dan keabsahan dokumen legalitas Anda dalam waktu{" "}
+                                    <strong className="text-ink">maksimal 2 hari kerja</strong> (SLA verifikasi akun). Hari Sabtu, Minggu, dan libur nasional tidak dihitung.
                                 </li>
                                 <li>
                                     Notifikasi konfirmasi pendaftaran telah dikirimkan ke alamat email terdaftar:{" "}

@@ -8,12 +8,8 @@ import { FaqPage } from './FaqPage';
 vi.mock('@/api/faq.api', () => ({
   faqApi: {
     listPublic: vi.fn(),
+    listCategories: vi.fn(),
   },
-  FAQ_CATEGORIES_OPTIONS: [
-    { value: 'LAYANAN_TASHIH_ONLINE', label: 'Layanan Tashih Online' },
-    { value: 'MUSHAF_STANDAR_INDONESIA', label: 'Mushaf Standar Indonesia' },
-    { value: 'REGULASI', label: 'Regulasi' },
-  ],
 }));
 
 const faq = {
@@ -33,6 +29,11 @@ describe('FaqPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     faqApi.listPublic.mockResolvedValue(result());
+    faqApi.listCategories.mockResolvedValue({ success: true, data: [
+      { code: 'LAYANAN_TASHIH_ONLINE', name: 'Layanan Tashih Online' },
+      { code: 'MUSHAF_STANDAR_INDONESIA', name: 'Mushaf Standar Indonesia' },
+      { code: 'REGULASI', name: 'Regulasi' },
+    ] });
   });
 
   it('shows public FAQs in a headed table and toggles the answer below its question', async () => {
@@ -48,11 +49,12 @@ describe('FaqPage', () => {
     const answerRow = document.getElementById('faq-answer-faq-1');
     expect(answerRow).toHaveAttribute('aria-hidden', 'true');
     expect(answerRow.querySelector('.grid')).toHaveClass('grid-rows-[0fr]', 'opacity-0');
-    fireEvent.click(screen.getByRole('button', { name: 'Lihat Jawaban' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat' }));
     expect(await screen.findByText('Daftarkan akun terlebih dahulu.')).toBeInTheDocument();
+    expect(screen.queryByText('Jawaban', { selector: 'p' })).not.toBeInTheDocument();
     expect(answerRow).toHaveAttribute('aria-hidden', 'false');
     expect(answerRow.querySelector('.grid')).toHaveClass('grid-rows-[1fr]', 'opacity-100');
-    fireEvent.click(screen.getByRole('button', { name: 'Tutup Jawaban' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
     await waitFor(() => expect(answerRow).toHaveAttribute('aria-hidden', 'true'));
     expect(answerRow.querySelector('.grid')).toHaveClass('grid-rows-[0fr]', 'opacity-0');
   });
@@ -84,5 +86,16 @@ describe('FaqPage', () => {
       search: 'perizinan',
       category: 'REGULASI',
     }));
+  });
+
+  it('uses category names returned by the dynamic category API', async () => {
+    faqApi.listCategories.mockResolvedValue({ success: true, data: [
+      { code: 'LAYANAN_PENDAFTARAN', name: 'Layanan Pendaftaran' },
+    ] });
+    faqApi.listPublic.mockResolvedValue(result([{ ...faq, category: 'LAYANAN_PENDAFTARAN' }]));
+    render(<MemoryRouter><FaqPage /></MemoryRouter>);
+    expect(await screen.findByText(faq.question)).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Layanan Pendaftaran' })).toHaveValue('LAYANAN_PENDAFTARAN');
+    expect(within(screen.getByRole('table')).getByText('Layanan Pendaftaran')).toBeInTheDocument();
   });
 });

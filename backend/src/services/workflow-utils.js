@@ -10,6 +10,25 @@ export function requireRole(user, roles) {
   }
 }
 
+// Staf tim inti (verifikator/distributor/dokumentator) hanya menangani pengajuan timnya;
+// Admin, Kepala LPMQ, dan Super Admin memantau semua. Pengajuan tanpa tim (data lama) tetap terbuka.
+export function requireCoreTeamMember(reg, user) {
+  if (!reg?.core_team_number) return;
+  if (user.roles.some(role => ['ADMIN_INTERNAL', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))) return;
+  if ([reg.core_verifier_id, reg.core_distributor_id, reg.core_documenter_id].includes(user.id)) return;
+  fail(403, 'Pengajuan ini ditangani tim inti lain. Anda hanya dapat menangani pengajuan tim Anda.');
+}
+
+// Dokumentator yang menerima notifikasi: dokumentator tim inti; tanpa tim, semua dokumentator aktif.
+export async function documenterRecipientIds(tx, reg) {
+  if (reg.core_documenter_id) return [reg.core_documenter_id];
+  const users = await tx.user.findMany({
+    where: { status: 'ACTIVE', roles: { some: { role: { code: 'DOKUMENTATOR' } } } },
+    select: { id: true },
+  });
+  return users.map(u => u.id);
+}
+
 export async function registration(tx, id) {
   const reg = await tx.registration.findUnique({ where: { id } });
   if (!reg) fail(404, 'Pengajuan tidak ditemukan.');
@@ -38,6 +57,15 @@ export async function move(tx, reg, status, user, notes, req = null) {
     registration_id: reg.id, from_status: reg.status, to_status: status, actor_id: user.id, notes, changed_at: enteredAt,
   } });
   await audit(tx, user, 'STATUS_TRANSITION', 'Registration', reg.id, { from: reg.status, to: status, notes }, req, { status: reg.status });
+}
+
+export const RESUBMIT_NOTE_PREFIX = 'Pengajuan perbaikan disubmit penerbit';
+
+// Penerbit sudah menekan "Ajukan ulang perbaikan" dan fisik belum diterima (riwayat terakhir = catatan submit penerbit):
+// berkas digital iterasi ini terkunci. Pengembalian fisik oleh Admin menulis catatan lain, jadi kunci terbuka lagi.
+export async function revisionResubmitted(db, registrationId) {
+  const last = await db.statusHistory?.findFirst?.({ where: { registration_id: registrationId }, orderBy: { changed_at: 'desc' }, select: { to_status: true, notes: true } });
+  return last?.to_status === 'REVISION_REQUIRED' && String(last?.notes || '').startsWith(RESUBMIT_NOTE_PREFIX);
 }
 
 export function requireStatus(reg, statuses) {
@@ -91,4 +119,28 @@ export async function resolveTashihRound(tx, reg) {
     revisionKind,
     hasAssignmentsForRound,
   };
+}
+
+// Temuan sidang untuk surat hasil sidang ke penerbit: juz yang perlu perbaikan beserta catatannya, lalu catatan umum
+// pentashih yang meminta perbaikan. Nama pentashih sengaja tidak dicantumkan (kerahasiaan internal).
+export function sidangFindings(assignments = []) {
+  const byJuz = new Map();
+  const general = [];
+  for (const a of assignments) {
+    if (a.status === 'REVOKED') continue;
+    for (const j of a.juz_items || []) {
+      if (j.result !== 'REVISION_REQUIRED') continue;
+      const notes = byJuz.get(j.juz_number) || [];
+      const note = (j.notes || '').trim();
+      if (note && !notes.includes(note)) notes.push(note);
+      byJuz.set(j.juz_number, notes);
+    }
+    for (const r of a.reviews || []) {
+      const note = (r.notes || '').replace(/\[RECAP_FILE:[a-f0-9-]+\]/gi, '').trim();
+      if (r.result === 'REVISION_REQUIRED' && note && !general.includes(note)) general.push(note);
+    }
+  }
+  const juzLines = [...byJuz.entries()].sort(([a], [b]) => a - b)
+    .map(([juz, notes]) => `Juz ${juz}: ${notes.length ? notes.join('; ') : 'perlu perbaikan'}`);
+  return [...juzLines, ...general];
 }

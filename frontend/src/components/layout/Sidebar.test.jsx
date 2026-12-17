@@ -28,7 +28,7 @@ describe('Helper Admin navigation', () => {
   it('labels ADMIN_INTERNAL correctly with operational workflow and hides publisher & superadmin system links', () => {
     show('ADMIN_INTERNAL');
     expect(screen.getByRole('link', { name: /Kendali Operasional/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Dashboard Laporan/ })).toHaveAttribute('href', '/internal/reports');
+    expect(document.querySelector('a[href="/internal/reports"]')).not.toBeNull();
     // Helper admin has access to operational workflow steps
     expect(document.querySelector('a[href*="/internal/verifications"]')).not.toBeNull();
     expect(document.querySelector('a[href="/internal/distributions"]')).not.toBeNull();
@@ -88,7 +88,7 @@ describe('Helper Admin navigation', () => {
     render(<MemoryRouter><Sidebar /></MemoryRouter>);
 
     expect(screen.getByRole('link', { name: /Permohonan Saya/ })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Dashboard Laporan/ })).toBeNull();
+    expect(document.querySelector('a[href="/internal/reports"], a[href="/internal/reports/sla"]')).toBeNull();
     expect(screen.queryByText('2', { selector: 'span' })).toBeNull();
     expect(screen.queryByText('3', { selector: 'span' })).toBeNull();
     expect(document.querySelector('a[href="/internal/master-intake"]')).toBeNull();
@@ -233,7 +233,7 @@ describe('Badge notifikasi sidebar', () => {
     const approvals = screen.getByRole('link', { name: /Persetujuan Verifikasi/ });
     const signatures = screen.getByRole('link', { name: /Pusat Tanda Tangan \(TTE\)/ });
     const stt = screen.getByRole('link', { name: /Penetapan STT/ });
-    expect(screen.getByRole('link', { name: /Dashboard Laporan/ })).toHaveAttribute('href', '/internal/reports');
+    expect(document.querySelector('a[href="/internal/reports"]')).not.toBeNull();
     expect(approvals).toHaveAttribute('href', '/internal/verifications?tab=WAITING_APPROVAL');
     expect(await within(approvals).findByTestId('sidebar-pending-badge')).toHaveTextContent('2');
     expect(within(signatures).getByTestId('sidebar-pending-badge')).toHaveTextContent('99+');
@@ -260,6 +260,33 @@ describe('Badge notifikasi sidebar', () => {
     await waitFor(() => expect(within(link).getByTestId('sidebar-pending-badge')).toHaveTextContent('2'));
     expect(within(link).getAllByTestId('sidebar-pending-badge')).toHaveLength(1);
     expect(within(link).queryByText('4')).toBeNull();
+    countsSpy.mockRestore();
+  });
+
+  it('menu 4. Pembayaran PNBP SUPERADMIN merender badge merah saat count > 0 dan menyembunyikannya saat 0', async () => {
+    vi.spyOn(AuthContext, 'useAuth').mockReturnValue({
+      currentUser: { id: 'sa-1', name: 'Super Admin', role: 'SUPERADMIN', roles: ['SUPERADMIN'] },
+    });
+    const countsSpy = vi.spyOn(QueueCounts, 'useQueueCounts').mockReturnValue({
+      counts: { payment_verification_pending: 3 },
+      error: null,
+    });
+    const { rerender, unmount } = render(<MemoryRouter><Sidebar /></MemoryRouter>);
+
+    await waitFor(() => expect(notificationApi.getSidebarBadges).toHaveBeenCalled());
+    const paymentLink = screen.getByRole('link', { name: /4\. Pembayaran PNBP/ });
+    const badge = within(paymentLink).getByTestId('sidebar-pending-badge');
+    expect(badge).toHaveTextContent('3');
+    expect(badge.className).toContain('bg-civic-danger');
+
+    countsSpy.mockReturnValue({
+      counts: { payment_verification_pending: 0 },
+      error: null,
+    });
+    rerender(<MemoryRouter><Sidebar /></MemoryRouter>);
+
+    expect(within(screen.getByRole('link', { name: /4\. Pembayaran PNBP/ })).queryByTestId('sidebar-pending-badge')).toBeNull();
+    unmount();
     countsSpy.mockRestore();
   });
 

@@ -35,7 +35,7 @@ describe('PublisherRegistrationCard SLA verifikasi', () => {
   it('menampilkan sisa waktu SLA saat verifikator sudah ditugaskan', () => {
     card({ verification_assignments: [{ due_at: inHours(30) }] });
     expect(screen.getByText('SLA Verifikasi')).toBeInTheDocument();
-    expect(screen.getByText(/Sisa 1 hari/)).toBeInTheDocument();
+    expect(screen.getByText(/^(Sisa|Mendekati batas · sisa) [\d jamenitHK]+ kerja$/)).toBeInTheDocument();
   });
 
   it('tetap menampilkan SLA saat menunggu pengesahan Kepala', () => {
@@ -50,12 +50,13 @@ describe('PublisherRegistrationCard SLA verifikasi', () => {
 
   it('menandai SLA terlewati', () => {
     card({ status: 'VERIFICATION_ASSIGNED', verification_assignments: [{ due_at: inHours(-5) }] });
-    expect(screen.getByText(/Terlambat 5 jam/)).toBeInTheDocument();
+    expect(screen.getByText(/^Terlambat [\d jamenitHK]+ kerja$/)).toBeInTheDocument();
   });
 
-  it('menulis keterlambatan panjang dalam hari dan jam', () => {
+  it('menulis keterlambatan panjang dalam jam kerja', () => {
     card({ verification_assignments: [{ due_at: inHours(-(14 * 24 + 9)) }] });
-    expect(screen.getByText(/Terlambat 14 hari 9 jam/)).toBeInTheDocument();
+    // 14 hari kalender >= 9 hari kerja = 67 jam 30 menit kerja ke atas
+    expect(screen.getByText(/^Terlambat \d+ HK .*kerja/)).toBeInTheDocument();
   });
 
   it('menjeda SLA saat menunggu perbaikan penerbit', () => {
@@ -170,5 +171,30 @@ describe('PublisherRegistrationCard pelacak 4 tahap', () => {
     card({ status: 'READY_FOR_STT' });
     expect(tahap()[2]).toBe('3. Proses Pentashihan NaskahSelesai');
     expect(tahap()[3]).toBe('4. STTPenerbitan STT');
+  });
+});
+
+describe('PublisherRegistrationCard SLA pentashihan', () => {
+  const sla = {
+    stage: 'INITIAL', sla_status: 'ON_TIME', started_at: '2026-12-16T05:21:00Z', completed_at: null,
+    target_minutes: 37 * 450, used_minutes: 120, sla_due_at: '2027-02-12T09:00:00Z', holidays: [], workdays: [],
+  };
+
+  it('menampilkan SLA pentashihan setelah naskah diterima distributor', () => {
+    card({ status: 'WAITING_DISTRIBUTION', sla });
+    expect(screen.getByRole('region', { name: 'SLA Pentashihan' })).toBeInTheDocument();
+    expect(screen.getByText(/SLA Pentashihan · Naskah Awal/)).toBeInTheDocument();
+    expect(screen.getByText('Target 37 HK · Berjalan 2 jam')).toBeInTheDocument();
+    expect(screen.getByTestId('pentashihan-sla-badge')).toHaveTextContent(/Memenuhi/);
+  });
+
+  it('dijeda saat naskah perbaikan di tangan penerbit', () => {
+    card({ status: 'REVISION_REQUIRED', revision_source: 'TASHIH_REVISION', sla: { ...sla, sla_status: 'PAUSED' } });
+    expect(screen.getByTestId('pentashihan-sla-badge')).toHaveTextContent('Jeda');
+  });
+
+  it('tidak tampil saat masih verifikasi', () => {
+    card({ status: 'IN_VERIFICATION', sla });
+    expect(screen.queryByRole('region', { name: 'SLA Pentashihan' })).not.toBeInTheDocument();
   });
 });

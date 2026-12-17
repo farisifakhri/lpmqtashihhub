@@ -1,6 +1,6 @@
 import { prisma } from '../config/database.js';
-import { calculateDueAt, jakartaDate } from './sla.service.js';
-import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound } from './workflow-utils.js';
+import { attachSlaDueAt, calculateDueAt, jakartaDate } from './sla.service.js';
+import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound, sidangFindings, documenterRecipientIds } from './workflow-utils.js';
 import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.middleware.js';
 import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf, assertCanDispense, hasParafedPersonally, assignedPemarafIds, parafSigners, OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { buildMyAssignmentsWhere } from './queue-filters.js';
@@ -142,7 +142,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
   let maxDueAt = (stage === 'INITIAL' && receivedHandover?.tashih_due_at) ? receivedHandover.tashih_due_at : null;
   if (!maxDueAt) {
     if (tx.workingDay?.findMany) {
-      maxDueAt = await calculateDueAt(tx, startDate, slaDays, { applyCutoff: true });
+      maxDueAt = await calculateDueAt(tx, startDate, slaDays);
     } else {
       maxDueAt = new Date(startDate.getTime() + slaDays * 86400000);
     }
@@ -220,6 +220,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
     }
   }
 
+  // Tenggat pilihan distributor = SLA pentashih (attachSlaDueAt); SLA utama naskah tetap sla_days × 450 menit kerja.
   const finalDueAt = new Date(`${targetDateStr}T23:59:59.999+07:00`);
 
   return {
@@ -663,19 +664,23 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
     fail(409, 'Penugasan pentashih ini telah dicabut sehingga tidak dapat lagi menerima atau mengubah hasil sidang.');
   }
   const hasExistingReview = assignment.reviews.length > 0;
-  const isUpdatingMissingRecap = data.recap_file_id && hasExistingReview && assignment.reviews.some(r => !r.recap_file_id);
+  const isUpdatingMissingRecap = (data.recap_file_id || data.recap_link) && hasExistingReview && assignment.reviews.some(r => !r.recap_file_id && !r.recap_link);
   if (hasExistingReview && assignment.status === 'COMPLETED' && reg.status !== 'REVISION_REQUIRED') {
     if (!isUpdatingMissingRecap) {
       fail(409, 'Hasil sidang untuk penugasan ini sudah disimpan dan tidak dapat ditimpa. Buka riwayat hasil; hubungi distributor jika diperlukan penugasan lanjutan.');
     }
   }
 
+  if (data.result === 'PASSED' && (data.juz_items || []).some(j => j.result === 'REVISION_REQUIRED')) {
+    fail(422, 'Ada juz yang ditandai Perlu Perbaikan, sehingga hasil sidang harus "Perlu Perbaikan Naskah".');
+  }
+
   // Fallback: Jika penugasan tergabung dalam tim dan anggota lain telah mengunggah rekap TEAM, gunakan rekap tim jika pentashih belum mengunggah rekap mandiri
-  if (!data.recap_file_id && assignment.team_id) {
+  if (!data.recap_file_id && !data.recap_link && assignment.team_id) {
     const teamReview = await tx.tashihReview.findFirst({
       where: {
         recap_scope: 'TEAM',
-        recap_file_id: { not: null },
+        OR: [{ recap_file_id: { not: null } }, { recap_link: { not: null } }],
         assignment: {
           registration_id: assignment.registration_id,
           team_id: assignment.team_id,
@@ -683,9 +688,8 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
         },
       },
     });
-    if (teamReview?.recap_file_id) {
-      data.recap_file_id = teamReview.recap_file_id;
-    }
+    if (teamReview?.recap_file_id) data.recap_file_id = teamReview.recap_file_id;
+    if (teamReview?.recap_link) data.recap_link = teamReview.recap_link;
   }
 
   // Berkas rekapan internal opsional: pentashih boleh mengirim hasil telaah tanpa berkas.
@@ -725,7 +729,7 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
   // B-15: Penentuan lingkup rekap (recap_scope: TEAM vs SELF)
   // Pentashih individu mandiri (tanpa team_id) terkunci mutlak ke SELF. Rekap TEAM yang menuntaskan anggota lain
   // hanya berlaku bila berkas rekapnya diunggah; tanpa berkas, hasil telaah berlaku untuk pentashih ini saja.
-  const hasRecap = Boolean(recapFile || assignment.reviews[0]?.recap_file_id);
+  const hasRecap = Boolean(recapFile || data.recap_link || assignment.reviews[0]?.recap_file_id || assignment.reviews[0]?.recap_link);
   const recapScope = assignment.team_id && hasRecap ? (data.recap_scope === 'TEAM' ? 'TEAM' : 'SELF') : 'SELF';
 
   if (assignment.juz_items?.length) {
@@ -762,6 +766,7 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
         result: data.result || existingReview.result,
         notes: data.notes !== undefined ? data.notes : existingReview.notes,
         recap_file_id: data.recap_file_id || existingReview.recap_file_id,
+        recap_link: data.recap_link || existingReview.recap_link || null,
         recap_scope: recapScope,
       },
     });
@@ -774,6 +779,7 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
         result: data.result,
         notes: data.notes || null,
         recap_file_id: data.recap_file_id || null,
+        recap_link: data.recap_link || null,
         recap_scope: recapScope,
       },
     });
@@ -827,7 +833,7 @@ export async function listMyAssignments(user, query = {}) {
     ];
   }
 
-  return prisma.assignment.findMany({
+  const assignments = await prisma.assignment.findMany({
     where,
     skip: (page - 1) * limit,
     take: limit,
@@ -856,6 +862,7 @@ export async function listMyAssignments(user, query = {}) {
                   id: true,
                   recap_scope: true,
                   recap_file_id: true,
+                  recap_link: true,
                 },
               },
             },
@@ -868,6 +875,7 @@ export async function listMyAssignments(user, query = {}) {
     },
     orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
   });
+  return attachSlaDueAt(prisma, assignments);
 }
 
 // Rekap kelompok (TEAM) hanya menuntaskan anggota yang sudah ditugaskan saat rekap dibuat;
@@ -875,7 +883,7 @@ export async function listMyAssignments(user, query = {}) {
 const teamRecapCovers = (tAssignments) => {
   const recap = tAssignments
     .flatMap(a => a.reviews || [])
-    .filter(r => r.recap_scope === 'TEAM' && r.recap_file_id)
+    .filter(r => r.recap_scope === 'TEAM' && (r.recap_file_id || r.recap_link))
     .sort((a, b) => new Date(b.completed_at || 0) - new Date(a.completed_at || 0))[0];
   if (!recap) return false;
   if (!recap.completed_at) return true;
@@ -1098,13 +1106,19 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
           document_type: 'REVISION_RETURN_LETTER',
           document_no: `SRV-${reg.registration_no || id}-${revisionRound}`,
           version: revisionRound,
-          status: 'DRAFT',
+          // Terbit saat dibuat: keputusan sidang sudah final (disahkan Kepala bila lewat paraf) dan PDF memuat tanda tangan.
+          status: 'ISSUED',
+          issued_at: new Date(),
           content_snapshot: {
             title: reg.title,
             registration_no: reg.registration_no,
             publisher: reg.publisher?.legal_name,
             revision_round: revisionRound,
             revision_kind: revisionKind,
+            // Tahap sidang yang menghasilkan surat ini (judul surat), beda dengan revision_kind = naskah yang diminta berikutnya.
+            sidang_stage: last.stage,
+            // Dibekukan saat terbit agar isi surat tetap sesuai hasil sidang walau data penugasan berubah kemudian.
+            findings: sidangFindings(assignments),
             notes: data.notes || '',
             distributor_name: user.name,
             pemaraf_name: pemarafName,
@@ -1180,16 +1194,9 @@ const applyDistributionDecision = async (tx, id, data, user, { dryRun = false, p
       });
     }
   } else if (status === 'READY_FOR_STT') {
-    // Distributor tim inti yang menyusun draf STT, Dokumentator memantau arsipnya.
-    const signatories = await tx.user.findMany({
-      where: {
-        status: 'ACTIVE',
-        OR: [
-          { roles: { some: { role: { code: 'DOKUMENTATOR' } } } },
-          ...(reg.core_distributor_id ? [{ id: reg.core_distributor_id }] : []),
-        ],
-      },
-    });
+    // Distributor tim inti yang menyusun draf STT, Dokumentator tim inti memantau arsipnya.
+    const officerIds = [...new Set([...(await documenterRecipientIds(tx, reg)), reg.core_distributor_id].filter(Boolean))];
+    const signatories = officerIds.map(officerId => ({ id: officerId }));
     for (const officer of signatories) {
       await tx.notification.create({
         data: {

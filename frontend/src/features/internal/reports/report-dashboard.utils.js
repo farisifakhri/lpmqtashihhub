@@ -63,6 +63,7 @@ export const formatReportValue = (value, type) => {
     }).format(Number(value));
   }
   if (type === 'number') return new Intl.NumberFormat('id-ID').format(Number(value));
+  if (type === 'percent') return `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(Number(value))}%`;
   if (type === 'status') return STATUS_LABELS[value] || value;
   if (Array.isArray(value)) return value.length ? value.join(', ') : 'Belum tercatat';
   return String(value);

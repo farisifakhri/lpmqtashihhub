@@ -23,6 +23,26 @@ function safeText(value, font) {
   return text;
 }
 
+// Bungkus teks ke beberapa baris sesuai lebar kolom, agar data tidak pernah terpotong.
+// Kata yang lebih panjang dari satu baris (mis. nomor tanpa spasi) dipecah per karakter.
+export function wrapText(text, font, size, maxWidth) {
+  const fits = (t) => font.widthOfTextAtSize(t, size) <= maxWidth;
+  const lines = [];
+  let line = '';
+  for (const word of String(text ?? '').split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (fits(candidate)) { line = candidate; continue; }
+    if (line) lines.push(line);
+    line = '';
+    for (const ch of word) {
+      if (line && !fits(line + ch)) { lines.push(line); line = ''; }
+      line += ch;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+
 /**
  * Menggambar Kop Surat Resmi Kementerian Agama RI dengan tulisan di tengah (Centered)
  */
@@ -63,6 +83,78 @@ export function drawCenteredKop(page, logo, font, bold, width, margin) {
   return lineY - 18;
 }
 
+const dash = (value) => (value === undefined || value === null || String(value).trim() === '' ? '-' : String(value).trim());
+// Pilihan jenis naskah disimpan sebagai label "kelompok. nama" (1 = jenis naskah, 2 = media, 3 = fitur tambahan).
+const jenisGroup = (values, group) => values
+  .filter((value) => String(value).startsWith(`${group}.`))
+  .map((value) => String(value).replace(/^\d+\.\s*/, ''));
+
+/**
+ * Isi tanda terima permohonan, diambil apa adanya dari isian penerbit (foreign_metadata) dan data permohonan.
+ * Field yang tidak diisi tampil "-"; tidak ada nilai contoh/karangan. reg.uploaded_files: { [fileId]: { file_name } }.
+ */
+export function buildReceiptFields(reg) {
+  const meta = reg.foreign_metadata || {};
+  const manuscripts = Array.isArray(reg.manuscripts) ? reg.manuscripts : [];
+  const files = reg.uploaded_files || {};
+  const categoryLabel = reg.registration_category === 'EXTENSION'
+    ? 'Perpanjangan Surat Tanda Tashih'
+    : reg.registration_category === 'FOREIGN_MANUSCRIPT'
+    ? 'Tanda tashih mushaf luar negeri'
+    : 'Tanda tashih mushaf baru';
+
+  const variants = manuscripts.flatMap((m) => m.variants || []);
+  const sizes = variants.length ? variants : (Array.isArray(meta.sizes) ? meta.sizes : []);
+  const ukuran = [...new Set(sizes.map((v) => String(v.ukuran || '').replace(/\s+/g, ' ').trim()).filter(Boolean))].join(', ');
+  // Oplah dirinci per ukuran (1.000 / 1.000 / 1.000), tidak dijumlahkan.
+  const oplahPerUkuran = sizes.map((v) => Number(v.oplah || 0)).filter((n) => n > 0).map((n) => n.toLocaleString('id-ID')).join(' / ');
+
+  const jenis = Array.isArray(meta.jenis_naskah) ? meta.jenis_naskah : [];
+  const itemNames = [...new Set(manuscripts.flatMap((m) => (m.items || []).map((mi) => mi.item?.name).filter(Boolean)))];
+  const jenisUtama = jenis.length ? jenisGroup(jenis, 1) : itemNames;
+  const fileName = (id) => (id ? files[id]?.file_name || 'Terunggah' : 'Belum diunggah');
+  const tashihInternal = meta.sudah_tashih_internal === true || meta.sudah_tashih_internal === 'true';
+
+  let title = reg.title || meta.nama_mushaf || meta.nama_produk || '-';
+  if (manuscripts.length === 1 && manuscripts[0].title) title = manuscripts[0].title;
+  if (manuscripts.length > 1) title = `${title} (${manuscripts.length} naskah)`;
+
+  return {
+    regNo: reg.registration_no || 'Belum bernomor (draf)',
+    categoryLabel,
+    manuscripts,
+    dataMushaf: [
+      ['Nama Penerbit', dash(reg.publisher?.legal_name || reg.publisher?.name)],
+      ['Nomor Induk Penerbit', dash(reg.publisher?.nomor_induk_penerbit)],
+      ['Nama Produk/Mushaf', dash(title)],
+      ['Nama Penanggung Jawab Produk/Mushaf', dash(meta.penanggung_jawab_produk)],
+      ['No. WhatsApp Penanggung Jawab', dash(meta.penanggung_jawab_wa)],
+      ['Email Penanggung Jawab', dash(meta.penanggung_jawab_email)],
+      ['Ukuran', dash(ukuran)],
+      ['Oplah', oplahPerUkuran || '-'],
+      ['Jenis Naskah', dash(jenisUtama.join(', '))],
+      ['Fitur / Konten Tambahan Naskah', dash(jenisGroup(jenis, 3).join(', '))],
+      ['Media Penerbitan', dash(jenisGroup(jenis, 2).join(', '))],
+      ['Jenis Mushaf', dash(meta.jenis_mushaf)],
+      ['Nama Percetakan', dash(meta.nama_percetakan)],
+      ['Alamat Percetakan', dash(meta.alamat_percetakan)],
+      ['Rencana Pencetakan', dash(meta.rencana_pencetakan)],
+      ['Deskripsi Mushaf', dash(meta.deskripsi_mushaf || reg.description)],
+    ],
+    materiTambahan: [
+      ['Materi tambahan pada mushaf', dash(Array.isArray(meta.materi_tambahan) ? meta.materi_tambahan.join(', ') : meta.materi_tambahan)],
+      ['Penanggung Jawab materi tambahan', dash(meta.penanggung_jawab_materi_tambahan || meta.penanggung_jawab_materi)],
+    ],
+    dokumen: [
+      [`Surat Permohonan ${categoryLabel} *`, fileName(meta.surat_permohonan_file_id)],
+      ['Gambar cover mushaf *', fileName(meta.cover_file_id)],
+      ['Gambar contoh halaman naskah *', fileName(meta.contoh_halaman_file_id)],
+      ['Apakah Sudah dilakukan Tashih Internal? *', tashihInternal ? 'Sudah' : 'Belum'],
+      ...(tashihInternal ? [['Bukti Tashih Internal', fileName(meta.bukti_tashih_internal_file_id)]] : []),
+    ],
+  };
+}
+
 export async function renderRegistrationReceiptPdf(reg) {
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
@@ -78,70 +170,8 @@ export async function renderRegistrationReceiptPdf(reg) {
   const darkGreen = rgb(0.05, 0.32, 0.22);
   const darkGray = rgb(0.25, 0.25, 0.25);
 
-  const meta = reg.foreign_metadata || {};
-  const publisherName = reg.publisher?.legal_name || reg.publisher?.name || 'PT. CORDOBA INTERNASIONAL INDONESIA';
-  const publisherId = reg.publisher?.id ? String(reg.publisher.id).slice(0, 8) : '2019116';
-  // Draf belum bernomor: nomor registrasi baru terbit saat pengajuan dikirim.
-  const regNo = reg.registration_no || 'Belum bernomor (draf)';
-  const regKey = (reg.registration_no || String(reg.id || 'dok')).replace(/[^a-zA-Z0-9]/g, '') || 'dok';
-  const pjNama = meta.penanggung_jawab_produk || reg.publisher?.name || 'Usman el-Qurthuby';
-
-  const manuscripts = Array.isArray(reg.manuscripts) ? reg.manuscripts : [];
-  let title = reg.title || "Al-Qur'an Tajwid Praktis";
-  let sizeStr = '';
-  let oplahStr = '';
-  let jenisNaskahStr = '';
-
-  if (manuscripts.length > 0) {
-    if (manuscripts.length === 1) {
-      title = manuscripts[0].title || title;
-    } else {
-      title = `${title} (${manuscripts.length} naskah)`;
-    }
-
-    const allVariants = manuscripts.flatMap((m) => m.variants || []);
-    if (allVariants.length > 0) {
-      sizeStr = [...new Set(allVariants.map((v) => v.ukuran))].join(', ');
-      const totalOplah = allVariants.reduce((sum, v) => sum + Number(v.oplah || 0), 0);
-      oplahStr = Number(totalOplah).toLocaleString('id-ID');
-    }
-
-    const allItemNames = [
-      ...new Set(
-        manuscripts.flatMap((m) => (m.items || []).map((mi) => mi.item?.name || mi.item_id).filter(Boolean))
-      ),
-    ];
-    if (allItemNames.length > 0) {
-      jenisNaskahStr = allItemNames.map((name, i) => `${i + 1}. ${name}`).join(', ');
-    }
-  }
-
-  // Fallbacks untuk registrasi lama / parsial
-  if (!sizeStr) {
-    const sizes = meta.sizes || [];
-    sizeStr = sizes.length > 0 ? (sizes[0].ukuran || '21,0 x 29,7') : (meta.ukuran || '21,0 x 29,7');
-  }
-  if (!oplahStr) {
-    const sizes = meta.sizes || [];
-    const oplahNum = sizes.length > 0 ? (sizes[0].oplah || 10000) : (meta.oplah || 10000);
-    oplahStr = Number(oplahNum).toLocaleString('id-ID');
-  }
-  if (!jenisNaskahStr) {
-    const jenisNaskahRaw = meta.jenis_naskah;
-    jenisNaskahStr = Array.isArray(jenisNaskahRaw)
-      ? jenisNaskahRaw.map((j, i) => `${i + 1}. ${String(j).replace(/^[123]\.\s*/, '')}`).join(', ')
-      : (jenisNaskahRaw || "1. Al-Qur'an 30 Juz, 2. Audio/Visual, 3. Kode Tajwid, 3. Tajwid Warna, 3. Waqaf Ibtida'");
-  }
-
-  const jenisMushaf = meta.jenis_mushaf || 'Mushaf Standar Usmani';
-  const percetakan = meta.nama_percetakan || 'PT. Gramedia Printing';
-  const deskripsi = meta.deskripsi_mushaf || reg.description || "Al-Qur'an mushaf dengan panduan waqaf ibtida-jeda, panduan kode tajwid praktis disertai pembahasan materi tajwid praktis.";
-
-  const categoryLabel = reg.registration_category === 'EXTENSION'
-    ? 'Perpanjangan Surat Tanda Tashih'
-    : reg.registration_category === 'FOREIGN_MANUSCRIPT'
-    ? 'Tanda tashih mushaf luar negeri'
-    : 'Tanda tashih mushaf baru';
+  const f = buildReceiptFields(reg);
+  const { regNo, categoryLabel, manuscripts } = f;
 
   const dateIndo = new Date(reg.created_at || Date.now()).toLocaleDateString('id-ID', {
     day: '2-digit',
@@ -242,16 +272,7 @@ export async function renderRegistrationReceiptPdf(reg) {
   });
   y -= 14;
 
-  y = drawColonRow(page1, y, 'Nama Penerbit', publisherName, 190);
-  y = drawColonRow(page1, y, 'ID Penerbit', publisherId, 190);
-  y = drawColonRow(page1, y, 'Nama Produk/Mushaf', title, 190);
-  y = drawColonRow(page1, y, 'Nama Penanggung Jawab Produk/Mushaf', pjNama, 190);
-  y = drawColonRow(page1, y, 'Ukuran', sizeStr, 190);
-  y = drawColonRow(page1, y, 'Oplah', oplahStr, 190);
-  y = drawColonRow(page1, y, 'Jenis Naskah', jenisNaskahStr, 190);
-  y = drawColonRow(page1, y, 'Jenis Mushaf', jenisMushaf, 190);
-  y = drawColonRow(page1, y, 'Nama Percetakan', percetakan, 190);
-  y = drawColonRow(page1, y, 'Deskripsi Mushaf', deskripsi, 190);
+  for (const [label, value] of f.dataMushaf) y = drawColonRow(page1, y, label, value, 190);
   if (manuscripts.length > 1) {
     for (const m of manuscripts) {
       const itemNames = (m.items || []).map((mi) => mi.item?.name).filter(Boolean).join(', ') || '-';
@@ -271,11 +292,7 @@ export async function renderRegistrationReceiptPdf(reg) {
   });
   y -= 14;
 
-  const materiTambahanStr = Array.isArray(meta.materi_tambahan) && meta.materi_tambahan.length > 0
-    ? meta.materi_tambahan.join(', ')
-    : '-';
-  y = drawColonRow(page1, y, 'Materi tambahan pada mushaf', materiTambahanStr, 190);
-  y = drawColonRow(page1, y, 'Penanggung Jawab materi tambahan', meta.penanggung_jawab_materi || '-', 190);
+  for (const [label, value] of f.materiTambahan) y = drawColonRow(page1, y, label, value, 190);
   y -= 8;
 
   // III. Informasi Dokumen Mushaf
@@ -288,12 +305,7 @@ export async function renderRegistrationReceiptPdf(reg) {
   });
   y -= 14;
 
-  const baseUrl = 'https://tashih.kemenag.go.id/uploads/proses_pentashihan';
-  y = drawColonRow(page1, y, 'Surat Permohonan Tanda tashih mushaf baru *', `${baseUrl}/permohonan-${regKey}.pdf`, 190);
-  y = drawColonRow(page1, y, 'Gambar cover mushaf *', `${baseUrl}/cover-${regKey}.jpg`, 190);
-  y = drawColonRow(page1, y, 'Gambar dokumen naskah *', `${baseUrl}/naskah-${regKey}.jpg`, 190);
-  y = drawColonRow(page1, y, 'Apakah Sudah dilakukan Tashih Internal? *', 'Sudah', 190);
-  y = drawColonRow(page1, y, 'Bukti Tashih Internal', `${baseUrl}/tashih-internal-${regKey}.pdf`, 190);
+  for (const [label, value] of f.dokumen) y = drawColonRow(page1, y, label, value, 190);
 
   // ==========================================
   // HALAMAN 2: Pernyataan Penerbit
@@ -395,22 +407,9 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   const margin = 40;
   const labelWidth = pageWidth - 2 * margin; // 515
   const labelTopY = pageHeight - 50; // 792
-  const labelHeight = 380;
-  const labelBottomY = labelTopY - labelHeight; // 412
 
   const black = rgb(0.1, 0.1, 0.1);
   const headerBg = rgb(0.96, 0.97, 0.98);
-
-  // Outer border box (label container)
-  page.drawRectangle({
-    x: margin,
-    y: labelBottomY,
-    width: labelWidth,
-    height: labelHeight,
-    borderWidth: 2,
-    borderColor: black,
-    color: rgb(1, 1, 1),
-  });
 
   // Header Logo & Text inside label
   if (logoImage) {
@@ -425,13 +424,17 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   const h1 = 'SISTEM INFORMASI LAYANAN TASHIH';
   const h2 = 'KEMENTERIAN AGAMA REPUBLIK INDONESIA';
   const rawVariant = (options.variant || reg.revision_kind || (reg.status === 'REVISION_REQUIRED' || reg.revision_source === 'TASHIH_REVISION' || (reg.revision_round && reg.revision_round > 0) ? 'perbaikan' : 'perdana')).toString().toLowerCase();
+  // Eksemplar: 5 mushaf hasil cetak dikirim penerbit ke LPMQ setelah STT terbit (arah penerbit -> LPMQ).
+  const isExemplar = rawVariant === 'eksemplar';
   const isDummy = rawVariant === 'dumi' || rawVariant === 'dummy' || rawVariant === 'naskah_dumi';
-  const isRevision = rawVariant === 'perbaikan' || rawVariant === 'revision' || rawVariant === 'naskah_perbaikan' || (!isDummy && rawVariant !== 'perdana' && (reg.status === 'REVISION_REQUIRED' || (reg.revision_round && reg.revision_round > 0)));
+  const isRevision = !isExemplar && (rawVariant === 'perbaikan' || rawVariant === 'revision' || rawVariant === 'naskah_perbaikan' || (!isDummy && rawVariant !== 'perdana' && (reg.status === 'REVISION_REQUIRED' || (reg.revision_round && reg.revision_round > 0))));
   const revisionRound = options.revisionRound || reg.revision_round || (isRevision || isDummy ? 1 : 0);
 
   let h3 = "Pengiriman Berkas Pendaftaran Mushaf Al-Qur'an";
   let h3Color = rgb(0.08, 0.38, 0.28);
-  if (isDummy) {
+  if (isExemplar) {
+    h3 = 'Pengiriman 5 Eksemplar Mushaf Hasil Cetak (Dokumentasi STT)';
+  } else if (isDummy) {
     h3 = `Pengiriman Naskah Dumi (Pemeriksaan Cetak Akhir) - Iterasi #${revisionRound}`;
     h3Color = rgb(0.08, 0.22, 0.55);
   } else if (isRevision) {
@@ -499,28 +502,42 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   };
   const publisherParty = {
     lines: [
-      { text: safeText(publisherName, bold).toUpperCase().slice(0, 55), bold: true },
-      { text: safeText(publisherAddress, font).slice(0, 75) },
-      { text: `U.p. ${safeText(pjNama, font)}  |  Telp/WA: ${safeText(pjWa, font)}`.slice(0, 70) },
+      { text: safeText(publisherName, bold).toUpperCase(), bold: true },
+      { text: safeText(publisherAddress, font) },
+      { text: `U.p. ${safeText(pjNama, font)}` },
+      { text: `Telp/WA: ${safeText(pjWa, font)}` },
     ],
   };
-  const isOutgoingToPublisher = isDummy || isRevision;
+  // toPublisher=false: penerbit mengirim naskah perbaikan/dumi ke LPMQ; default staf memulangkannya ke penerbit.
+  const isOutgoingToPublisher = (isDummy || isRevision) && options.toPublisher !== false;
   const recipientParty = isOutgoingToPublisher ? publisherParty : lpmqParty;
   const senderParty = isOutgoingToPublisher ? lpmqParty : publisherParty;
 
-  const drawPartyLines = (party, xText, startY) => {
+  const col1W = 100;
+  const col2W = labelWidth - col1W;
+  const textMaxW = col2W - 24;
+  const lineGap = 14;
+  // Tinggi baris mengikuti jumlah baris teks (minimal tinggi lama), jadi isi tidak keluar kotak.
+  const rowHeightFor = (lineCount, minH) => Math.max(minH, 18 + lineCount * lineGap + 6);
+  const layoutParty = (party) => party.lines.flatMap((line) => {
+    const f = line.bold ? bold : font;
+    const size = line.bold ? 8.5 : 8;
+    return wrapText(line.text, f, size, textMaxW).map((text) => ({ text, f, size }));
+  });
+
+  const drawPartyLines = (lines, xText, startY) => {
     let y = startY;
-    for (const line of party.lines) {
-      page.drawText(line.text, { x: xText, y, font: line.bold ? bold : font, size: line.bold ? 8.5 : 8, color: black });
-      y -= 14;
+    for (const line of lines) {
+      page.drawText(line.text, { x: xText, y, font: line.f, size: line.size, color: black });
+      y -= lineGap;
     }
   };
 
-  const col1W = 100;
-  const col2W = labelWidth - col1W;
+  const recipientLines = layoutParty(recipientParty);
+  const senderLines = layoutParty(senderParty);
 
   // Row 1: Penerima (Height ~ 85)
-  const row1H = 85;
+  const row1H = rowHeightFor(recipientLines.length, 85);
   const row1Y = curY - row1H;
   page.drawRectangle({
     x: margin,
@@ -542,12 +559,12 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   });
   page.drawText('Penerima', { x: margin + 12, y: curY - 20, font: bold, size: 9, color: black });
 
-  drawPartyLines(recipientParty, margin + col1W + 12, curY - 18);
+  drawPartyLines(recipientLines, margin + col1W + 12, curY - 18);
 
   curY = row1Y;
 
   // Row 2: Pengirim (Height ~ 75)
-  const row2H = 75;
+  const row2H = rowHeightFor(senderLines.length, 75);
   const row2Y = curY - row2H;
   page.drawRectangle({
     x: margin,
@@ -569,12 +586,43 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   });
   page.drawText('Pengirim', { x: margin + 12, y: curY - 20, font: bold, size: 9, color: black });
 
-  drawPartyLines(senderParty, margin + col1W + 12, curY - 18);
+  drawPartyLines(senderLines, margin + col1W + 12, curY - 18);
 
   curY = row2Y;
 
+  let itemTitle = "Mushaf Al-Qur'an";
+  let itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}`;
+  let volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Master Naskah Fisik A4 per juz)`;
+  let footerNotice = '* Tempelkan label ini secara jelas pada bagian luar kardus atau paket pengiriman fisik naskah.';
+
+  if (isExemplar) {
+    itemTitle = "Mushaf Al-Qur'an Hasil Cetak (Eksemplar Dokumentasi)";
+    volumeDesc = 'Jumlah: 5 Eksemplar Mushaf Hasil Cetak';
+    footerNotice = '* Tempelkan label ini pada paket 5 eksemplar hasil cetak yang dikirim penerbit ke LPMQ.';
+  } else if (isDummy) {
+    itemTitle = "Naskah Dumi Cetak Akhir (Model / Mock-up Mushaf)";
+    itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Tahap: Dumi Final (Iterasi #${revisionRound})`;
+    volumeDesc = `Jumlah: ${volumeCount || 1} Eksemplar Dumi Lengkap (Sesuai Ketentuan Sidang Tashih)`;
+    footerNotice = isOutgoingToPublisher
+      ? '* Tempelkan label ini pada paket naskah dumi yang dikembalikan LPMQ kepada penerbit.'
+      : '* Tempelkan label ini pada paket naskah dumi yang dikirim penerbit ke LPMQ.';
+  } else if (isRevision) {
+    itemTitle = "Naskah Fisik Perbaikan (Koreksi Lafazh, Rasm & Tanda Baca)";
+    itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Perbaikan Ke-${revisionRound}`;
+    volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Naskah Perbaikan Dilengkapi Lembar Koreksi)`;
+    footerNotice = isOutgoingToPublisher
+      ? '* Tempelkan label ini pada paket naskah perbaikan yang dikembalikan LPMQ kepada penerbit.'
+      : '* Tempelkan label ini pada paket naskah perbaikan yang dikirim penerbit ke LPMQ.';
+  }
+
+  const detailLines = [
+    ...wrapText(itemTitle, bold, 8.5, textMaxW).map((text) => ({ text, f: bold, size: 8.5, color: black })),
+    ...wrapText(itemSubTitle, bold, 8.5, textMaxW).map((text) => ({ text, f: bold, size: 8.5, color: black })),
+    ...wrapText(`Nama mushaf: ${safeText(namaMushaf, font)}`, font, 8, textMaxW).map((text) => ({ text, f: font, size: 8, color: black })),
+    ...wrapText(volumeDesc, bold, 8.5, textMaxW).map((text) => ({ text, f: bold, size: 8.5, color: h3Color })),
+  ];
   // Row 3: Detail Barang (Height ~ 120)
-  const row3H = 120;
+  const row3H = Math.max(120, 18 + detailLines.length * 16 + 6);
   const row3Y = curY - row3H;
   page.drawRectangle({
     x: margin,
@@ -596,31 +644,22 @@ export async function renderShippingLabelPdf(reg, options = {}) {
   });
   page.drawText('Detail barang', { x: margin + 12, y: curY - 20, font: bold, size: 9, color: black });
 
-  let itemTitle = "Mushaf Al-Qur'an";
-  let itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}`;
-  let volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Master Naskah Fisik A4 per juz)`;
-  let footerNotice = '* Tempelkan label ini secara jelas pada bagian luar kardus atau paket pengiriman fisik naskah.';
-
-  if (isDummy) {
-    itemTitle = "Naskah Dumi Cetak Akhir (Model / Mock-up Mushaf)";
-    itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Tahap: Dumi Final (Iterasi #${revisionRound})`;
-    volumeDesc = `Jumlah: ${volumeCount || 1} Eksemplar Dumi Lengkap (Sesuai Ketentuan Sidang Tashih)`;
-    footerNotice = '* Tempelkan label ini pada paket naskah dumi yang dikembalikan LPMQ kepada penerbit.';
-  } else if (isRevision) {
-    itemTitle = "Naskah Fisik Perbaikan (Koreksi Lafazh, Rasm & Tanda Baca)";
-    itemSubTitle = `No. Pendaftaran: ${safeText(regNo, bold)}  |  Perbaikan Ke-${revisionRound}`;
-    volumeDesc = `Jumlah: ${volumeCount} Jilid / Juz (Naskah Perbaikan Dilengkapi Lembar Koreksi)`;
-    footerNotice = '* Tempelkan label ini pada paket naskah perbaikan yang dikembalikan LPMQ kepada penerbit.';
+  let textY = curY - 18;
+  for (const line of detailLines) {
+    page.drawText(line.text, { x: margin + col1W + 12, y: textY, font: line.f, size: line.size, color: line.color });
+    textY -= 16;
   }
 
-  let textY = curY - 18;
-  page.drawText(itemTitle, { x: margin + col1W + 12, y: textY, font: bold, size: 8.5, color: black });
-  textY -= 16;
-  page.drawText(itemSubTitle, { x: margin + col1W + 12, y: textY, font: bold, size: 8.5, color: black });
-  textY -= 16;
-  page.drawText(`Nama mushaf: ${safeText(namaMushaf, font)}`.slice(0, 65), { x: margin + col1W + 12, y: textY, font, size: 8, color: black });
-  textY -= 18;
-  page.drawText(volumeDesc, { x: margin + col1W + 12, y: textY, font: bold, size: 8.5, color: h3Color });
+  // Kotak luar label (hanya garis) digambar setelah tinggi semua baris diketahui.
+  const labelBottomY = row3Y - 34;
+  page.drawRectangle({
+    x: margin,
+    y: labelBottomY,
+    width: labelWidth,
+    height: labelTopY - labelBottomY,
+    borderWidth: 2,
+    borderColor: black,
+  });
 
   // Footer inside box
   const boxFooterY = labelBottomY + 12;

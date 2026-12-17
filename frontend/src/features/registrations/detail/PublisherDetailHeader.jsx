@@ -23,6 +23,7 @@ import { PublisherProgress } from '../PublisherProgress';
 import { WorkflowPhaseStatus } from '@/components/common/WorkflowPhaseStatus';
 import { dateLabel } from '../publisher-status';
 import { registrationNoLabel } from '@/lib/registration-number';
+import { layananLabel } from '@/lib/glossary';
 
 export function PublisherDetailHeader({
   data,
@@ -133,7 +134,7 @@ export function PublisherDetailHeader({
     const p3Active = ['AWAITING_PAYMENT', 'PAYMENT_VERIFICATION', 'VERIFICATION_APPROVED'].includes(s);
 
     let p3StatusText = 'Menunggu Verifikasi';
-    let p3Desc = 'Billing SIMPONI Kemenag RI';
+    let p3Desc = 'Billing SIMPONI Kemenkeu RI';
     if (p3Done) {
       p3StatusText = 'PNBP Lunas';
       p3Desc = 'Setoran NTPN terverifikasi sah';
@@ -302,7 +303,7 @@ export function PublisherDetailHeader({
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted pt-0.5">
           <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-surface-subtle text-ink font-semibold border border-line text-xs">
-            Layanan: <strong className="ml-1 text-ink">{data.fee_sla_snapshot?.layanan_display || data.service_type?.name}</strong>
+            Layanan: <strong className="ml-1 text-ink">{layananLabel(data)}</strong>
           </span>
 
           {data.foreign_metadata?.nama_mushaf && (

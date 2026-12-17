@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, FileText, CheckCircle2, AlertCircle, Clock, ShieldCheck, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { verificationApi } from '@/api/verification.api';
+import { formatJakartaDateTime } from '@/lib/jakarta-time';
 
 export const AssignVerificationDialog = ({ registration, onClose, onSuccess, onConflict }) => {
   const teamVerifierId =
@@ -149,15 +150,8 @@ export const AssignVerificationDialog = ({ registration, onClose, onSuccess, onC
 
   const publisher = registration?.publisher || {};
   const physicalMaster = registration?.physical_master || registration?.physical_master_intake || {};
-  const todayFormatted = new Date().toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
-  });
-  const issuedDateFormatted = new Date(previewIssuedAt || Date.now()).toLocaleDateString('id-ID', {
-    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta',
-  });
+  const todayFormatted = formatJakartaDateTime(Date.now(), { month: 'long' });
+  const issuedDateFormatted = formatJakartaDateTime(previewIssuedAt || Date.now(), { month: 'long' });
 
   return (
     <div
@@ -376,14 +370,14 @@ export const AssignVerificationDialog = ({ registration, onClose, onSuccess, onC
                 <span className="font-mono font-semibold text-ink">{notaNo || 'Ditentukan saat diterbitkan'}</span>
               </div>
             </div>
-            <div className="pt-2 border-t border-line/60 flex items-center justify-between text-xs text-brand-900">
+            <div className="pt-2 border-t border-line/60 flex flex-wrap items-center justify-between gap-2 text-xs text-brand-900">
               <span className="flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                <span>Tanggal: <strong>{todayFormatted}</strong></span>
+                <span>Waktu Penugasan: <strong>{todayFormatted}</strong></span>
               </span>
               <span className="flex items-center gap-1.5">
                 <UserCheck className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                <span>Tenggat Target: <strong>2 Hari Kerja (Asia/Jakarta)</strong></span>
+                <span>Tenggat Target: <strong>2 Hari Kerja (Asia/Jakarta) · sesuai jam penugasan WIB</strong></span>
               </span>
             </div>
           </div>

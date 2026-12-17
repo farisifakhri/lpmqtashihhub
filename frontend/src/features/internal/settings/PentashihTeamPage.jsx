@@ -66,6 +66,21 @@ export function PentashihTeamPage() {
     } finally { setBusy(false); }
   };
 
+  const remove = async (team) => {
+    if (!window.confirm(`Hapus "${team.name}" secara permanen? Penugasan lama tetap tersimpan tanpa kelompok.`)) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await apiClient(`/master/distribution-teams/${team.id}`, { method: 'DELETE' });
+      await reload();
+      if (form?.id === team.id) setForm(null);
+      setMessage('Kelompok tim pentashih dihapus.');
+    } catch (err) {
+      setError(err.message || 'Gagal menghapus kelompok.');
+    } finally { setBusy(false); }
+  };
+
   const candidateById = new Map(candidates.map(user => [user.id, user]));
   const q = search.trim().toLowerCase();
   const shownCandidates = candidates.filter(user => !q || [user.name, user.nip, user.email].some(value => value?.toLowerCase().includes(q)));
@@ -147,7 +162,10 @@ export function PentashihTeamPage() {
         <p className="text-xs text-ink-muted">SK {team.decree_no} · {team.year} · {dateLabel(team.active_from)} s.d. {team.active_to ? dateLabel(team.active_to) : 'tanpa batas'}</p>
         <p className="text-xs">Ketua: {team.leader?.name || '—'}</p>
         <p className="text-xs text-ink-muted">{team.members.length} anggota: {team.members.map(member => member.user?.name).filter(Boolean).join(', ') || '—'}</p>
-        <button type="button" disabled={busy} onClick={() => openForm(team)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">Kelola</button>
+        <div className="flex gap-2">
+          <button type="button" disabled={busy} onClick={() => openForm(team)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">Kelola</button>
+          {team.status !== 'ACTIVE' && <button type="button" disabled={busy} onClick={() => remove(team)} className="rounded border border-civic-dangerLine px-3 py-1.5 text-sm text-civic-danger disabled:opacity-50">Hapus</button>}
+        </div>
       </article>)}
     </section>
   </main>;

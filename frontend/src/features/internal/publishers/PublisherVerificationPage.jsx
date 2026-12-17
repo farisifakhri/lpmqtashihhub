@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { AuthContext } from "@/features/auth/AuthContext";
 import { publisherRegistrationApi } from "@/api/publisher-registration.api";
+import { AccountSlaSummary } from "@/components/common/AccountSlaSummary";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PrivateFileViewer } from "@/components/common/PrivateFileViewer";
@@ -685,6 +686,9 @@ export const PublisherVerificationPage = () => {
                                                         : "-"}
                                                 </span>
                                                 <span>Versi: #{reg.versi}</span>
+                                                {reg.sla && (
+                                                    <AccountSlaSummary sla={reg.sla} className="w-full max-w-sm" showProgress={false} />
+                                                )}
 
                                                 {/* Peringatan Keamanan: Tautan Terdeteksi */}
                                                 {reg.tautan_terdeteksi && (

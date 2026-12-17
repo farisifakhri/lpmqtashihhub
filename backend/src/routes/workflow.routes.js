@@ -16,14 +16,14 @@ import { replyAfterUploadBody } from '../middlewares/upload-reply.middleware.js'
 import { upload, MAX_UPLOAD_BYTES, MAX_DOC_BYTES, MAX_APK_BYTES, fieldMaxBytes } from '../services/storage.service.js';
 import { readPrivateFile } from '../services/private-file.service.js';
 import { uploadRateLimiter } from '../middlewares/rateLimiter.middleware.js';
-import { documentationArchiveSchema, printingReportSchema } from '../validators/workflow.validator.js';
+import { documentationArchiveSchema, printingReportSchema, exemplarReceiptSchema } from '../validators/workflow.validator.js';
 
 const router = Router();
 const action = (fn, status = 200) => async (req, res, next) => {
   try { res.status(status).json({ success: true, data: await fn(req) }); } catch (error) { next(error); }
 };
 router.put('/master/working-days', authenticate, authorize('SUPERADMIN'), validate(calendarSchema), action(req => updateCalendar(req.body.days, req.user)));
-router.post('/master/working-days/sync-holidays', authenticate, authorize('SUPERADMIN', 'ADMIN_INTERNAL'), action(req => syncNationalHolidays(req.user, req.body?.year ? Number(req.body.year) : 2026)));
+router.post('/master/working-days/sync-holidays', authenticate, authorize('SUPERADMIN', 'ADMIN_INTERNAL'), action(req => syncNationalHolidays(req.user, req.body?.year ? Number(req.body.year) : undefined)));
 router.get('/notifications', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => notifications.listMyNotifications(req.user)));
 router.get('/notifications/unread-count', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => notifications.countMyUnreadNotifications(req.user)));
 // Badge sidebar: jumlah pekerjaan menunggu per menu, dicakup otomatis oleh peran user (semua peran).
@@ -79,6 +79,7 @@ router.post('/official-documents/:id/sign', authenticate, authorize('KEPALA_LPMQ
 // Halaman Dokumentator & Pengarsipan Fisik (5 Eksemplar & Lokasi Arsip)
 router.get('/registrations/:id/documentation', authenticate, authorize('DOKUMENTATOR', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => documentation.getDocumentationDetail(req.params.id, req.user)));
 router.post('/registrations/:id/documentation', authenticate, authorize('DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(documentationArchiveSchema), action(req => documentation.recordDocumentationArchive(req.params.id, req.body, req.user, req)));
+router.post('/registrations/:id/exemplar-receipt', authenticate, authorize('DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(exemplarReceiptSchema), action(req => documentation.receiveExemplars(req.params.id, req.body, req.user, req)));
 
 // Laporan Realisasi Pencetakan Al-Qur'an oleh Penerbit (U-16 / B-10)
 router.get('/registrations/:id/printing-reports', authenticate, authorize('PENERBIT', 'ADMIN_INTERNAL', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => documentation.getPrintingReports(req.params.id, req.user)));

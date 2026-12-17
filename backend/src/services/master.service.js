@@ -460,7 +460,17 @@ export const updateDistributionTeam = async (id, data, user, req = null) => pris
   return team;
 });
 
-
+// Hanya kelompok Nonaktif yang boleh dihapus agar kelompok yang sedang dipakai distributor tidak hilang.
+// Penugasan lama tetap ada; team_id-nya di-set null oleh relasi onDelete: SetNull.
+export const deleteDistributionTeam = async (id, user, req = null) => prisma.$transaction(async (tx) => {
+  const current = await tx.distributionTeam.findUnique({ where: { id }, include: { _count: { select: { assignments: true } } } });
+  if (!current) fail(404, 'Kelompok tim pentashih tidak ditemukan.');
+  if (current.status === 'ACTIVE') fail(422, 'Nonaktifkan kelompok terlebih dahulu sebelum menghapus.');
+  await tx.distributionTeam.delete({ where: { id } });
+  await audit(tx, user, 'DELETE_DISTRIBUTION_TEAM', 'DistributionTeam', id, { assignments_detached: current._count.assignments }, req,
+    { ...current, _count: undefined });
+  return { id };
+});
 
 export const getPentashihCandidates = async ({ search, team_id } = {}) => {
   const where = {
@@ -727,6 +737,7 @@ export default {
   getDistributionTeams,
   createDistributionTeam,
   updateDistributionTeam,
+  deleteDistributionTeam,
   getPentashihCandidates,
   listJenisNaskahItems,
   createJenisNaskahItem,

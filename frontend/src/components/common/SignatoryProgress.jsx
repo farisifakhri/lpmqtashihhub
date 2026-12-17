@@ -32,6 +32,7 @@ export const SignatoryProgress = ({
                 year: 'numeric',
                 hour: '2-digit',
                 minute: '2-digit',
+                timeZone: 'Asia/Jakarta',
               })
             : null;
 
@@ -48,10 +49,10 @@ export const SignatoryProgress = ({
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-ink text-sm">
-                    {sig.role_label || sig.role || `Penandatangan ${idx + 1}`}
+                    {sig.label || sig.role_label || sig.role || `Penandatangan ${idx + 1}`}
                   </span>
-                  {sig.name && (
-                    <span className="text-ink-muted font-medium">({sig.name})</span>
+                  {(sig.name || sig.name_position_snapshot) && (
+                    <span className="text-ink-muted font-medium">{sig.name || sig.name_position_snapshot}</span>
                   )}
                 </div>
                 {sig.title && <p className="text-ink-muted text-xs">{sig.title}</p>}
@@ -61,14 +62,14 @@ export const SignatoryProgress = ({
                 {isSigned && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-100 text-brand-900 border border-brand-100 font-semibold text-xs">
                     <CheckCircle2 className="w-3.5 h-3.5 text-brand-700" />
-                    <span>Ditandatangani {signedDate ? `· ${signedDate} WIB` : ''}</span>
+                    <span>{sig.signedText || 'Ditandatangani'} {signedDate ? `· ${signedDate} WIB` : ''}</span>
                   </span>
                 )}
 
                 {isPending && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-civic-warningSoft text-civic-warning border border-civic-warningLine font-semibold text-xs">
                     <Clock className="w-3.5 h-3.5 text-civic-warning" />
-                    <span>Menunggu tanda tangan</span>
+                    <span>{sig.pendingText || 'Menunggu tanda tangan'}</span>
                   </span>
                 )}
 

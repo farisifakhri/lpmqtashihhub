@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PageHeader } from './PageHeader';
 import { PrimaryTaskCard } from './PrimaryTaskCard';
@@ -82,6 +82,57 @@ describe('Redesign UI/UX Reusable Components', () => {
   it('SlaIndicator merender status jeda ketika isPaused bernilai true', () => {
     render(<SlaIndicator isPaused={true} />);
     expect(screen.getByText(/Jeda SLA · Menunggu Penerbit/i)).toBeInTheDocument();
+  });
+
+  it('SlaIndicator menghitung mundur menit kerja efektif (jam istirahat, akhir pekan, libur tidak dihitung)', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-15T01:00:00.000Z')); // Selasa 08.00 WIB
+      const wib = (s) => new Date(`${s}+07:00`).toISOString();
+
+      // Selasa 08.00–16.00 (420) + Rabu (450) + Kamis 07.30–08.00 (30) = 900 menit = 15 jam kerja
+      render(<SlaIndicator dueAt={wib('2026-12-17T08:00')} />);
+      expect(screen.getByText('Sisa 2 HK kerja')).toBeInTheDocument();
+      expect(screen.getByText('jam SLA berjalan')).toBeInTheDocument();
+
+      // Ikut berkurang selama jam kerja
+      act(() => { vi.advanceTimersByTime(60000); });
+      expect(screen.getByText('Sisa 1 HK 7 jam 29 menit kerja')).toBeInTheDocument();
+
+      // Rabu libur nasional dari kalender server: sisa 1 HK -> mendekati batas
+      cleanup();
+      vi.setSystemTime(new Date('2026-12-15T01:00:00.000Z'));
+      render(<SlaIndicator dueAt={wib('2026-12-17T08:00')} holidays={['2026-12-16']} />);
+      expect(screen.getByText('Mendekati batas · sisa 1 HK kerja')).toBeInTheDocument();
+
+      // Lewat tenggat 07.00 -> terlambat 30 menit kerja (07.00–07.30 bukan jam kerja)
+      cleanup();
+      render(<SlaIndicator dueAt={wib('2026-12-15T07:00')} targetDuration="2 hari kerja" />);
+      expect(screen.getByText('Terlambat 30 menit kerja')).toBeInTheDocument();
+
+      // Sabtu: jam SLA jeda
+      cleanup();
+      vi.setSystemTime(new Date(wib('2026-12-19T10:00')));
+      render(<SlaIndicator dueAt={wib('2026-12-21T16:00')} />);
+      expect(screen.getByText('Mendekati batas · sisa 1 HK kerja')).toBeInTheDocument();
+      expect(screen.getByText('jeda · di luar jam kerja')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('SlaIndicator menilai hasil selesai: Lebih Cepat, Tepat Waktu, Terlambat', () => {
+    const wib = (s) => new Date(`${s}+07:00`).toISOString();
+    const base = { startAt: wib('2026-12-14T09:00'), dueAt: wib('2026-12-16T09:00') };
+
+    const { rerender } = render(<SlaIndicator {...base} completedAt={wib('2026-12-15T15:00')} />);
+    expect(screen.getByText('Lebih Cepat 2 jam 30 menit kerja (selesai dalam 1 HK 5 jam)')).toBeInTheDocument();
+
+    rerender(<SlaIndicator {...base} completedAt={wib('2026-12-16T08:30')} />);
+    expect(screen.getByText('Tepat Waktu · sisa 30 menit kerja')).toBeInTheDocument();
+
+    rerender(<SlaIndicator {...base} completedAt={wib('2026-12-16T12:00')} />);
+    expect(screen.getByText('Terlambat 3 jam kerja · Nilai SLA 83,33%')).toBeInTheDocument();
   });
 
   it('WorkflowTimeline merender 8 fase proses resmi LPMQ', () => {

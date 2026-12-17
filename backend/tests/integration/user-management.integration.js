@@ -193,6 +193,33 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       assert.equal(await prisma.user.findUnique({ where: { id: pubUser.id } }), null);
     });
 
+    // 10d. Akun beraktivitas: SUPERADMIN tetap bisa menghapus, riwayat (pengajuan) tidak tersentuh
+    await test('User Management: SUPERADMIN menghapus akun beraktivitas tanpa menghapus riwayatnya', async () => {
+      const serviceType = await prisma.serviceType.findFirst();
+      const email = `test.pub.activity.${Date.now()}@contoh.id`;
+      const pubUser = await prisma.user.create({
+        data: {
+          name: 'Penerbit Beraktivitas', email, nip: `9${Date.now()}`, password_hash: 'x',
+          publisher: { create: { legal_name: 'PT Beraktivitas', entity_type: 'PT' } },
+        },
+        include: { publisher: true },
+      });
+      const reg = await prisma.registration.create({
+        data: { publisher_id: pubUser.publisher.id, service_type_id: serviceType.id, title: 'Riwayat Tetap' },
+      });
+      const res = await expect(`/users/${pubUser.id}?force=true`, adminToken, 'DELETE');
+      assert.equal(res.data.action, 'DELETED');
+      const after = await prisma.user.findUnique({ where: { id: pubUser.id } });
+      assert.ok(after.deleted_at);
+      assert.equal(after.status, 'INACTIVE');
+      assert.equal(after.nip, null);
+      assert.notEqual(after.email, email, 'email dilepas agar bisa dipakai akun baru');
+      assert.ok(await prisma.registration.findUnique({ where: { id: reg.id } }), 'riwayat pengajuan tetap ada');
+      const list = await expect(`/users?search=${encodeURIComponent('Penerbit Beraktivitas')}`, adminToken);
+      const items = list.data?.items || list.data || [];
+      assert.ok(!items.some(u => u.id === pubUser.id), 'akun terhapus tidak tampil di daftar');
+    });
+
     // 11. Create Admin Internal & Super Admin explicitly
     let adminInternalId = null;
     let newSuperadminId = null;

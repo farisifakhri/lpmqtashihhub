@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { X, Check } from 'lucide-react';
 import {
   AVATAR_OPTIONS,
@@ -16,21 +17,31 @@ export function AvatarPickerModal({
 }) {
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-      <div className="bg-surface rounded-2xl border border-line shadow-2xl w-full max-w-3xl max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden animate-scaleUp">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-sm animate-fadeIn sm:p-5"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="avatar-picker-title"
+        className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl animate-scaleUp sm:max-h-[calc(100dvh-2.5rem)]"
+      >
         {/* Header Modal */}
-        <div className="px-5 py-4 border-b border-line flex items-center justify-between bg-surface-subtle">
-          <div>
-            <h3 className="text-base font-bold text-ink">Pilih Avatar Profil Islami</h3>
-            <p className="text-xs text-ink-muted">
+        <div className="flex items-start justify-between gap-4 border-b border-line bg-surface-subtle px-4 py-4 sm:px-6">
+          <div className="min-w-0">
+            <h3 id="avatar-picker-title" className="text-base font-bold leading-6 text-ink sm:text-lg">Pilih Avatar Profil Islami</h3>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-muted sm:text-sm">
               Pilih karakter ilustrasi santun & berwibawa khas LPMQ Kemenag RI
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface transition-colors cursor-pointer"
+            className="shrink-0 rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface hover:text-ink cursor-pointer"
             aria-label="Tutup"
           >
             <X className="w-5 h-5" />
@@ -38,10 +49,10 @@ export function AvatarPickerModal({
         </div>
 
         {/* Content Body */}
-        <div className="min-h-0 p-4 sm:p-5 space-y-5 overflow-y-auto">
+        <div className="min-h-0 space-y-6 overflow-y-auto p-4 sm:p-6">
           {/* Pilihan 0: Inisial Bintang Rub el Hizb (Default) */}
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2.5">
+            <div className="mb-3 text-xs font-bold uppercase tracking-wider text-ink-muted sm:text-sm">
               Simbol Resmi Al-Qur'an
             </div>
             <button
@@ -52,23 +63,23 @@ export function AvatarPickerModal({
                 onClose();
               }}
               className={clsx(
-                'w-full p-3 rounded-xl border flex items-center gap-3.5 transition-all text-left cursor-pointer',
+                'flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer sm:gap-4 sm:p-4',
                 !currentAvatarId
                   ? 'border-brand-700 bg-brand-50/50 dark:bg-brand-950/40 shadow-xs'
                   : 'border-line hover:border-line-strong hover:bg-surface-subtle'
               )}
             >
               <UserAvatar avatarId={null} name={userName} role={userRole} size="lg" showRoleBadge />
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-bold text-ink flex items-center gap-2">
-                  Rub el Hizb (۞) Monogram
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 text-sm font-bold leading-snug text-ink sm:text-base">
+                  Rub el Hizb Monogram (۞)
                   {!currentAvatarId && (
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-brand-700 text-white font-semibold">
                       Aktif
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-ink-muted">
+                <div className="mt-1 text-xs leading-relaxed text-ink-muted sm:text-sm">
                   Bintang 8 sudut penanda mushaf dengan inisial nama Anda
                 </div>
               </div>
@@ -78,10 +89,10 @@ export function AvatarPickerModal({
 
           {/* Bagian Pria */}
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2.5">
+            <div className="mb-3 text-xs font-bold uppercase tracking-wider text-ink-muted sm:text-sm">
               Karakter Laki-Laki
             </div>
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {AVATAR_OPTIONS.filter((opt) => opt.gender === 'male').map((opt) => {
                 const isSelected = currentAvatarId === opt.id;
                 return (
@@ -95,7 +106,7 @@ export function AvatarPickerModal({
                       onClose();
                     }}
                     className={clsx(
-                      'min-h-44 p-3 rounded-xl border flex flex-col items-center text-center gap-2 transition-all cursor-pointer group',
+                      'flex min-h-48 flex-col items-center gap-2.5 rounded-xl border p-4 text-center transition-all cursor-pointer group',
                       isSelected
                         ? 'border-brand-700 bg-brand-50/50 dark:bg-brand-950/40 shadow-xs'
                         : 'border-line hover:border-line-strong hover:bg-surface-subtle'
@@ -109,8 +120,8 @@ export function AvatarPickerModal({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-bold text-ink leading-tight [overflow-wrap:anywhere]">{opt.label}</div>
-                    <div className="text-[11px] text-ink-muted leading-tight [overflow-wrap:anywhere]">{opt.description}</div>
+                    <div className="w-full break-words text-sm font-bold leading-snug text-ink">{opt.label}</div>
+                    <div className="w-full break-words text-xs leading-relaxed text-ink-muted">{opt.description}</div>
                   </button>
                 );
               })}
@@ -119,10 +130,10 @@ export function AvatarPickerModal({
 
           {/* Bagian Wanita */}
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2.5">
+            <div className="mb-3 text-xs font-bold uppercase tracking-wider text-ink-muted sm:text-sm">
               Karakter Perempuan
             </div>
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {AVATAR_OPTIONS.filter((opt) => opt.gender === 'female').map((opt) => {
                 const isSelected = currentAvatarId === opt.id;
                 return (
@@ -136,7 +147,7 @@ export function AvatarPickerModal({
                       onClose();
                     }}
                     className={clsx(
-                      'min-h-44 p-3 rounded-xl border flex flex-col items-center text-center gap-2 transition-all cursor-pointer group',
+                      'flex min-h-48 flex-col items-center gap-2.5 rounded-xl border p-4 text-center transition-all cursor-pointer group',
                       isSelected
                         ? 'border-brand-700 bg-brand-50/50 dark:bg-brand-950/40 shadow-xs'
                         : 'border-line hover:border-line-strong hover:bg-surface-subtle'
@@ -150,8 +161,8 @@ export function AvatarPickerModal({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-bold text-ink leading-tight [overflow-wrap:anywhere]">{opt.label}</div>
-                    <div className="text-[11px] text-ink-muted leading-tight [overflow-wrap:anywhere]">{opt.description}</div>
+                    <div className="w-full break-words text-sm font-bold leading-snug text-ink">{opt.label}</div>
+                    <div className="w-full break-words text-xs leading-relaxed text-ink-muted">{opt.description}</div>
                   </button>
                 );
               })}
@@ -160,17 +171,18 @@ export function AvatarPickerModal({
         </div>
 
         {/* Footer Modal */}
-        <div className="px-5 py-3 border-t border-line bg-surface-subtle flex justify-end">
+        <div className="flex justify-end border-t border-line bg-surface-subtle px-4 py-3 sm:px-6">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-bold rounded-lg border border-line hover:bg-surface text-ink transition-colors cursor-pointer"
+            className="rounded-lg border border-line px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-surface cursor-pointer"
           >
             Tutup
           </button>
         </div>
-      </div>
-    </div>
+      </section>
+    </div>,
+    document.body
   );
 }
 

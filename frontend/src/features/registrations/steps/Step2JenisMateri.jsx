@@ -86,7 +86,7 @@ export const Step2JenisMateri = ({
               Jenis Naskah Mushaf <span className="text-civic-danger">*</span>
             </h2>
             <p className="text-xs sm:text-sm text-ink-muted">
-              Pilih satu jenis naskah mushaf pada bagian 1. Fitur tambahan dan media penerbitan boleh lebih dari satu.
+              Pilih satu jenis naskah mushaf pada bagian 1 dan satu media penerbitan pada bagian 3. Fitur tambahan boleh lebih dari satu.
             </p>
           </div>
         </div>

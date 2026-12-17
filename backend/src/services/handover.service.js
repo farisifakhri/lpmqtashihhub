@@ -209,7 +209,7 @@ export const receiveHandover = (handoverId, data, user, req) =>
       ? 'DUMMY'
       : 'INITIAL';
     const receivedAt = new Date();
-    const tashihDueAt = await calculateDueAt(tx, receivedAt, Number(reg.fee_sla_snapshot?.[`sla_${stage.toLowerCase()}_days`]), { applyCutoff: true });
+    const tashihDueAt = await calculateDueAt(tx, receivedAt, Number(reg.fee_sla_snapshot?.[`sla_${stage.toLowerCase()}_days`]));
 
     const updatedHandover = await tx.physicalManuscriptHandover.update({
       where: { id: handoverId },
@@ -506,6 +506,7 @@ export const listHandovers = async (query, user) => {
             status: true,
             // Jenis pendaftaran menentukan tahap penugasan (Perpanjangan langsung ke Dumi).
             registration_type: true,
+            fee_sla_snapshot: true,
             publisher: { select: { id: true, legal_name: true } },
             service_type: { select: { id: true, name: true } },
           },

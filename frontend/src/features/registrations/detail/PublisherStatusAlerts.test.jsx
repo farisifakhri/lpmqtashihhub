@@ -71,12 +71,46 @@ describe('PublisherStatusAlerts: kotak Surat Hasil Sidang', () => {
     // Kotak Pengembalian Naskah tidak lagi memuat tombol unduh sendiri.
     expect(screen.getAllByRole('button', { name: /Unduh Surat/ })).toHaveLength(1);
     fireEvent.click(within(kotak).getByRole('button', { name: /Lihat di tab Dokumen/ }));
-    expect(tab).toHaveBeenCalledWith('dokumen');
+    expect(tab).toHaveBeenCalledWith('dokumen', 'official');
   });
 
-  it('surat yang belum ditandatangani ditandai menunggu Kepala LPMQ', () => {
-    renderAlerts([letter('draf', 1, '2026-12-09T07:00:00Z')]);
-    expect(within(kotakSurat()).getByText('Menunggu tanda tangan Kepala LPMQ')).toBeInTheDocument();
+  it('surat hasil sidang selalu bertanda tangan: Kepala bila lewat paraf, a.n. Kepala oleh distributor bila tidak', () => {
+    renderAlerts([{ ...letter('paraf', 2, '2026-12-16T07:00:00Z'), content_snapshot: { revision_round: 2, revision_kind: 'NASKAH_PERBAIKAN', pemaraf_name: 'Pemaraf A' } }]);
+    expect(screen.getByText('Ditandatangani Kepala LPMQ · 16 Desember 2026')).toBeInTheDocument();
+    expect(screen.queryByText(/Menunggu tanda tangan/)).toBeNull();
+  });
+
+  it('tanpa paraf: a.n. Kepala oleh distributor; nomor perbaikan sama di kedua kotak', () => {
+    renderAlerts([{ ...letter('dist', 2, '2026-12-16T07:00:00Z'), content_snapshot: { revision_round: 2, revision_kind: 'NASKAH_DUMI', distributor_name: 'Budi' } }]);
+    expect(screen.getByText(/Ditandatangani a\.n\. Kepala LPMQ oleh Budi/)).toBeInTheDocument();
+    expect(screen.getByText(/Ke-2 · Naskah Dumi/)).toBeInTheDocument();
+    expect(screen.getByText(/Pengembalian Naskah: Perbaikan Ke-2 \(Naskah Dumi\)/)).toBeInTheDocument();
+  });
+
+  it('Lihat di tab Dokumen menggulir ke dokumen resmi; badge Perlu Revisi Penerbit ke formulir kirim naskah', () => {
+    vi.useFakeTimers();
+    const official = Object.assign(document.createElement('div'), { id: 'section-official-docs', scrollIntoView: vi.fn() });
+    const form = Object.assign(document.createElement('section'), { id: 'form-kirim-naskah', scrollIntoView: vi.fn() });
+    document.body.append(official, form);
+    try {
+      const tab = vi.fn();
+      render(
+        <MemoryRouter>
+          <PublisherStatusAlerts data={{ id: 'reg-1', status: 'REVISION_REQUIRED', official_documents: [letter('srv', 1, '2026-12-09')] }} revision tashihRevision handleTabChange={tab} />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Lihat di tab Dokumen/ }));
+      vi.runAllTimers();
+      expect(official.scrollIntoView).toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: /Perlu Revisi Penerbit/ }));
+      expect(tab).toHaveBeenLastCalledWith('dokumen', 'physical');
+      vi.runAllTimers();
+      expect(form.scrollIntoView).toHaveBeenCalled();
+    } finally {
+      official.remove();
+      form.remove();
+      vi.useRealTimers();
+    }
   });
 
   it('menampilkan galat server lewat toast', async () => {
@@ -105,9 +139,31 @@ describe('PublisherStatusAlerts: kotak Surat Hasil Sidang', () => {
     }
   });
 
-  it('surat untuk naskah dumi bernama Surat Hasil Sidang Dumi', () => {
-    renderAlerts([{ ...letter('dumi', 1, '2026-12-09T07:00:00Z'), content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 1 } }]);
+  it('naskah awal lanjut ke dumi: surat bernama Surat Hasil Sidang Naskah Awal', () => {
+    renderAlerts([{ ...letter('awal', 1, '2026-12-09T07:00:00Z'), content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 1, sidang_stage: 'INITIAL' } }]);
+    expect(screen.getByRole('region', { name: 'Surat Hasil Sidang Naskah Awal' })).toBeInTheDocument();
+    expect(screen.getByText(/Perbaikan Ke-1 \(Naskah Dumi\)/)).toBeInTheDocument();
+  });
+
+  it('sidang dumi: surat bernama Surat Hasil Sidang Dumi', () => {
+    renderAlerts([{ ...letter('dumi', 2, '2026-12-09T07:00:00Z'), content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 2, sidang_stage: 'DUMMY' } }]);
     expect(screen.getByRole('region', { name: 'Surat Hasil Sidang Dumi' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Unduh Surat Hasil Sidang Dumi/ })).toBeInTheDocument();
+  });
+});
+
+describe('PublisherStatusAlerts: panel Pengembalian Naskah hanya untuk revisi sidang', () => {
+  const renderWith = (data) => render(
+    <MemoryRouter><PublisherStatusAlerts data={{ id: 'reg-1', status: 'REVISION_REQUIRED', official_documents: [], ...data }} handleTabChange={vi.fn()} /></MemoryRouter>,
+  );
+
+  it('tidak tampil saat dikembalikan verifikator', () => {
+    renderWith({ revision_source: 'VERIFICATION' });
+    expect(screen.queryByText(/Pengembalian Naskah: Perbaikan Ke-/)).toBeNull();
+  });
+
+  it('tampil saat revisi hasil sidang tashih', () => {
+    renderWith({ revision_source: 'TASHIH_REVISION' });
+    expect(screen.getByText(/Pengembalian Naskah: Perbaikan Ke-1/)).toBeInTheDocument();
   });
 });

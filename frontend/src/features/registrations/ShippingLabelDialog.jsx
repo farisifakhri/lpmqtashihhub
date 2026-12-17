@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { registrationApi } from '@/api/registration.api';
 import kemenagLogo from '@/assets/kemenag.png';
 import lpmqLogo from '@/assets/lpmq.png';
+import { layananLabel } from '@/lib/glossary';
 
 export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) => {
   const printRef = useRef(null);
@@ -41,12 +42,11 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
   const pjWa = meta.penanggung_jawab_wa || meta.no_telp || meta.no_wa || meta.telepon || publisher.phone || publisher.contact_phone || '-';
   const pjEmail = meta.penanggung_jawab_email || meta.email || publisher.email || publisher.contact_email || '-';
   const volumeCount = registration.physical_master_intake?.volume_count || registration.physical_volume_count || (registration.physical_master?.volume_count) || 30;
-  const jenisMushaf = registration.service_type?.name || meta.jenis_mushaf || "Mushaf Al-Qur'an Standar Usmani";
+  const jenisMushaf = layananLabel(registration, meta.jenis_mushaf || "Mushaf Al-Qur'an Standar Usmani");
   const kategori = registration.service_type?.category?.name || meta.kategori_pendaftaran || registration.registration_category || 'Tanda Tashih Baru';
 
-  // Arah kiriman mengikuti varian, sama seperti renderShippingLabelPdf di backend:
-  // naskah perbaikan/dumi dipulangkan LPMQ -> penerbit, pendaftaran perdana penerbit -> LPMQ.
-  const isOutgoingToPublisher = selectedVariant === 'perbaikan' || selectedVariant === 'dumi';
+  // Dialog ini hanya dipakai penerbit, jadi semua varian dikirim penerbit -> LPMQ
+  // (label pemulangan LPMQ -> penerbit diunduh distributor dari dialog reviu).
 
   const lpmqParty = (
     <>
@@ -119,9 +119,11 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
             <Package className="w-5 h-5 text-brand-700" />
             <div>
               <h2 id="shipping-label-title" className="text-sm font-bold text-ink">
-                {isOutgoingToPublisher
-                  ? 'Label Pengiriman Naskah dari LPMQ ke Penerbit'
-                  : 'Label Pengiriman Master Fisik ke LPMQ'}
+                {selectedVariant === 'dumi'
+                  ? 'Label Pengiriman Naskah Dumi ke LPMQ'
+                  : selectedVariant === 'perbaikan'
+                    ? 'Label Pengiriman Naskah Perbaikan ke LPMQ'
+                    : 'Label Pengiriman Master Fisik ke LPMQ'}
               </h2>
               <p className="text-xs text-ink-muted">Format A4 resmi Kementerian Agama RI</p>
             </div>
@@ -275,7 +277,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
                     Penerima
                   </td>
                   <td className="p-3 sm:p-4 leading-relaxed">
-                    {isOutgoingToPublisher ? publisherParty : lpmqParty}
+                    {lpmqParty}
                   </td>
                 </tr>
 
@@ -285,7 +287,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
                     Pengirim
                   </td>
                   <td className="p-3 sm:p-4 leading-relaxed">
-                    {isOutgoingToPublisher ? lpmqParty : publisherParty}
+                    {publisherParty}
                   </td>
                 </tr>
 
@@ -330,9 +332,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
 
           <div className="text-center print:hidden">
             <p className="text-xs text-ink-muted">
-              {isOutgoingToPublisher
-                ? 'Gunting atau tempelkan label ini di paket naskah yang dikembalikan LPMQ kepada penerbit.'
-                : 'Gunting atau tempelkan label ini di paket pengiriman master naskah ke LPMQ TMII.'}
+              Gunting atau tempelkan label ini di paket pengiriman naskah ke LPMQ TMII.
             </p>
           </div>
         </div>

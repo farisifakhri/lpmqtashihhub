@@ -293,6 +293,7 @@ describe('Publisher new registration handoff', () => {
       { id: 'u-yasin', code: 'YASIN', name: 'Surah Yasin dan Bacaan Tahlil', group_number: 1, role: 'DASAR', status: 'ACTIVE' },
       { id: 'u-tafsir', code: 'TAFSIR', name: 'Tafsir', group_number: 3, role: 'TAMBAHAN', status: 'ACTIVE' },
       { id: 'u-cetak', code: 'CETAK', name: 'Cetak', group_number: 2, role: 'DASAR', status: 'ACTIVE' },
+      { id: 'u-digital', code: 'DIGITAL', name: 'Digital', group_number: 2, role: 'DASAR', status: 'ACTIVE' },
     ] });
     render(<MemoryRouter><NewRegistrationPage /></MemoryRouter>);
 
@@ -308,6 +309,13 @@ describe('Publisher new registration handoff', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Surah Yasin dan Bacaan Tahlil' }));
     expect(juz30).not.toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Surah Yasin dan Bacaan Tahlil' })).toBeChecked();
+
+    // Media penerbitan juga hanya satu: Digital menggantikan Cetak
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cetak' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Digital' }));
+    expect(screen.getByRole('checkbox', { name: 'Cetak' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Digital' })).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Digital' }));
 
     // Fitur dan media saja tidak cukup
     fireEvent.click(screen.getByRole('checkbox', { name: 'Surah Yasin dan Bacaan Tahlil' }));

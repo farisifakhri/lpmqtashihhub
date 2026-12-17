@@ -39,72 +39,83 @@ export const updateCalendar = (days, user) => prisma.$transaction(async tx => {
   return { count: days.length };
 });
 
-export const syncNationalHolidays = async (user, year = 2026) => {
+// Kalender publik Google "Hari libur di Indonesia" (tanpa API key). Memuat libur nasional dan cuti bersama.
+export const GOOGLE_HOLIDAY_ICS_URL = 'https://calendar.google.com/calendar/ical/id.indonesian%23holiday%40group.v.calendar.google.com/public/basic.ics';
+const AUTO_SOURCES = ['CALENDAR_BASELINE', 'SKB_3_MENTERI', 'GOOGLE_CALENDAR'];
+
+// Ambil acara "Hari libur nasional" pada tahun tertentu; acara "Perayaan" (bukan hari libur) dilewati.
+export function parseGoogleHolidayIcs(text, year) {
+  const holidays = [];
+  for (const block of String(text).replace(/\r?\n[ \t]/g, '').split('BEGIN:VEVENT').slice(1)) {
+    const start = block.match(/DTSTART;VALUE=DATE:(\d{4})(\d{2})(\d{2})/);
+    if (!start || !/DESCRIPTION:Hari libur nasional/i.test(block)) continue;
+    const end = block.match(/DTEND;VALUE=DATE:(\d{4})(\d{2})(\d{2})/);
+    const name = (block.match(/SUMMARY:(.*)/)?.[1] || 'Hari libur').replace(/\\([,;\\])/g, '$1').trim();
+    const first = Date.UTC(start[1], start[2] - 1, start[3]);
+    const last = end ? Date.UTC(end[1], end[2] - 1, end[3]) : first + 86400000;
+    for (let t = first; t < last; t += 86400000) {
+      const date = new Date(t).toISOString().slice(0, 10);
+      if (date.startsWith(`${year}-`)) holidays.push({ date, name, is_cuti_bersama: /cuti bersama|joint holiday/i.test(name) });
+    }
+  }
+  return holidays;
+}
+
+export async function fetchGoogleHolidays(year) {
+  const response = await fetch(GOOGLE_HOLIDAY_ICS_URL, { signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new Error(`Google Calendar HTTP ${response.status}`);
+  return parseGoogleHolidayIcs(await response.text(), year);
+}
+
+// Lengkapi kalender satu tahun lalu tandai libur. Baris yang diubah manual (sumber lain) tidak ditimpa.
+export async function applyHolidays(db, year, holidays, source, userId = null) {
+  const firstDate = new Date(`${year}-01-01T00:00:00Z`);
+  const endDate = new Date(`${year + 1}-01-01T00:00:00Z`);
+  const weekend = date => date.getUTCDay() === 0 || date.getUTCDay() === 6;
+  const calendarDays = [];
+  for (let date = firstDate; date < endDate; date = new Date(date.getTime() + 86400000)) {
+    calendarDays.push({ date, is_working_day: !weekend(date), description: weekend(date) ? 'Akhir pekan' : 'Hari kerja', source: 'CALENDAR_BASELINE', updated_by: userId });
+  }
+  await db.workingDay.createMany({ data: calendarDays, skipDuplicates: true });
+
+  const byDate = new Map(holidays.filter(h => h.date).map(h => [h.date, h]));
+  const existing = await db.workingDay.findMany({ where: { date: { gte: firstDate, lt: endDate } } });
+  let syncedCount = 0;
+  for (const row of existing) {
+    if (!AUTO_SOURCES.includes(row.source)) continue;
+    const day = row.date.toISOString().slice(0, 10);
+    const h = byDate.get(day);
+    if (h) {
+      const description = /^cuti bersama/i.test(h.name) ? h.name : `${h.is_cuti_bersama ? 'Cuti Bersama' : 'Libur Nasional'}: ${h.name}`;
+      syncedCount++;
+      if (row.is_working_day || row.description !== description || row.source !== source) {
+        await db.workingDay.update({ where: { date: row.date }, data: { is_working_day: false, description, source, updated_by: userId } });
+      }
+    } else if (row.source === source && source === 'GOOGLE_CALENDAR') {
+      // Tanggal libur "belum pasti" yang digeser Google: kembalikan ke hari biasa.
+      await db.workingDay.update({ where: { date: row.date }, data: { is_working_day: !weekend(row.date), description: weekend(row.date) ? 'Akhir pekan' : 'Hari kerja', source: 'CALENDAR_BASELINE', updated_by: userId } });
+    }
+  }
+  return syncedCount;
+}
+
+export const syncNationalHolidays = async (user, year = new Date().getFullYear()) => {
   requireRole(user, ['SUPERADMIN', 'ADMIN_INTERNAL']);
   let holidays = [];
-  let sourceOrigin = 'SKB_3_MENTERI_FALLBACK';
-
+  let sourceOrigin = 'GOOGLE_CALENDAR';
   try {
-    const url = `https://api.kemendesa.link/libur-nasional/api/holidays/${year}.json`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (response.ok) {
-      const json = await response.json();
-      if (Array.isArray(json?.data) && json.data.length > 0) {
-        holidays = json.data;
-        sourceOrigin = json.metadata?.source?.name || 'SKB_3_MENTERI_API';
-      }
-    }
+    holidays = await fetchGoogleHolidays(year);
   } catch {
-    // Gunakan fallback resmi jika offline atau API tidak terjangkau
+    // Offline / Google tidak terjangkau: pakai SKB 3 Menteri bawaan bila tersedia.
   }
-
   if (holidays.length === 0 && year === 2026) {
     holidays = OFFICIAL_2026_HOLIDAYS;
-    sourceOrigin = 'SKB_3_MENTERI_2026';
+    sourceOrigin = 'SKB_3_MENTERI';
   }
 
   return prisma.$transaction(async tx => {
-    const firstDate = new Date(`${year}-01-01T00:00:00Z`);
-    const endDate = new Date(`${year + 1}-01-01T00:00:00Z`);
-    const calendarDays = [];
-    for (let date = firstDate; date < endDate; date = new Date(date.getTime() + 86400000)) {
-      const weekend = date.getUTCDay() === 0 || date.getUTCDay() === 6;
-      calendarDays.push({ date, is_working_day: !weekend, description: weekend ? 'Akhir pekan' : 'Hari kerja', source: 'CALENDAR_BASELINE', updated_by: user.id });
-    }
-    await tx.workingDay.createMany({ data: calendarDays, skipDuplicates: true });
-    let syncedCount = 0;
-    for (const h of holidays) {
-      if (!h.date) continue;
-      const date = new Date(`${h.date}T00:00:00Z`);
-      const description = h.is_cuti_bersama
-        ? `Cuti Bersama: ${h.name}`
-        : `Libur Nasional: ${h.name}`;
-
-      await tx.workingDay.upsert({
-        where: { date },
-        create: {
-          date,
-          is_working_day: false,
-          description,
-          source: 'SKB_3_MENTERI',
-          updated_by: user.id,
-        },
-        update: {
-          is_working_day: false,
-          description,
-          source: 'SKB_3_MENTERI',
-          updated_by: user.id,
-        },
-      });
-      syncedCount++;
-    }
-
-    await audit(tx, user, 'SYNC_NATIONAL_HOLIDAYS', 'WorkingDay', null, {
-      year,
-      count: syncedCount,
-      sourceOrigin,
-    });
-
+    const syncedCount = await applyHolidays(tx, year, holidays, sourceOrigin, user.id);
+    await audit(tx, user, 'SYNC_NATIONAL_HOLIDAYS', 'WorkingDay', null, { year, count: syncedCount, sourceOrigin });
     return {
       success: true,
       count: syncedCount,
@@ -114,3 +125,14 @@ export const syncNationalHolidays = async (user, year = 2026) => {
     };
   });
 };
+
+// Sinkron otomatis (server): tahun berjalan dan tahun depan, agar tenggat lintas tahun tetap terhitung.
+export async function autoSyncGoogleHolidays(now = new Date()) {
+  const year = now.getFullYear();
+  const result = {};
+  for (const y of [year, year + 1]) {
+    const holidays = await fetchGoogleHolidays(y);
+    if (holidays.length) result[y] = await prisma.$transaction(tx => applyHolidays(tx, y, holidays, 'GOOGLE_CALENDAR'));
+  }
+  return result;
+}

@@ -17,6 +17,8 @@ export function CoreTeamPage() {
   const [teams, setTeams] = useState(emptyTeams);
   const [users, setUsers] = useState({});
   const [reason, setReason] = useState('');
+  const [pointerTeam, setPointerTeam] = useState('');
+  const [pointerReason, setPointerReason] = useState('');
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [actionErrorPath, setActionErrorPath] = useState('');
@@ -76,7 +78,9 @@ export function CoreTeamPage() {
     .filter(account => account && account.status !== 'ACTIVE');
   const accountById = new Map([...Object.values(users).flat(), ...inactiveMembers].map(account => [account.id, account]));
   // Baris yang disorot mengikuti naskah teratas di antrean "Berikutnya ditugaskan verifikator".
-  const assignTeam = config?.pending_assignment?.[0]?.team_number ?? null;
+  // Hanya disorot bila naskah itu memakai versi roster yang sedang ditampilkan (nomor tim sama bisa beda tahun).
+  const nextPending = config?.pending_assignment?.[0];
+  const assignTeam = !draftYear && nextPending && nextPending.team_version === savedRosters[0]?.version ? nextPending.team_number : null;
   const isInactive = (id) => inactiveMembers.some(account => account.id === id);
 
   const addTeam = () => setTeams(current => [...current, {
@@ -95,6 +99,7 @@ export function CoreTeamPage() {
       await reload();
       if (refreshUsers) await loadUsers();
       if (path === '/core-teams/roster') setReason('');
+      if (path === '/core-teams/next') { setPointerTeam(''); setPointerReason(''); }
       setMessage(success);
     } catch (err) {
       setActionError(err.message || 'Gagal menyimpan perubahan.');
@@ -127,7 +132,7 @@ export function CoreTeamPage() {
   return <main className="max-w-6xl mx-auto p-6 space-y-6">
     <div>
       <h1 className="text-2xl font-bold">Rotasi tim inti</h1>
-      <p className="text-sm text-ink-muted">Tim baru berlaku untuk permohonan berikutnya. Tim yang sudah melekat pada permohonan tetap sama.</p>
+      <p className="text-sm text-ink-muted">Tim dipilih urut saat verifikator ditugaskan. Tim yang sudah melekat pada permohonan tetap sama.</p>
     </div>
     {error && <p role="alert" className="text-civic-danger">{error}</p>}
     {message && <p role="status" className="text-brand-fg">{message}</p>}
@@ -136,14 +141,43 @@ export function CoreTeamPage() {
       {!config?.pending_assignment?.length ? <p className="text-sm text-ink-muted">Tidak ada naskah yang menunggu pilih verifikator.</p> : <>
         <p className="text-sm">
           <span className="font-mono">{config.pending_assignment[0].registration_no}</span> →{' '}
-          <strong>Tim {config.pending_assignment[0].team_number ?? '—'}</strong>, verifikator <strong>{config.pending_assignment[0].verifier_name || '(dipilih Admin)'}</strong>
+          <strong>{teamLabel(config.pending_assignment[0])}</strong>, verifikator <strong>{config.pending_assignment[0].verifier_name || '(dipilih Admin)'}</strong>
         </p>
-        <p className="text-xs text-ink-muted">Master fisik sudah diterima; tim sudah melekat sejak naskah dikirim. Antrean berikutnya:</p>
+        <p className="text-xs text-ink-muted">Master fisik sudah diterima; tim diberikan urut saat verifikator ditugaskan (perkiraan sesuai antrean). Antrean berikutnya:</p>
         <ol className="text-xs border rounded divide-y">
           {config.pending_assignment.map((item, index) => <li key={item.registration_no} className={`flex flex-wrap gap-x-3 p-2 ${index === 0 ? 'bg-brand-50 font-semibold' : ''}`}>
             <span className="font-mono">{item.registration_no}</span>
-            <span>Tim {item.team_number ?? '—'}</span>
+            <span>{teamLabel(item)}</span>
             <span>{item.verifier_name || '(dipilih Admin)'}</span>
+          </li>)}
+        </ol>
+      </>}
+    </section>
+    <section className="border rounded-xl p-4 space-y-3">
+      <h2 className="font-semibold">Giliran tim</h2>
+      <p className="text-sm">Giliran saat ini: <strong>Tim {config?.next_team_number ?? '—'}</strong>. Giliran maju satu tim tiap verifikator ditugaskan, kembali ke Tim 1 setelah tim terakhir.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-sm font-medium">Pindahkan giliran ke
+          <select aria-label="Pindahkan giliran ke tim" value={pointerTeam} onChange={event => setPointerTeam(event.target.value)} className="block border rounded p-2 mt-1">
+            <option value="">Pilih tim</option>
+            {savedRosters.map(row => <option key={row.team_number} value={row.team_number}>Tim {row.team_number}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-medium grow">Alasan
+          <input aria-label="Alasan pindah giliran" value={pointerReason} onChange={event => setPointerReason(event.target.value)} maxLength={1000} className="block border rounded p-2 mt-1 w-full" />
+        </label>
+        <button type="button" disabled={busy || !isActivePeriod || !pointerTeam || pointerReason.trim().length < 5}
+          onClick={() => save('/core-teams/next', { next_team_number: Number(pointerTeam), reason: pointerReason.trim() }, { success: `Giliran dipindahkan ke Tim ${pointerTeam}.` })}
+          className="rounded bg-brand-700 px-3 py-2 text-sm text-white disabled:opacity-50">Pindahkan giliran</button>
+      </div>
+      {actionErrorPath === '/core-teams/next' && actionError && <p role="alert" className="text-sm text-civic-danger">{actionError}</p>}
+      {config?.pointer_history?.length > 0 && <>
+        <h3 className="text-sm font-semibold pt-2">Riwayat giliran (10 terakhir)</h3>
+        <ol className="text-xs border rounded divide-y">
+          {config.pointer_history.map(item => <li key={item.id} className="flex flex-wrap gap-x-3 p-2">
+            <span className="font-mono text-ink-muted">{new Date(item.at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB</span>
+            <span>{pointerHistoryLabel(item)}</span>
+            {item.actor_name && <span className="text-ink-muted">oleh {item.actor_name}</span>}
           </li>)}
         </ol>
       </>}
@@ -163,7 +197,7 @@ export function CoreTeamPage() {
             <button type="button" disabled={busy || period.year === selectedYear} onClick={() => openYear(period.year)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">{period.year === selectedYear ? 'Sedang dikelola' : 'Kelola'}</button>
             {period.is_active
               ? <button type="button" disabled={busy} onClick={() => window.confirm(`Nonaktifkan Tim Inti ${period.year}? Naskah baru tidak mendapat tim otomatis sampai ada tim inti yang diaktifkan.`) && save(`/core-teams/periods/${period.year}/deactivate`, undefined, { method: 'POST', success: `Tim Inti ${period.year} dinonaktifkan.` })} className="rounded border border-civic-danger px-3 py-1.5 text-sm text-civic-danger disabled:opacity-50">Nonaktifkan</button>
-              : <button type="button" disabled={busy} onClick={() => window.confirm(`Aktifkan Tim Inti ${period.year}? Naskah baru berikutnya memakai tim inti ini.`) && activate(period.year)} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
+              : <button type="button" disabled={busy} onClick={() => window.confirm(`Aktifkan Tim Inti ${period.year}? Naskah baru berikutnya memakai tim inti ini, dan naskah yang belum ditugaskan verifikator dari tim inti tahun lain ikut dirotasi ulang.`) && activate(period.year)} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
           </div>
         </div>)}
         <div className={`rounded-xl border border-dashed p-4 space-y-2 flex flex-col justify-between ${draftYear ? 'border-brand-700 ring-1 ring-brand-700' : ''}`}>
@@ -185,7 +219,7 @@ export function CoreTeamPage() {
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="text-left p-2">Tim</th>{fields.map(([, , label]) => <th key={label} className="text-left p-2">{label}</th>)}</tr></thead>
         <tbody>{teams.map((team, index) => <tr key={team.team_number} className={`border-t ${team.team_number === assignTeam ? 'bg-brand-50' : ''}`}><td className="p-2">{team.team_number}
           {team.team_number === assignTeam && <span className="block text-[10px] font-semibold text-brand-800">Berikutnya ditugaskan ({config.pending_assignment[0].registration_no})</span>}
-          {team.team_number === config?.next_team_number && <span className="block text-[10px] text-ink-muted">Giliran naskah baru</span>}</td>{fields.map(([field, role, label]) =>
+          {team.team_number === config?.next_team_number && <span className="block text-[10px] text-ink-muted">Giliran penugasan berikutnya</span>}</td>{fields.map(([field, role, label]) =>
           <td key={field} className="p-2 align-top"><select aria-label={`${label} tim ${team.team_number}`} value={team[field]} onChange={event => updateTeam(index, field, event.target.value)} className="border rounded p-2 w-full min-w-44"><option value="">Pilih akun aktif</option>{(users[role] || [])
             .filter(account => account.id === team[field] || !takenIds.has(account.id))
             .map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
@@ -214,5 +248,14 @@ export function CoreTeamPage() {
     </section>
   </main>;
 }
+
+const pointerHistoryLabel = (item) => {
+  if (item.action === 'ALLOCATE_CORE_TEAM') return `${item.registration_no || 'Naskah'} mendapat Tim ${item.team_number ?? '—'}`;
+  if (item.action === 'SET_NEXT_CORE_TEAM') return `Giliran dipindahkan manual${item.from_team_number ? ` dari Tim ${item.from_team_number}` : ''} ke Tim ${item.next_team_number}${item.reason ? ` · ${item.reason}` : ''}`;
+  if (item.action === 'ACTIVATE_CORE_TEAM_PERIOD') return `Tim inti diaktifkan, giliran ke Tim ${item.next_team_number ?? '—'}`;
+  return `Roster disimpan${item.reason ? ` · ${item.reason}` : ''}`;
+};
+
+const teamLabel = (item) => `${item.team_year ? `Tim Inti ${item.team_year} · ` : ''}Tim ${item.team_number ?? '—'}`;
 
 export default CoreTeamPage;

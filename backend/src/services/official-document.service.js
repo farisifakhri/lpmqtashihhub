@@ -8,7 +8,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { prisma } from '../config/database.js';
 import { ENV } from '../config/env.js';
-import { fail, requireRole, registration, requireStatus, audit, move } from './workflow-utils.js';
+import { fail, requireRole, registration, requireStatus, audit, move, requireCoreTeamMember, documenterRecipientIds } from './workflow-utils.js';
 import { readStoredFile } from './storage.service.js';
 import { drawLetterQr } from './letter-link.service.js';
 import { renderPegonSttPdf } from './stt-pegon-pdf.service.js';
@@ -17,6 +17,13 @@ import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParaf
 
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
+
+// Oplah dirinci per ukuran (mis. 1.000 / 1.000 / 1.000 Eksemplar), tidak dijumlahkan.
+function formatOplahPerUkuran(sizesList, totalOplah) {
+  const perUkuran = sizesList.map((s) => Number(s.oplah) || 0).filter((n) => n > 0);
+  if (perUkuran.length > 0) return `${perUkuran.map((n) => n.toLocaleString('id-ID')).join(' / ')} Eksemplar`;
+  return totalOplah > 0 ? `${totalOplah.toLocaleString('id-ID')} Eksemplar` : 'Sesuai Kuota Terdaftar';
+}
 export function formatIndonesianDate(d) {
   if (!d) return '-';
   const date = new Date(d);
@@ -109,7 +116,7 @@ export const createDocument = (id, data, user, req = null) => prisma.$transactio
     ttd_pengirim: meta.jabatan_pengirim || 'Direktur / Penanggung Jawab',
     jenis_mushaf: meta.jenis_mushaf || 'Mushaf Standar Indonesia (Usmani)',
     sizes_formatted: sizesFormatted,
-    oplah_formatted: totalOplah > 0 ? `${totalOplah.toLocaleString('id-ID')} Eksemplar` : 'Sesuai Kuota Terdaftar',
+    oplah_formatted: formatOplahPerUkuran(sizesList, totalOplah),
     total_oplah: totalOplah,
     fee_sla: reg.fee_sla_snapshot,
     verification: source?.verification_assignments || [],
@@ -135,7 +142,7 @@ export async function getDocument(id, user) {
   requireRole(user, ['PENERBIT', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN']);
   if (user.roles.includes('PENERBIT') && !user.roles.some(role => ['ADMIN_INTERNAL', 'DOKUMENTATOR', 'SUPERADMIN'].includes(role))
     && (!user.publisherId || document.registration.publisher_id !== user.publisherId)) fail(403, 'Dokumen ini bukan milik penerbit Anda.');
-  if (document.registration.core_team_number && !user.roles.some(role => ['PENERBIT', 'ADMIN_INTERNAL', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'].includes(role))
+  if (document.registration.core_team_number && !user.roles.some(role => ['PENERBIT', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN'].includes(role))
     && ![document.registration.core_distributor_id, document.registration.core_documenter_id].includes(user.id)) fail(403, 'Dokumen ini bukan tugas Anda.');
   return document;
 }
@@ -186,7 +193,7 @@ export async function renderSttPdf(document, { draft = false } = {}) {
       ttd_pengirim: meta.jabatan_pengirim || 'Direktur / Penanggung Jawab',
       jenis_mushaf: meta.jenis_mushaf || 'Mushaf Standar Indonesia (Usmani)',
       sizes_formatted: sizesFormatted,
-      oplah_formatted: totalOplah > 0 ? `${totalOplah.toLocaleString('id-ID')} Eksemplar` : 'Sesuai Kuota Terdaftar',
+      oplah_formatted: formatOplahPerUkuran(sizesList, totalOplah),
       total_oplah: totalOplah,
     };
     document.content_snapshot = initialSnap;
@@ -668,6 +675,7 @@ export const submitToTu = (documentId, data, user, req) => prisma.$transaction(a
     include: { registration: true, signatories: true },
   });
   if (!doc) fail(404, 'Dokumen draf STT tidak ditemukan.');
+  requireCoreTeamMember(doc.registration, user);
   if (doc.status !== 'DRAFT') fail(409, 'Dokumen tidak dalam status draf.');
   if (doc.registration?.status) await requireSttDraftStatus(tx, doc.registration);
 
@@ -813,6 +821,7 @@ export const reassignSttPemaraf = (documentId, data, user, req) => prisma.$trans
     include: { registration: true },
   });
   if (!doc) fail(404, 'Dokumen draf STT tidak ditemukan.');
+  requireCoreTeamMember(doc.registration, user);
   if (doc.status !== 'DRAFT') fail(409, 'Hanya draf dokumen yang dapat ditunjuk ulang Pemarafnya.');
 
   const snapshot = typeof doc.content_snapshot === 'string' ? JSON.parse(doc.content_snapshot) : (doc.content_snapshot || {});
@@ -1084,6 +1093,24 @@ export const signDocument = async (id, user, req) => {
           document_no: officialDocNo,
           link: '/publisher/documents',
           message: `Surat Tanda Tashih untuk ${reg.title} telah diterbitkan dan berlaku selama 2 tahun.`,
+        },
+      },
+    });
+  }
+
+  // Dokumentator tim inti mulai bekerja setelah STT terbit: menunggu 5 eksemplar lalu mengarsipkan.
+  for (const documenterId of await documenterRecipientIds(tx, reg)) {
+    await tx.notification.create({
+      data: {
+        user_id: documenterId,
+        registration_id: reg.id,
+        type: 'STT_ISSUED',
+        title: 'STT Terbit: Siapkan Penerimaan 5 Eksemplar & Arsip',
+        payload: {
+          document_id: doc.id,
+          document_no: officialDocNo,
+          link: `/internal/documents?id=${reg.id}`,
+          message: `STT ${officialDocNo} untuk ${reg.title} telah terbit. Terima 5 eksemplar hasil cetak dari penerbit lalu catat lokasi arsipnya.`,
         },
       },
     });

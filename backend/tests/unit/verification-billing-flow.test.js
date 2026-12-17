@@ -46,3 +46,23 @@ test('tanda tangan draf tetap cocok saat urutan properti JSON berubah', () => {
     computeDocumentHash({ ...base, content_snapshot: { billing_no: 'SIMPONI-001', decision: 'PASSED' } }),
   );
 });
+
+test('konten mushaf Kurang/Koreksi dihitung tidak sesuai seperti checklist', () => {
+  const review = (status, notes) => ({ items: [{ id: 'item-materi', category: 'Materi Tambahan / Suplemen', status, notes }] });
+  const rejected = {
+    decision: 'REJECTED', checklist,
+    notes: 'Naskah ditolak karena konten mushaf tidak sesuai.',
+    letter_text: 'Permohonan naskah ditolak berdasarkan hasil verifikasi.',
+  };
+  // Checklist semua sesuai, konten mushaf Kurang -> boleh ditolak.
+  assert.equal(verificationDraftSchema.body.safeParse({ ...rejected, mushaf_content_review: review('KURANG', 'Suplemen tidak ada di master.') }).success, true);
+  assert.equal(verificationDraftSchema.body.safeParse({ ...rejected, mushaf_content_review: review('KOREKSI', 'Ukuran berbeda.') }).success, true);
+  // Catatan wajib untuk konten tidak sesuai.
+  assert.equal(verificationDraftSchema.body.safeParse({ ...rejected, mushaf_content_review: review('KURANG', '') }).success, false);
+  // Sesuai/Tambah tidak menjadi alasan tolak.
+  assert.equal(verificationDraftSchema.body.safeParse({ ...rejected, mushaf_content_review: review('TAMBAH', '') }).success, false);
+  // Konten tidak sesuai tidak bisa diloloskan.
+  const passed = { decision: 'PASSED', checklist, billing_no: 'SIMPONI-001', letter_text: 'Naskah memenuhi syarat pemeriksaan.' };
+  assert.equal(verificationDraftSchema.body.safeParse({ ...passed, mushaf_content_review: review('KURANG', 'Kurang.') }).success, false);
+  assert.equal(verificationDraftSchema.body.safeParse({ ...passed, mushaf_content_review: review('SESUAI', '') }).success, true);
+});

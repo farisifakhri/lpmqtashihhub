@@ -1,9 +1,11 @@
 import React from 'react';
+import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Clock, CheckCircle2, ShieldCheck, Search, RefreshCw, AlertCircle, BookOpen, FileText, Calendar, AlertTriangle } from 'lucide-react';
 import { clsx } from 'clsx';
 import { formatJuzCoverage } from '../utils/formatJuzCoverage';
+import { layananLabel } from '@/lib/glossary';
 
 export const AssignmentListPanel = ({
   activeCount, completedCount, currentUser, page, activeTab, setActiveTab,
@@ -184,9 +186,9 @@ export const AssignmentListPanel = ({
                 juzFrom: assignment.juz_from,
                 juzTo: assignment.juz_to,
               });
-              const isOverdue =
-                assignment.status === 'OVERDUE' ||
-                (!hasReview && assignment.due_at && new Date(assignment.due_at) < new Date());
+              // Terlambat/Tepat Waktu pentashih dinilai dari tanggal target pilihan distributor (sla_due_at dari backend).
+              const slaDueAt = assignment.sla_due_at || assignment.due_at;
+              const isOverdue = !hasReview && Boolean(slaDueAt) && new Date(slaDueAt) < new Date();
 
               return (
                 <div
@@ -211,11 +213,23 @@ export const AssignmentListPanel = ({
                           {juzCoverage}
                         </span>
                       )}
-                      {isOverdue && !hasReview && (
+                      {!hasReview && assignment.sla_started_at && assignment.sla_target_minutes ? (
+                        <SlaPercentBadge
+                          className="rounded-md px-2 py-0.5 font-bold"
+                          startAt={assignment.sla_started_at}
+                          targetMinutes={assignment.sla_target_minutes}
+                          holidays={assignment.sla_holidays}
+                          workdays={assignment.sla_workdays}
+                        />
+                      ) : !hasReview && slaDueAt && (isOverdue ? (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md bg-civic-dangerSoft text-civic-danger border border-civic-dangerLine">
-                          <AlertTriangle className="w-3 h-3" /> Overdue SLA
+                          <AlertTriangle className="w-3 h-3" /> Terlambat
                         </span>
-                      )}
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md bg-civic-successSoft text-civic-success border border-civic-successLine">
+                          <CheckCircle2 className="w-3 h-3" /> Tepat Waktu
+                        </span>
+                      ))}
                     </div>
 
                     <div>
@@ -227,7 +241,7 @@ export const AssignmentListPanel = ({
                           {reg?.publisher?.legal_name || 'Penerbit'}
                         </span>
                         <span>•</span>
-                        <span>{reg?.service_type?.name || 'Layanan Mushaf'}</span>
+                        <span>{layananLabel(reg, 'Layanan Mushaf')}</span>
                       </p>
                     </div>
 
@@ -244,7 +258,7 @@ export const AssignmentListPanel = ({
                           })}
                         </span>
                       </div>
-                      {assignment.due_at && (
+                      {slaDueAt && (
                         <div
                           className={clsx(
                             'flex items-center gap-1.5 font-medium',
@@ -253,8 +267,11 @@ export const AssignmentListPanel = ({
                         >
                           <Clock className="w-3.5 h-3.5" />
                           <span>
-                            Tenggat SLA:{' '}
-                            {new Date(assignment.due_at).toLocaleDateString('id-ID', {
+                            Target selesai:{' '}
+                            {new Date(slaDueAt).toLocaleString('id-ID', {
+                              timeZone: 'Asia/Jakarta',
+                              hour: '2-digit',
+                              minute: '2-digit',
                               day: 'numeric',
                               month: 'short',
                               year: 'numeric',

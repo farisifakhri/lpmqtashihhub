@@ -30,6 +30,7 @@ import {
 import { AssignVerificationDialog } from '@/features/verification/AssignVerificationDialog';
 import { IntakeQueueList } from './IntakeQueueList';
 import { CopyButton, IntakeProgress, ShipmentDetails, formatDate } from './intake-parts';
+import { layananLabel } from '@/lib/glossary';
 
 const CONDITIONS = [
   { id: 'BAIK', label: 'Baik & lengkap', desc: 'Jilid rapi, cetakan jelas' },
@@ -435,7 +436,7 @@ export const AdminMasterIntakePage = () => {
                     <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                     {selectedReg.publisher?.legal_name || '-'}
                   </span>
-                  <span>{selectedReg.service_type?.name || 'Mushaf Standar'}</span>
+                  <span>{layananLabel(selectedReg, 'Mushaf Standar')}</span>
                 </div>
               </div>
               <div className="shrink-0">{statusBadge}</div>

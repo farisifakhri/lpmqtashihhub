@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeLegacyToItemCodes } from './item-calculator';
 
-describe('normalizeLegacyToItemCodes tajwid items', () => {
-  it('maps Tajwid Warna to its active item code', () => {
-    expect(normalizeLegacyToItemCodes(["1. Al-Qur'an 30 Juz", '3. Tajwid Warna']))
-      .toEqual(['JUZ30', 'TAJWID_WARNA']);
+describe('normalizeLegacyToItemCodes tanpa tebakan kata kunci', () => {
+  it('tanpa Data Induk tidak ada kode yang ditebak (termasuk JUZ30 bawaan)', () => {
+    expect(normalizeLegacyToItemCodes(["1. Al-Qur'an 30 Juz", '3. Tajwid Warna'])).toEqual([]);
   });
 
-  it('maps Kode Tajwid to its active item code', () => {
-    expect(normalizeLegacyToItemCodes(["1. Al-Qur'an 30 Juz", '3. Kode Tajwid']))
-      .toEqual(['JUZ30', 'TAJWID_KODE']);
+  it('pilihan yang tidak ada / tidak aktif di Data Induk dibuang, bukan ditebak', () => {
+    const masterItems = [
+      { id: 'u1', code: 'MUSHAF_TAFSIR', name: "Mushaf Al-Qur'an dan Tafsirnya", group_number: 1, status: 'ACTIVE' },
+      { id: 'u2', code: 'TERJEMAH', name: 'Terjemah', group_number: 3, status: 'INACTIVE' },
+    ];
+    expect(normalizeLegacyToItemCodes(["1. Mushaf Al-Qur'an dan Tafsirnya", '3. Terjemah', '3. Tajwid Warna'], { masterItems }))
+      .toEqual(['MUSHAF_TAFSIR']);
   });
 
-  it('keeps the previous combined item code for legacy labels', () => {
-    expect(normalizeLegacyToItemCodes(["1. Al-Qur'an 30 Juz", '3. Tajwid Warna / Kode Tajwid']))
-      .toEqual(['JUZ30', 'TAJWID']);
+  it('label memakai nomor kelompok Data Induk saat nama sama di dua kelompok', () => {
+    const masterItems = [
+      { id: 'a1', code: 'AUDIO_DASAR', name: 'Audio', group_number: 1 },
+      { id: 'a2', code: 'AUDIO_MEDIA', name: 'Audio', group_number: 2 },
+    ];
+    expect(normalizeLegacyToItemCodes(['2. Audio'], { masterItems })).toEqual(['AUDIO_MEDIA']);
   });
 });
 
@@ -89,10 +95,15 @@ describe('normalizeLegacyToItemCodes mengikuti kelompok Data Induk', () => {
     expect(codes).toEqual(expect.arrayContaining(['MUSHAF_SAKU', 'ASBABUN_NUZUL', 'CETAK']));
     expect(codes).not.toContain('JUZ30');
   });
+});
 
-  it('mushaf Braille memakai satu item dasar BRAILLE, bukan dua jenis naskah', () => {
-    const codes = normalizeLegacyToItemCodes(["1. Al-Qur'an 30 Juz"], { masterItems: master, jenis_mushaf: 'Mushaf Standar Braille' });
-    expect(codes).toContain('BRAILLE');
-    expect(codes).not.toContain('JUZ30');
+describe('normalizeLegacyToItemCodes dengan Data Induk', () => {
+  it('jenis naskah bernama "...dan Tafsirnya" tidak menambah kode TAFSIR yang tidak dipilih', () => {
+    const master = [
+      { id: 'u1', code: 'MUSHAF_TAFSIR', name: "Mushaf Al-Qur'an dan Tafsirnya", group_number: 1, role: 'DASAR' },
+      { id: 'u2', code: 'CETAK', name: 'Cetak', group_number: 2, role: 'DASAR' },
+    ];
+    const codes = normalizeLegacyToItemCodes(["1. Mushaf Al-Qur'an dan Tafsirnya", '2. Cetak'], { masterItems: master });
+    expect(codes.sort()).toEqual(['CETAK', 'MUSHAF_TAFSIR']);
   });
 });

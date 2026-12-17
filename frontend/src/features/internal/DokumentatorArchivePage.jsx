@@ -29,6 +29,8 @@ import { TashihLoader } from '@/components/ui/TashihLoader';
 import { PemarafSubmitDialog } from '@/components/common/PemarafPicker';
 import { DokumentatorHistoryModal } from './components/DokumentatorHistoryModal';
 import { SttDraftDialog } from './components/SttDraftDialog';
+import { ExemplarReceiptCard } from './components/ExemplarReceiptCard';
+import { layananLabel } from '@/lib/glossary';
 
 const archiveHref = (id) => `/internal/archive?id=${encodeURIComponent(id)}`;
 
@@ -37,6 +39,8 @@ const ARCHIVE_RECORDER_ROLES = ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'];
 
 const getSttDoc = (reg) => reg.official_documents?.find((d) => d.document_type === 'SURAT_TANDA_TASHIH');
 const getArchiveCode = (reg) => reg.foreign_metadata?.documentation_archive?.storage_location?.archive_code;
+// Pekerjaan dokumentator (terima eksemplar & arsip) baru dimulai setelah STT terbit.
+const POST_STT_STATUSES = ['STT_ISSUED', 'DOCUMENTATION_IN_PROGRESS', 'COMPLETED'];
 
 const TABS = [
   { key: 'ALL', label: 'Semua' },
@@ -59,7 +63,7 @@ const matchesTab = (reg, tab) => {
   if (tab === 'STT_ISSUED') return reg.status === 'STT_ISSUED' || reg.status === 'DOCUMENTATION_IN_PROGRESS';
   if (tab === 'COMPLETED') return reg.status === 'COMPLETED';
   if (tab === 'ARCHIVED') return isArchived;
-  if (tab === 'PENDING') return !isArchived;
+  if (tab === 'PENDING') return ['STT_ISSUED', 'DOCUMENTATION_IN_PROGRESS'].includes(reg.status) && !isArchived;
   return true;
 };
 
@@ -613,7 +617,7 @@ export const DokumentatorArchivePage = () => {
                           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-muted min-w-0">
                             <Building2 className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">
-                              {item.publisher?.legal_name || 'Penerbit'} · {item.service_type?.name || 'Tashih Standar'}
+                              {item.publisher?.legal_name || 'Penerbit'} · {layananLabel(item, 'Tashih Standar')}
                             </span>
                           </div>
                         </div>
@@ -734,7 +738,7 @@ export const DokumentatorArchivePage = () => {
                       <span>•</span>
                       <span className="inline-flex items-center gap-1">
                         <BookOpen className="w-3.5 h-3.5 text-ink-muted" />
-                        {detail.service_type?.name || 'Layanan Tashih'}
+                        {layananLabel(detail, 'Layanan Tashih')}
                       </span>
                     </div>
                   </div>
@@ -752,6 +756,28 @@ export const DokumentatorArchivePage = () => {
                   </div>
                 </div>
 
+                {!POST_STT_STATUSES.includes(detail.registration.status) ? (
+                  <div role="status" className="mt-4 p-3.5 bg-civic-infoSoft border border-civic-infoLine rounded-lg flex items-start gap-3 text-civic-info text-sm">
+                    <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-semibold">
+                        {detail.registration.status === 'READY_FOR_STT' ? 'STT Sedang Disusun Distributor Tim Inti' : 'Naskah Masih dalam Proses Tashih'}
+                      </div>
+                      <div className="text-xs mt-0.5">
+                        Penerimaan 5 eksemplar dan pencatatan lokasi arsip dimulai setelah Surat Tanda Tashih (STT) terbit. Anda akan menerima notifikasi saat STT terbit.
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                <>
+                <ExemplarReceiptCard
+                  key={detail.registration.id}
+                  registrationId={detail.registration.id}
+                  printingReports={detail.printing_reports}
+                  printingSummary={detail.printing_summary}
+                  canReceive={canRecordArchive}
+                  onReceived={async () => { await loadDetail(detail.registration.id); await fetchRegistrations(); }}
+                />
                 {/* Archive Status Notification */}
                 {detail.documentation_archive?.storage_location ? (
                   <div className="mt-4 p-3.5 bg-civic-successSoft border border-civic-successLine rounded-lg flex items-start gap-3 text-civic-success text-sm">
@@ -778,6 +804,8 @@ export const DokumentatorArchivePage = () => {
                       </div>
                     </div>
                   </div>
+                )}
+                </>
                 )}
 
                 <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-subtle px-3.5 py-3 text-xs text-ink-muted">

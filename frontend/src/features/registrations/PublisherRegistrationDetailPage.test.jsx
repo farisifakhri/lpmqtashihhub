@@ -50,6 +50,22 @@ describe('Publisher detail and revision', () => {
     // Status dapat tetap REVISION_REQUIRED, jadi tombol harus hilang agar tidak terkirim dua kali.
     expect(screen.queryByRole('button', { name: 'Ajukan ulang perbaikan' })).not.toBeInTheDocument();
   }, 15000);
+  it('perbaikan sudah diajukan ulang: kartu ajukan ulang dan form unggah disembunyikan', async () => {
+    registrationApi.getDetail.mockResolvedValue({ data: { ...data, revision_resubmitted: true } });
+    show();
+    await screen.findByRole('heading', { name: 'Naskah perbaikan' });
+    expect(await screen.findByText('Perbaikan Sudah Diajukan')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajukan ulang perbaikan' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Pilih berkas naskah')).not.toBeInTheDocument();
+  }, 15000);
+  it('naskah sudah disidang: kartu ajukan ulang dihapus', async () => {
+    registrationApi.getDetail.mockResolvedValue({ data: { ...data, official_documents: [{ id: 'srv', document_type: 'REVISION_RETURN_LETTER', version: 1, status: 'DRAFT', content_snapshot: { revision_kind: 'NASKAH_DUMI', revision_round: 1, sidang_stage: 'INITIAL' } }] } });
+    show();
+    await screen.findByRole('heading', { name: 'Naskah perbaikan' });
+    await screen.findByText('Unggah Berkas Perbaikan');
+    expect(screen.queryByText('Ajukan Ulang Perbaikan')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajukan ulang perbaikan' })).not.toBeInTheDocument();
+  }, 15000);
   it('shows resubmission errors directly above the resubmit button', async () => {
     registrationApi.submitRegistration.mockRejectedValueOnce(new Error('Berkas wajib belum lengkap'));
     show();

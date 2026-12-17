@@ -43,6 +43,15 @@ describe('PublisherVerificationSla (SLA telaah verifikasi untuk penerbit)', () =
     expect(screen.queryByText('Terlambat')).not.toBeInTheDocument();
   });
 
+  it('lama telaah memakai menit kerja efektif dari verification_sla', () => {
+    render(<PublisherVerificationSla
+      assignments={[assignment({ sla_outcome: 'ON_TIME', completed_at: '2026-11-24T03:00:00.000Z', sla_working_days_used: 2 })]}
+      sla={{ used_minutes: 750, target_minutes: 900 }}
+    />);
+    expect(screen.getByText('1 HK 5 jam kerja')).toBeInTheDocument();
+    expect(screen.queryByText('2 hari kerja')).not.toBeInTheDocument();
+  });
+
   it('tidak menampilkan apa pun bila belum ada penugasan verifikator', () => {
     const { container } = renderSla([]);
     expect(container).toBeEmptyDOMElement();

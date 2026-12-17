@@ -43,6 +43,8 @@ const CATEGORIES = [
   'Surat Edaran Kepala Lajnah Pentashihan Mushaf Al-Qur\'an',
 ];
 
+const MAX_REGULATION_FILE_SIZE = 2 * 1024 * 1024;
+
 const MAIN_NAV_ITEMS = [
   { id: 'informasi', label: 'Informasi' },
   { id: 'pengaduan', label: 'Pengaduan' },
@@ -264,15 +266,21 @@ export const LandingPageManagementPage = () => {
 
   const handleOpenPreview = async (doc) => {
     setPreviewDoc(doc);
-    setPreviewLoading(true);
+    const isPdf = (doc.mime_type || '').toLowerCase() === 'application/pdf';
+    setPreviewLoading(isPdf);
     setPreviewError(null);
     setPreviewBlobUrl(null);
+
+    if (!isPdf) {
+      setPreviewError('Pratinjau langsung hanya tersedia untuk PDF. Unduh berkas untuk membukanya.');
+      return;
+    }
 
     try {
       const blobUrl = await regulationApi.fetchPreviewBlobUrl(doc.id);
       setPreviewBlobUrl(blobUrl);
     } catch (err) {
-      console.error('Gagal memuat pratinjau PDF:', err);
+      console.error('Gagal memuat pratinjau dokumen:', err);
       setPreviewError(err.message || 'Gagal memuat pratinjau berkas.');
     } finally {
       setPreviewLoading(false);
@@ -306,7 +314,11 @@ export const LandingPageManagementPage = () => {
       return;
     }
     if (!createForm.file) {
-      setCreateError('Berkas dokumen PDF wajib diunggah.');
+      setCreateError('Berkas dokumen wajib diunggah.');
+      return;
+    }
+    if (createForm.file.size > MAX_REGULATION_FILE_SIZE) {
+      setCreateError('Ukuran berkas melebihi batas maksimal 2 MB.');
       return;
     }
 
@@ -328,7 +340,7 @@ export const LandingPageManagementPage = () => {
       }
     } catch (err) {
       console.error('Gagal menambahkan regulasi:', err);
-      setCreateError(err.message || 'Gagal menyimpan dokumen. Silakan periksa format berkas dan coba kembali.');
+      setCreateError(err.message || 'Gagal menyimpan dokumen. Periksa berkas dan koneksi lalu coba kembali.');
     } finally {
       setCreateSubmitting(false);
     }
@@ -345,6 +357,10 @@ export const LandingPageManagementPage = () => {
     }
     if (!editForm.document_number.trim()) {
       setEditError('Nomor regulasi tidak boleh kosong.');
+      return;
+    }
+    if (editForm.file && editForm.file.size > MAX_REGULATION_FILE_SIZE) {
+      setEditError('Ukuran berkas melebihi batas maksimal 2 MB.');
       return;
     }
 
@@ -368,7 +384,7 @@ export const LandingPageManagementPage = () => {
       }
     } catch (err) {
       console.error('Gagal memperbarui regulasi:', err);
-      setEditError(err.message || 'Gagal menyimpan perubahan dokumen.');
+      setEditError(err.message || 'Gagal menyimpan perubahan dokumen. Periksa berkas dan koneksi lalu coba kembali.');
     } finally {
       setEditSubmitting(false);
     }
@@ -393,7 +409,7 @@ export const LandingPageManagementPage = () => {
 
   const handleDownload = async (doc) => {
     try {
-      const fileName = doc.file_name || `${doc.title}.pdf`;
+      const fileName = doc.file_name || doc.title || 'dokumen-regulasi';
       await regulationApi.downloadRegulation(doc.id, fileName);
     } catch (err) {
       showToast('Gagal mengunduh dokumen.', 'error');
@@ -911,7 +927,7 @@ export const LandingPageManagementPage = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-ink">Tambah Dokumen Regulasi</h3>
-                  <p className="text-xs text-ink-muted">Unggah berkas PDF dan lengkapi data metadata regulasi</p>
+                  <p className="text-xs text-ink-muted">Unggah berkas dan lengkapi data metadata regulasi</p>
                 </div>
               </div>
               <button
@@ -924,25 +940,22 @@ export const LandingPageManagementPage = () => {
             </div>
 
             <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
-              {/* Berkas PDF */}
+              {/* Berkas Dokumen */}
               <div>
                 <label className="block font-semibold text-ink mb-1">
-                  Berkas Dokumen PDF <span className="text-civic-danger">*</span>
+                  Berkas Dokumen <span className="text-civic-danger">*</span>
                 </label>
                 <div className="rounded-xl border-2 border-dashed border-line p-4 text-center hover:border-brand-600 transition bg-surface-subtle">
                   <input
                     type="file"
                     id="create-file-input"
-                    accept=".pdf,application/pdf"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) {
-                        if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-                          setCreateError('Hanya berkas berformat PDF resmi yang diperbolehkan.');
-                          return;
-                        }
-                        if (file.size > 15 * 1024 * 1024) {
-                          setCreateError('Ukuran berkas PDF melebihi batas 15 MB.');
+                        if (file.size > MAX_REGULATION_FILE_SIZE) {
+                          setCreateForm((prev) => ({ ...prev, file: null }));
+                          e.target.value = '';
+                          setCreateError('Ukuran berkas melebihi batas maksimal 2 MB.');
                           return;
                         }
                         setCreateForm((prev) => ({ ...prev, file }));
@@ -963,9 +976,9 @@ export const LandingPageManagementPage = () => {
                     ) : (
                       <div>
                         <p className="font-semibold text-brand-700 hover:underline">
-                          Pilih berkas PDF dari komputer
+                          Pilih berkas dari komputer
                         </p>
-                        <p className="text-[11px] text-ink-muted mt-0.5">Maksimal ukuran 15 MB</p>
+                        <p className="text-[11px] text-ink-muted mt-0.5">Semua jenis berkas, maksimal 2 MB</p>
                       </div>
                     )}
                   </label>
@@ -1157,10 +1170,10 @@ export const LandingPageManagementPage = () => {
                 />
               </div>
 
-              {/* Ganti Berkas PDF (Opsional) */}
+              {/* Ganti Berkas (Opsional) */}
               <div>
                 <label className="block font-semibold text-ink mb-1">
-                  Ganti Berkas PDF (Opsional)
+                  Ganti Berkas (Opsional)
                 </label>
                 <div className="rounded-xl border border-line bg-surface-subtle p-3">
                   <div className="text-[11px] text-ink-muted mb-2 font-mono">
@@ -1169,16 +1182,13 @@ export const LandingPageManagementPage = () => {
                   <input
                     type="file"
                     id="edit-file-input"
-                    accept=".pdf,application/pdf"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) {
-                        if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-                          setEditError('Hanya berkas berformat PDF resmi yang diperbolehkan.');
-                          return;
-                        }
-                        if (file.size > 15 * 1024 * 1024) {
-                          setEditError('Ukuran berkas PDF melebihi batas 15 MB.');
+                        if (file.size > MAX_REGULATION_FILE_SIZE) {
+                          setEditForm((prev) => ({ ...prev, file: null }));
+                          e.target.value = '';
+                          setEditError('Ukuran berkas melebihi batas maksimal 2 MB.');
                           return;
                         }
                         setEditForm((prev) => ({ ...prev, file }));
@@ -1194,6 +1204,7 @@ export const LandingPageManagementPage = () => {
                     <Upload className="h-3.5 w-3.5" />
                     <span>{editForm.file ? `Dipilih: ${editForm.file.name}` : 'Pilih Berkas Baru'}</span>
                   </label>
+                  <p className="mt-2 text-[11px] text-ink-muted">Semua jenis berkas, maksimal 2 MB.</p>
                 </div>
               </div>
 
@@ -1297,7 +1308,7 @@ export const LandingPageManagementPage = () => {
         </div>
       )}
 
-      {/* MODAL 4: Preview Dokumen PDF */}
+      {/* MODAL 4: Preview Dokumen */}
       {previewDoc && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in"
@@ -1341,14 +1352,14 @@ export const LandingPageManagementPage = () => {
               {previewLoading && (
                 <div className="text-center space-y-3">
                   <RefreshCw className="h-8 w-8 text-brand-700 animate-spin mx-auto" />
-                  <p className="text-xs font-medium text-ink-muted">Memuat pratinjau PDF...</p>
+                  <p className="text-xs font-medium text-ink-muted">Memuat pratinjau dokumen...</p>
                 </div>
               )}
 
               {previewError && !previewLoading && (
                 <div className="p-6 text-center max-w-md space-y-3">
                   <AlertCircle className="h-8 w-8 text-civic-warning mx-auto" />
-                  <h4 className="text-sm font-bold text-ink">Gagal Membuka Pratinjau</h4>
+                  <h4 className="text-sm font-bold text-ink">Pratinjau Tidak Tersedia</h4>
                   <p className="text-xs text-ink-muted">{previewError}</p>
                   <button
                     type="button"
@@ -1371,7 +1382,7 @@ export const LandingPageManagementPage = () => {
             </div>
 
             <div className="flex items-center justify-between border-t border-line px-5 py-3 bg-surface text-xs text-ink-muted">
-              <span>Status: {previewDoc.is_published ? 'Dipublikasikan (Publik)' : 'Draf (Internal)'}</span>
+              <span>{previewDoc.mime_type || 'application/octet-stream'} · {previewDoc.is_published ? 'Dipublikasikan (Publik)' : 'Draf (Internal)'}</span>
               <button
                 type="button"
                 onClick={handleClosePreview}

@@ -1,11 +1,11 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
-import { requireParaf, recordParaf, clearParaf, findParaf, parafProgress, assignedPemarafIds, pemarafGateActive, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin } from './paraf.service.js';
+import { requireParaf, recordParaf, clearParaf, findParaf, parafProgress, assignedPemarafIds, pemarafGateActive, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, isDispensation } from './paraf.service.js';
 import { audit, fail, move, registration, requireRole, requireStatus } from './workflow-utils.js';
 import { assertAttachmentFileOwnership } from './resource-policy.service.js';
 import { computeDocumentHash, signVerificationDocument, assertDocumentFullySigned } from './verification-signing.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
-import { calculateDueAt, countWorkingDays, determineVerificationSlaOutcome } from './sla.service.js';
+import { calculateDueAt, countWorkingDays, determineVerificationSlaOutcome, workingCalendar } from './sla.service.js';
 import { ITEM_DASAR_MAP, ITEM_TAMBAHAN_MAP, MEDIA_GROUP, calculateItemTarifAndSla, calculateRegistrationSummary, normalizeVariants } from '../utils/item-calculator.js';
 import { archiveVerificationPdf, cleanupGeneratedFiles, dispositionTeamSnapshot, readVerifiedPdf, renderVerificationPdf } from './verification-document-pdf.service.js';
 import { getNextDispositionNumber, getNextDocumentNumber } from './document-number.service.js';
@@ -672,6 +672,8 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
   const rawOverdue = dueAt && now.getTime() > dueAt.getTime();
   const isOverdue = ['ASSIGNED', 'IN_PROGRESS'].includes(assignment.status) && rawOverdue;
   const remainingMs = dueAt ? Math.max(0, dueAt.getTime() - now.getTime()) : null;
+  const slaStartedAt = assignment.started_at || assignment.assigned_at;
+  const slaCalendar = slaStartedAt ? await workingCalendar(prisma, slaStartedAt, new Date(Math.max(now.getTime(), dueAt ? dueAt.getTime() : 0))) : null;
 
   let currentStageOwner = 'NONE';
   let verifierPerformance = 'ON_TRACK';
@@ -741,6 +743,27 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
     ...parafProgress(parafRow),
     required: parafRow?.required_count ?? assignedPemarafIds(parafRow)?.length ?? 1,
   } : { gate_active: false, complete: true, signers: [], required: 0, assigned: null };
+  // Pemaraf yang ditunjuk verifikator (nama + waktu paraf) untuk progres tanda tangan; tanpa penunjukan = yang sudah memaraf.
+  if (gateActive) {
+    const signedById = new Map(parafInfo.signers.filter(entry => !isDispensation(entry)).map(entry => [entry.id, entry]));
+    const ids = parafInfo.assigned?.length ? parafInfo.assigned : [...signedById.keys()];
+    const names = new Map((ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [])
+      .map(account => [account.id, account.name]));
+    parafInfo.pemaraf = ids.map(id => ({ id, name: names.get(id) || signedById.get(id)?.name || null, signed_at: signedById.get(id)?.signed_at || null }));
+  }
+
+  // Nama berkas asli kiriman penerbit (stored_files.file_name) untuk Studio Berkas, bukan nama generik.
+  const metaFileIds = Object.entries(assignment.registration.foreign_metadata || {})
+    .filter(([key, value]) => key.endsWith('_file_id') && typeof value === 'string' && value)
+    .map(([, value]) => value);
+  const linkedFileIds = [...new Set([...(assignment.registration.manuscript_files || []).map(file => file.file_id), ...metaFileIds].filter(Boolean))];
+  const storedNames = new Map((linkedFileIds.length
+    ? await prisma.storedFile.findMany({ where: { id: { in: linkedFileIds } }, select: { id: true, file_name: true } })
+    : []).map(file => [file.id, file.file_name]));
+  const registrationFiles = {
+    manuscript_files: (assignment.registration.manuscript_files || []).map(file => ({ ...file, file_name: storedNames.get(file.file_id) || null })),
+    uploaded_files: Object.fromEntries([...storedNames].map(([id, file_name]) => [id, { id, file_name }])),
+  };
 
   return {
     assignment: {
@@ -750,6 +773,8 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
       started_at: assignment.started_at,
       due_at: assignment.due_at,
       completed_at: assignment.completed_at,
+      sla_outcome: assignment.sla_outcome,
+      sla_working_days_used: assignment.sla_working_days_used,
       review_submitted_at: assignment.review_submitted_at,
       revoked_at: assignment.revoked_at,
       revoked_by: assignment.revoked_by,
@@ -767,12 +792,17 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
         is_overdue: Boolean(isOverdue),
         remaining_ms: remainingMs,
         duration_target: '2 hari kerja',
+        started_at: slaStartedAt,
+        completed_at: assignment.completed_at,
+        target_minutes: 900,
+        holidays: slaCalendar?.holidays || [],
+        workdays: slaCalendar?.workdays || [],
         review_submitted_at: assignment.review_submitted_at,
         current_stage_owner: currentStageOwner,
         verifier_performance: verifierPerformance,
       },
     },
-    registration: { ...assignment.registration, core_distributor: coreDistributor },
+    registration: { ...assignment.registration, ...registrationFiles, core_distributor: coreDistributor },
     assignment_history: assignmentHistory,
     nota_dinas: notaDinas,
     latest_result_document: latestDraft,
@@ -916,7 +946,7 @@ try { return await prisma.$transaction(async tx => {
   });
   await audit(tx, user, 'REVOKE_FOR_REASSIGNMENT', 'VerificationAssignment', assignment.id, revokedAssignment, req);
 
-  const dueAt = await calculateDueAt(tx, assignedAt, 2, { exactTime: true });
+  const dueAt = await calculateDueAt(tx, assignedAt, 2);
   const team = await dispositionTeamSnapshot(tx, reg.id);
 
   const previousNota = await tx.verificationDocument.findFirst({

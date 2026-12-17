@@ -56,6 +56,28 @@ const makeQuery = (statuses = []) => ({
 
 export const dashboardSummaryQuerySchema = makeQuery();
 
+const slaSummaryQueryBase = z.object({
+  from: dateOnly,
+  to: dateOnly,
+  detail_category: z.enum(['publisher_verification', 'master_physical', 'initial', 'revision', 'dummy']).default('publisher_verification'),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+const slaSummaryQuery = slaSummaryQueryBase.refine(
+  ({ from, to }) => (!from && !to) || (Boolean(from && to) && from <= to),
+  { message: 'Tanggal awal dan akhir harus diisi berurutan.', path: ['to'] }
+);
+
+export const slaSummaryQuerySchema = { query: slaSummaryQuery };
+export const slaReportExportSchema = {
+  query: slaSummaryQueryBase.omit({ detail_category: true, page: true, limit: true }).extend({
+    format: z.enum(['xlsx', 'pdf']),
+  }).refine(
+    ({ from, to }) => (!from && !to) || (Boolean(from && to) && from <= to),
+    { message: 'Tanggal awal dan akhir harus diisi berurutan.', path: ['to'] }
+  ),
+};
+
 export const publisherRegistrationReportQuerySchema = makeQuery([
   'DIAJUKAN',
   'PERLU_PERBAIKAN',

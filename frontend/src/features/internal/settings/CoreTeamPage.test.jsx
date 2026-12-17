@@ -74,16 +74,50 @@ describe('CoreTeamPage (rotasi tim inti)', () => {
     await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams/members/v1/leave', { method: 'PUT', body: { on_leave: true } }));
   });
 
+  it('memindahkan giliran manual dengan alasan dan menampilkan riwayat giliran', async () => {
+    apiClient.mockResolvedValue({ data: {
+      active_version: 3, next_team_number: 2, selected_year: 2026, active_year: 2026,
+      periods: [{ year: 2026, version: 3, team_count: 2, is_active: true }],
+      rosters: roster,
+      pointer_history: [
+        { id: 'h2', action: 'ALLOCATE_CORE_TEAM', at: '2026-12-16T02:00:00Z', registration_no: 'REG-202612-0050', team_number: 1, actor_name: 'Admin' },
+        { id: 'h1', action: 'ALLOCATE_CORE_TEAM', at: '2026-12-16T01:00:00Z', registration_no: 'REG-202612-0049', team_number: 9, actor_name: 'Admin' },
+      ],
+    } });
+    render(<CoreTeamPage />);
+    expect(await screen.findByText('REG-202612-0050 mendapat Tim 1')).toBeInTheDocument();
+    expect(screen.getByText('REG-202612-0049 mendapat Tim 9')).toBeInTheDocument();
+    const move = screen.getByRole('button', { name: 'Pindahkan giliran' });
+    fireEvent.change(screen.getByLabelText('Pindahkan giliran ke tim'), { target: { value: '1' } });
+    expect(move).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Alasan pindah giliran'), { target: { value: 'Koreksi urutan' } });
+    fireEvent.click(move);
+    await waitFor(() => expect(apiClient).toHaveBeenCalledWith('/core-teams/next', { method: 'PUT', body: { next_team_number: 1, reason: 'Koreksi urutan' } }));
+  });
+
   it('menampilkan antrean berikutnya ditugaskan dan menyorot timnya di tabel', async () => {
     apiClient.mockResolvedValue({ data: {
       active_version: 3, next_team_number: 1,
-      rosters: [{ ...roster[0], verifier: { id: 'v1', name: 'Andi Verifikator', status: 'ACTIVE' } }, roster[1]],
-      pending_assignment: [{ registration_no: 'REG-4', team_number: 2, verifier_name: 'Jauhari' }],
+      rosters: [{ ...roster[0], version: 3, verifier: { id: 'v1', name: 'Andi Verifikator', status: 'ACTIVE' } }, { ...roster[1], version: 3 }],
+      pending_assignment: [{ registration_no: 'REG-4', team_number: 2, team_version: 3, team_year: 2026, verifier_name: 'Jauhari' }],
     } });
     render(<CoreTeamPage />);
-    expect(await screen.findByText('Giliran naskah baru')).toBeInTheDocument();
+    expect(await screen.findByText('Giliran penugasan berikutnya')).toBeInTheDocument();
     expect(screen.getByText('Berikutnya ditugaskan (REG-4)')).toBeInTheDocument();
+    expect(screen.getAllByText('Tim Inti 2026 · Tim 2').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Jauhari').length).toBeGreaterThan(0);
+  });
+
+  it('tidak menyorot tim bila naskah antrean memakai roster tahun lain', async () => {
+    apiClient.mockResolvedValue({ data: {
+      active_version: 4, next_team_number: 1,
+      rosters: roster.map(row => ({ ...row, version: 4 })),
+      pending_assignment: [{ registration_no: 'REG-4', team_number: 2, team_version: 3, team_year: 2026, verifier_name: 'Jauhari' }],
+    } });
+    render(<CoreTeamPage />);
+    expect(await screen.findByText('Giliran penugasan berikutnya')).toBeInTheDocument();
+    expect(screen.getAllByText('Tim Inti 2026 · Tim 2').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Berikutnya ditugaskan (REG-4)')).not.toBeInTheDocument();
   });
 
   it('tidak menawarkan akun yang sudah dipakai tim lain, tetapi tetap menampilkan pilihan tim itu sendiri', async () => {

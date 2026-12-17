@@ -2,6 +2,7 @@ import app from './app.js';
 import { ENV } from './config/env.js';
 import { prisma } from './config/database.js';
 import { markOverdue } from './services/sla.service.js';
+import { autoSyncGoogleHolidays } from './services/calendar.service.js';
 
 const startServer = async () => {
   app.listen(ENV.PORT, '0.0.0.0', () => {
@@ -30,6 +31,13 @@ const startServer = async () => {
 
   void checkSla();
   setInterval(checkSla, 60_000).unref();
+
+  // Libur nasional & cuti bersama dari Google Calendar: saat start lalu tiap 24 jam.
+  const syncHolidays = () => autoSyncGoogleHolidays()
+    .then(result => console.log('📅 Sinkron libur Google:', JSON.stringify(result)))
+    .catch(error => console.error('Sinkron libur Google gagal:', error.message));
+  void syncHolidays();
+  setInterval(syncHolidays, 24 * 3600_000).unref();
 };
 
 startServer();

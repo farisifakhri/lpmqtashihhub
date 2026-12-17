@@ -289,7 +289,8 @@ export function getWorkflowViewModel(registration, currentUser) {
   }
 
   // Evaluasi tenggat SLA
-  const dueAt = registration.due_at || registration.stage_due_at || null;
+  // Batas SLA (HK × 450 menit kerja) lebih dulu; due_at = tenggat pilihan distributor.
+  const dueAt = registration.sla?.sla_due_at || registration.due_at || registration.stage_due_at || null;
   const isOverdue = dueAt ? new Date(dueAt).getTime() < Date.now() : false;
 
   // Evaluasi apakah user yang sedang login berhak mengambil tindakan aktif

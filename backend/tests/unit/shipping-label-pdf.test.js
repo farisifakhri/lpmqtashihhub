@@ -130,3 +130,12 @@ test('alamat penerbit kosong ditandai agar petugas mengisinya manual', async () 
 
   assert.ok(indexOfLine(lines, 'ALAMAT PENERBIT BELUM TERDATA') >= 0);
 });
+
+test('label perbaikan yang diunduh penerbit (toPublisher=false) dialamatkan ke LPMQ', async () => {
+  const bytes = await renderShippingLabelPdf({ ...baseReg, status: 'REVISION_REQUIRED' }, { variant: 'perbaikan', toPublisher: false });
+  const lines = await labelTextLines(bytes);
+
+  const pengirim = indexOfLabel(lines, 'Pengirim');
+  assert.ok(indexOfLine(lines, 'Lajnah Pentashihan Mushaf') < pengirim, 'LPMQ di blok Penerima');
+  assert.ok(indexOfLine(lines, 'PT PERCETAKAN MENARA KUDUS') > pengirim, 'penerbit di blok Pengirim');
+});

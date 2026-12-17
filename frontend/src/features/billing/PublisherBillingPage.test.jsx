@@ -59,7 +59,7 @@ describe('PublisherBillingPage Component', () => {
     expect(screen.getByText('Billing & Konfirmasi Pembayaran')).toBeInTheDocument();
     expect(screen.getByText('REG-2026-001')).toBeInTheDocument();
     expect(screen.getByText('Mushaf Al-Qur\'an Standar Indonesia')).toBeInTheDocument();
-    expect(screen.getByText('Bank (ATM / M-Banking), E-Wallet, Bank Persepsi / SIMFONI Kemenag')).toBeInTheDocument();
+    expect(screen.getByText('Bank Persepsi / SIMPONI Kemenkeu')).toBeInTheDocument();
     expect(screen.getByText('Konfirmasi Pembayaran')).toBeInTheDocument();
   });
 

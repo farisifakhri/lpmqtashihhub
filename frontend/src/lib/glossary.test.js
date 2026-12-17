@@ -3,6 +3,7 @@ import {
   formatDocumentType,
   formatDocumentStatus,
   formatRegistrationStatus,
+  layananLabel,
   formatHandoverStatus,
   formatRevisionKind,
   formatStage,
@@ -19,6 +20,9 @@ describe('Glosarium & Formatters Narasi Resmi (B-12)', () => {
     expect(formatDocumentType('SURAT_HASIL_VERIFIKASI')).toBe('Surat Hasil Verifikasi Berkas & Naskah');
     expect(formatDocumentType('REVISION_RETURN_LETTER')).toBe('Surat Hasil Sidang Perbaikan');
     expect(formatDocumentType('REVISION_RETURN_LETTER', 'NASKAH_DUMI')).toBe('Surat Hasil Sidang Dumi');
+    expect(formatDocumentType('REVISION_RETURN_LETTER', { revision_kind: 'NASKAH_DUMI', sidang_stage: 'INITIAL' })).toBe('Surat Hasil Sidang Naskah Awal');
+    expect(formatDocumentType('REVISION_RETURN_LETTER', { revision_kind: 'NASKAH_DUMI', revision_round: 1 })).toBe('Surat Hasil Sidang Naskah Awal');
+    expect(formatDocumentType('REVISION_RETURN_LETTER', { revision_kind: 'NASKAH_PERBAIKAN', sidang_stage: 'REVISION' })).toBe('Surat Hasil Sidang Perbaikan');
     expect(formatDocumentType(null)).toBe('-');
     expect(formatDocumentType('UNKNOWN_DOC')).toBe('UNKNOWN DOC');
   });
@@ -55,3 +59,12 @@ describe('Glosarium & Formatters Narasi Resmi (B-12)', () => {
   });
 });
 
+
+describe('layananLabel', () => {
+  it('mengutamakan layanan hasil kalkulasi, lalu nama jenis layanan, lalu fallback', () => {
+    const service_type = { name: "Mushaf Al-Qur'an 30 Juz" };
+    expect(layananLabel({ service_type, fee_sla_snapshot: { layanan_display: "Al-Qur'an 30 Juz (+ Qiraat)" } })).toBe("Al-Qur'an 30 Juz (+ Qiraat)");
+    expect(layananLabel({ service_type })).toBe("Mushaf Al-Qur'an 30 Juz");
+    expect(layananLabel(null, 'Mushaf Standar')).toBe('Mushaf Standar');
+  });
+});

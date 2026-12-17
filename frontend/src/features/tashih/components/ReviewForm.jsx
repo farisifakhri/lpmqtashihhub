@@ -3,20 +3,26 @@ import { BookOpen, X, AlertCircle, AlertTriangle, FileText, Download, Info, Send
 import { clsx } from 'clsx';
 import { Button } from '@/components/ui/Button';
 import { fileApi } from '@/api/file.api';
+import { storedFileName } from '@/lib/stored-file-name';
 import { showToast } from '@/components/ui/toast';
-import { formatFileType } from '@/lib/glossary';
+import { formatFileType, layananLabel } from '@/lib/glossary';
 import { formatJuzCoverage } from '../utils/formatJuzCoverage';
 import { latestManuscriptFiles } from '@/lib/manuscript-files';
+
+const RECAP_MAX_BYTES = 2 * 1024 * 1024;
 
 export const ReviewForm = ({
   selectedAssignment, reviewResult, setReviewResult, reviewNotes, setReviewNotes,
   submitting, modalError, closeReviewModal, handleReviewSubmit, getStageLabel,
-  recapFileId, setRecapFileId, recapScope = 'SELF', setRecapScope,
+  recapFileId, setRecapFileId, recapLink = '', setRecapLink, recapScope = 'SELF', setRecapScope,
   juzItems, setJuzItems,
 }) => {
   const [uploadingRecap, setUploadingRecap] = useState(false);
   const [recapFileName, setRecapFileName] = useState('');
   const [uploadError, setUploadError] = useState('');
+
+  // Satu juz perlu perbaikan berarti naskah perlu perbaikan; opsi "Lolos" dikunci.
+  const juzNeedsRevision = (juzItems || []).some((j) => j.result === 'REVISION_REQUIRED');
 
   const handleMarkAllPassed = () => {
     if (!setJuzItems) return;
@@ -36,6 +42,7 @@ export const ReviewForm = ({
         result: 'REVISION_REQUIRED',
       }))
     );
+    setReviewResult?.('REVISION_REQUIRED');
   };
 
   const handleUpdateJuzItem = (index, updates) => {
@@ -45,15 +52,21 @@ export const ReviewForm = ({
       copy[index] = { ...copy[index], ...updates };
       return copy;
     });
+    if (updates.result === 'REVISION_REQUIRED') setReviewResult?.('REVISION_REQUIRED');
   };
 
   const handleFileUpload = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (file.size > RECAP_MAX_BYTES) {
+      setUploadError('Ukuran berkas rekapan maksimal 2 MB. Untuk berkas lebih besar, tempel tautan.');
+      event.target.value = '';
+      return;
+    }
     setUploadingRecap(true);
     setUploadError('');
     try {
-      const response = await fileApi.upload(file);
+      const response = await fileApi.upload(file, { fieldLabel: 'Berkas Rekapan Telaah' });
       const uploadedId = response?.data?.id || response?.id;
       if (setRecapFileId) {
         setRecapFileId(uploadedId);
@@ -142,7 +155,7 @@ export const ReviewForm = ({
                             <span className="text-[11px] text-ink-muted font-semibold">Tindak Lanjut Butir Perbaikan Penerbit:</span>
                             <button
                               type="button"
-                              onClick={() => fileApi.downloadPrivateFile(pubRecap.recap_file_id, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}.pdf`)
+                              onClick={() => fileApi.downloadPrivateFile(pubRecap.recap_file_id, storedFileName(pubRecap.recap_file, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}`))
                                 .catch((err) => showToast(err.message || 'Gagal mengunduh berkas.', 'error'))}
                               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs cursor-pointer"
                             >
@@ -173,7 +186,7 @@ export const ReviewForm = ({
                 <div className="text-xs text-ink-muted flex flex-wrap gap-y-1 gap-x-3">
                   <span>Penerbit: <strong>{selectedAssignment.registration?.publisher?.legal_name}</strong></span>
                   <span>•</span>
-                  <span>Layanan: <strong>{selectedAssignment.registration?.service_type?.name}</strong></span>
+                  <span>Layanan: <strong>{layananLabel(selectedAssignment.registration)}</strong></span>
                 </div>
               </div>
 
@@ -292,7 +305,7 @@ export const ReviewForm = ({
                       Opsional
                     </span>
                   </div>
-                  <span className="text-xs text-ink-muted">Gambar (JPG/PNG) / PDF / Word (maks. 10 MB)</span>
+                  <span className="text-xs text-ink-muted">Gambar (JPG/PNG) / PDF / Word (maks. 2 MB) atau tautan</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line-strong bg-white hover:bg-surface-subtle cursor-pointer text-xs font-semibold text-ink shadow-2xs">
@@ -319,6 +332,21 @@ export const ReviewForm = ({
                     <span className="text-xs text-ink-muted italic">Belum ada berkas rekapan (opsional, hasil telaah tetap bisa dikirim)</span>
                   )}
                 </div>
+                <div>
+                  <label htmlFor="recap-link" className="block text-xs text-ink-muted mb-1">
+                    Atau tempel tautan rekapan (mis. Google Drive, harus https://)
+                  </label>
+                  <input
+                    id="recap-link"
+                    type="url"
+                    inputMode="url"
+                    maxLength={1000}
+                    value={recapLink || ''}
+                    onChange={(e) => setRecapLink?.(e.target.value)}
+                    placeholder="https://drive.google.com/..."
+                    className="w-full px-3 py-2 rounded-lg border border-line-strong bg-white text-xs text-ink focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                </div>
                 {uploadError && <p className="text-xs text-civic-danger">{uploadError}</p>}
               </div>
 
@@ -342,7 +370,7 @@ export const ReviewForm = ({
                       value="PASSED"
                       checked={reviewResult === 'PASSED'}
                       onChange={(e) => setReviewResult(e.target.value)}
-                      
+                      disabled={juzNeedsRevision}
                       className="mt-0.5 text-brand-700 focus:ring-brand-700"
                     />
                     <div>
@@ -350,6 +378,11 @@ export const ReviewForm = ({
                       <div className="text-xs text-ink-muted mt-0.5">
                         Teks Al-Qur'an bersih, rasm usmani dan harakat telah sesuai standar.
                       </div>
+                      {juzNeedsRevision && (
+                        <div className="text-xs text-civic-warning font-medium mt-1">
+                          Tidak tersedia: ada juz yang ditandai Perlu Perbaikan.
+                        </div>
+                      )}
                     </div>
                   </label>
 

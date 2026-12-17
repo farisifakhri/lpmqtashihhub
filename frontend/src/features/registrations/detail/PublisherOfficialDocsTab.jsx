@@ -217,8 +217,8 @@ export function PublisherOfficialDocsTab({
       {!returnedForRevision && archiveSection}
       {/* Bagian 4: Laporan Realisasi Pencetakan & Penyerahan 5 Eksemplar (U-16 / B-10) */}
       {isSttIssued && (
-        <div id="printing-report-section">
-          <PrintingReportSection registrationId={data.id} isPublisher={true} />
+        <div id="printing-report-section" className="scroll-mt-20">
+          <PrintingReportSection registrationId={data.id} registrationNo={data.registration_no} isPublisher={true} />
         </div>
       )}
 
@@ -227,7 +227,7 @@ export function PublisherOfficialDocsTab({
 }
 
 // Banner STT terbit + pop-up survei. Ditampilkan paling atas halaman detail supaya langsung terlihat penerbit.
-export function SttIssuedBanner({ data }) {
+export function SttIssuedBanner({ data, handleTabChange }) {
   const issuedStt = data.official_documents?.find(
     (d) => d.document_type === 'SURAT_TANDA_TASHIH' && d.status === 'ISSUED'
   );
@@ -255,12 +255,12 @@ export function SttIssuedBanner({ data }) {
   const downloadStt = () => fileApi.downloadDocument(issuedStt.id, `${issuedStt.document_no || 'STT-LPMQ'}.pdf`)
     .catch((err) => (err.status === 409 && /survei/i.test(err.message) ? setSurveyOpen(true) : showToast(err.message, 'danger')));
 
-  // Laporan cetak ada di tab Dokumen & Berkas (tab bawaan halaman).
+  // Laporan cetak hanya tampil di sub-tab Dokumen Resmi (atau Semua); pindah dulu ke sana, baru gulir.
   const scrollToPrintingReport = () => {
-    const el = document.getElementById('printing-report-section');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
+    handleTabChange?.('dokumen', 'official');
+    setTimeout(() => {
+      document.getElementById('printing-report-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   };
 
   if (!isSttIssued) return null;

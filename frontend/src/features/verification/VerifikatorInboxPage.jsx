@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { accessRoles, checkIsPemaraf } from '@/lib/roles';
+import { formatJakartaDateTime } from '@/lib/jakarta-time';
 import { ParafElsewhereNotice } from '@/features/paraf/ParafElsewhereNotice';
 import { verificationApi } from '@/api/verification.api';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -45,12 +46,14 @@ import { VerificationHistoryTable } from './components/VerificationHistoryTable'
 function formatWaitingTime(dateString) {
   if (!dateString) return null;
   const diffMs = Date.now() - new Date(dateString).getTime();
-  if (diffMs < 0) return 'Baru saja';
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-  if (diffHours < 1) return '< 1 jam';
-  if (diffHours < 24) return `${diffHours} jam`;
-  const diffDays = Math.floor(diffHours / 24);
-  return `${diffDays} hari`;
+  if (!Number.isFinite(diffMs) || diffMs < 60_000) return 'Baru saja';
+  const totalMinutes = Math.floor(diffMs / 60_000);
+  if (totalMinutes < 60) return `${totalMinutes} menit`;
+  const days = Math.floor(totalMinutes / (24 * 60));
+  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+  const minutes = totalMinutes % 60;
+  if (days >= 1) return `${days} hari ${hours} jam ${minutes} menit`;
+  return `${hours} jam ${minutes} menit`;
 }
 
 export const VerifikatorInboxPage = () => {
@@ -844,13 +847,13 @@ export const VerifikatorInboxPage = () => {
                                   {notaDoc?.document_no || 'Tercatat'}
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between text-[11px] border-t border-line/50 pt-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] border-t border-line/50 pt-1.5">
                                 <span>
-                                  Ditugaskan: {item.assigned_at ? new Date(item.assigned_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
+                                  Ditugaskan: {formatJakartaDateTime(item.assigned_at, { month: 'short' }) || '-'}
                                 </span>
                                 {item.due_at && (
                                   <span className="text-brand-800 font-medium">
-                                    SLA: {new Date(item.due_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                                    SLA: {formatJakartaDateTime(item.due_at, { month: 'short' })}
                                   </span>
                                 )}
                               </div>

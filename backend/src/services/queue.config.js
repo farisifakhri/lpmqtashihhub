@@ -11,6 +11,7 @@ import { buildVerificationAssignmentWhere } from './verification-intake.service.
 import { buildHandoverWhere } from './handover.service.js';
 import { buildRegistrationScopeWhere } from './registration.service.js';
 import { listMyParafQueue } from './paraf-queue.service.js';
+import { buildPaymentWhere } from './payment.service.js';
 
 const adminQueues = [
   {
@@ -153,9 +154,20 @@ const kepalaQueues = [
   },
 ];
 
+const superadminQueues = [
+  ...adminQueues,
+  {
+    key: 'payment_verification_pending',
+    model: 'paymentRecord',
+    sidebarItem: '4. Pembayaran PNBP',
+    tab: 'Perlu Verifikasi (PAID)',
+    buildWhere: user => buildPaymentWhere({ status: 'PAID' }, user),
+  },
+];
+
 export const QUEUE_CONFIG = {
   ADMIN_INTERNAL: adminQueues,
-  SUPERADMIN: adminQueues,
+  SUPERADMIN: superadminQueues,
   VERIFIKATOR: verifierQueues,
   PENERBIT: publisherQueues,
   PENTASHIH: pentashihQueues,

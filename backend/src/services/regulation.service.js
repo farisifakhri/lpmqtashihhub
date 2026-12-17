@@ -7,7 +7,7 @@ import { executeAntivirusScan } from './clamav.service.js';
 import { REGULATION_CATEGORIES } from '../validators/regulation.validator.js';
 import { normalizeSearch } from '../utils/search.js';
 
-export const MAX_REGULATION_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
+export const MAX_REGULATION_FILE_SIZE = 2 * 1024 * 1024; // 2 MB
 
 /**
  * Mendapatkan direktori absolut penyimpanan berkas regulasi
@@ -19,30 +19,18 @@ export function getRegulationStorageDirectory() {
 }
 
 /**
- * Validasi integritas berkas PDF regulasi (magic bytes, batas ukuran, dan malware)
+ * Validasi ukuran dan pemindaian malware untuk berkas regulasi apa pun.
  */
-export async function validateRegulationPdf(fileBuffer) {
+export async function validateRegulationFile(fileBuffer) {
   if (!Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
     fail(400, 'Berkas dokumen regulasi tidak boleh kosong.');
   }
 
   if (fileBuffer.length > MAX_REGULATION_FILE_SIZE) {
-    fail(400, 'Ukuran berkas PDF melebihi batas maksimum 15 MB. Silakan kompresi berkas terlebih dahulu.');
+    fail(413, 'Ukuran berkas regulasi melebihi batas maksimal 2 MB.');
   }
 
-  // Wajib diawali %PDF- (5 byte pertama)
-  const header = fileBuffer.subarray(0, 5).toString('ascii');
-  if (header !== '%PDF-') {
-    fail(400, 'Format berkas tidak valid. Berkas wajib berupa dokumen PDF resmi (header %PDF- tidak ditemukan).');
-  }
-
-  // Wajib memuat penanda EOF %%EOF pada 1024 byte terakhir
-  const tail = fileBuffer.subarray(Math.max(0, fileBuffer.length - 1024)).toString('ascii');
-  if (!tail.includes('%%EOF')) {
-    fail(400, 'Struktur berkas PDF rusak atau tidak lengkap (penanda %%EOF tidak ditemukan).');
-  }
-
-  // Pemindaian malware ClamAV
+  // Pemindaian antivirus tetap dilakukan untuk semua jenis berkas.
   const scanResult = await executeAntivirusScan(fileBuffer);
   if (!scanResult.clean) {
     fail(400, `Berkas regulasi terdeteksi mengandung ancaman malware (${scanResult.virus || 'terdeteksi'}). Unggahan ditolak.`);
@@ -54,19 +42,35 @@ export async function validateRegulationPdf(fileBuffer) {
 /**
  * Menyimpan buffer dokumen regulasi ke media penyimpanan lokal aman
  */
-async function saveRegulationFile(fileBuffer, originalName) {
+function getSafeOriginalFileName(originalName) {
+  const normalizedName = String(originalName || 'dokumen-regulasi').replace(/\\/g, '/');
+  const baseName = path.posix.basename(normalizedName).replace(/[\0\r\n]/g, '_').slice(0, 255);
+  return baseName || 'dokumen-regulasi';
+}
+
+function getSafeMimeType(mimeType) {
+  const normalizedMimeType = typeof mimeType === 'string' ? mimeType.trim().toLowerCase() : '';
+  return normalizedMimeType.length <= 100 && /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(normalizedMimeType)
+    ? normalizedMimeType
+    : 'application/octet-stream';
+}
+
+async function saveRegulationFile(fileBuffer, originalName, mimeType) {
   const dir = getRegulationStorageDirectory();
   await mkdir(dir, { recursive: true });
 
-  const safeFileName = `${randomUUID()}.pdf`;
+  const fileName = getSafeOriginalFileName(originalName);
+  const extension = path.extname(fileName).toLowerCase();
+  const safeExtension = /^\.[a-z0-9]{1,10}$/.test(extension) ? extension : '';
+  const safeFileName = `${randomUUID()}${safeExtension}`;
   const fullPath = path.join(dir, safeFileName);
 
   await writeFile(fullPath, fileBuffer, { flag: 'wx' });
   return {
     storage_path: safeFileName,
     file_size: fileBuffer.length,
-    mime_type: 'application/pdf',
-    file_name: path.basename(originalName || 'dokumen-regulasi.pdf'),
+    mime_type: getSafeMimeType(mimeType),
+    file_name: fileName,
   };
 }
 
@@ -286,13 +290,10 @@ export async function getRegulationFileContent(id, currentUser = null) {
     throw err;
   }
 
-  // Format nama file unduhan yang ramah dan aman
-  const safeDownloadName = doc.file_name.endsWith('.pdf') ? doc.file_name : `${doc.file_name}.pdf`;
-
   return {
     bytes,
-    fileName: safeDownloadName,
-    mimeType: doc.mime_type || 'application/pdf',
+    fileName: doc.file_name || 'dokumen-regulasi',
+    mimeType: doc.mime_type || 'application/octet-stream',
     fileSize: doc.file_size,
     document: doc,
   };
@@ -303,12 +304,12 @@ export async function getRegulationFileContent(id, currentUser = null) {
  */
 export async function createRegulation({ file, data, user, req }) {
   if (!file || !file.buffer) {
-    fail(400, 'Berkas dokumen PDF wajib diunggah.');
+    fail(400, 'Berkas dokumen wajib diunggah.');
   }
 
-  await validateRegulationPdf(file.buffer);
+  await validateRegulationFile(file.buffer);
 
-  const fileInfo = await saveRegulationFile(file.buffer, file.originalname);
+  const fileInfo = await saveRegulationFile(file.buffer, file.originalname, file.mimetype);
 
   try {
     const newDoc = await prisma.$transaction(async (tx) => {
@@ -348,8 +349,8 @@ export async function updateRegulation(id, { file, data, user, req }) {
 
   let newFileInfo = null;
   if (file && file.buffer) {
-    await validateRegulationPdf(file.buffer);
-    newFileInfo = await saveRegulationFile(file.buffer, file.originalname);
+    await validateRegulationFile(file.buffer);
+    newFileInfo = await saveRegulationFile(file.buffer, file.originalname, file.mimetype);
   }
 
   try {

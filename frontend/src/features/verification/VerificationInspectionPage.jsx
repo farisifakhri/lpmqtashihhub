@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { verificationApi } from '@/api/verification.api';
 import { getAuthToken } from '@/api/client';
@@ -17,8 +17,10 @@ import { InspectionReferencePanels } from './components/InspectionReferencePanel
 import { InspectionDialogs } from './components/InspectionDialogs';
 import { InspectionActionPanel } from './components/InspectionActionPanel';
 import { MushafContentReviewTable } from './components/MushafContentReviewTable';
+import { CHECKLIST_DEFINITIONS } from './checklist-definitions';
 import { InspectionDocumentStudio } from './components/InspectionDocumentStudio';
 import { latestManuscriptFiles } from '@/lib/manuscript-files';
+import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import { VerificationCalculatorTab } from './components/VerificationCalculatorTab';
 import { useInspection } from './hooks/useInspection';
 import { getInspectionDraft, getInspectionViewModel } from './inspection-view-model';
@@ -50,50 +52,17 @@ import {
   Calculator,
 } from 'lucide-react';
 
-const CHECKLIST_DEFINITIONS = [
-  {
-    code: 'COMPLETENESS_JUZ',
-    title: '1. Kelengkapan Juz',
-    description: 'Pemeriksaan kelengkapan mushaf 30 juz secara utuh.',
-  },
-  {
-    code: 'COMPLETENESS_SURAH',
-    title: '2. Kelengkapan Surah',
-    description: 'Pemeriksaan kelengkapan 114 surah mulai Al-Fatihah sampai An-Nas.',
-  },
-  {
-    code: 'PAGE_ORDER',
-    title: '3. Urutan Halaman',
-    description: 'Pemeriksaan kerapian dan keteraturan urutan halaman mushaf tanpa ada yang tertukar atau terlewat.',
-  },
-  {
-    code: 'MSI_CONFORMITY',
-    title: '4. Kesesuaian Dengan Kaidah Penulisan Mushaf Standar Indonesia',
-    description: 'Pemeriksaan kaidah rasm Usmani, tanda harakat, tanda waqaf, dan tanda baca sesuai pedoman Mushaf Standar Indonesia (MSI).',
-  },
-  {
-    code: 'TAJWID_COLOR',
-    title: '5. Kesesuaian Dengan Kaidah Tajwid Warna',
-    description: 'Pemeriksaan penerapan kode dan panduan tajwid warna sesuai pedoman LPMQ (bila menggunakan tajwid warna).',
-  },
-  {
-    code: 'TRANSLATION_KEMENAG',
-    title: '6. Kesesuaian Dengan Terjemah Kemenag',
-    description: "Pemeriksaan teks terjemahan Al-Qur'an Kementerian Agama RI edisi mutakhir (bila mushaf berterjemah).",
-  },
-  {
-    code: 'BRAILLE_PEDOMAN',
-    title: "7. Kesesuaian Dengan Pedoman Penulisan Al-Qur'an Braille Kemenag",
-    description: "Pemeriksaan sistem simbol dan standarisasi Al-Qur'an Braille Kemenag RI (khusus mushaf braille).",
-  },
-  {
-    code: 'TRANSLITERATION_PEDOMAN',
-    title: '8. Kesesuaian Dengan Pedoman Transliterasi',
-    description: 'Pemeriksaan pedoman transliterasi Arab-Latin SKB Menteri Agama dan Mendikbud (bila memuat transliterasi).',
-  },
-];
 
 // Urutan langkah meja kerja untuk tombol "Lanjutkan" (issue log #10).
+// Konten mushaf berstatus Kurang/Koreksi dihitung tidak sesuai, sama seperti butir checklist Tidak Sesuai.
+const CONTENT_ISSUE_STATUSES = ['KURANG', 'KOREKSI'];
+const contentIssues = (review) => (Array.isArray(review?.items) ? review.items : [])
+  .filter((item) => CONTENT_ISSUE_STATUSES.includes(item?.status));
+const contentFindingText = (item) => {
+  const label = item.status === 'KURANG' ? 'dicoret / kurang' : `dikoreksi menjadi ${item.verified_value || '-'}`;
+  return `Konten mushaf ${item.category}: ${item.notes || label}`;
+};
+
 const NEXT_WORKBENCH_STEP = {
   naskah: { tab: 'checklist', label: 'Checklist' },
   checklist: { tab: 'konten', label: 'Konten Mushaf' },
@@ -111,6 +80,8 @@ export const VerificationInspectionPage = () => {
   const { id } = useParams(); // assignmentId
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const fallbackRegistrationId = searchParams.get('fallback_registration_id');
   const { currentUser } = useAuth();
 
   const [actionLoading, setActionLoading] = useState(false);
@@ -201,7 +172,7 @@ export const VerificationInspectionPage = () => {
     }
     if (data.latest_result_document?.document_no) setResultDocumentNo(data.latest_result_document.document_no);
     if (data.berita_acara?.document_no) setMinutesDocumentNo(data.berita_acara.document_no);
-  });
+  }, fallbackRegistrationId);
   const assignmentId = detail?.assignment?.id || id;
   useEffect(() => {
     if (!detail?.registration || new URLSearchParams(location.search).get('handover') !== '1') return;
@@ -217,6 +188,8 @@ export const VerificationInspectionPage = () => {
     // Satu tab per jenis berkas, versi terbaru saja (issue log #4: v1 dan v2 tampil bersamaan).
     const list = latestManuscriptFiles(files);
     const meta = detail?.registration?.foreign_metadata || {};
+    // Nama asli kiriman penerbit; nama generik hanya bila tidak tercatat.
+    const nameOf = (id, fallback) => detail?.registration?.uploaded_files?.[id]?.file_name || fallback;
     const knownFileIds = new Set(files.map((f) => f.file_id || f.id));
 
     if (meta.surat_permohonan_file_id && !knownFileIds.has(meta.surat_permohonan_file_id)) {
@@ -224,17 +197,27 @@ export const VerificationInspectionPage = () => {
         id: meta.surat_permohonan_file_id,
         file_id: meta.surat_permohonan_file_id,
         type: 'SURAT_PERMOHONAN',
-        file_name: 'Surat-Permohonan-Tashih.pdf',
+        file_name: nameOf(meta.surat_permohonan_file_id, 'Surat-Permohonan-Tashih.pdf'),
         version: 1,
       });
       knownFileIds.add(meta.surat_permohonan_file_id);
+    }
+    // Sampul & contoh halaman yang dikirim penerbit tetap tampil walau baris manuscript_files-nya tidak ada.
+    const hasType = (...types) => list.some((f) => types.includes(f.type || f.file_type));
+    if (meta.cover_file_id && !knownFileIds.has(meta.cover_file_id) && !hasType('COVER')) {
+      list.push({ id: meta.cover_file_id, file_id: meta.cover_file_id, type: 'COVER', file_name: nameOf(meta.cover_file_id, 'Sampul-Cover'), version: 1 });
+      knownFileIds.add(meta.cover_file_id);
+    }
+    if (meta.contoh_halaman_file_id && !knownFileIds.has(meta.contoh_halaman_file_id) && !hasType('SAMPLE_PAGE_1_5', 'SAMPLE_PAGE')) {
+      list.push({ id: meta.contoh_halaman_file_id, file_id: meta.contoh_halaman_file_id, type: 'SAMPLE_PAGE_1_5', file_name: nameOf(meta.contoh_halaman_file_id, 'Contoh-Halaman-1-3.pdf'), version: 1 });
+      knownFileIds.add(meta.contoh_halaman_file_id);
     }
     if (meta.bukti_tashih_file_id && !knownFileIds.has(meta.bukti_tashih_file_id)) {
       list.push({
         id: meta.bukti_tashih_file_id,
         file_id: meta.bukti_tashih_file_id,
         type: 'FOREIGN_TASHIH_CERTIFICATE',
-        file_name: 'Bukti-Tashih-Asal.pdf',
+        file_name: nameOf(meta.bukti_tashih_file_id, 'Bukti-Tashih-Asal.pdf'),
         version: 1,
       });
       knownFileIds.add(meta.bukti_tashih_file_id);
@@ -244,7 +227,7 @@ export const VerificationInspectionPage = () => {
         id: meta.surat_pernyataan_perubahan_file_id,
         file_id: meta.surat_pernyataan_perubahan_file_id,
         type: 'SURAT_PERNYATAAN',
-        file_name: 'Surat-Pernyataan.pdf',
+        file_name: nameOf(meta.surat_pernyataan_perubahan_file_id, 'Surat-Pernyataan.pdf'),
         version: 1,
       });
       knownFileIds.add(meta.surat_pernyataan_perubahan_file_id);
@@ -266,20 +249,22 @@ export const VerificationInspectionPage = () => {
     }
   }, [detail, decision]);
 
-  const loadOfficialTemplate = (dec, currentChecklist = checklist) => {
+  const loadOfficialTemplate = (dec, currentChecklist = checklist, currentContent = contentReview) => {
     if (!detail?.registration) return;
     const reg = detail.registration;
     const regNo = reg.registration_no || 'NOMOR_REGISTRASI';
     const publisher = reg.publisher?.legal_name || 'PENERBIT';
     const title = reg.title || 'NASKAH MUSHAF';
-    const findings = currentChecklist
-      .filter((item) => item.result === 'TIDAK_SESUAI')
-      .map((item, index) => {
-        const def = CHECKLIST_DEFINITIONS.find((d) => d.code === item.code);
-        const cleanTitle = def?.title ? def.title.replace(/^\d+\.\s*/, '') : item.code;
-        return (index + 1) + '. ' + cleanTitle + ': ' + (item.notes || 'tidak sesuai');
-      })
-      .join('\n');
+    const findings = [
+      ...currentChecklist
+        .filter((item) => item.result === 'TIDAK_SESUAI')
+        .map((item) => {
+          const def = CHECKLIST_DEFINITIONS.find((d) => d.code === item.code);
+          const cleanTitle = def?.title ? def.title.replace(/^\d+\.\s*/, '') : item.code;
+          return cleanTitle + ': ' + (item.notes || 'tidak sesuai');
+        }),
+      ...contentIssues(currentContent).map(contentFindingText),
+    ].map((text, index) => (index + 1) + '. ' + text).join('\n');
 
     if (dec === 'PASSED') {
       setLetterText(
@@ -309,6 +294,42 @@ export const VerificationInspectionPage = () => {
     }
   };
 
+  // Keputusan mengikuti temuan: ada butir checklist Tidak Sesuai atau konten mushaf Kurang/Koreksi -> Ditolak.
+  const syncDecision = (nextChecklist, nextContent, notesChanged = false) => {
+    const issues = contentIssues(nextContent);
+    const hasTidakSesuai = nextChecklist.some((item) => item.result === 'TIDAK_SESUAI') || issues.length > 0;
+    const targetDecision = hasTidakSesuai ? 'REJECTED' : 'PASSED';
+    if (targetDecision === decision && !(hasTidakSesuai && notesChanged)) return;
+    setDecision(targetDecision);
+    loadOfficialTemplate(targetDecision, nextChecklist, nextContent);
+
+    if (hasTidakSesuai && (!notes || (typeof notes === 'string' && notes.startsWith('Terdapat ketidaksesuaian')))) {
+      const autoNotes = [
+        ...nextChecklist
+          .filter((i) => i.result === 'TIDAK_SESUAI')
+          .map((i) => {
+            const def = CHECKLIST_DEFINITIONS.find((d) => d.code === i.code);
+            const cleanTitle = def?.title ? def.title.replace(/^\d+\.\s*/, '') : i.code;
+            return cleanTitle + ': ' + (i.notes || 'Tidak sesuai');
+          }),
+        ...issues.map(contentFindingText),
+      ].join('; ');
+      if (autoNotes) {
+        setNotes('Terdapat ketidaksesuaian naskah: ' + autoNotes);
+      }
+    } else if (!hasTidakSesuai && typeof notes === 'string' && notes.startsWith('Terdapat ketidaksesuaian')) {
+      setNotes('');
+    }
+  };
+
+  const handleContentReviewChange = (data) => {
+    setIsDirty(true);
+    setContentReview(data);
+    const prevNotes = new Map(contentIssues(contentReview).map((item) => [item.id, item.notes]));
+    const notesChanged = contentIssues(data).some((item) => prevNotes.has(item.id) && prevNotes.get(item.id) !== item.notes);
+    syncDecision(checklist, data, notesChanged);
+  };
+
   const handleChecklistChange = (code, field, value) => {
     setIsDirty(true);
 
@@ -317,29 +338,7 @@ export const VerificationInspectionPage = () => {
     );
     setChecklist(nextChecklist);
 
-    const hasTidakSesuai = nextChecklist.some((item) => item.result === 'TIDAK_SESUAI');
-    const targetDecision = hasTidakSesuai ? 'REJECTED' : 'PASSED';
-
-    if (targetDecision !== decision || (hasTidakSesuai && field === 'notes')) {
-      setDecision(targetDecision);
-      loadOfficialTemplate(targetDecision, nextChecklist);
-
-      if (hasTidakSesuai && (!notes || (typeof notes === 'string' && notes.startsWith('Terdapat ketidaksesuaian')))) {
-        const autoNotes = nextChecklist
-          .filter((i) => i.result === 'TIDAK_SESUAI')
-          .map((i) => {
-            const def = CHECKLIST_DEFINITIONS.find((d) => d.code === i.code);
-            const cleanTitle = def?.title ? def.title.replace(/^\d+\.\s*/, '') : i.code;
-            return cleanTitle + ': ' + (i.notes || 'Tidak sesuai');
-          })
-          .join('; ');
-        if (autoNotes) {
-          setNotes('Terdapat ketidaksesuaian naskah: ' + autoNotes);
-        }
-      } else if (!hasTidakSesuai && typeof notes === 'string' && notes.startsWith('Terdapat ketidaksesuaian')) {
-        setNotes('');
-      }
-    }
+    syncDecision(nextChecklist, contentReview, field === 'notes');
 
     setValidationErrors((prev) => {
       const copy = { ...prev };
@@ -367,17 +366,20 @@ export const VerificationInspectionPage = () => {
     if (isSubmit && decision === 'PASSED' && hasUnsavedFee) errors.billing_no = 'Kalkulator Tarif berisi perubahan yang belum disimpan. Simpan kalkulasi dulu agar nominal billing SIMPONI sesuai.';
     if (isSubmit && decision === 'PASSED' && !billingFileId) errors.billing_file_id = 'Unggah dokumen billing PNBP dalam format PDF sebelum surat diajukan.';
 
+    const issues = contentIssues(contentReview);
+    if (issues.some((item) => !item.notes?.trim())) {
+      errors.content_notes = 'Catatan wajib diisi untuk konten mushaf yang Kurang atau Koreksi.';
+    }
+    const hasTidakSesuai = checklist.some((i) => i.result === 'TIDAK_SESUAI') || issues.length > 0;
     if (decision === 'PASSED') {
-      const hasTidakSesuai = checklist.some((i) => i.result === 'TIDAK_SESUAI');
       if (hasTidakSesuai) {
         errors.decision =
-          'Keputusan Lolos Verifikasi memerlukan seluruh butir checklist Sesuai atau Tidak Berlaku.';
+          'Keputusan Lolos Verifikasi memerlukan seluruh butir checklist dan konten mushaf Sesuai.';
       }
     } else if (decision === 'REJECTED') {
-      const hasTidakSesuai = checklist.some((i) => i.result === 'TIDAK_SESUAI');
       if (!hasTidakSesuai) {
         errors.decision =
-          'Keputusan penolakan memerlukan minimal 1 butir checklist yang Tidak Sesuai.';
+          'Keputusan penolakan memerlukan minimal 1 butir checklist atau konten mushaf yang tidak sesuai.';
       }
       if (!notes || !notes.trim()) {
         errors.notes = 'Alasan penolakan wajib diisi secara menyeluruh.';
@@ -396,8 +398,8 @@ export const VerificationInspectionPage = () => {
 
   const handleSaveDraft = async () => {
     if (!validateForm(false)) {
-      setError('Formulir pemeriksaan belum valid. Silakan lengkapi catatan untuk butir checklist yang Tidak Sesuai.');
-      showToast('Catatan wajib diisi untuk butir checklist yang Tidak Sesuai.', 'warning');
+      setError('Formulir pemeriksaan belum valid. Silakan lengkapi catatan untuk butir checklist atau konten mushaf yang tidak sesuai.');
+      showToast('Catatan wajib diisi untuk butir checklist atau konten mushaf yang tidak sesuai.', 'warning');
       return;
     }
     setActionLoading(true);
@@ -724,13 +726,24 @@ export const VerificationInspectionPage = () => {
   }
 
   if (error && !detail) {
+    const assignmentNotFound = error?.status === 404;
     return (
       <div className="max-w-3xl mx-auto py-12">
         <ErrorState
-          title="Gagal Membuka Pemeriksaan"
-          message={error}
-          onRetry={fetchDetail}
+          title={assignmentNotFound ? 'Penugasan Tidak Lagi Tersedia' : 'Gagal Membuka Pemeriksaan'}
+          message={assignmentNotFound
+            ? 'Penugasan ini mungkin sudah berubah atau dicabut. Buka antrean verifikasi untuk memilih penugasan terbaru.'
+            : error.message || error}
+          savedStatus={assignmentNotFound ? null : undefined}
+          onRetry={assignmentNotFound ? undefined : fetchDetail}
         />
+        {assignmentNotFound && (
+          <div className="mt-3 flex justify-end">
+            <Button variant="primary" size="sm" onClick={() => navigate('/internal/verifications')}>
+              Kembali ke Antrean Verifikasi
+            </Button>
+          </div>
+        )}
       </div>
     );
   }
@@ -738,7 +751,7 @@ export const VerificationInspectionPage = () => {
   const {
     assignment, registration, publisher, physicalMaster, notaDinas,
     latestResultDoc, beritaAcaraDoc, isLatestDocSigned, isBaSigned, isAllFullySigned,
-    latestSignatory, canUserSignLatest, baSignatories, baMySignatory, priorBaPending,
+    latestSignatory, canUserSignLatest, baSignatories, baMySignatory, priorBaPending, signatureChain,
     canUserSignBa, isEmailFailed, isRevoked, isAssigned, isInProgress,
     isCompletedOrSubmitted, userRoles, isHead, isVerifier, isAdmin,
     isPemaraf, canPemarafSign, alreadyParafed, parafInfo, parafSatisfied,
@@ -779,6 +792,7 @@ export const VerificationInspectionPage = () => {
   // pertama yang belum terpenuhi (urutan sama dengan validateForm), atau buka konfirmasi bila semua lengkap.
   const goToPendingWork = () => {
     if (checklist.some((item) => item.result === 'TIDAK_SESUAI' && !item.notes?.trim())) return openWorkbenchTab('checklist');
+    if (contentIssues(contentReview).some((item) => !item.notes?.trim())) return openWorkbenchTab('konten');
     if (decision === 'PASSED' && (billingNo || '').trim().length < 3) return openWorkbenchTab('hasil', 'verification-billing-no');
     if (decision === 'PASSED' && !billingFileId) return openWorkbenchTab('hasil', 'verification-billing-file');
     if ((decision === 'REJECTED' && !notes?.trim()) || (letterText || '').trim().length < 20) return openWorkbenchTab('hasil');
@@ -1287,10 +1301,8 @@ export const VerificationInspectionPage = () => {
           <MushafContentReviewTable
             registration={registration}
             contentReview={contentReview}
-            onChange={(data) => {
-              setIsDirty(true);
-              setContentReview(data);
-            }}
+            onChange={handleContentReviewChange}
+            notesError={validationErrors.content_notes}
             isReadOnly={isReadOnly}
           />
           {renderNextStepButton('konten')}
@@ -1368,13 +1380,7 @@ export const VerificationInspectionPage = () => {
           )}
           {(['SUBMITTED', 'APPROVED', 'SIGNING', 'SIGNED'].includes(latestResultDoc?.status) || ['SUBMITTED', 'APPROVED', 'SIGNING', 'SIGNED'].includes(beritaAcaraDoc?.status)) && (
             <div className="p-4 bg-white rounded-xl border border-line shadow-2xs space-y-4">
-              <SignatoryProgress
-                signatories={[
-                  latestSignatory,
-                  ...(baSignatories || []),
-                ].filter(Boolean)}
-                title="Progres Penandatanganan Internal"
-              />
+              <SignatoryProgress signatories={signatureChain} />
 
               <div className="flex flex-wrap items-center gap-3">
                 {canUserSignLatest && (
@@ -1424,16 +1430,15 @@ export const VerificationInspectionPage = () => {
                   </p>
                 </div>
               </div>
-              {assignment?.sla_outcome && (
-                <span className={`px-2.5 py-1 rounded-full text-xs font-bold font-mono border self-start sm:self-auto ${
-                  assignment.sla_outcome === 'EARLY'
-                    ? 'bg-civic-successSoft text-civic-success border-civic-successLine'
-                    : assignment.sla_outcome === 'ON_TIME'
-                    ? 'bg-brand-100 text-brand-900 border-brand-300'
-                    : 'bg-civic-dangerSoft text-civic-danger border-civic-dangerLine'
-                }`}>
-                  SLA: {assignment.sla_outcome === 'EARLY' ? 'Lebih Cepat (EARLY)' : assignment.sla_outcome === 'ON_TIME' ? 'Tepat Waktu (ON_TIME)' : 'Terlambat (LATE)'} ({assignment.sla_working_days_used ?? 1} HK)
-                </span>
+              {assignment?.sla_outcome && assignment.sla?.started_at && (
+                <SlaPercentBadge
+                  className="self-start sm:self-auto font-bold font-mono"
+                  startAt={assignment.sla.started_at}
+                  endAt={assignment.completed_at}
+                  targetMinutes={assignment.sla.target_minutes ?? 900}
+                  holidays={assignment.sla.holidays}
+                  workdays={assignment.sla.workdays}
+                />
               )}
             </div>
           )}
@@ -1465,7 +1470,7 @@ export const VerificationInspectionPage = () => {
             registration={registration}
             publisher={publisher}
             showDocumentPdf={showDocumentPdf}
-            tidakSesuaiCount={tidakSesuaiCount}
+            tidakSesuaiCount={tidakSesuaiCount + contentIssues(contentReview).length}
             checklist={checklist}
             className="p-5 bg-white rounded-xl border border-line shadow-2xs space-y-5"
           />

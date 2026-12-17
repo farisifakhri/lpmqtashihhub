@@ -14,8 +14,10 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { documentationApi } from '@/api/documentation.api';
+import { registrationApi } from '@/api/registration.api';
+import { COURIER_OPTIONS, courierLabel } from '@/lib/couriers';
 
-export function PrintingReportSection({ registrationId, isPublisher = true }) {
+export function PrintingReportSection({ registrationId, registrationNo, isPublisher = true }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -23,6 +25,7 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [labelBusy, setLabelBusy] = useState(false);
 
   const [form, setForm] = useState({
     batch_no: 1,
@@ -31,7 +34,9 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
     printer_name: '',
     printer_location: '',
     exemplar_sent: false,
-    exemplar_tracking_no: '',
+    exemplar_courier: 'LOKET_LPMQ',
+    exemplar_tracking_no: '-',
+    exemplar_dispatch_date: new Date().toISOString().slice(0, 10),
     notes: '',
   });
 
@@ -75,12 +80,28 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
       setFormError('Jumlah oplah dicetak minimal 1 eksemplar.');
       return;
     }
+    // Izin oplah STT adalah batas keras (server juga menolak); izin 0 = belum tercatat, tidak dibatasi.
+    const quota = data?.summary || {};
+    if (quota.total_oplah_allowed > 0 && oplahNum > (quota.remaining_oplah || 0)) {
+      setFormError(`Jumlah oplah melebihi sisa kuota izin STT (${Number(quota.remaining_oplah || 0).toLocaleString('id-ID')} eksemplar).`);
+      return;
+    }
     if (!form.printer_name.trim()) {
       setFormError('Nama perusahaan percetakan wajib diisi.');
       return;
     }
     if (!form.printer_location.trim()) {
       setFormError('Lokasi / kota percetakan wajib diisi.');
+      return;
+    }
+    // Sama dengan aturan kirim naskah (server juga memvalidasi): resi wajib untuk ekspedisi.
+    const tracking = form.exemplar_tracking_no.trim();
+    if (form.exemplar_sent && form.exemplar_courier !== 'LOKET_LPMQ' && (!tracking || tracking === '-')) {
+      setFormError('Nomor resi wajib diisi untuk pengiriman lewat ekspedisi.');
+      return;
+    }
+    if (form.exemplar_sent && !form.exemplar_dispatch_date) {
+      setFormError('Tanggal kirim 5 eksemplar wajib diisi.');
       return;
     }
 
@@ -93,7 +114,9 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
         printer_name: form.printer_name.trim(),
         printer_location: form.printer_location.trim(),
         exemplar_sent: Boolean(form.exemplar_sent),
-        exemplar_tracking_no: form.exemplar_tracking_no ? form.exemplar_tracking_no.trim() : null,
+        exemplar_courier: form.exemplar_sent ? form.exemplar_courier : null,
+        exemplar_tracking_no: form.exemplar_sent ? (tracking || '-') : null,
+        exemplar_dispatch_date: form.exemplar_sent ? form.exemplar_dispatch_date : null,
         notes: form.notes ? form.notes.trim() : null,
       });
 
@@ -106,7 +129,9 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
         printer_name: '',
         printer_location: '',
         exemplar_sent: false,
-        exemplar_tracking_no: '',
+        exemplar_courier: 'LOKET_LPMQ',
+        exemplar_tracking_no: '-',
+        exemplar_dispatch_date: new Date().toISOString().slice(0, 10),
         notes: '',
       });
       await loadData();
@@ -114,6 +139,18 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
       setFormError(err.message || 'Gagal mengirim laporan pencetakan.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const downloadExemplarLabel = async () => {
+    setLabelBusy(true);
+    setFormError('');
+    try {
+      await registrationApi.downloadShippingLabelPdf(registrationId, `Label-Pengiriman-Eksemplar-${registrationNo || registrationId}.pdf`, 'eksemplar');
+    } catch (err) {
+      setFormError(err.message || 'Gagal mengunduh label pengiriman.');
+    } finally {
+      setLabelBusy(false);
     }
   };
 
@@ -306,8 +343,14 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
                             <Truck className="w-2.5 h-2.5" />
                             Diserahkan / Dikirim
                           </span>
-                          {rep.exemplar_tracking_no && (
+                          {rep.exemplar_courier && (
+                            <p className="text-[10px] text-ink-muted">{courierLabel(rep.exemplar_courier)}</p>
+                          )}
+                          {rep.exemplar_tracking_no && rep.exemplar_tracking_no !== '-' && (
                             <p className="font-mono text-[10px] text-ink-muted">Resi: {rep.exemplar_tracking_no}</p>
+                          )}
+                          {rep.exemplar_dispatch_date && (
+                            <p className="text-[10px] text-ink-muted">Dikirim: {rep.exemplar_dispatch_date}</p>
                           )}
                         </div>
                       ) : (
@@ -386,6 +429,7 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
                 <input
                   type="number"
                   min="1"
+                  max={summary.total_oplah_allowed > 0 ? summary.remaining_oplah : undefined}
                   required
                   placeholder="Contoh: 5000"
                   value={form.oplah_printed}
@@ -446,17 +490,66 @@ export function PrintingReportSection({ registrationId, isPublisher = true }) {
                 </label>
 
                 {form.exemplar_sent && (
-                  <div className="pt-2 border-t border-brand-100 animate-fadeIn">
-                    <label className="block font-semibold text-ink mb-1 text-xs">
-                      Nomor Resi Ekspedisi / Keterangan Kirim (Opsional)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Contoh: JNE-88291039 / Diserahkan Langsung"
-                      value={form.exemplar_tracking_no}
-                      onChange={(e) => setForm({ ...form, exemplar_tracking_no: e.target.value })}
-                      className="w-full px-3 py-1.5 border border-line rounded-lg bg-white text-ink focus:border-brand-700 text-xs"
-                    />
+                  <div className="pt-2 border-t border-brand-100 animate-fadeIn space-y-2">
+                    <div>
+                      <label htmlFor="exemplar-courier" className="block font-semibold text-ink mb-1 text-xs">
+                        Metode Pengantaran / Ekspedisi *
+                      </label>
+                      <select
+                        id="exemplar-courier"
+                        value={form.exemplar_courier}
+                        onChange={(e) => {
+                          const courier = e.target.value;
+                          const current = form.exemplar_tracking_no.trim();
+                          // Antar langsung tanpa resi: otomatis "-"; pindah ke kurir mengosongkannya untuk diisi resi.
+                          const exemplar_tracking_no = courier === 'LOKET_LPMQ' ? (current || '-') : (current === '-' ? '' : form.exemplar_tracking_no);
+                          setForm({ ...form, exemplar_courier: courier, exemplar_tracking_no });
+                        }}
+                        className="w-full px-3 py-1.5 border border-line rounded-lg bg-white text-ink focus:border-brand-700 text-xs"
+                      >
+                        {COURIER_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="exemplar-tracking" className="block font-semibold text-ink mb-1 text-xs">
+                          {form.exemplar_courier === 'LOKET_LPMQ' ? 'Keterangan Tanda Kirim *' : 'Nomor Resi Pengiriman *'}
+                        </label>
+                        <input
+                          id="exemplar-tracking"
+                          type="text"
+                          required
+                          placeholder={form.exemplar_courier === 'LOKET_LPMQ' ? '-' : 'Contoh: JNE-88291039'}
+                          value={form.exemplar_tracking_no}
+                          onChange={(e) => setForm({ ...form, exemplar_tracking_no: e.target.value })}
+                          className="w-full px-3 py-1.5 border border-line rounded-lg bg-white text-ink focus:border-brand-700 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="exemplar-dispatch-date" className="block font-semibold text-ink mb-1 text-xs">
+                          Tanggal Kirim *
+                        </label>
+                        <input
+                          id="exemplar-dispatch-date"
+                          type="date"
+                          required
+                          value={form.exemplar_dispatch_date}
+                          onChange={(e) => setForm({ ...form, exemplar_dispatch_date: e.target.value })}
+                          className="w-full px-3 py-1.5 border border-line rounded-lg bg-white text-ink focus:border-brand-700 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={downloadExemplarLabel}
+                      disabled={labelBusy}
+                      className="text-xs w-full"
+                    >
+                      <Truck className="w-3.5 h-3.5 mr-1" />
+                      {labelBusy ? 'Menyiapkan label…' : 'Unduh Label Pengiriman Eksemplar'}
+                    </Button>
                   </div>
                 )}
               </div>

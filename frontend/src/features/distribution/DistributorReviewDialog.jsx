@@ -30,6 +30,9 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { PemarafPicker, pemarafSelectionValid } from '@/components/common/PemarafPicker';
 import { checkIsPemaraf } from '@/lib/roles';
 import { ReturnDistributionForm } from './ReturnDistributionForm';
+import { layananLabel } from '@/lib/glossary';
+import { assignmentPeriodInfo } from './distribution-view-model';
+import { storedFileName, fileSizeLabel } from '@/lib/stored-file-name';
 
 export function groupJuzItems(items = [], generalNote = '') {
   if (!items || items.length === 0) return [];
@@ -255,7 +258,10 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
   const currentAssignments = React.useMemo(() => {
     if (!registration?.assignments) return [];
     const maxIter = registration.assignments.reduce((max, a) => Math.max(max, a.iteration || 1), 1);
-    return registration.assignments.filter((a) => (a.iteration || 1) === maxIter);
+    // "Tambah Pekan" menambah penugasan di iterasi yang sama; urutkan per pekan agar terbaca kronologis.
+    return registration.assignments
+      .filter((a) => (a.iteration || 1) === maxIter)
+      .sort((x, y) => assignmentPeriodInfo(x).sort - assignmentPeriodInfo(y).sort);
   }, [registration]);
 
   // Lolos telaah pada tahap awal/perbaikan = naskah dikirim kembali ke penerbit untuk dicetak sebagai dumi.
@@ -277,7 +283,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
 
   // B-06: Verifikasi dokumen rekap telaah internal
   const hasTeamRecap = activeAssignments.some(
-    (a) => Boolean(a.recap_file_id || a.reviews?.[0]?.recap_file_id || a.reviews?.[0]?.notes?.match(/\[RECAP_FILE:([a-f0-9\-]+)\]/i))
+    (a) => Boolean(a.recap_file_id || a.reviews?.[0]?.recap_file_id || a.reviews?.[0]?.recap_link || a.reviews?.[0]?.notes?.match(/\[RECAP_FILE:([a-f0-9\-]+)\]/i))
   );
 
   const canContinue = Boolean(onAddWeek && registration) && (!canAddWeek || canAddWeek(registration));
@@ -471,7 +477,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                       <div className="mt-3.5 p-3.5 rounded-xl border border-civic-warningLine bg-civic-warningSoft/30 space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-ink">
-                            {passDummy ? 'Pengembalian' : 'Iterasi Pengembalian'}: <strong className="font-mono text-civic-warning">{passDummy ? 'Naskah Dumi (Lulus)' : toDummy ? 'Naskah Dumi' : `Perbaikan Ke-${(registration?.revision_round || 0) + 1}`}</strong>
+                            {/* 'Iterasi' hanya untuk perbaikan; naskah lolos (lanjut dumi / dumi lulus) bukan iterasi perbaikan. */}{passDummy || toDummy ? 'Pengembalian' : 'Iterasi Pengembalian'}: <strong className="font-mono text-civic-warning">{passDummy ? 'Naskah Dumi (Lulus)' : toDummy ? 'Naskah Dumi' : `Perbaikan Ke-${(registration?.revision_round || 0) + 1}`}</strong>
                           </span>
                           <span className="text-xs text-brand-800 font-semibold px-2 py-0.5 rounded bg-brand-50 border border-brand-200">
                             {passDummy ? 'Surat Penerbitan Tanda Tashih Diparaf & Terbit Bersama STT' : 'Surat Hasil Tashih Otomatis Terbit'}
@@ -602,7 +608,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                 <div className="font-bold text-sm text-ink">{registration.title}</div>
                 <div className="text-xs text-ink-muted">
                   Penerbit: <strong>{registration.publisher?.legal_name}</strong> •{' '}
-                  Layanan: <strong>{registration.service_type?.name}</strong>
+                  Layanan: <strong>{layananLabel(registration)}</strong>
                 </div>
               </div>
 
@@ -651,8 +657,8 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                             <span className="font-bold text-ink">
                               {a.assignee?.name || 'Pentashih'}
                             </span>
-                            <span className="text-xs text-ink-muted font-mono">
-                              ({a.stage})
+                            <span className="px-2 py-0.5 rounded-full bg-surface-subtle border border-line text-[11px] font-semibold text-ink-muted">
+                              {assignmentPeriodInfo(a).label}
                             </span>
                           </div>
 
@@ -715,6 +721,20 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                                   <span>Unduh Berkas Rekapan Internal ({a.assignee?.name || 'Pentashih'})</span>
                                 </button>
                                 <span className="text-xs text-ink-muted">Kerahasiaan Internal</span>
+                              </div>
+                            )}
+
+                            {/^https:\/\//i.test(rev?.recap_link || '') && (
+                              <div className="pt-1.5 flex items-center gap-2">
+                                <a
+                                  href={rev.recap_link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs"
+                                >
+                                  <FileText className="w-3.5 h-3.5 text-brand-700" />
+                                  <span>Buka Tautan Rekapan Internal ({a.assignee?.name || 'Pentashih'})</span>
+                                </a>
                               </div>
                             )}
 
@@ -786,30 +806,93 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                     {previousRevLetters.map((doc) => {
                       const roundNum = doc.content_snapshot?.revision_round || doc.version || 1;
                       const pubRecap = (registration?.publisher_revision_recaps || []).find((r) => r.round_number === roundNum);
+                      const distributorNotes = (doc.content_snapshot?.notes || '').trim();
+                      // Temuan diambil dari hasil sidang iterasi yang menghasilkan surat ini, jadi selalu sesuai sidangnya.
+                      const findings = (registration?.assignments || [])
+                        .filter((a) => (a.iteration || 1) === roundNum && a.status !== 'REVOKED')
+                        .sort((x, y) => assignmentPeriodInfo(x).sort - assignmentPeriodInfo(y).sort)
+                        .map((a) => {
+                          const rev = a.reviews?.[0];
+                          return {
+                            id: a.id,
+                            name: a.assignee?.name || 'Pentashih',
+                            period: assignmentPeriodInfo(a).label,
+                            result: rev?.result,
+                            note: (rev?.notes || '').replace(/\[RECAP_FILE:[a-f0-9-]+\]/gi, '').trim(),
+                            juz: (a.juz_items || []).filter((j) => j.result === 'REVISION_REQUIRED'),
+                          };
+                        })
+                        .filter((f) => f.result === 'REVISION_REQUIRED' || f.note || f.juz.length);
                       return (
                         <div key={doc.id} className="p-3 bg-white rounded-lg border border-civic-warningLine text-xs space-y-2">
                           <div className="flex items-center justify-between font-semibold text-ink border-b border-line pb-1.5">
                             <span>Iterasi #{roundNum} • {doc.content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'}</span>
                             <span className="text-[11px] text-ink-muted">{doc.content_snapshot?.distributor_name || 'Distributor'}</span>
                           </div>
-                          <div>
-                            <span className="text-[11px] text-ink-muted block mb-1 font-semibold">1. Arahan Koreksi Sidang LPMQ:</span>
-                            <p className="text-ink font-mono text-[11px] bg-canvas p-2 rounded border border-line whitespace-pre-line">
-                              {doc.content_snapshot?.notes || '-'}
-                            </p>
-                          </div>
-                          <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line/60">
-                            <span className="text-[11px] text-ink-muted font-semibold">2. Dokumen Rekap Perbaikan Penerbit:</span>
-                            {pubRecap?.recap_file_id ? (
-                              <button
-                                type="button"
-                                onClick={() => downloadFile(pubRecap.recap_file_id, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}.pdf`)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs cursor-pointer"
-                              >
-                                <FileText className="w-3.5 h-3.5 text-brand-700" />
-                                <span>Unduh Rekap Revisi Penerbit (Iterasi #{roundNum})</span>
-                              </button>
+                          <div className="space-y-1.5">
+                            <span className="text-[11px] text-ink-muted block font-semibold">1. Temuan Sidang Pentashih (Iterasi #{roundNum}):</span>
+                            {findings.length === 0 ? (
+                              <p className="text-[11px] text-ink-muted italic">Tidak ada temuan perbaikan yang tercatat pada sidang iterasi ini.</p>
                             ) : (
+                              <ul className="space-y-1.5">
+                                {findings.map((f) => (
+                                  <li key={f.id} className="p-2 rounded border border-line bg-canvas space-y-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-1">
+                                      <span className="font-semibold text-ink">{f.name}</span>
+                                      <span className="text-[11px] text-ink-muted">{f.period}</span>
+                                    </div>
+                                    {f.juz.map((j) => (
+                                      <div key={j.id || j.juz_number} className="text-[11px]">
+                                        <span className="font-semibold text-civic-warning">Juz {j.juz_number}:</span>{' '}
+                                        <span className="text-ink">{j.notes?.trim() || 'Perlu perbaikan (tanpa catatan)'}</span>
+                                      </div>
+                                    ))}
+                                    {f.note && (
+                                      <p className="text-[11px] text-ink whitespace-pre-line">Catatan umum: {f.note}</p>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            {distributorNotes && (
+                              <div>
+                                <span className="text-[11px] text-ink-muted block mb-1 font-semibold">Arahan Koreksi Distributor:</span>
+                                <p className="text-ink text-[11px] bg-canvas p-2 rounded border border-line whitespace-pre-line">{distributorNotes}</p>
+                              </div>
+                            )}
+                          </div>
+                          <div className="pt-1.5 space-y-1.5 border-t border-line/60">
+                            <span className="text-[11px] text-ink-muted font-semibold block">2. Dokumen Rekap Perbaikan Penerbit:</span>
+                            {pubRecap?.recap_file_id ? (() => {
+                              const name = storedFileName(pubRecap.recap_file, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}`);
+                              const meta = [
+                                (name.split('.').pop() || '').toUpperCase(),
+                                fileSizeLabel(pubRecap.recap_file?.file_size),
+                                pubRecap.created_at && `diunggah ${new Date(pubRecap.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`,
+                              ].filter(Boolean).join(' · ');
+                              return (
+                                <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg border border-line bg-canvas">
+                                  <div className="flex min-w-0 items-center gap-2.5">
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
+                                      <FileText className="h-4 w-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="truncate font-semibold text-ink" title={name}>{name}</p>
+                                      {meta && <p className="text-[11px] text-ink-muted">{meta}</p>}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadFile(pubRecap.recap_file_id, name)}
+                                    aria-label={`Unduh Rekap Revisi Penerbit (Iterasi #${roundNum})`}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-800 text-white text-xs font-semibold hover:bg-brand-900 transition-colors shadow-2xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span>Unduh</span>
+                                  </button>
+                                </div>
+                              );
+                            })() : (
                               <span className="text-xs text-civic-warning italic">Penerbit belum mengunggah berkas rekapitulasi untuk iterasi ini</span>
                             )}
                           </div>

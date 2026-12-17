@@ -5,10 +5,23 @@
 // Waktu tunggu sesudahnya (kirim tagihan, pembayaran PNBP, verifikasi pembayaran,
 // serah terima ke distributor) tidak menambah hari kerja dan tidak bisa membuat SLA
 // verifikasi menjadi terlambat. Sebelum TTD, SLA dihitung berjalan sampai saat ini.
-import { countWorkingDays, determineVerificationSlaOutcome } from './sla.service.js';
+import { countWorkingDays, determineVerificationSlaOutcome, workingCalendar } from './sla.service.js';
+import { MINUTES_PER_WORKDAY, slaRatio, workMinutesBetween } from './work-minutes.js';
 
 export const VERIFICATION_SLA_TARGET_DAYS = 2;
+export const VERIFICATION_SLA_TARGET_MINUTES = VERIFICATION_SLA_TARGET_DAYS * MINUTES_PER_WORKDAY; // 900 menit
 export const NEAR_DUE_HOURS = 24;
+
+// Dalam hari kerja (1 HK = 450 menit): "2 HK", "1 HK 3 jam 30 menit", "45 menit".
+export const minutesLabel = minutes => {
+  const total = Math.max(0, Math.round(minutes));
+  if (total === 0) return '0 menit';
+  const hk = Math.floor(total / MINUTES_PER_WORKDAY);
+  const rest = total % MINUTES_PER_WORKDAY;
+  const h = Math.floor(rest / 60);
+  const m = rest % 60;
+  return [hk && `${hk} HK`, h && `${h} jam`, m && `${m} menit`].filter(Boolean).join(' ');
+};
 
 export const VERIFICATION_SLA_STATUS = {
   NOT_STARTED: 'NOT_STARTED',
@@ -125,6 +138,13 @@ export async function computeVerificationSla(db, { assignment, paraf = null, pay
     cutoff_at: null,
     locked: false,
     days_late: 0,
+    target_minutes: VERIFICATION_SLA_TARGET_MINUTES,
+    used_minutes: 0,
+    remaining_minutes: VERIFICATION_SLA_TARGET_MINUTES,
+    outcome: null,
+    sla_ratio: 1,
+    holidays: [],
+    workdays: [],
   };
 
   if (!assignment) {
@@ -145,14 +165,17 @@ export async function computeVerificationSla(db, { assignment, paraf = null, pay
   const workingDaysUsed = lockedAt && Number.isInteger(assignment.sla_working_days_used)
     ? assignment.sla_working_days_used
     : await countWorkingDays(db, startedAt, cutoff, { applyCutoff: true });
+  const calendar = await workingCalendar(db, startedAt, new Date(Math.max(cutoff.getTime(), dueAt ? dueAt.getTime() : 0, now.getTime())));
+  const usedMinutes = Math.round(workMinutesBetween(startedAt, cutoff, calendar.isWorkingDay));
+  const remainingMinutes = target * MINUTES_PER_WORKDAY - usedMinutes;
+  const outcome = lockedAt ? assignment.sla_outcome || determineVerificationSlaOutcome(dueAt, lockedAt) : null;
 
   let status;
   if (lockedAt) {
-    const outcome = assignment.sla_outcome || determineVerificationSlaOutcome(dueAt, lockedAt);
     status = outcome === 'LATE' ? VERIFICATION_SLA_STATUS.OVERDUE : VERIFICATION_SLA_STATUS.ON_TIME;
   } else if (dueAt && now.getTime() > dueAt.getTime()) {
     status = VERIFICATION_SLA_STATUS.OVERDUE;
-  } else if (dueAt && dueAt.getTime() - now.getTime() <= NEAR_DUE_HOURS * 3600000) {
+  } else if (dueAt && remainingMinutes <= MINUTES_PER_WORKDAY) {
     status = VERIFICATION_SLA_STATUS.NEAR_DUE;
   } else {
     status = VERIFICATION_SLA_STATUS.IN_PROGRESS;
@@ -160,15 +183,17 @@ export async function computeVerificationSla(db, { assignment, paraf = null, pay
 
   const daysLate = status === VERIFICATION_SLA_STATUS.OVERDUE && dueAt ? await lateWorkingDays(db, dueAt, cutoff) : 0;
 
+  // Ringkasan dalam hari kerja (1 HK = 450 menit), pola sama dengan portal internal: "Target 2 HK · Berjalan 1 HK 5 jam".
+  const targetText = `Target ${minutesLabel(target * MINUTES_PER_WORKDAY)}`;
   let summary;
   if (lockedAt) {
-    summary = status === VERIFICATION_SLA_STATUS.OVERDUE
-      ? `Selesai dalam ${workingDaysUsed}/${target} hari kerja, terlambat ${daysLate} hari kerja.`
-      : `Selesai dalam ${workingDaysUsed}/${target} hari kerja (Tepat Waktu).`;
+    summary = remainingMinutes < 0 || status === VERIFICATION_SLA_STATUS.OVERDUE
+      ? `${targetText} · Selesai dalam ${minutesLabel(usedMinutes)} · terlambat ${minutesLabel(-remainingMinutes)}.`
+      : `${targetText} · Selesai dalam ${minutesLabel(usedMinutes)} · lebih cepat ${minutesLabel(remainingMinutes)} (Tepat Waktu).`;
   } else if (status === VERIFICATION_SLA_STATUS.OVERDUE) {
-    summary = `Berjalan ${workingDaysUsed}/${target} hari kerja, terlambat ${daysLate} hari kerja.`;
+    summary = `${targetText} · Berjalan ${minutesLabel(usedMinutes)} · terlambat ${minutesLabel(-remainingMinutes)}.`;
   } else {
-    summary = `Berjalan ${workingDaysUsed}/${target} hari kerja.`;
+    summary = `${targetText} · Berjalan ${minutesLabel(usedMinutes)}.`;
   }
 
   return {
@@ -181,6 +206,12 @@ export async function computeVerificationSla(db, { assignment, paraf = null, pay
     cutoff_at: iso(lockedAt),
     locked: Boolean(lockedAt),
     days_late: daysLate,
+    used_minutes: usedMinutes,
+    remaining_minutes: remainingMinutes,
+    outcome,
+    sla_ratio: slaRatio(target * MINUTES_PER_WORKDAY, usedMinutes),
+    holidays: calendar.holidays,
+    workdays: calendar.workdays,
     summary,
     progress: buildProgress({ assignment, paraf, payment, handover, decision: assignment.decision }),
   };

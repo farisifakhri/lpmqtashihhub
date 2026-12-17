@@ -30,6 +30,18 @@ test('B-06: reviewSchema menerima hasil telaah tanpa recap_file_id; bila diisi w
   assert.ok(valid.success, 'reviewSchema harus menerima berkas rekap UUID yang valid');
 });
 
+test('B-06: reviewSchema recap_link hanya https, kosong jadi null', () => {
+  const ok = reviewSchema.body.safeParse({ result: 'PASSED', recap_link: '  https://drive.google.com/file/d/abc  ' });
+  assert.equal(ok.success, true);
+  assert.equal(ok.data.recap_link, 'https://drive.google.com/file/d/abc');
+  const empty = reviewSchema.body.safeParse({ result: 'PASSED', recap_link: '   ' });
+  assert.equal(empty.success, true);
+  assert.equal(empty.data.recap_link, null);
+  for (const bad of ['http://drive.google.com/x', 'javascript:alert(1)', 'bukan tautan']) {
+    assert.equal(reviewSchema.body.safeParse({ result: 'PASSED', recap_link: bad }).success, false, bad);
+  }
+});
+
 test('B-06: distributorReviewSchema allows distributor review without recap_file_id and accepts revision_kind', () => {
   const distReview = distributorReviewSchema.body.safeParse({
     result: 'REVISION_REQUIRED',
@@ -127,6 +139,17 @@ test('B-06: recordReview requires existing StoredFile and updates all assigned j
         return true;
       }
     );
+
+    // 1b. Ada juz Perlu Perbaikan tapi hasil umum Lolos -> 422, tidak ada juz yang ditulis
+    await assert.rejects(
+      () => recordReview(
+        'assign-1',
+        { result: 'PASSED', juz_items: [{ juz_number: 1, result: 'PASSED' }, { juz_number: 2, result: 'REVISION_REQUIRED' }] },
+        { id: 'pentashih-1', roles: ['PENTASHIH'] }
+      ),
+      (err) => err.statusCode === 422 && /Perlu Perbaikan Naskah/.test(err.message)
+    );
+    assert.equal(updatedJuz, null);
 
     // 2. Berkas rekap valid -> sukses, juz_items diupdate keseluruhan, tashih_review tersimpan
     const res = await recordReview(

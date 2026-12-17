@@ -43,6 +43,7 @@ export const listUsers = async (query, currentUser) => {
   // Akun dari formulir pendaftaran penerbit dikelola lewat menu Pendaftaran
   // Penerbit sampai disetujui. Jangan tampilkan akun sementara di Identitas & Akses.
   const where = {
+    deleted_at: null, // akun yang dihapus Super Admin (riwayatnya tetap) tidak ditampilkan
     AND: [{
       OR: [
         { publisher_registration: { is: null } },
@@ -201,6 +202,41 @@ export const getUserDetail = async (id, currentUser) => {
   };
 };
 
+const FIELD_LABELS = {
+  name: 'nama',
+  email: 'email',
+  whatsapp_number: 'nomor WhatsApp',
+  nip: 'NIP',
+  status: 'status akun',
+  password: 'kata sandi direset',
+  roles: 'peran akses',
+  publisher: 'data penerbit',
+};
+
+const actorLabel = (currentUser) => (currentUser.roles?.includes('SUPERADMIN') ? 'Super Admin' : 'Admin Internal');
+
+// Daftar label field yang benar-benar berubah (tanpa nilai, agar kata sandi tidak bocor ke notifikasi).
+export const changedAccountFields = (before, data, updateFields) => {
+  const changed = [];
+  for (const key of ['name', 'email', 'whatsapp_number', 'nip', 'status']) {
+    if (key in updateFields && (updateFields[key] ?? null) !== (before[key] ?? null)) changed.push(key);
+  }
+  if (updateFields.password_hash) changed.push('password');
+  if (Array.isArray(data.roles)) {
+    const old = (before.roles || []).map((r) => r.role.code).sort().join(',');
+    if ([...data.roles].sort().join(',') !== old) changed.push('roles');
+  }
+  if (data.publisher) {
+    const p = before.publisher || {};
+    const n = data.publisher;
+    if (n.legal_name !== p.legal_name || (n.entity_type || 'PT') !== p.entity_type
+      || (n.address || null) !== (p.address ?? null) || (n.phone || null) !== (p.phone ?? null)) {
+      changed.push('publisher');
+    }
+  }
+  return changed.map((k) => FIELD_LABELS[k]);
+};
+
 export const createUser = async (data, currentUser, req) => {
   requireRole(currentUser, ['SUPERADMIN', 'ADMIN_INTERNAL']);
 
@@ -282,6 +318,15 @@ export const createUser = async (data, currentUser, req) => {
       status: newUser.status,
     }, req);
 
+    await tx.notification.create({
+      data: {
+        user_id: newUser.id,
+        type: 'ACCOUNT_CREATED',
+        title: `Akun Anda dibuat oleh ${actorLabel(currentUser)}`,
+        payload: { notes: 'Silakan ganti kata sandi awal Anda setelah masuk.' },
+      },
+    });
+
     return newUser;
   });
 
@@ -295,6 +340,7 @@ export const updateUser = async (id, data, currentUser, req) => {
     where: { id },
     include: {
       roles: { include: { role: true } },
+      publisher: true,
       publisher_registration: { select: { status: true } },
     },
   });
@@ -385,6 +431,8 @@ export const updateUser = async (id, data, currentUser, req) => {
     updateFields.password_changed_at = new Date();
   }
 
+  const changedLabels = changedAccountFields(user, data, updateFields);
+
   await prisma.$transaction(async (tx) => {
     if (Object.keys(updateFields).length > 0) {
       await tx.user.update({
@@ -437,6 +485,17 @@ export const updateUser = async (id, data, currentUser, req) => {
       updated_fields: Object.keys(updateFields),
       roles: data.roles,
     }, req);
+
+    if (changedLabels.length && id !== currentUser.id) {
+      await tx.notification.create({
+        data: {
+          user_id: id,
+          type: 'ACCOUNT_UPDATED',
+          title: `Data akun Anda diperbarui oleh ${actorLabel(currentUser)}`,
+          payload: { notes: `Perubahan: ${changedLabels.join(', ')}.` },
+        },
+      });
+    }
   });
 
   return getUserDetail(id, currentUser);
@@ -525,6 +584,34 @@ export const deleteUser = async (id, currentUser, req) => {
     user.verification_signatures.length ||
     user.publisher?.registrations.length
   );
+
+  // Super Admin: hapus akun beraktivitas tanpa menyentuh riwayatnya. Baris akun tetap ada (foreign key riwayat),
+  // tetapi disembunyikan, tidak bisa login, peran dicabut, serta email/NIP dilepas agar bisa dipakai akun baru.
+  if (force && hasOfficialTransactions && currentUser.roles.includes('SUPERADMIN')) {
+    await prisma.$transaction(async (tx) => {
+      await tx.userRole.deleteMany({ where: { user_id: id } });
+      await reconcileParafsForUser(tx, id);
+      await tx.teamMember.deleteMany({ where: { user_id: id } });
+      await tx.notification.deleteMany({ where: { user_id: id } });
+      await tx.user.update({
+        where: { id },
+        data: {
+          status: 'INACTIVE',
+          deleted_at: new Date(),
+          email: `deleted-${id}@akun-dihapus.invalid`,
+          nip: null,
+          password_hash: null,
+          password_changed_at: new Date(),
+        },
+      });
+      await audit(tx, currentUser, 'DELETE_USER_KEEP_HISTORY', 'User', id, { name: user.name, email: user.email, nip: user.nip }, req);
+    });
+    return {
+      success: true,
+      action: 'DELETED',
+      message: 'Pengguna dihapus. Riwayat aktivitasnya tetap tersimpan.',
+    };
+  }
 
   // Jika force delete diminta pada akun yang memiliki transaksi resmi kenegaraan -> cegah perusakan audit trail & foreign key
   if (force && hasOfficialTransactions) {

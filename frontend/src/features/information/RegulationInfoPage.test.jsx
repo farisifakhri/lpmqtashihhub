@@ -22,6 +22,7 @@ describe('RegulationInfoPage Public Component', () => {
       document_number: 'KMA No. 44 Tahun 2024',
       file_name: 'kma_44_2024.pdf',
       file_size: 102400,
+      mime_type: 'application/pdf',
       is_published: true,
       created_at: '2026-10-20T10:00:00.000Z',
     },
@@ -32,6 +33,7 @@ describe('RegulationInfoPage Public Component', () => {
       document_number: 'SOP-LPMQ-01/2023',
       file_name: 'sop_pentashihan.pdf',
       file_size: 51200,
+      mime_type: 'application/pdf',
       is_published: true,
       created_at: '2026-10-21T10:00:00.000Z',
     },
@@ -175,7 +177,7 @@ describe('RegulationInfoPage Public Component', () => {
 
     await waitFor(() => {
       expect(regulationApi.fetchPreviewBlobUrl).toHaveBeenCalledWith('reg-1');
-      expect(screen.getByText(/Format: Dokumen PDF Resmi LPMQ/i)).toBeInTheDocument();
+      expect(screen.getByText('application/pdf')).toBeInTheDocument();
     });
   });
 

@@ -21,11 +21,28 @@ const INITIAL_CONTENT_CATEGORIES = [
   { id: 'PERCETAKAN_PJ', name: 'Percetakan & Penanggung Jawab' },
 ];
 
+// Pecah isian gabungan ("A, B (x, y), C" atau "PJ: .. | Percetakan: ..") jadi daftar; koma di dalam kurung tidak dipecah.
+export const splitValues = (value) =>
+  String(value ?? '').split(/\s*\|\s*|,\s*(?![^()]*\))/).map((v) => v.trim()).filter(Boolean);
+
+function ValueList({ value, className = '', strike = false }) {
+  const list = splitValues(value);
+  if (list.length <= 1) {
+    return <span className={`break-words ${strike ? 'line-through' : ''} ${className}`}>{list[0] || '-'}</span>;
+  }
+  return (
+    <ul className={`list-disc pl-4 space-y-0.5 break-words ${strike ? 'line-through' : ''} ${className}`}>
+      {list.map((v, i) => <li key={i}>{v}</li>)}
+    </ul>
+  );
+}
+
 export function MushafContentReviewTable({
   registration,
   contentReview,
   onChange,
   isReadOnly,
+  notesError,
 }) {
   const meta = registration?.foreign_metadata || {};
 
@@ -169,7 +186,9 @@ export function MushafContentReviewTable({
           </h3>
           <p className="text-xs text-ink-muted mt-0.5">
             Tinjau kesesuaian, lakukan penambahan suplemen fisik yang ditemukan, atau kurangi konten yang tidak sesuai.
+            Status Kurang atau Koreksi dihitung tidak sesuai (sama seperti checklist): catatan wajib diisi dan keputusan menjadi Ditolak.
           </p>
+          {notesError && <p role="alert" className="text-xs font-semibold text-civic-danger mt-1">{notesError}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
           <span className="px-2.5 py-1 rounded-md bg-brand-50 text-brand-900 border border-brand-200">
@@ -196,13 +215,19 @@ export function MushafContentReviewTable({
       {/* Audit Table */}
       <div className="bg-white rounded-xl border border-line shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full min-w-[760px] table-fixed text-left border-collapse text-xs">
+            <colgroup>
+              <col className="w-[16%]" />
+              <col className="w-[30%]" />
+              <col className="w-[200px]" />
+              <col />
+            </colgroup>
             <thead>
               <tr className="bg-surface-subtle border-b border-line text-xs text-ink-muted font-bold">
-                <th className="py-2.5 px-3.5 w-1/4">Elemen Konten</th>
-                <th className="py-2.5 px-3.5 w-1/4">Klaim Penerbit</th>
-                <th className="py-2.5 px-3.5 w-[220px] min-w-[220px]">Status Penelaahan</th>
-                <th className="py-2.5 px-3.5 w-1/4">Hasil Verifikasi & Catatan</th>
+                <th className="py-2.5 px-3.5">Elemen Konten</th>
+                <th className="py-2.5 px-3.5">Klaim Penerbit</th>
+                <th className="py-2.5 px-3.5">Status Penelaahan</th>
+                <th className="py-2.5 px-3.5">Hasil Verifikasi & Catatan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -239,8 +264,8 @@ export function MushafContentReviewTable({
 
                     {/* 2. Publisher Claim */}
                     <td className="py-3 px-3.5 align-top text-ink-muted">
-                      <div className="p-2 rounded bg-canvas border border-line text-xs leading-relaxed break-words font-medium">
-                        {item.claimed_value}
+                      <div className="p-2 rounded bg-canvas border border-line text-xs leading-relaxed font-medium">
+                        <ValueList value={item.claimed_value} />
                       </div>
                     </td>
 
@@ -322,38 +347,52 @@ export function MushafContentReviewTable({
                     <td className="py-3 px-3.5 align-top">
                       <div className="space-y-1.5">
                         {isKurang ? (
-                          <div className="p-2 rounded bg-civic-dangerSoft text-civic-danger text-xs font-semibold flex items-center gap-1.5">
-                            <MinusCircle className="w-3.5 h-3.5 shrink-0" />
-                            <span>Konten dicoret / tidak lolos verifikasi fisik.</span>
+                          <div className="p-2 rounded bg-civic-dangerSoft border border-civic-dangerLine text-civic-danger text-xs space-y-1">
+                            <div className="font-semibold flex items-center gap-1.5">
+                              <MinusCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span>Konten dicoret / tidak lolos verifikasi fisik.</span>
+                            </div>
+                            <ValueList value={item.claimed_value} strike className="opacity-80" />
                           </div>
                         ) : isKoreksi || isTambah ? (
-                          <div>
-                            <label className="block text-xs font-bold text-ink mb-0.5">
+                          <div className={`p-2 rounded border text-xs space-y-1 ${isTambah ? 'bg-civic-infoSoft border-civic-infoLine' : 'bg-civic-warningSoft border-civic-warningLine'}`}>
+                            <label className={`flex items-center gap-1 text-xs font-bold ${isTambah ? 'text-civic-info' : 'text-civic-warning'}`}>
+                              {isTambah ? <PlusCircle className="w-3.5 h-3.5" /> : <Edit3 className="w-3.5 h-3.5" />}
                               {isTambah ? 'Uraian Konten Tambahan:' : 'Hasil Koreksi Nilai:'}
                             </label>
-                            <input
-                              type="text"
-                              disabled={isReadOnly}
-                              value={item.verified_value || ''}
-                              onChange={(e) => updateItem(item.id, { verified_value: e.target.value })}
-                              placeholder="Masukkan hasil penelaahan fisik..."
-                              className="w-full text-xs p-1.5 rounded-lg border border-line bg-white focus:outline-none focus:ring-1 focus:ring-brand-700 font-medium"
-                            />
+                            {isReadOnly ? (
+                              <ValueList value={item.verified_value} className="text-ink font-medium" />
+                            ) : (
+                              <textarea
+                                rows={Math.min(5, Math.max(2, splitValues(item.verified_value).length))}
+                                value={item.verified_value || ''}
+                                onChange={(e) => updateItem(item.id, { verified_value: e.target.value })}
+                                placeholder="Masukkan hasil penelaahan fisik..."
+                                className="w-full text-xs p-1.5 rounded-lg border border-line bg-white focus:outline-none focus:ring-1 focus:ring-brand-700 font-medium resize-y"
+                              />
+                            )}
                           </div>
                         ) : (
-                          <div className="p-1.5 rounded bg-brand-50/50 text-brand-900 border border-brand-100 text-xs font-medium truncate">
-                            ✓ {item.verified_value || item.claimed_value}
+                          <div className="p-2 rounded bg-brand-50/50 text-brand-900 border border-brand-100 text-xs font-medium space-y-1">
+                            <div className="flex items-center gap-1.5 font-bold">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Sesuai klaim penerbit
+                            </div>
+                            <ValueList value={item.verified_value || item.claimed_value} />
                           </div>
                         )}
 
-                        <div>
+                        <div className={isReadOnly && !item.notes ? 'hidden' : ''}>
                           <input
                             type="text"
                             disabled={isReadOnly}
                             value={item.notes || ''}
                             onChange={(e) => updateItem(item.id, { notes: e.target.value })}
-                            placeholder="Catatan verifikator (opsional)..."
-                            className="w-full text-xs p-1 rounded border border-line bg-white text-ink-muted focus:text-ink focus:outline-none"
+                            aria-label={`Catatan ${item.category}`}
+                            aria-invalid={(isKurang || isKoreksi) && !item.notes?.trim() ? true : undefined}
+                            placeholder={isKurang || isKoreksi ? 'Catatan verifikator (wajib, alasan tidak sesuai)...' : 'Catatan verifikator (opsional)...'}
+                            className={`w-full text-xs p-1 rounded border bg-white text-ink-muted focus:text-ink focus:outline-none ${
+                              (isKurang || isKoreksi) && !item.notes?.trim() ? 'border-civic-danger' : 'border-line'
+                            }`}
                           />
                         </div>
                       </div>

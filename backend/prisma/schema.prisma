@@ -25,6 +25,7 @@ model User {
   nip                  String?    @unique
   profile_image_file_id String?   @db.VarChar(191)
   status               UserStatus @default(ACTIVE) // ACTIVE, INACTIVE, SUSPENDED
+  deleted_at           DateTime? // dihapus Super Admin; riwayat aktivitas tetap menunjuk akun ini
   created_at           DateTime   @default(now())
   updated_at           DateTime   @updatedAt
 
@@ -1153,6 +1154,7 @@ model TashihReview {
   result        ReviewResult // PASSED, REVISION_REQUIRED, REJECTED
   notes         String?
   recap_file_id String?
+  recap_link    String?      @db.VarChar(1000) // tautan rekapan (mis. Google Drive), alternatif berkas
   recap_scope   String       @default("SELF") @db.VarChar(20)
   completed_at  DateTime     @default(now())
 
@@ -1618,15 +1620,20 @@ model InformationGuideImage {
   @@map("information_guide_images")
 }
 
-enum LandingPageFaqCategory {
-  LAYANAN_TASHIH_ONLINE
-  MUSHAF_STANDAR_INDONESIA
-  REGULASI
+model LandingPageFaqCategory {
+  code       String            @id @db.VarChar(64)
+  name       String            @unique @db.VarChar(100)
+  created_at DateTime          @default(now())
+  updated_at DateTime          @updatedAt
+  faqs       LandingPageFaq[]
+
+  @@map("landing_page_faq_categories")
 }
 
 model LandingPageFaq {
   id            String                 @id @default(uuid())
-  category      LandingPageFaqCategory
+  category      String                 @db.VarChar(64)
+  category_info LandingPageFaqCategory @relation(fields: [category], references: [code], onDelete: Restrict, onUpdate: Cascade)
   question      String                 @db.VarChar(255)
   answer        String                 @db.Text
   is_published  Boolean                @default(false)

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { prisma } from '../config/database.js';
 import { ENV } from '../config/env.js';
-import { fail } from './workflow-utils.js';
+import { fail, sidangFindings } from './workflow-utils.js';
 import { drawLetterQr } from './letter-link.service.js';
 
 // Surat dinas hasil tashih, mengikuti template "PENERBITAN TANDA TASHIH 2026":
@@ -31,6 +31,18 @@ const dateLabel = (value) => {
 };
 const appUrl = () => (ENV.PUBLIC_APP_URL || 'https://tashih.kemenag.go.id').replace(/\/$/, '');
 
+// Surat lama belum menyimpan temuan sidang: ambil dari penugasan iterasi yang sama dengan putaran surat.
+// shortcut: iterasi diasumsikan = putaran surat (iterasi naik tiap pengembalian), cukup untuk surat lama saja.
+async function legacyFindings(document, snap) {
+  if (document.document_type !== 'REVISION_RETURN_LETTER' || Array.isArray(snap.findings) || !document.registration_id) return undefined;
+  const iteration = Number(snap.revision_round || document.version || 1);
+  const assignments = await prisma.assignment.findMany({
+    where: { registration_id: document.registration_id, iteration },
+    include: { reviews: true, juz_items: true },
+  });
+  return sidangFindings(assignments);
+}
+
 // Jumlah ukuran STT & alamat penerbit dibekukan saat surat terbit; untuk draf diambil dari data terkini.
 async function liveFacts(document, snap) {
   if (!document.registration_id || (snap.stt_count && snap.publisher_address)) return {};
@@ -51,6 +63,7 @@ async function liveFacts(document, snap) {
 export async function renderTashihLetter(document, snap) {
   const isIssuance = document.document_type === 'DUMMY_RESULT_LETTER';
   const facts = { ...(await liveFacts(document, snap)), ...Object.fromEntries(Object.entries(snap).filter(([, v]) => v != null && v !== '')) };
+  const findings = Array.isArray(snap.findings) ? snap.findings : (await legacyFindings(document, snap)) || [];
 
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
@@ -174,11 +187,16 @@ export async function renderTashihLetter(document, snap) {
       `Mengisi laporan pencetakan pada Sistem Informasi Tashih (${site}).`,
     ], bodyX + 4);
   } else {
-    const round = facts.revision_round || document.version || 1;
-    paragraph(`Menindaklanjuti permohonan Surat Tanda Tashih ${title} yang Saudara ajukan dan terdaftar dengan nomor registrasi ${regNo}, bersama ini kami sampaikan hasil sidang pentashihan ${kind === 'dumi' ? 'naskah dumi' : 'naskah perbaikan'} iterasi ke-${round} yang dilaksanakan oleh Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ) dengan catatan sebagai berikut:`, { first: 55 });
+    const round = Number(facts.revision_round || document.version || 1);
+    // Naskah yang disidang (bukan naskah yang diminta berikutnya); surat lama tanpa sidang_stage ditebak seperti di frontend.
+    const stage = facts.sidang_stage || (facts.revision_kind === 'NASKAH_DUMI' ? (round === 1 ? 'INITIAL' : 'DUMMY') : 'REVISION');
+    const stageLabel = { INITIAL: 'naskah awal', REVISION: 'naskah perbaikan', DUMMY: 'naskah dumi' }[stage] || 'naskah perbaikan';
+    paragraph(`Menindaklanjuti permohonan Surat Tanda Tashih ${title} yang Saudara ajukan dan terdaftar dengan nomor registrasi ${regNo}, bersama ini kami sampaikan hasil sidang pentashihan ${stageLabel} (iterasi ke-${round}) yang dilaksanakan oleh Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ) dengan catatan sebagai berikut:`, { first: 55 });
     y -= LEAD * 0.4;
     const notes = String(facts.notes || '').split(/\r\n|\r|\n/).map(line => line.replace(/\t/g, ' ').trim()).filter(Boolean);
-    for (const line of notes.length ? notes : ['-']) paragraph(line, { x: bodyX, width: RIGHT - bodyX });
+    const lines = [...findings, ...notes.filter(line => !findings.includes(line))];
+    if (lines.length) numbered(lines, bodyX + 4);
+    else paragraph(`Naskah perlu ${kind === 'dumi' ? 'dilanjutkan ke tahap naskah dumi' : 'diperbaiki'} sesuai hasil sidang pentashihan.`, { x: bodyX, width: RIGHT - bodyX });
     y -= LEAD * 0.7;
     paragraph('Selanjutnya, kami mohon Saudara menindaklanjuti hal-hal sebagai berikut:', { x: bodyX, width: RIGHT - bodyX });
     numbered(kind === 'dumi' ? [

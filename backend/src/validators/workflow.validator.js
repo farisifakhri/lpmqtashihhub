@@ -89,6 +89,14 @@ export const assignmentSchema = { params, body: z.object({
 
 const DOCUMENTATION_QUALITY_ENUM = z.enum(['SANGAT_BAIK', 'BAIK', 'CUKUP', 'KURANG']);
 
+export const exemplarReceiptSchema = {
+  params,
+  body: z.object({
+    received_date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal terima harus YYYY-MM-DD'),
+    notes: z.string().trim().max(1000).optional().nullable(),
+  }).strict(),
+};
+
 export const documentationArchiveSchema = {
   params,
   body: z.object({
@@ -142,6 +150,10 @@ export const reviewSchema = { params, body: z.object({
   notes: z.preprocess(v => (v === null || v === undefined ? '' : String(v).trim()), z.string().max(10000)).default(''),
   // Rekap hasil telaah internal opsional; bila diisi harus ID berkas yang valid.
   recap_file_id: z.string().uuid('ID berkas rekap wajib berupa UUID valid.').optional().nullable(),
+  // Alternatif berkas: tautan rekapan (https saja agar tidak bisa javascript:/data:).
+  recap_link: z.preprocess(v => (typeof v === 'string' ? v.trim() || null : v),
+    z.string().max(1000, 'Tautan rekapan maksimal 1000 karakter.').url('Tautan rekapan tidak valid.')
+      .refine(v => /^https:\/\//i.test(v), 'Tautan rekapan harus diawali https://').optional().nullable()),
   recap_scope: z.enum(['TEAM', 'SELF']).default('SELF'),
   juz_items: z.array(z.object({
     id: z.string().uuid().optional(),
@@ -271,7 +283,20 @@ export const printingReportSchema = {
     printer_name: z.string().trim().min(2, 'Nama percetakan minimal 2 karakter').max(255),
     printer_location: z.string().trim().min(2, 'Lokasi percetakan minimal 2 karakter').max(255),
     exemplar_sent: z.boolean().optional().default(false),
+    // Pengiriman 5 eksemplar mengikuti aturan kirim naskah: metode wajib, resi wajib untuk ekspedisi.
+    exemplar_courier: z.enum(['LOKET_LPMQ', 'JNE', 'POS_INDONESIA', 'TIKI', 'SICEPAT', 'LAINNYA']).optional().nullable(),
+    exemplar_dispatch_date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal kirim harus YYYY-MM-DD').optional().nullable(),
     exemplar_tracking_no: z.string().trim().max(100).optional().nullable(),
     notes: z.string().trim().max(1000).optional().nullable(),
-  }).strict(),
+  }).strict().superRefine((d, ctx) => {
+    if (!d.exemplar_sent) return;
+    if (!d.exemplar_courier) {
+      ctx.addIssue({ code: 'custom', path: ['exemplar_courier'], message: 'Pilih metode pengiriman 5 eksemplar.' });
+    } else if (d.exemplar_courier !== 'LOKET_LPMQ' && !(d.exemplar_tracking_no || '').replace(/^-$/, '').trim()) {
+      ctx.addIssue({ code: 'custom', path: ['exemplar_tracking_no'], message: 'Nomor resi wajib diisi untuk pengiriman lewat ekspedisi.' });
+    }
+    if (!d.exemplar_dispatch_date) {
+      ctx.addIssue({ code: 'custom', path: ['exemplar_dispatch_date'], message: 'Tanggal kirim 5 eksemplar wajib diisi.' });
+    }
+  }),
 };

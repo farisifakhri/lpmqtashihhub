@@ -5,6 +5,14 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { notificationApi } from '@/api/notification.api';
 
+const READ_NOTIFICATION_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+function isReadNotificationRecent(item, now = Date.now()) {
+  if (!item.read_at) return false;
+  const readAt = new Date(item.read_at).getTime();
+  return Number.isFinite(readAt) && readAt >= now - READ_NOTIFICATION_RETENTION_MS;
+}
+
 function formatRelativeTime(isoString) {
   if (!isoString) return '';
   try {
@@ -29,6 +37,10 @@ function resolveLink(item, activeRole) {
   const regId = item.registration_id;
   const payload = item.payload || {};
   const query = (params) => new URLSearchParams(params).toString();
+  const verificationDetailLink = (assignmentId) => {
+    const path = `/internal/verifications/${encodeURIComponent(assignmentId)}`;
+    return regId ? `${path}?fallback_registration_id=${encodeURIComponent(regId)}` : path;
+  };
 
   // Buka aksi yang tepat ketika notifikasi menyertakan ID pekerjaan.
   if ((type === 'SIGNATURE_REQUEST' || type === 'STT_READY_FOR_SIGNATURE' || type === 'PARAF_REQUIRED') && payload.document_id) {
@@ -53,12 +65,18 @@ function resolveLink(item, activeRole) {
     return `/internal/tashih?assignment_id=${encodeURIComponent(payload.assignment_id)}`;
   }
   if (type === 'APPROVAL_REQUEST' && payload.assignment_id) {
-    return `/internal/verifications/${encodeURIComponent(payload.assignment_id)}`;
+    return verificationDetailLink(payload.assignment_id);
   }
 
   // Tautan backend tetap digunakan untuk alur yang sudah memiliki tujuan khusus,
   // misalnya persetujuan sidang distributor dan detail penugasan verifikator.
   if (typeof payload.link === 'string' && payload.link.startsWith('/')) {
+    if (regId && payload.link.startsWith('/internal/verifications/')) {
+      const [path, search = ''] = payload.link.split('?');
+      const params = new URLSearchParams(search);
+      params.set('fallback_registration_id', regId);
+      return `${path}?${params.toString()}`;
+    }
     return payload.link;
   }
 
@@ -79,7 +97,7 @@ function resolveLink(item, activeRole) {
 
   // 2. Internal roles: prioritaskan assignment_id untuk deep-link pemeriksaan
   if (payload.assignment_id) {
-    return `/internal/verifications/${payload.assignment_id}`;
+    return verificationDetailLink(payload.assignment_id);
   }
 
   if (type === 'APPROVAL_REQUEST') {
@@ -212,6 +230,19 @@ export const NotificationCenter = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    const removeExpiredInformation = () => {
+      const now = Date.now();
+      setNotifications((prev) => {
+        const next = prev.filter((item) => !item.read_at || isReadNotificationRecent(item, now));
+        return next.length === prev.length ? prev : next;
+      });
+    };
+
+    const intervalId = window.setInterval(removeExpiredInformation, 60000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
   const handleMarkAsRead = async (e, id) => {
     e.stopPropagation();
     if (pendingReadIdsRef.current.has(id)) return;
@@ -237,7 +268,7 @@ export const NotificationCenter = () => {
   };
 
   const actionRequiredNotifications = notifications.filter((item) => !item.read_at);
-  const infoNotifications = notifications.filter((item) => Boolean(item.read_at));
+  const infoNotifications = notifications.filter((item) => isReadNotificationRecent(item));
 
   const currentItems = tab === 'ACTION_REQUIRED' ? actionRequiredNotifications : infoNotifications;
   const unreadBadgeText = unreadCount > 99 ? '99+' : unreadCount;

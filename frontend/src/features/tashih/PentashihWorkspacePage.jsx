@@ -63,6 +63,7 @@ export const PentashihWorkspacePage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState(null);
   const [recapFileId, setRecapFileId] = useState(null);
+  const [recapLink, setRecapLink] = useState('');
   const [recapScope, setRecapScope] = useState('TEAM');
 
   const isRevisionItem = (item) => {
@@ -175,6 +176,7 @@ export const PentashihWorkspacePage = () => {
       ?.find((r) => r.recap_scope === 'TEAM' && r.recap_file_id)?.recap_file_id;
 
     setRecapFileId(existingReview?.recap_file_id || assignment.recap_file_id || teamRecapFileId || null);
+    setRecapLink(existingReview?.recap_link || '');
     setModalError(null);
     setReviewModalOpen(true);
   };
@@ -219,6 +221,7 @@ export const PentashihWorkspacePage = () => {
         result: reviewResult,
         notes: reviewNotes.trim(),
         recap_file_id: recapFileId || undefined,
+        recap_link: recapLink.trim() || undefined,
         recap_scope: recapScope,
         juz_items: juzItems?.length
           ? juzItems.map((j) => ({
@@ -333,6 +336,8 @@ export const PentashihWorkspacePage = () => {
         setJuzItems={setJuzItems}
         recapFileId={recapFileId}
         setRecapFileId={setRecapFileId}
+        recapLink={recapLink}
+        setRecapLink={setRecapLink}
         recapScope={recapScope}
         setRecapScope={setRecapScope}
         submitting={submitting}

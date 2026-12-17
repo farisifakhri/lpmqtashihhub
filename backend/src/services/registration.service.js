@@ -3,7 +3,7 @@ import { OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { logAudit } from './audit.service.js';
 import { assertManuscriptAccess } from './file-access.service.js';
 import { ownedFile, COVER_IMAGE_MIMES } from './storage.service.js';
-import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound } from './workflow-utils.js';
+import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound, revisionResubmitted } from './workflow-utils.js';
 import { statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
@@ -15,7 +15,6 @@ import { resolvePublisherShippingAddress } from './publisher-address.service.js'
 import { computeRegistrationSla } from './sla.service.js';
 import { normalizeSearch } from '../utils/search.js';
 import { attachVerificationSla } from './verification-sla.service.js';
-import { allocateCoreTeam } from './core-team.service.js';
 export {
   SLA_INITIAL_CAP_DAYS,
 } from '../utils/item-calculator.js';
@@ -994,8 +993,17 @@ export const createDraft = async (data, user, req, registrationId = null) => {
           error.statusCode = 400;
           throw error;
         }
+        const media = itemRecords.filter((it) => it.group_number === MEDIA_GROUP);
+        if (media.length > 1) {
+          const error = new Error(`Naskah "${mTitle}" hanya boleh memiliki satu media penerbitan (dipilih: ${media.map((it) => it.name).join(', ')}).`);
+          error.statusCode = 400;
+          throw error;
+        }
       } else {
-        itemRecords = await resolveLegacyItemsForManuscript(mTitle, data, serviceType);
+        // Tidak menebak dari teks: item naskah wajib dikirim sebagai kode Data Induk.
+        const error = new Error(`Naskah "${mTitle}" wajib memilih satu jenis naskah pada bagian Mushaf Al-Qur'an dan Bacaan Lainnya.`);
+        error.statusCode = 400;
+        throw error;
       }
 
       // Validasi peran DASAR
@@ -1728,6 +1736,13 @@ export const submitRegistration = async (id, user, req) => {
     error.statusCode = 400;
     throw error;
   }
+  // Sudah disidang (ada Surat Hasil Sidang): perbaikan dikirim sebagai naskah fisik ke Admin lalu Distributor, bukan diajukan ulang ke verifikator.
+  if (reg.status === 'REVISION_REQUIRED' && (await resolveTashihRound(prisma, reg)).isTashihRevision) {
+    fail(409, 'Naskah sudah disidang. Kirim naskah fisik perbaikan melalui bagian Master Fisik & Resi; tidak perlu ajukan ulang.');
+  }
+  if (reg.status === 'REVISION_REQUIRED' && await revisionResubmitted(prisma, id)) {
+    fail(409, 'Perbaikan sudah diajukan ulang. Tunggu naskah fisik diterima LPMQ.');
+  }
 
   // Validasi status verifikasi profil penerbit
   if (reg.publisher && reg.publisher.verification_status !== 'VERIFIED') {
@@ -1895,8 +1910,6 @@ export const submitRegistration = async (id, user, req) => {
       conflictError.statusCode = 409;
       throw conflictError;
     }
-
-    if (!current.core_team_number) await allocateCoreTeam(tx, id, user, req);
 
     await tx.statusHistory.create({
       data: {
@@ -2186,7 +2199,8 @@ export const buildRegistrationScopeWhere = (user) => {
     if (!user.publisherId) fail(403, 'Akun Anda belum terhubung ke penerbit. Hubungi pengelola layanan.');
     where.publisher_id = user.publisherId;
   }
-  if (!publisherScope && !user.roles.some(role => ['ADMIN_INTERNAL', 'DOKUMENTATOR', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))) {
+  // Dokumentator ikut dibatasi ke tim intinya, sama seperti verifikator dan distributor.
+  if (!publisherScope && !user.roles.some(role => ['ADMIN_INTERNAL', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))) {
     if (user.roles.includes('VERIFIKATOR')) where.core_verifier_id = user.id;
     else if (user.roles.includes('DISTRIBUTOR')) where.core_distributor_id = user.id;
     else if (user.roles.includes('DOKUMENTATOR')) where.core_documenter_id = user.id;
@@ -2329,6 +2343,7 @@ export const listRegistrations = async ({
             revocation_reason: true,
             assignee_id: true,
             assignee: { select: { id: true, name: true, email: true } },
+            juz_items: { select: { juz_number: true }, orderBy: { juz_number: 'asc' } },
             reviews: {
               select: { id: true, result: true, notes: true, completed_at: true },
               orderBy: { completed_at: 'desc' },
@@ -2515,7 +2530,7 @@ export const getDetail = async (id, user) => {
     throw error;
   }
 
-  if (!user.roles.some(role => ['ADMIN_INTERNAL', 'DOKUMENTATOR', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))
+  if (!user.roles.some(role => ['ADMIN_INTERNAL', 'SUPERADMIN', 'KEPALA_LPMQ'].includes(role))
       && reg.publisher_id !== user.publisherId
       && ![reg.core_verifier_id, reg.core_distributor_id, reg.core_documenter_id].includes(user.id)
       && !reg.assignments.some(item => item.assignee_id === user.id)
@@ -2668,8 +2683,28 @@ export const getDetail = async (id, user) => {
     reg.service_type?.name ||
     "Mushaf Al-Qur'an Standar Usmani";
   reg.layanan_display = displayLayanan;
+  // Hasil verifikasi yang sudah disahkan Kepala, untuk penerbit: hanya checklist & konten mushaf, tanpa data internal.
+  const resultDoc = await prisma.verificationDocument.findFirst({
+    where: {
+      registration_id: reg.id,
+      document_type: { in: ['SURAT_HASIL_VERIFIKASI', 'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI'] },
+      status: { in: ['APPROVED', 'SIGNING', 'SIGNED', 'EMAIL_QUEUED', 'SENT', 'EMAIL_FAILED', 'ISSUED'] },
+    },
+    orderBy: [{ approved_at: 'desc' }, { version: 'desc' }],
+    select: { document_no: true, approved_at: true, content_snapshot: true },
+  });
+  const resultSnapshot = resultDoc?.content_snapshot || {};
+  reg.verification_result = resultDoc ? {
+    document_no: resultDoc.document_no,
+    approved_at: resultDoc.approved_at,
+    decision: resultSnapshot.decision || null,
+    checklist: Array.isArray(resultSnapshot.checklist) ? resultSnapshot.checklist : [],
+    mushaf_content_review: resultSnapshot.mushaf_content_review || null,
+  } : null;
   // Alamat tujuan label pengiriman ke penerbit, otomatis dari data penerbit yang tersedia.
   reg.publisher_shipping_address = await resolvePublisherShippingAddress(reg);
+  // Penerbit sudah "Ajukan ulang perbaikan" dan fisik belum diterima: kartu ajukan ulang & unggah berkas disembunyikan.
+  reg.revision_resubmitted = reg.status === 'REVISION_REQUIRED' && await revisionResubmitted(prisma, reg.id);
 
   return reg;
 };
@@ -2863,6 +2898,14 @@ export const generateReceiptPdf = async (id, user) => {
     throw error;
   }
 
+  // Nama berkas asli yang diunggah penerbit untuk bagian "Informasi Dokumen Mushaf".
+  const metaFileIds = ['surat_permohonan_file_id', 'cover_file_id', 'contoh_halaman_file_id', 'bukti_tashih_internal_file_id']
+    .map((key) => reg.foreign_metadata?.[key]).filter((value) => typeof value === 'string' && value);
+  const storedFiles = metaFileIds.length
+    ? await prisma.storedFile.findMany({ where: { id: { in: metaFileIds } }, select: { id: true, file_name: true } })
+    : [];
+  reg.uploaded_files = Object.fromEntries(storedFiles.map((file) => [file.id, file]));
+
   const buffer = await renderRegistrationReceiptPdf(reg);
   const safeRegNo = (reg.registration_no || id).replace(/[^a-zA-Z0-9_-]/g, '-');
   const filename = `Tanda-Terima-${safeRegNo}.pdf`;
@@ -2930,7 +2973,8 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
   // Label arah LPMQ -> penerbit tidak berguna tanpa alamat tujuan. Alamat diambil otomatis
   // dari data penerbit; petugas hanya mengisi/menyesuaikannya dari dialog bila perlu.
   const addressOverride = typeof options.publisherAddress === 'string' ? options.publisherAddress.trim() : '';
-  const isOutgoingToPublisher = detectedVariant === 'dumi' || detectedVariant === 'perbaikan';
+  // Staf LPMQ memulangkan naskah perbaikan/dumi ke penerbit; penerbit sendiri mengirimnya ke LPMQ.
+  const isOutgoingToPublisher = isInternal && (detectedVariant === 'dumi' || detectedVariant === 'perbaikan');
   const storedAddress = (await resolvePublisherShippingAddress(reg)).address;
   if (isOutgoingToPublisher && !storedAddress && !addressOverride) {
     const error = new Error('Alamat penerbit belum terdata. Isi alamat tujuan terlebih dahulu sebelum mengunduh label pengiriman.');
@@ -2939,9 +2983,10 @@ export const generateShippingLabelPdf = async (id, user, options = {}) => {
     throw error;
   }
 
-  const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride || storedAddress, variant: detectedVariant, revisionRound, revisionKind });
+  const buffer = await renderShippingLabelPdf(reg, { ...options, publisherAddress: addressOverride || storedAddress, variant: detectedVariant, revisionRound, revisionKind, toPublisher: isOutgoingToPublisher });
   const safeRegNo = (reg.registration_no || id).replace(/[^a-zA-Z0-9_-]/g, '-');
-  const variantPrefix = detectedVariant === 'dumi' ? 'Label-Pengiriman-Dumi' : (detectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
+  const variantPrefix = detectedVariant === 'eksemplar' ? 'Label-Pengiriman-Eksemplar'
+    : detectedVariant === 'dumi' ? 'Label-Pengiriman-Dumi' : (detectedVariant === 'perbaikan' ? 'Label-Pengiriman-Perbaikan' : 'Label-Pengiriman');
   const roundSuffix = (detectedVariant === 'dumi' || detectedVariant === 'perbaikan') && revisionRound ? `-Iterasi-${revisionRound}` : '';
   const filename = `${variantPrefix}-${safeRegNo}${roundSuffix}.pdf`;
 

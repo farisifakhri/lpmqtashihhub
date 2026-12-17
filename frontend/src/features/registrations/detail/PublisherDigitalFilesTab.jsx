@@ -33,6 +33,8 @@ export function PublisherDigitalFilesTab({
     data,
     editable,
     revision,
+    resubmitted = false,
+    tashihRevision = false,
     requiredFiles,
     submitError,
     submitDone,
@@ -328,7 +330,7 @@ export function PublisherDigitalFilesTab({
                     )}
 
                     {/* Form Unggah Tambahan: Hanya muncul saat permohonan dalam tahap perbaikan / revisi (U-07 & U-08) */}
-                    {revision ? (
+                    {revision && !resubmitted ? (
                         <form
                             onSubmit={upload}
                             className="space-y-3.5 border-t border-line pt-4"
@@ -400,8 +402,9 @@ export function PublisherDigitalFilesTab({
                         </form>
                     ) : (
                         <p className="text-xs text-ink-muted italic pt-1">
-                            Berkas digital naskah telah tersimpan resmi dan
-                            terkunci selama proses verifikasi berlangsung.
+                            {resubmitted
+                                ? "Perbaikan sudah diajukan ulang. Berkas digital terkunci; tidak bisa menambah berkas lagi."
+                                : "Berkas digital naskah telah tersimpan resmi dan terkunci selama proses verifikasi berlangsung."}
                         </p>
                     )}
                 </section>
@@ -409,7 +412,19 @@ export function PublisherDigitalFilesTab({
 
             {/* Kolom Kanan: Panduan Berkas & Langkah Tindak Lanjut */}
             <div className="space-y-6">
-                {revision ? (
+                {/* Sudah disidang: tidak ada ajukan ulang; perbaikan dikirim sebagai naskah fisik. */}
+                {tashihRevision ? null : resubmitted ? (
+                    <section role="status" className="rounded-2xl border border-brand-200 bg-brand-50/50 p-5 space-y-2 shadow-2xs">
+                        <div className="flex items-center gap-2 text-brand-900 font-bold text-sm">
+                            <CheckCircle2 className="w-4 h-4 text-brand-700" />
+                            <span>Perbaikan Sudah Diajukan</span>
+                        </div>
+                        <p className="text-xs text-ink-muted leading-relaxed">
+                            Berkas perbaikan sudah dikirim ke LPMQ. Kirim naskah fisik
+                            perbaikan bila belum; setelah diterima, naskah diteruskan ke Distributor.
+                        </p>
+                    </section>
+                ) : revision ? (
                     <section className="rounded-2xl border border-line bg-surface p-5 space-y-3.5 shadow-2xs">
                         <h2 className="font-bold text-ink text-sm flex items-center gap-2">
                             <Send className="w-4 h-4 text-brand-800" />

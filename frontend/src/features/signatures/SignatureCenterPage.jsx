@@ -439,7 +439,7 @@ export const SignatureCenterPage = () => {
           ? (signed?.data?.paraf_complete
             ? `Paraf dibubuhkan pada surat persetujuan master ${signDialogDoc.document_no}. Paraf seluruh Pemaraf lengkap; surat diteruskan ke Kepala LPMQ untuk ditandatangani.`
             : `Paraf dibubuhkan pada surat persetujuan master ${signDialogDoc.document_no}. Menunggu paraf Pemaraf lainnya sebelum diteruskan ke Kepala LPMQ.`)
-          : `Surat persetujuan master ${signDialogDoc.document_no} berhasil ditandatangani dan dikembalikan ke Admin untuk dikirim ke penerbit.`);
+          : `Surat persetujuan master ${signDialogDoc.document_no} berhasil ditandatangani dan langsung dikirim ke penerbit.`);
       } else if (signDialogDoc.document_type === 'SURAT_TANDA_TASHIH') {
         await documentationApi.signStt(signDialogDoc.id);
         setSuccessMessage(`Surat Tanda Tashih (STT) ${signDialogDoc.document_no} resmi disahkan dan ditandatangani oleh Kepala LPMQ.`);
@@ -998,9 +998,9 @@ export const SignatureCenterPage = () => {
           title="Tanda Tangan Surat Persetujuan Master"
           description="Surat ini disusun Admin untuk menyetujui permohonan master mushaf dari penerbit. Pratinjau isi surat sebelum menandatangani."
           objectName={`Surat Persetujuan Master: ${signDialogDoc.document_no}`}
-          nextActor="Admin (mengirim surat ke penerbit)"
-          statusChange="MENUNGGU_TTE -> DITANDATANGANI"
-          irreversibleConsequence="Tanda tangan elektronik dibubuhkan beserta kode verifikasi isi surat dan tercatat dalam jejak audit; isi surat tidak dapat diubah lagi."
+          nextActor="Penerbit (surat langsung terkirim)"
+          statusChange="MENUNGGU_TTE -> DIKIRIM"
+          irreversibleConsequence="Tanda tangan elektronik dibubuhkan beserta kode verifikasi isi surat dan tercatat dalam jejak audit; isi surat tidak dapat diubah lagi dan surat langsung dapat diunduh penerbit."
           summaryItems={[
             { label: 'Nomor Surat', value: signDialogDoc.document_no },
             { label: 'Master Mushaf', value: signDialogDoc.manuscript_title },
