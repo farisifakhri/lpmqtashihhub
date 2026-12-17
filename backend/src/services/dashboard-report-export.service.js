@@ -11,6 +11,7 @@ import {
   listPentashihPerformance,
   listPhysicalExemplarReceipts,
   listPublisherRegistrations,
+  listSttRecap,
   listRegistrations,
   listRevisionAssignments,
   listVerificationAssignments,
@@ -255,6 +256,25 @@ const reports = {
       column('signatories', 'Penanda tangan'),
     ] }],
   },
+  'stt-recap': {
+    title: 'Rekap Surat Tanda Tashih (STT)',
+    fileSlug: 'laporan-rekap-stt',
+    statuses: [],
+    // Teks Pegon (Arab, kanan-ke-kiri) tidak dapat disusun benar oleh tabel PDF generik; Excel menampilkannya apa adanya.
+    excelOnly: true,
+    loader: listSttRecap,
+    sections: [{ title: 'Detail Data', columns: [
+      column('publisher_name', 'Nama penerbit'),
+      column('registration_no', 'Nomor registrasi'),
+      column('volume', 'Volume', 'number'),
+      column('kode', 'Kode (Latin)'),
+      column('jenis_mushaf_pegon', 'Jenis Mushaf (Pegon)', 'pegon'),
+      column('penerbit_pegon', 'Nama Penerbit (Pegon)', 'pegon'),
+      column('ukuran_pegon', 'Ukuran (Pegon)', 'pegon'),
+      column('masehi_pegon', 'Tanggal Masehi (Pegon)', 'pegon'),
+      column('hijri_pegon', 'Tanggal Hijriah (Pegon)', 'pegon'),
+    ] }],
+  },
   'physical-exemplar-receipts': {
     title: 'Penerimaan Lima Eksemplar Fisik',
     fileSlug: 'laporan-penerimaan-lima-eksemplar',
@@ -469,6 +489,7 @@ const writeExcel = async (response, report, sections, filters, generatedAt, user
         if (definition.type === 'number') cell.numFmt = '#,##0';
         if (definition.type === 'percent') cell.numFmt = '0.0"%"';
         if (definition.type === 'currency') cell.numFmt = '"Rp" #,##0;[Red]-"Rp" #,##0';
+        if (definition.type === 'pegon') cell.alignment = { vertical: 'top', wrapText: true, horizontal: 'right', readingOrder: 'rtl' };
         cell.border = { bottom: { style: 'hair', color: { argb: 'FFC8D9B3' } } };
       });
       row.commit();
@@ -708,6 +729,7 @@ export const exportDashboardReport = async (reportId, query, user, response) => 
   if (query.status && !report.statuses.includes(query.status)) {
     fail(400, 'Status tidak tersedia untuk jenis laporan ini.');
   }
+  if (query.format === 'pdf' && report.excelOnly) fail(400, 'Laporan ini hanya dapat diekspor ke Excel.');
 
   const { format, ...filters } = query;
   const sections = await prepareSections(report, filters, user);

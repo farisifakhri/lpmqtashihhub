@@ -8,12 +8,14 @@ import {
   ClipboardList,
   CreditCard,
   ArrowLeft,
+  FileCheck2,
   FileSpreadsheet,
   FileText,
   FilterX,
   RefreshCw,
   Search,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { reportApi } from '@/api/report.api';
 import { Button } from '@/components/ui/Button';
@@ -36,8 +38,10 @@ const SUMMARY_CARDS = [
   { key: 'verification_results', label: 'Naskah Terverifikasi', icon: CheckCircle2, detail: 'Penugasan pada periode yang memiliki keputusan tersimpan.' },
   { key: 'verified_payments', label: 'Pembayaran PNBP Terverifikasi', icon: CreditCard, detail: 'Status terkini VERIFIED berdasarkan verified_at.' },
   { key: 'pentashih_assignments', label: 'Total Penugasan Pentashih', icon: Users, detail: 'Jumlah baris Assignment, termasuk yang dicabut.' },
-  { key: 'issued_stt', label: 'Total STT Diterbitkan', icon: Award, detail: 'Dokumen STT berstatus ISSUED berdasarkan issued_at.' },
+  { key: 'issued_stt', label: 'Total Pendaftaran Mushaf yang Diterbitkan STT', icon: Award, detail: 'Pendaftaran mushaf yang STT-nya berstatus ISSUED berdasarkan issued_at.' },
   { key: 'exemplar_receipts', label: 'Penerimaan Lima Eksemplar', icon: BookOpenCheck, detail: 'Catatan konfirmasi RECEIVED dengan jumlah aktual minimal lima.' },
+  { key: 'issued_stt_volumes', label: 'Total STT Diterbitkan', icon: FileCheck2, detail: 'Jumlah ukuran/volume pada STT terbit; satu ukuran = satu STT.' },
+  { key: 'pnbp_received', label: 'Total PNBP Diterima', icon: Wallet, type: 'currency', detail: 'Nominal pembayaran yang dikonfirmasi verifikator berdasarkan verified_at.' },
 ];
 
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 20, totalPages: 0 };
@@ -359,14 +363,14 @@ export function ReportDashboardPage() {
           <ErrorState title="Ringkasan belum tersedia" message={summaryError} savedStatus={null} onRetry={() => setSummaryReload((current) => current + 1)} />
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-busy={summaryLoading}>
-            {SUMMARY_CARDS.map(({ key, label, icon: Icon, detail }) => (
+            {SUMMARY_CARDS.map(({ key, label, icon: Icon, detail, type = 'number' }) => (
               <Card key={key} className="p-4 sm:p-5" data-testid={`summary-${key}`}>
                 <div className="flex items-start gap-3">
                   <span className="rounded-lg bg-brand-50 p-2 text-brand-700"><Icon className="h-5 w-5" aria-hidden="true" /></span>
                   <div className="min-w-0">
                     <p className="text-xs font-medium leading-5 text-ink-muted">{label}</p>
                     <p className="mt-1 text-2xl font-bold tabular-nums text-ink" aria-live="polite">
-                      {summaryLoading ? '…' : formatReportValue(summary?.summary?.[key], 'number')}
+                      {summaryLoading ? '…' : formatReportValue(summary?.summary?.[key], type)}
                     </p>
                     <p className="mt-1 text-[11px] leading-4 text-ink-muted">{detail}</p>
                   </div>
@@ -447,7 +451,8 @@ export function ReportDashboardPage() {
                   size="sm"
                   variant="outline"
                   icon={FileText}
-                  disabled={!canLoadPeriod || Boolean(exportingFormat)}
+                  disabled={!canLoadPeriod || Boolean(exportingFormat) || selectedReport.excelOnly}
+                  title={selectedReport.excelOnly ? 'Teks Pegon hanya dapat diekspor ke Excel.' : undefined}
                   aria-live="polite"
                   onClick={() => exportReport('pdf')}
                 >
@@ -475,6 +480,7 @@ export function ReportDashboardPage() {
               <select
                 id="report-status"
                 value={status}
+                disabled={!selectedReport.statuses.length}
                 onChange={(event) => { setStatus(event.target.value); setPage(1); }}
                 className="min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 text-sm focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
               >

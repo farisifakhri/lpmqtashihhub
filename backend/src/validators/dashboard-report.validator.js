@@ -23,6 +23,7 @@ const reportIds = [
   'assignments-dummy',
   'pentashih-performance',
   'official-documents',
+  'stt-recap',
   'physical-exemplar-receipts',
 ];
 
@@ -140,6 +141,8 @@ export const officialDocumentReportQuerySchema = makeQuery([
   'REVOKED',
   'EXPIRED',
 ]);
+
+export const sttRecapReportQuerySchema = makeQuery();
 
 export const exemplarReportQuerySchema = makeQuery([
   'PENDING',

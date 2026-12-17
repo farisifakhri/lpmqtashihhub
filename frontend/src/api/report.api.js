@@ -11,6 +11,7 @@ const dashboardReportEndpoints = {
   'pentashih-performance': '/reports/pentashih-performance',
   'pentashih-assignments': '/reports/pentashih-assignments',
   'official-documents': '/reports/official-documents',
+  'stt-recap': '/reports/stt-recap',
   'physical-exemplar-receipts': '/reports/physical-exemplar-receipts',
 };
 

@@ -11,7 +11,7 @@ import { dashboardReportExportSchema } from '../../src/validators/dashboard-repo
 
 test('export schema accepts only supported reports, formats, filters, and date ranges', () => {
   const reportIds = Object.keys(dashboardReportExportMetadata);
-  assert.equal(reportIds.length, 10);
+  assert.equal(reportIds.length, 11);
   for (const reportId of reportIds) {
     assert.equal(dashboardReportExportSchema.params.safeParse({ reportId }).success, true);
   }
@@ -97,4 +97,11 @@ test('PDF export embeds its Unicode font for Arabic report data', async () => {
     delegate.findMany = originalFindMany;
     if (!response.destroyed) response.destroy();
   }
+});
+
+test('Rekap STT (teks Pegon) hanya dapat diekspor ke Excel', async () => {
+  await assert.rejects(
+    exportDashboardReport('stt-recap', { format: 'pdf' }, { roles: ['SUPERADMIN'] }, new PassThrough()),
+    (error) => error.statusCode === 400 && /hanya dapat diekspor ke Excel/.test(error.message),
+  );
 });
