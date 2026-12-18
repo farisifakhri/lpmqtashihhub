@@ -70,7 +70,11 @@ export const UnifiedDashboard = () => {
   const [verificationAssignReg, setVerificationAssignReg] = useState(null);
   const [remindingId, setRemindingId] = useState(null);
   const [reminderMessage, setReminderMessage] = useState('');
-  const canAssignTeam = isAdmin;
+  const isAdminInternal = userRoles.includes('ADMIN_INTERNAL');
+  const isDistributor = userRoles.includes('DISTRIBUTOR');
+  // Tim pentashih: naskah tim inti hanya oleh distributornya; naskah lama tanpa tim inti oleh Admin Internal. Super Admin hanya memantau.
+  const canAssignTeam = isAdminInternal;
+  const canAssignTeamFor = (item) => (item.core_team_number ? isDistributor && item.core_distributor_id === currentUser?.id : isAdminInternal);
   const canAssignVerification = isAdmin;
 
   useEffect(() => {
@@ -890,7 +894,7 @@ export const UnifiedDashboard = () => {
                           </Button>
                         );
                       })()}
-                      {canAssignTeam && item.status === 'WAITING_DISTRIBUTION' && (
+                      {canAssignTeamFor(item) && item.status === 'WAITING_DISTRIBUTION' && (
                         <Button variant="primary" size="sm" className="text-xs mb-2 block ml-auto" onClick={() => setAssignmentId(item.id)}>
                           Tetapkan Tim
                         </Button>

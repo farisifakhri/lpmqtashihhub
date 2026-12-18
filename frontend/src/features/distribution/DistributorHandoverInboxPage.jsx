@@ -574,7 +574,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
           inProgressRegistrations={inProgressRegistrations}
           fetchDistributionData={fetchDistributionData}
           setReviewDialogRegId={setReviewDialogRegId}
-          canAssign={(reg) => (reg.core_team_number ? isDistributor && reg.core_distributor_id === currentUser?.id : isAdmin)}
+          canAssign={(reg) => (reg.core_team_number ? isDistributor && reg.core_distributor_id === currentUser?.id : userRoles.includes('ADMIN_INTERNAL'))}
           onStartAssignment={setStageChoiceReg}
           // Sama dengan createDocument STT di backend: hanya distributor tim inti pengajuan.
           canDraftStt={(reg) => isDistributor && (!reg.core_team_number || reg.core_distributor_id === currentUser?.id)}

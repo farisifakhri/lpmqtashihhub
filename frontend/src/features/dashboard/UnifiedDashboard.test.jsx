@@ -108,6 +108,26 @@ describe('UnifiedDashboard Component (Role-Based & Harmonized Colors)', () => {
     expect(screen.getByRole('button', { name: 'Tetapkan Tim' })).toBeInTheDocument();
     for (const title of ['Pengaturan Layanan', 'Manajemen Pengguna', 'Verifikasi Berkas', 'Penetapan STT', 'Sidang Pentashihan']) expect(screen.queryByRole('link', { name: new RegExp(title) })).not.toBeInTheDocument();
   });
+  it('SUPERADMIN hanya memantau: tidak bisa Tetapkan Tim', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ currentUser: { id: 'sa-1', roles: ['SUPERADMIN'], role: 'SUPERADMIN' } });
+    RegistrationApiModule.registrationApi.listRegistrations.mockResolvedValue({ data: [
+      { id: 'r1', title: 'Naskah lama', status: 'WAITING_DISTRIBUTION', created_at: new Date().toISOString() },
+      { id: 'r2', title: 'Naskah tim inti', status: 'WAITING_DISTRIBUTION', core_team_number: 1, core_distributor_id: 'dist-1', created_at: new Date().toISOString() },
+    ] });
+    render(<MemoryRouter><UnifiedDashboard /></MemoryRouter>);
+    await screen.findByText('Naskah tim inti');
+    expect(screen.queryByRole('button', { name: 'Tetapkan Tim' })).not.toBeInTheDocument();
+  });
+  it('Distributor tim inti bisa Tetapkan Tim hanya untuk naskah timnya', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ currentUser: { id: 'dist-1', roles: ['DISTRIBUTOR'], role: 'DISTRIBUTOR' } });
+    RegistrationApiModule.registrationApi.listRegistrations.mockResolvedValue({ data: [
+      { id: 'r2', title: 'Naskah tim inti', status: 'WAITING_DISTRIBUTION', core_team_number: 1, core_distributor_id: 'dist-1', created_at: new Date().toISOString() },
+      { id: 'r3', title: 'Tim lain', status: 'WAITING_DISTRIBUTION', core_team_number: 2, core_distributor_id: 'dist-2', created_at: new Date().toISOString() },
+    ] });
+    render(<MemoryRouter><UnifiedDashboard /></MemoryRouter>);
+    await screen.findByText('Naskah tim inti');
+    expect(screen.getAllByRole('button', { name: 'Tetapkan Tim' })).toHaveLength(1);
+  });
   it('DISTRIBUTOR cannot see the manual team assignment controls', async () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ currentUser: { id: 'distributor', roles: ['DISTRIBUTOR'], role: 'DISTRIBUTOR' } });
     RegistrationApiModule.registrationApi.listRegistrations.mockResolvedValue({ data: [{ id: 'r1', title: 'Antrean distribusi', status: 'WAITING_DISTRIBUTION', created_at: new Date().toISOString() }] });
