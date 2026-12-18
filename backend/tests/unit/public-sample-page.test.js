@@ -52,6 +52,7 @@ test('searchPublicTashih: preview menunjuk contoh halaman, bukan berkas STT', as
     const row = res.body.data[0];
     assert.equal(row.preview_url, '/api/v1/public/verify-document/token-abc/sample-page');
     assert.ok(!row.preview_url.endsWith('/file'), 'pratinjau publik tidak boleh menunjuk berkas STT');
+    assert.equal(row.verify_path, '/verify-documents/token-abc');
   } finally {
     prisma.$transaction = origTransaction;
   }

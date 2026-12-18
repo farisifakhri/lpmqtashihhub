@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('@/api/public.api', () => ({
   publicApi: { tashihSearch: vi.fn() },
@@ -18,10 +19,19 @@ const row = {
   tashih_code: null,
   ukuran: '29,7x20',
   preview_url: '/api/v1/public/verify-document/token-abc/sample-page',
+  verify_path: '/verify-documents/token-abc',
 };
 
-const searchFor = async (keyword = 'warna') => {
-  render(<PublicTashihSearch />);
+const searchFor = async (keyword = 'warna', category) => {
+  render(
+    <MemoryRouter>
+      <Routes>
+        <Route path="/" element={<PublicTashihSearch />} />
+        <Route path="/verify-documents/:token" element={<p>Halaman verifikasi QR</p>} />
+      </Routes>
+    </MemoryRouter>
+  );
+  if (category) fireEvent.change(screen.getByLabelText('Kategori Pencarian'), { target: { value: category } });
   fireEvent.change(screen.getByLabelText('Kata kunci'), { target: { value: keyword } });
   fireEvent.click(screen.getByRole('button', { name: /Cari/ }));
   await waitFor(() => expect(publicApi.tashihSearch).toHaveBeenCalled());
@@ -56,5 +66,20 @@ describe('PublicTashihSearch', () => {
 
     expect(await screen.findByText('Tidak tersedia')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lihat contoh halaman' })).toBeNull();
+  });
+
+  it('menautkan tiap hasil ke halaman verifikasi yang sama dengan scan QR', async () => {
+    await searchFor();
+    expect(await screen.findByRole('link', { name: 'Cek Tanda Tashih' })).toHaveAttribute('href', '/verify-documents/token-abc');
+  });
+
+  it('langsung membuka halaman verifikasi bila nomor tashih persis cocok', async () => {
+    await searchFor('stt/lpmq/2026/4a943e', 'number');
+    expect(await screen.findByText('Halaman verifikasi QR')).toBeInTheDocument();
+  });
+
+  it('tetap menampilkan daftar bila nomor tashih hanya cocok sebagian', async () => {
+    await searchFor('4A943E', 'number');
+    expect(await screen.findByRole('link', { name: 'Cek Tanda Tashih' })).toBeInTheDocument();
   });
 });
