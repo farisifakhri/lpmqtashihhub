@@ -134,14 +134,12 @@ export async function runDistributorSlaTests({
     assert.match(result.json.message, /hari libur atau akhir pekan/i);
   });
 
-  await test('B23-T4: Superadmin dapat menetapkan due_at melebihi batas dengan alasan valid', async () => {
-    // Alihkan ke penugasan manual agar dapat diproses oleh peran Superadmin
+  await test('B23-T4: Superadmin hanya memantau, tidak dapat menetapkan tim walau dengan alasan override', async () => {
     await prisma.registration.update({
       where: { id: reg.id },
       data: { core_team_number: null, core_distributor_id: null },
     });
-    const overrideReason = 'Naskah kuno nusantara membutuhkan perbandingan ortografi ekstra hati-hati';
-    const assignments = await expect(
+    await expect(
       `/registrations/${reg.id}/assignments`,
       superAdmin,
       'POST',
@@ -150,13 +148,9 @@ export async function runDistributorSlaTests({
         assignee_ids: [assignee.id],
         stage: 'INITIAL',
         due_at: '2026-12-30',
-        due_override_reason: overrideReason,
+        due_override_reason: 'Naskah kuno nusantara membutuhkan perbandingan ortografi ekstra hati-hati',
       },
-      201
+      403
     );
-
-    assert.equal(assignments.length, 1);
-    assert.ok(assignments[0].due_at.startsWith('2026-12-30'));
-    assert.equal(assignments[0].due_meta?.override_reason, overrideReason);
   });
 }
