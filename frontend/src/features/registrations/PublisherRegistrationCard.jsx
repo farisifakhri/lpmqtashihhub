@@ -9,6 +9,7 @@ import {
   FileCheck,
   Award,
   XCircle,
+  ChevronDown,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { publisherAction, dateLabel } from './publisher-status';
@@ -119,60 +120,13 @@ export function PublisherRegistrationCard({ registration }) {
     && (['WAITING_DISTRIBUTION', 'TASHIH_IN_PROGRESS', 'READY_FOR_STT', ...STT_DONE_STATUSES].includes(status) || tashihRevision);
   const showVerificationSla = !verificationSla && (status === 'REVISION_REQUIRED' || (VERIFICATION_SLA_STATUSES.includes(status) && verificationDueAt));
 
-  return (
-    <article className="rounded-2xl border border-line bg-surface p-5 shadow-2xs hover:border-brand-700/40 hover:shadow-xs transition-all flex flex-col justify-between space-y-4">
-      {/* Top Header: Reg No & Status Badge */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-xs font-bold text-brand-900 bg-brand-50 border border-brand-200/80 px-2.5 py-0.5 rounded-lg">
-            {registrationNoLabel(registration)}
-          </span>
-          <StatusBadge registration={registration} status={registration.status} />
-        </div>
+  // SLA terkunci + pelacak 4 tahap: dilipat saat STT terbit.
+  const renderProgress = () => (
+    <>
+      {verificationSla && <VerificationSlaPanel sla={verificationSla} />}
 
-        {/* Title & Service */}
-        <div>
-          <h3 className="font-bold text-ink text-base line-clamp-2 hover:text-brand-800 transition-colors">
-            <Link to={`/publisher/registrations/${registration.id}`}>
-              {registration.title}
-            </Link>
-          </h3>
-          <div className="flex flex-wrap items-center gap-2 mt-1">
-            <span className="text-xs font-medium text-ink-muted">
-              {layananLabel(registration, 'Reguler')}
-            </span>
-            {registration.foreign_metadata?.nama_mushaf && (
-              <span className="text-xs text-ink-muted bg-surface-subtle border border-line px-2 py-0.2 rounded-md">
-                {registration.foreign_metadata.nama_mushaf}
-              </span>
-            )}
-            {isPhase2Active && !showVerificationSla && !verificationSla && (
-              <SlaBreakdown
-                snapshot={registration.fee_sla_snapshot}
-                status={registration.status}
-                compact
-              />
-            )}
-          </div>
-        </div>
-
-        {showVerificationSla && (
-          <div className="space-y-1">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi</span>
-            <SlaIndicator
-              dueAt={verificationDueAt}
-              targetDuration="2 hari kerja"
-              showProgress={false}
-              isPaused={status === 'REVISION_REQUIRED'}
-            />
-          </div>
-        )}
-
-        {verificationSla && <VerificationSlaPanel sla={verificationSla} />}
-
-        {/* SLA pentashihan mulai saat naskah diterima distributor (sama dengan panel distribusi). */}
-        {showPentashihanSla && <PentashihanSlaPanel sla={registration.sla} />}
-      </div>
+      {/* SLA pentashihan mulai saat naskah diterima distributor (sama dengan panel distribusi). */}
+      {showPentashihanSla && <PentashihanSlaPanel sla={registration.sla} />}
 
       {/* Pelacak 4 tahap */}
       <div className="pt-2 border-t border-line/60">
@@ -280,6 +234,69 @@ export function PublisherRegistrationCard({ registration }) {
           </li>
         </ol>
       </div>
+    </>
+  );
+
+  return (
+    <article className="rounded-2xl border border-line bg-surface p-5 shadow-2xs hover:border-brand-700/40 hover:shadow-xs transition-all flex flex-col justify-between space-y-4">
+      {/* Top Header: Reg No & Status Badge */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-xs font-bold text-brand-900 bg-brand-50 border border-brand-200/80 px-2.5 py-0.5 rounded-lg">
+            {registrationNoLabel(registration)}
+          </span>
+          <StatusBadge registration={registration} status={registration.status} />
+        </div>
+
+        {/* Title & Service */}
+        <div>
+          <h3 className="font-bold text-ink text-base line-clamp-2 hover:text-brand-800 transition-colors">
+            <Link to={`/publisher/registrations/${registration.id}`}>
+              {registration.title}
+            </Link>
+          </h3>
+          <div className="flex flex-wrap items-center gap-2 mt-1">
+            <span className="text-xs font-medium text-ink-muted">
+              {layananLabel(registration, 'Reguler')}
+            </span>
+            {registration.foreign_metadata?.nama_mushaf && (
+              <span className="text-xs text-ink-muted bg-surface-subtle border border-line px-2 py-0.2 rounded-md">
+                {registration.foreign_metadata.nama_mushaf}
+              </span>
+            )}
+            {isPhase2Active && !showVerificationSla && !verificationSla && (
+              <SlaBreakdown
+                snapshot={registration.fee_sla_snapshot}
+                status={registration.status}
+                compact
+              />
+            )}
+          </div>
+        </div>
+
+        {showVerificationSla && (
+          <div className="space-y-1">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi</span>
+            <SlaIndicator
+              dueAt={verificationDueAt}
+              targetDuration="2 hari kerja"
+              showProgress={false}
+              isPaused={status === 'REVISION_REQUIRED'}
+            />
+          </div>
+        )}
+      </div>
+
+      {isPhase4Done ? (
+        // STT sudah terbit: rincian SLA & tahap dilipat agar daftar ringkas.
+        <details className="group border-t border-line/60 pt-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-xs font-semibold text-ink hover:text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-700 [&::-webkit-details-marker]:hidden">
+            Rincian SLA & tahap
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="mt-3 space-y-4">{renderProgress()}</div>
+        </details>
+      ) : renderProgress()}
 
       {/* Footer: Date & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/60 pt-3">

@@ -36,6 +36,7 @@ test('Penugasan awal naskah tanpa tim inti tetap hanya oleh Admin', async () => 
   const reg = { id: 'reg-2', status: 'WAITING_DISTRIBUTION', core_team_number: null, core_distributor_id: null };
   assert.equal(await attempt(reg, distributor), 403);
   assert.equal(await attempt(reg, admin), 409);
+  assert.equal(await attempt(reg, superadmin), 403); // Super Admin hanya memantau
 });
 
 test('Naskah tim inti: hanya distributor tim intinya (kebijakan rotasi tim inti)', async () => {

@@ -88,18 +88,20 @@ try {
     where: { assignee_id: { in: team.members.map(m => m.user_id) }, status: { in: ['ASSIGNED', 'IN_PROGRESS', 'OVERDUE'] } },
     data: { status: 'COMPLETED' },
   });
-  for (const role of ['ADMIN_INTERNAL', 'SUPERADMIN']) {
+  for (const role of ['ADMIN_INTERNAL']) {
     await freeTeam();
     const reg = await create(role);
     await prisma.paymentRecord.create({ data: { registration_id: reg.id, billing_no: `ADMIN_INTERNAL-BILL-${role}`, amount: 100, status: 'VERIFIED' } });
     await call(`/registrations/${reg.id}/assignments`, tokens.PENERBIT, 'POST', data, 403);
     await call(`/registrations/${reg.id}/assignments`, tokens.VERIFIKATOR, 'POST', data, 403);
     await call(`/registrations/${reg.id}/assignments`, tokens.DISTRIBUTOR, 'POST', data, 403);
+    // Super Admin hanya memantau: penetapan tim bukan kewenangannya.
+    await call(`/registrations/${reg.id}/assignments`, tokens.SUPERADMIN, 'POST', data, 403);
     const assignment = (await call(`/registrations/${reg.id}/assignments`, tokens[role], 'POST', data, 201)).data[0];
     assert.ok(assignment.due_at);
     assert.equal((await prisma.registration.findUnique({ where: { id: reg.id } })).status, 'TASHIH_IN_PROGRESS');
     assert.equal(await prisma.notification.count({ where: { registration_id: reg.id, type: 'ASSIGNMENT' } }), 1);
-    assert.equal((await prisma.auditLog.findFirst({ where: { subject_id: assignment.id, action: 'CREATE_ASSIGNMENT' } })).actor_id, role === 'ADMIN_INTERNAL' ? internalAdmin.id : superadmin.id);
+    assert.equal((await prisma.auditLog.findFirst({ where: { subject_id: assignment.id, action: 'CREATE_ASSIGNMENT' } })).actor_id, internalAdmin.id);
     await call(`/registrations/${reg.id}/assignments`, tokens[role], 'POST', data, 409);
   }
   const unpaid = await create('unpaid');
@@ -111,7 +113,7 @@ try {
   await freeTeam();
   const competing = await create('competing');
   await prisma.paymentRecord.create({ data: { registration_id: competing.id, billing_no: 'ADMIN_INTERNAL-BILL-competing', amount: 100, status: 'VERIFIED' } });
-  const attempts = await Promise.all([tokens.ADMIN_INTERNAL, tokens.SUPERADMIN].map(token => fetch(`${base}/registrations/${competing.id}/assignments`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(data) }).then(res => res.status)));
+  const attempts = await Promise.all([tokens.ADMIN_INTERNAL, tokens.ADMIN_INTERNAL].map(token => fetch(`${base}/registrations/${competing.id}/assignments`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(data) }).then(res => res.status)));
   assert.deepEqual(attempts.sort(), [201, 409]);
   assert.equal(await prisma.assignment.count({ where: { registration_id: competing.id } }), 1);
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requireAdminInternal, requireManualTeamAssignment } from '../../src/middlewares/admin-internal.middleware.js';
+import { requireAdminInternal, requireManualTeamAssignment, MANUAL_TEAM_ASSIGNMENT_ROLES } from '../../src/middlewares/admin-internal.middleware.js';
 import { TRANSITION_POLICY } from '../../src/services/registration.service.js';
 import { authorize } from '../../src/middlewares/rbac.middleware.js';
 
@@ -38,7 +38,8 @@ test('publisher routes require an explicitly verified publisher profile', () => 
     assert.equal(check(guard, { roles: ['PENERBIT'], publisher }).status, 403);
   }
 });
-test('manual team assignment belongs exclusively to ADMIN_INTERNAL or SUPERADMIN', () => {
+test('manual team assignment belongs exclusively to ADMIN_INTERNAL (Super Admin hanya memantau)', () => {
+  assert.deepEqual(MANUAL_TEAM_ASSIGNMENT_ROLES, ['ADMIN_INTERNAL']);
   for (const role of ['ADMIN_INTERNAL', 'SUPERADMIN']) assert.equal(check(requireManualTeamAssignment, { roles: [role] }).next, true);
   for (const role of ['DISTRIBUTOR', 'KEPALA_LPMQ', 'PENERBIT', 'PENTASHIH', 'VERIFIKATOR']) assert.equal(check(requireManualTeamAssignment, { roles: [role] }).status, 403);
   assert.deepEqual(TRANSITION_POLICY.READY_FOR_VERIFICATION.VERIFICATION_ASSIGNED.allowedRoles, ['ADMIN_INTERNAL', 'SUPERADMIN']);
