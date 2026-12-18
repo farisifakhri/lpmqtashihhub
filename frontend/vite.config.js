@@ -26,6 +26,15 @@ export default defineConfig({
     // Tanpa manualChunks: memaksa @tiptap ke chunk sendiri ikut menarik React ke sana,
     // sehingga editor 600 KB terunduh di setiap halaman. Tiptap sudah terpisah lewat lazy import.
     chunkSizeWarningLimit: 800,
+    rollupOptions: {
+      output: {
+        // nginx produksi menyajikan .mjs sebagai application/octet-stream + nosniff, sehingga worker pdf.js ditolak
+        // browser ("Berkas PDF tidak dapat dibaca" di Cek Keaslian STT). Ekstensi .js selalu bertipe JavaScript.
+        assetFileNames: (asset) => ((asset.names?.[0] ?? asset.name ?? '').endsWith('.mjs')
+          ? 'assets/[name]-[hash].js'
+          : 'assets/[name]-[hash][extname]'),
+      },
+    },
   },
   test: {
     globals: true,
