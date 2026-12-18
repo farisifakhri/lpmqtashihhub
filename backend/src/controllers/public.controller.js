@@ -59,6 +59,8 @@ export const searchPublicTashih = async (req, res, next) => {
       description: doc.content_snapshot?.jenis_mushaf || '',
       status: doc.status === 'ISSUED' && doc.valid_until && new Date() > doc.valid_until ? 'EXPIRED' : doc.status,
       document_no: doc.document_no,
+      // Halaman yang sama dengan hasil scan QR surat; token sudah publik lewat preview_url.
+      verify_path: `/verify-documents/${encodeURIComponent(doc.qr_token)}`,
       tashih_code: null,
       ukuran: [...new Set([
         ...doc.registration.manuscripts.flatMap((item) => item.variants.map((variant) => variant.ukuran)),
