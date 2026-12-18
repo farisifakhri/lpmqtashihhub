@@ -26,6 +26,20 @@ describe('PublisherRegistrationCard SLA verifikasi', () => {
     expect(screen.getByText('Belum bernomor (draf)')).toBeInTheDocument();
   });
 
+  it('STT terbit: rincian SLA & tahap dilipat, bisa dibuka', () => {
+    const { container } = card({ status: 'COMPLETED' });
+    const details = container.querySelector('details');
+    expect(details).not.toHaveAttribute('open');
+    expect(screen.getByText('Rincian SLA & tahap')).toBeInTheDocument();
+    expect(details).toContainElement(screen.getByText('4. STT'));
+  });
+
+  it('belum terbit: pelacak tahap tidak dilipat', () => {
+    const { container } = card({ status: 'TASHIH_IN_PROGRESS' });
+    expect(container.querySelector('details')).toBeNull();
+    expect(screen.getByText('4. STT')).toBeVisible();
+  });
+
   it('menampilkan nomor registrasi setelah pengajuan dikirim', () => {
     card({ registration_no: 'REG-202612-0041' });
     expect(screen.getByText('REG-202612-0041')).toBeInTheDocument();
