@@ -472,7 +472,7 @@ export const PublisherBillingPage = () => {
             onClick={fetchPayments}
             disabled={loading}
             variant="outline"
-            className="text-xs border-brand-200/70 !text-civicGold-100 hover:!bg-brand-800/60 hover:!text-white shrink-0 self-start sm:self-center"
+            className="text-xs !bg-white/10 hover:!bg-white/20 !border-white/40 hover:!border-white/60 !text-white focus:!ring-white/70 focus:!ring-offset-brand-900 shrink-0 self-start sm:self-center"
           >
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
             Muat Ulang
@@ -482,7 +482,7 @@ export const PublisherBillingPage = () => {
         {/* Quick Metrics Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
           <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-civic-warningLine/20 text-civic-warning">
+            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-amber-300">
               <Clock className="w-5 h-5" />
             </div>
             <div>
@@ -492,7 +492,7 @@ export const PublisherBillingPage = () => {
           </div>
 
           <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-civic-infoLine/20 text-civic-info">
+            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-sky-300">
               <Receipt className="w-5 h-5" />
             </div>
             <div>
@@ -502,7 +502,7 @@ export const PublisherBillingPage = () => {
           </div>
 
           <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-brand-700/20 text-brand-100">
+            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-emerald-300">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
