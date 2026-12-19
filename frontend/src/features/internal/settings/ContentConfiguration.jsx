@@ -1,6 +1,7 @@
 import React from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { JenisNaskahItemSettings } from './JenisNaskahItemSettings';
+import { formatRole } from '@/lib/glossary';
 
 export const ContentConfiguration = () => {
   const { currentUser } = useAuth();
@@ -10,7 +11,7 @@ export const ContentConfiguration = () => {
       <div>
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold px-2 py-0.5 rounded bg-brand-100 text-brand-700">
-            Role: {currentUser?.role || currentUser?.roles?.[0] || 'SUPERADMIN'}
+            Peran: {formatRole(currentUser?.role || currentUser?.roles?.[0] || 'SUPERADMIN')}
           </span>
           <span className="text-xs text-ink-muted">Master Data & Konfigurasi</span>
         </div>

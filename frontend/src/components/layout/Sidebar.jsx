@@ -104,7 +104,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
         switch (userRole) {
             case "SUPERADMIN":
                 return {
-                    label: "Superadmin",
+                    label: "Super Admin",
                     badgeClass: "bg-surface-subtle text-ink border-line-strong",
                 };
             case "ADMIN_INTERNAL":
