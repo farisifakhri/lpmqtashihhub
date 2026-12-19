@@ -29,6 +29,8 @@ export async function listAdminSlides(req, res, next) {
 
 export async function getPublicSlideImage(req, res, next) {
   try {
+    // URL ber-?v=updated_at berubah saat gambar diganti, jadi aman di-cache lama; tanpa v tetap revalidasi via ETag.
+    res.setHeader('Cache-Control', req.query.v ? 'public, max-age=31536000, immutable' : 'no-cache');
     return sendImage(
       res,
       await landingPageSlideService.getLandingPageSlideImage(req.params.id, true),

@@ -40,7 +40,7 @@ export const publicApi = {
       ...response,
       data: (response.data || []).map((slide) => ({
         ...slide,
-        src: `${base}/landing-page-slides/${encodeURIComponent(slide.id)}/image`,
+        src: `${base}/landing-page-slides/${encodeURIComponent(slide.id)}/image?v=${encodeURIComponent(slide.updated_at || '')}`,
         alt: slide.alt_text,
       })),
     };
