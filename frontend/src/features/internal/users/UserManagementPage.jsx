@@ -436,9 +436,9 @@ export const UserManagementPage = () => {
               className="text-xs px-3 py-2 rounded-lg border border-line-strong bg-white focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700"
             >
               <option value="">Semua Status</option>
-              <option value="ACTIVE">Aktif (ACTIVE)</option>
-              <option value="INACTIVE">Nonaktif (INACTIVE)</option>
-              <option value="SUSPENDED">Ditangguhkan (SUSPENDED)</option>
+              <option value="ACTIVE">Aktif</option>
+              <option value="INACTIVE">Nonaktif</option>
+              <option value="SUSPENDED">Ditangguhkan</option>
             </select>
 
             <Button
@@ -810,9 +810,9 @@ export const UserManagementPage = () => {
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-line-strong bg-white focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700"
                   >
-                    <option value="ACTIVE">Aktif (ACTIVE)</option>
-                    <option value="INACTIVE">Nonaktif (INACTIVE)</option>
-                    <option value="SUSPENDED">Ditangguhkan (SUSPENDED)</option>
+                    <option value="ACTIVE">Aktif</option>
+                    <option value="INACTIVE">Nonaktif</option>
+                    <option value="SUSPENDED">Ditangguhkan</option>
                   </select>
                 </div>
               </div>
@@ -989,9 +989,9 @@ export const UserManagementPage = () => {
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-line-strong bg-white focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700"
                   >
-                    <option value="ACTIVE">Aktif (ACTIVE)</option>
-                    <option value="INACTIVE">Nonaktif (INACTIVE)</option>
-                    <option value="SUSPENDED">Ditangguhkan (SUSPENDED)</option>
+                    <option value="ACTIVE">Aktif</option>
+                    <option value="INACTIVE">Nonaktif</option>
+                    <option value="SUSPENDED">Ditangguhkan</option>
                   </select>
                 </div>
               </div>

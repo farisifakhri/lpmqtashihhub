@@ -213,7 +213,7 @@ const FIELD_LABELS = {
   publisher: 'data penerbit',
 };
 
-const actorLabel = (currentUser) => (currentUser.roles?.includes('SUPERADMIN') ? 'Super Admin' : 'Admin Internal');
+const actorLabel = (currentUser) => (currentUser.roles?.includes('SUPERADMIN') ? 'Super Admin' : 'Helper Admin');
 
 // Daftar label field yang benar-benar berubah (tanpa nilai, agar kata sandi tidak bocor ke notifikasi).
 export const changedAccountFields = (before, data, updateFields) => {
@@ -243,7 +243,7 @@ export const createUser = async (data, currentUser, req) => {
   if (!currentUser.roles.includes('SUPERADMIN')) {
     const disallowedRoles = data.roles.filter((r) => ['SUPERADMIN', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'PEMARAF'].includes(r));
     if (disallowedRoles.length > 0) {
-      fail(403, 'Admin Internal hanya berwenang membuat akun staf operasional (Verifikator, Distributor, Pentashih, Dokumentator, Penerbit).');
+      fail(403, 'Helper Admin hanya berwenang membuat akun staf operasional (Verifikator, Distributor, Pentashih, Dokumentator, Penerbit).');
     }
   }
 
@@ -356,12 +356,12 @@ export const updateUser = async (id, data, currentUser, req) => {
     const targetRoles = user.roles.map((r) => r.role.code);
     const hasPrivilegedRole = targetRoles.some((r) => ['SUPERADMIN', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'PEMARAF'].includes(r));
     if (hasPrivilegedRole) {
-      fail(403, 'Admin Internal tidak memiliki izin untuk mengubah akun administrator atau pimpinan.');
+      fail(403, 'Helper Admin tidak memiliki izin untuk mengubah akun administrator atau pimpinan.');
     }
     if (Array.isArray(data.roles)) {
       const disallowedRoles = data.roles.filter((r) => ['SUPERADMIN', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'PEMARAF'].includes(r));
       if (disallowedRoles.length > 0) {
-        fail(403, 'Admin Internal tidak berwenang memberikan hak akses administrator atau pimpinan.');
+        fail(403, 'Helper Admin tidak berwenang memberikan hak akses administrator atau pimpinan.');
       }
     }
   }
@@ -553,7 +553,7 @@ export const deleteUser = async (id, currentUser, req) => {
     const targetRoles = user.roles.map((r) => r.role.code);
     const hasPrivilegedRole = targetRoles.some((r) => ['SUPERADMIN', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'PEMARAF'].includes(r));
     if (hasPrivilegedRole) {
-      fail(403, 'Admin Internal tidak memiliki izin untuk menonaktifkan atau menghapus akun administrator atau pimpinan.');
+      fail(403, 'Helper Admin tidak memiliki izin untuk menonaktifkan atau menghapus akun administrator atau pimpinan.');
     }
   }
 
@@ -713,7 +713,7 @@ export const requestPasswordResetForUser = async (id, currentUser, req) => {
     const targetRoles = user.roles.map((r) => r.role.code);
     const hasPrivilegedRole = targetRoles.some((r) => ['SUPERADMIN', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'PEMARAF'].includes(r));
     if (hasPrivilegedRole) {
-      fail(403, 'Admin Internal tidak memiliki izin untuk mereset kata sandi akun administrator atau pimpinan.');
+      fail(403, 'Helper Admin tidak memiliki izin untuk mereset kata sandi akun administrator atau pimpinan.');
     }
   }
 

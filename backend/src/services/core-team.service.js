@@ -132,7 +132,7 @@ export async function allocateCoreTeam(tx, registrationId, user, req) {
   }
 
   // Ada posisi yang tidak punya satu pun petugas aktif di seluruh roster: pengajuan tetap diterima (penerbit tidak
-  // dihalangi), tetapi belum melekat ke tim. Admin Internal memilih verifikator saat penugasan.
+  // dihalangi), tetapi belum melekat ke tim. Helper Admin memilih verifikator saat penugasan.
   if (!snapshot) {
     await audit(tx, user, 'ALLOCATE_CORE_TEAM_SKIPPED', 'Registration', registrationId, {
       reason: roster ? 'Ada posisi tim inti tanpa petugas aktif di seluruh roster.' : 'Roster tim inti belum dikonfigurasi.',

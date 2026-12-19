@@ -11,7 +11,7 @@ export const publisherAction = registration => {
   if (registration.status === 'REVISION_REQUIRED') {
     const isPhysical = registration.revision_source === 'PHYSICAL_MASTER' || registration.physical_master_intake?.status === 'RETURNED';
     if (isPhysical) {
-      return { label: 'Lihat catatan naskah fisik', description: 'Perbaiki jilid master fisik sesuai catatan Admin Internal dan serahkan ulang ke LPMQ.', path: `/publisher/registrations/${registration.id}` };
+      return { label: 'Lihat catatan naskah fisik', description: 'Perbaiki jilid master fisik sesuai catatan Helper Admin dan serahkan ulang ke LPMQ.', path: `/publisher/registrations/${registration.id}` };
     }
     return { label: 'Unggah perbaikan & kirim fisik', description: 'Baca surat perbaikan, unggah naskah terbaru bila ada, kirimkan naskah fisik, lalu ajukan ulang.', path: `/publisher/registrations/${registration.id}` };
   }

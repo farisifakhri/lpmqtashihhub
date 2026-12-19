@@ -1,6 +1,7 @@
 import { prisma } from '../config/database.js';
 import { randomUUID } from 'node:crypto';
 import { attachSlaDueAt, calculateDueAt, jakartaDate } from './sla.service.js';
+import { statusLabel, workStatusLabel } from '../utils/user-messages.js';
 import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound, sidangFindings, documenterRecipientIds } from './workflow-utils.js';
 import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.middleware.js';
 import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf, assertCanDispense, hasParafedPersonally, assignedPemarafIds, parafSigners, OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
@@ -8,6 +9,7 @@ import { buildMyAssignmentsWhere } from './queue-filters.js';
 import { normalizeSearch } from '../utils/search.js';
 import { getNextDocumentNumber } from './document-number.service.js';
 
+const tanggalId = (ymd) => new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(new Date(`${ymd}T00:00:00+07:00`));
 const STAGE_LABELS = { INITIAL: 'Penugasan Awal', REVISION: 'Penugasan Perbaikan', DUMMY: 'Penugasan Dumi' };
 // Format berkas rekap hasil telaah internal pentashih: gambar (foto/pindaian), PDF, Word, atau ZIP.
 const RECAP_MIME_TYPES = [
@@ -41,7 +43,7 @@ export function assignmentStageOptions({ isTashihRevision, revisionKind, hasAssi
   });
 }
 
-// Bukti pengiriman naskah iterasi perbaikan/dumi: diterima Admin Internal di loket, dan bila dikirim lewat
+// Bukti pengiriman naskah iterasi perbaikan/dumi: diterima Helper Admin di loket, dan bila dikirim lewat
 // kurir (bukan antar langsung) wajib ada nomor resi. Penerimaan loket sudah mencatat petugas, waktu, dan BAST.
 async function hasDispatchProof(tx, reg) {
   const intake = await tx.physicalMasterIntake?.findUnique({ where: { registration_id: reg.id } });
@@ -135,7 +137,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
   const slaDays = Number(rawSlaDays);
 
   if (!rawSlaDays || isNaN(slaDays) || slaDays < 1) {
-    fail(409, `SLA tahap ${stage} belum tercatat pada snapshot pendaftaran.`);
+    fail(409, `SLA tahap ${STAGE_LABELS[stage] || stage} belum tercatat pada snapshot pendaftaran.`);
   }
 
   // Hitung batas maksimal SLA (max_due):
@@ -184,7 +186,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
   const targetDay = new Date(`${targetDateStr}T00:00:00Z`);
   const dayOfWeek = targetDay.getUTCDay(); // 0 = Minggu, 6 = Sabtu
   if (dayOfWeek === 0 || dayOfWeek === 6) {
-    fail(422, `Tanggal tenggat waktu yang dipilih (${targetDateStr}) jatuh pada hari libur atau akhir pekan. Pilih hari kerja resmi.`);
+    fail(422, `Tanggal tenggat waktu yang dipilih (${tanggalId(targetDateStr)}) jatuh pada hari libur atau akhir pekan. Pilih hari kerja resmi.`);
   }
 
   if (tx.workingDay?.findUnique) {
@@ -192,7 +194,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
       where: { date: targetDay },
     });
     if (calendarDay && !calendarDay.is_working_day) {
-      fail(422, `Tanggal tenggat waktu yang dipilih (${targetDateStr}) jatuh pada hari libur atau akhir pekan. Pilih hari kerja resmi.`);
+      fail(422, `Tanggal tenggat waktu yang dipilih (${tanggalId(targetDateStr)}) jatuh pada hari libur atau akhir pekan. Pilih hari kerja resmi.`);
     }
   }
 
@@ -215,7 +217,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
   const exceedsMaxDue = targetDateStr > maxDueDateStr;
   if (exceedsMaxDue) {
     if (!isSuperAdmin) {
-      fail(422, `Tenggat waktu yang dipilih (${targetDateStr}) melebihi batas maksimal SLA (${maxDueDateStr}).`);
+      fail(422, `Tenggat waktu yang dipilih (${tanggalId(targetDateStr)}) melebihi batas maksimal SLA (${tanggalId(maxDueDateStr)}).`);
     }
     if (!dueOverrideReason || dueOverrideReason.trim().length < 10) {
       fail(422, 'Penetapan tenggat waktu melebihi batas maksimal SLA memerlukan alasan perpanjangan (minimal 10 karakter).');
@@ -646,7 +648,7 @@ export const revokeAssignment = (id, data, user, req = null) => prisma.$transact
     fail(409, 'Penugasan pentashih sudah dicabut sebelumnya.');
   }
   if (!['ASSIGNED', 'IN_PROGRESS', 'OVERDUE'].includes(assignment.status)) {
-    fail(409, `Penugasan tidak dapat dicabut pada status "${assignment.status}".`);
+    fail(409, `Penugasan tidak dapat dicabut pada status "${workStatusLabel(assignment.status)}".`);
   }
 
   const revokedAt = new Date();
@@ -1465,7 +1467,7 @@ export const recordOutgoingDispatch = async (registrationId, data, user, req) =>
     // Penerbit pemilik pengajuan boleh mengoreksi resi keluar: ia yang menerima paket dan tahu nomor resi sebenarnya.
     const isOwner = Boolean(reg.publisher?.user_id) && reg.publisher.user_id === user.id;
     if (!isDistributor && !isAdmin && !isOwner) {
-      fail(403, 'Hanya petugas Distributor, Admin Internal, atau penerbit pemilik pengajuan yang berwenang mencatat resi pengiriman keluar.');
+      fail(403, 'Hanya petugas Distributor, Helper Admin, atau penerbit pemilik pengajuan yang berwenang mencatat resi pengiriman keluar.');
     }
 
     const dispatchDate = data.outgoing_dispatch_date ? new Date(data.outgoing_dispatch_date) : new Date();
@@ -1550,11 +1552,11 @@ export const sendPublisherReminder = async (registrationId, user, req) => {
     const isDistributor = user.roles.includes('DISTRIBUTOR') || reg.core_distributor_id === user.id;
     const isAdmin = user.roles.some((r) => ['ADMIN_INTERNAL', 'SUPERADMIN'].includes(r));
     if (!isDistributor && !isAdmin) {
-      fail(403, 'Hanya petugas Distributor atau Admin Internal yang berwenang mengirimkan pengingat perbaikan ke penerbit.');
+      fail(403, 'Hanya petugas Distributor atau Helper Admin yang berwenang mengirimkan pengingat perbaikan ke penerbit.');
     }
 
     if (reg.status !== 'REVISION_REQUIRED') {
-      fail(409, `Pengingat perbaikan hanya dapat dikirimkan saat pengajuan berstatus "REVISION_REQUIRED". Status saat ini adalah "${reg.status}".`);
+      fail(409, `Pengingat perbaikan hanya dapat dikirimkan saat pengajuan berstatus "${statusLabel('REVISION_REQUIRED')}". Status saat ini adalah "${statusLabel(reg.status)}".`);
     }
 
     const enteredAt = reg.stage_entered_at || reg.updated_at || reg.created_at;

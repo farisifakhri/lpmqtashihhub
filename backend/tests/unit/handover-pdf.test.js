@@ -20,7 +20,7 @@ test('BAST PDF tersedia sebelum dan setelah distributor mengonfirmasi penerimaan
   }
 });
 
-test('BAST dari Admin Internal tetap ter-render (pihak pertama Admin Internal, bukan Verifikator)', async () => {
+test('BAST dari Helper Admin tetap ter-render (pihak pertama Helper Admin, bukan Verifikator)', async () => {
   const bytes = await renderHandoverPdf({
     receipt_no: 'BAST-ADM-DIST-REG-001', status: 'PENDING', stage: 'ADMIN_TO_DISTRIBUTION',
     handed_over_at: new Date('2026-12-16T07:00:00Z'), volume_count: 30, condition: 'BAIK',

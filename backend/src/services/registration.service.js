@@ -217,7 +217,7 @@ export const TRANSITION_POLICY = {
     WAITING_DISTRIBUTOR_RECEIPT: {
       allowedRoles: ['ADMIN_INTERNAL', 'SUPERADMIN'],
       domainAction: true,
-      description: 'Admin Internal menerima naskah fisik perbaikan/dumi dan menyerahkan kepada Distributor',
+      description: 'Helper Admin menerima naskah fisik perbaikan/dumi dan menyerahkan kepada Distributor',
     },
   },
   WAITING_VERIFICATION_APPROVAL: {
@@ -1503,7 +1503,7 @@ export const dispatchPhysical = async (id, data, user, req) => {
     });
 
     if (previousIntake?.status === 'RECEIVED') {
-      fail(409, 'Master fisik sudah diterima oleh LPMQ. Hubungi petugas Admin Internal bila data pengiriman perlu diperbaiki.');
+      fail(409, 'Master fisik sudah diterima oleh LPMQ. Hubungi petugas Helper Admin bila data pengiriman perlu diperbaiki.');
     }
 
     // B-16, B-17 & B-19a: Kewajiban unggah dokumen rekapitulasi revisi penerbit HANYA untuk naskah hasil revisi tashih
@@ -1919,8 +1919,8 @@ export const submitRegistration = async (id, user, req) => {
         actor_id: user.id,
         notes: hasVerifiedPayment
           ? (submitStatus === 'WAITING_DISTRIBUTOR_RECEIPT'
-            ? 'Pengajuan perbaikan disubmit penerbit; master fisik telah diterima Admin Internal'
-            : 'Pengajuan perbaikan disubmit penerbit; menunggu naskah fisik diterima Admin Internal')
+            ? 'Pengajuan perbaikan disubmit penerbit; master fisik telah diterima Helper Admin'
+            : 'Pengajuan perbaikan disubmit penerbit; menunggu naskah fisik diterima Helper Admin')
           : 'Pengajuan disubmit untuk verifikasi',
       },
     });

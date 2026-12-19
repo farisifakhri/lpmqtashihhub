@@ -92,7 +92,7 @@ const BUSINESS_TABLE_MAP = {
   },
   document_signatories: {
     title: 'Catatan Pengesahan & Tanda Tangan Pejabat',
-    desc: 'Daftar pejabat berwenang penandatangan dokumen (Ketua Tim & Kepala LPMQ)',
+    desc: 'Daftar pejabat berwenang penandatangan dokumen (Pemaraf & Kepala LPMQ)',
   },
   documentation_items: {
     title: 'Tanda Terima Penyerahan 5 Eksemplar Mushaf',

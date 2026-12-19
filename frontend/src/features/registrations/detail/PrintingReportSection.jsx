@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { documentationApi } from '@/api/documentation.api';
 import { registrationApi } from '@/api/registration.api';
 import { COURIER_OPTIONS, courierLabel } from '@/lib/couriers';
+import { formatDate } from '@/features/intake/intake-parts';
 
 export function PrintingReportSection({ registrationId, registrationNo, isPublisher = true }) {
   const [data, setData] = useState(null);
@@ -327,7 +328,7 @@ export function PrintingReportSection({ registrationId, registrationNo, isPublis
                       Cetakan Ke-{rep.batch_no}
                     </td>
                     <td className="py-2.5 px-3 text-ink whitespace-nowrap">
-                      {rep.print_date}
+                      {formatDate(rep.print_date)}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono font-bold text-ink whitespace-nowrap">
                       {Number(rep.oplah_printed || 0).toLocaleString('id-ID')} Eks
@@ -350,7 +351,7 @@ export function PrintingReportSection({ registrationId, registrationNo, isPublis
                             <p className="font-mono text-[10px] text-ink-muted">Resi: {rep.exemplar_tracking_no}</p>
                           )}
                           {rep.exemplar_dispatch_date && (
-                            <p className="text-[10px] text-ink-muted">Dikirim: {rep.exemplar_dispatch_date}</p>
+                            <p className="text-[10px] text-ink-muted">Dikirim: {formatDate(rep.exemplar_dispatch_date)}</p>
                           )}
                         </div>
                       ) : (

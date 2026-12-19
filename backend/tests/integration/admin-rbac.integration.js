@@ -61,7 +61,7 @@ try {
   await deny('/publishers', 'GET', undefined);
   await deny(`/registrations/${pending.id}/payments`);
   await deny(`/registrations/${pending.id}/distribution-review`, 'POST', { result: 'PASSED', notes: 'Forbidden review' });
-  // Under T-F02: Admin Internal is authorized to read/manage technical users, but denied grant-all-roles & modifying SUPERADMIN
+  // Under T-F02: Helper Admin is authorized to read/manage technical users, but denied grant-all-roles & modifying SUPERADMIN
   await call('/users', tokens.ADMIN_INTERNAL);
   await deny(`/users/${superadmin.id}/grant-all-roles`, 'POST', {});
   await deny(`/users/${superadmin.id}`, 'PUT', { name: 'Forbidden modification' });

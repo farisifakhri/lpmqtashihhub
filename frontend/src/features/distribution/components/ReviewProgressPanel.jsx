@@ -83,9 +83,9 @@ const renderSlaBadge = (slaStatus, slaStatusLabel) => {
 };
 
 const STAGE_LABELS = {
-  INITIAL: 'Pentashihan Awal',
-  REVISION: 'Revisi Naskah',
-  DUMMY: 'Naskah Dummy',
+  INITIAL: 'Naskah Awal',
+  REVISION: 'Naskah Perbaikan',
+  DUMMY: 'Naskah Dumi',
 };
 
 const formatShortDate = (value) => {

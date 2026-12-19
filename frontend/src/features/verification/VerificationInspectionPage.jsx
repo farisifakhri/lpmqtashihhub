@@ -772,7 +772,7 @@ export const VerificationInspectionPage = () => {
     if (type === 'FOREIGN_TASHIH_CERTIFICATE') return 'Bukti Tashih';
     if (type === 'INTERNAL_TASHIH_PROOF') return 'Bukti Tashih Internal';
     if (type === 'SURAT_PERNYATAAN') return 'Surat Pernyataan';
-    if (type === 'DUMMY') return 'Dummy Cetak';
+    if (type === 'DUMMY') return 'Dumi Cetak';
     if (type === 'MASTER_COMPLETED') return 'Master Lengkap';
     return f.file_name || 'PDF Berkas';
   };

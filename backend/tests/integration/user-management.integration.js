@@ -220,16 +220,16 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       assert.ok(!items.some(u => u.id === pubUser.id), 'akun terhapus tidak tampil di daftar');
     });
 
-    // 11. Create Admin Internal & Super Admin explicitly
+    // 11. Create Helper Admin & Super Admin explicitly
     let adminInternalId = null;
     let newSuperadminId = null;
     const adminInternalEmail = `test.admin.internal.${Date.now()}@lpmq.kemenag.go.id`;
     const newSuperadminEmail = `test.superadmin.${Date.now()}@lpmq.kemenag.go.id`;
 
     try {
-      await test('User Management: SUPERADMIN dapat membuat akun ADMIN_INTERNAL (Admin Internal) dan mengujinya', async () => {
+      await test('User Management: SUPERADMIN dapat membuat akun ADMIN_INTERNAL (Helper Admin) dan mengujinya', async () => {
         const res = await expect('/users', adminToken, 'POST', {
-          name: 'Staf Admin Internal Uji',
+          name: 'Staf Helper Admin Uji',
           email: adminInternalEmail,
           password: 'password123',
           nip: '199001012015011010',
@@ -242,19 +242,19 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
         assert.ok(res.data.roles.includes('ADMIN_INTERNAL'));
         adminInternalId = res.data.id;
 
-        // Login sebagai Admin Internal
+        // Login sebagai Helper Admin
         const login = await loginAs(adminInternalEmail, 'password123');
         assert.ok(login.token);
 
-        // Hak akses: Admin Internal dapat melihat laporan kinerja
+        // Hak akses: Helper Admin dapat melihat laporan kinerja
         const repRes = await call('/reports/verification-performance', login.token);
         assert.equal(repRes.status, 200);
 
-        // Hak akses T-F02: Admin Internal dapat melihat daftar pengguna (staf)
+        // Hak akses T-F02: Helper Admin dapat melihat daftar pengguna (staf)
         const usersRes = await call('/users', login.token);
         assert.equal(usersRes.status, 200);
 
-        // Batas akses T-F02: Admin Internal DILARANG mengakses grant-all-roles (hanya SUPERADMIN) -> 403
+        // Batas akses T-F02: Helper Admin DILARANG mengakses grant-all-roles (hanya SUPERADMIN) -> 403
         const grantAllRes = await call(`/users/${adminInternalId}/grant-all-roles`, login.token, 'POST', {});
         assert.equal(grantAllRes.status, 403);
       });

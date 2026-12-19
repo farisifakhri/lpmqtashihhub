@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { prisma } from '../config/database.js';
 import { audit, fail, requireRole } from './workflow-utils.js';
+import { workStatusLabel } from '../utils/user-messages.js';
 import { readStoredFile } from './storage.service.js';
 
 /**
@@ -84,7 +85,7 @@ export async function signVerificationDocument(documentId, user, req) {
     if (!doc) fail(404, 'Dokumen verifikasi tidak ditemukan.');
 
     if (!['APPROVED', 'SIGNING'].includes(doc.status)) {
-      fail(409, `Dokumen saat ini berstatus "${doc.status}". Penandatanganan hanya dapat dilakukan setelah dokumen disetujui Kepala LPMQ.`);
+      fail(409, `Dokumen saat ini berstatus "${workStatusLabel(doc.status)}". Penandatanganan hanya dapat dilakukan setelah dokumen disetujui Kepala LPMQ.`);
     }
 
     const mySignatory = doc.signatories.find((s) => s.signer_user_id === user.id);
@@ -247,7 +248,7 @@ export async function assertDocumentFullySigned(tx, documentId) {
   if (!doc) fail(404, 'Dokumen verifikasi tidak ditemukan.');
 
   if (!['SIGNED', 'EMAIL_FAILED'].includes(doc.status)) {
-    fail(409, `Dokumen belum dapat dikirim karena tanda tangan belum lengkap (status dokumen: ${doc.status}).`);
+    fail(409, `Dokumen belum dapat dikirim karena tanda tangan belum lengkap (status dokumen: ${workStatusLabel(doc.status)}).`);
   }
 
   const pending = doc.signatories.filter((s) => s.status !== 'SIGNED');

@@ -254,7 +254,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     assert.equal(unchanged.status, 'REVISION_REQUIRED');
     assert.deepEqual(unchanged.fee_sla_snapshot, before.fee_sla_snapshot);
 
-    // Penerbit mengirim fisik naskah, Admin Internal menerima, Distributor konfirmasi serah-terima
+    // Penerbit mengirim fisik naskah, Helper Admin menerima, Distributor konfirmasi serah-terima
     const sendPhysicalRound = async (trackingNo, kind, round) => {
       // Lewat kurir tanpa nomor resi ditolak
       await expect(`/registrations/${reg.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'JNE', recap_file_id: file.id }, 400);

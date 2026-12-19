@@ -13,7 +13,7 @@ describe('ExemplarReceiptCard', () => {
     const onReceived = vi.fn();
     render(<ExemplarReceiptCard registrationId="reg-1" printingReports={reports} printingSummary={{}} canReceive onReceived={onReceived} />);
     expect(screen.getByText('JNE123')).toBeInTheDocument();
-    expect(screen.getByText(/Dikirim 2026-12-15/)).toBeInTheDocument();
+    expect(screen.getByText(/Dikirim 15 Desember 2026/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Tanggal Terima/), { target: { value: '2026-12-17' } });
     fireEvent.click(screen.getByRole('button', { name: /Terima 5 Eksemplar/ }));
     await waitFor(() => expect(receive).toHaveBeenCalledWith('reg-1', { received_date: '2026-12-17', notes: null }));
@@ -24,6 +24,6 @@ describe('ExemplarReceiptCard', () => {
     const { rerender } = render(<ExemplarReceiptCard registrationId="reg-1" printingReports={reports} printingSummary={{}} canReceive={false} />);
     expect(screen.queryByRole('button', { name: /Terima 5 Eksemplar/ })).not.toBeInTheDocument();
     rerender(<ExemplarReceiptCard registrationId="reg-1" printingReports={reports} printingSummary={{ exemplar_received_by_lpmq: true, exemplar_receipt: { received_date: '2026-12-17', received_by: { name: 'Dok Tim 1' } } }} canReceive />);
-    expect(screen.getByText(/Diterima 2026-12-17 oleh Dok Tim 1/)).toBeInTheDocument();
+    expect(screen.getByText(/Diterima 17 Desember 2026 oleh Dok Tim 1/)).toBeInTheDocument();
   });
 });

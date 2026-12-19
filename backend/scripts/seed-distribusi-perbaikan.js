@@ -1,5 +1,5 @@
 // Dev saja: memajukan naskah yang berstatus "Perlu Perbaikan" (hasil sidang tashih) sampai "Menunggu Penugasan"
-// tahap Perbaikan, lewat fungsi service asli: penerbit unggah rekap + kirim resi -> Admin Internal terima di loket
+// tahap Perbaikan, lewat fungsi service asli: penerbit unggah rekap + kirim resi -> Helper Admin terima di loket
 // -> Distributor terima serah-terima. Pakai: node scripts/seed-distribusi-perbaikan.js [REG_NO]
 // Bawaan REG_NO: REG-PENUGASAN-UJI-0001 (jalankan seed-distribusi-penugasan.js + sidang + keputusan perbaikan dulu).
 import 'dotenv/config';
@@ -28,7 +28,7 @@ if (reg.status !== 'REVISION_REQUIRED' || !round.isTashihRevision || round.revis
   throw new Error(`${REG_NO} harus berstatus Perlu Perbaikan dengan surat pengembalian jenis Naskah Perbaikan (sekarang: ${reg.status}, ${round.lastRevLetter?.content_snapshot?.revision_kind || 'tanpa surat'}).`);
 }
 const admin = await prisma.user.findFirst({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'ADMIN_INTERNAL' } } } }, select: { id: true } });
-if (!reg.publisher?.user_id || !admin || !reg.core_distributor_id) throw new Error('Butuh akun penerbit, Admin Internal aktif, dan distributor tim inti.');
+if (!reg.publisher?.user_id || !admin || !reg.core_distributor_id) throw new Error('Butuh akun penerbit, Helper Admin aktif, dan distributor tim inti.');
 const publisher = await asUser(reg.publisher.user_id);
 
 // 1. Penerbit: unggah rekap perbaikan lalu kirim naskah perbaikan via kurir.
@@ -39,7 +39,7 @@ const recap = await upload(Buffer.from(await doc.save()), 'application/pdf', pub
 const trackingNo = `JNE-PERBAIKAN-${Date.now()}`;
 await dispatchPhysical(reg.id, { courier: 'JNE', tracking_no: trackingNo, recap_file_id: recap.id }, publisher, req);
 
-// 2. Admin Internal: terima naskah perbaikan di loket (otomatis membuat BAST ke distributor).
+// 2. Helper Admin: terima naskah perbaikan di loket (otomatis membuat BAST ke distributor).
 await receivePhysicalMaster(reg.id, { decision: 'RECEIVED', receipt_no: `TT-PERBAIKAN-${Date.now()}`, condition: 'BAIK', volume_count: 30 }, await asUser(admin.id), req);
 
 // 3. Distributor: terima serah-terima -> Menunggu Penugasan.

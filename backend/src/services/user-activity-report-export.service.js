@@ -46,8 +46,34 @@ const formatDate = (value) => {
   }).format(date);
 };
 
+const ACTIVITY_TYPE_LABELS = {
+  AUDIT_ACTION: 'Tindakan audit',
+  VERIFICATION: 'Verifikasi naskah',
+  VERIFICATION_DOCUMENT: 'Dokumen verifikasi',
+  PHYSICAL_INTAKE: 'Penerimaan master fisik',
+  PHYSICAL_HANDOVER: 'Serah terima fisik',
+  DISTRIBUTOR_COMPARISON: 'Perbandingan distributor',
+  PENTASHIH_ASSIGNMENT: 'Penugasan pentashihan',
+  DOCUMENTATION: 'Dokumentasi',
+  PARAF: 'Paraf',
+  DOCUMENT_SIGNATURE: 'Tanda tangan dokumen',
+  Kepala_LPMQ_APPROVAL: 'Persetujuan Kepala LPMQ',
+};
+const STATUS_LABELS = {
+  COMPLETED: 'Selesai',
+  IN_PROGRESS: 'Sedang diproses',
+  NOT_COMPLETED: 'Belum selesai',
+  CANCELLED: 'Dicabut/Dibatalkan',
+};
+const activityTypeLabel = (code) => ACTIVITY_TYPE_LABELS[code] || code || '-';
+const statusLabel = (code) => STATUS_LABELS[code] || code || '-';
+const formatDay = (value) => new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(new Date(`${value}T00:00:00+07:00`));
+
 const valueFor = (activity, key, index) => {
   if (key === 'no') return index + 1;
+  if (key === 'role') return roleLabel(activity.role);
+  if (key === 'activity_type') return activityTypeLabel(activity.activity_type);
+  if (key === 'normalized_status') return statusLabel(activity.normalized_status);
   const value = activity[key];
   if (value === null || value === undefined || value === '') return '-';
   if (key.endsWith('_at')) return formatDate(value);
@@ -66,7 +92,7 @@ const roleLabel = (code) => ({
 }[code] || code || '-');
 
 const normalizedPeriod = (query) => query.from && query.to
-  ? `${query.from} sampai ${query.to}`
+  ? `${formatDay(query.from)} sampai ${formatDay(query.to)}`
   : 'Semua waktu';
 
 const setHeaders = (response, query, format) => {
@@ -102,8 +128,8 @@ export const writeExcel = async (response, query, summary, activities, generated
   summarySheet.addRow([`Periode: ${normalizedPeriod(query)}`]);
   summarySheet.addRow([`Role: ${query.role ? roleLabel(query.role) : 'Semua role terizinkan'}`]);
   summarySheet.addRow([`Pengguna: ${query.user_name || (query.user_id ? 'Pengguna terpilih' : 'Semua pengguna pada role')}`]);
-  summarySheet.addRow([`Jenis aktivitas: ${query.activity_type || 'Semua'}`]);
-  summarySheet.addRow([`Status: ${query.status || 'Semua'}`]);
+  summarySheet.addRow([`Jenis aktivitas: ${query.activity_type ? activityTypeLabel(query.activity_type) : 'Semua'}`]);
+  summarySheet.addRow([`Status: ${query.status ? statusLabel(query.status) : 'Semua'}`]);
   summarySheet.addRow([`Pencarian: ${query.search || '-'}`]);
   summarySheet.addRow([]);
   const summaryHeader = summarySheet.addRow(['Ringkasan', 'Jumlah', 'Keterangan']);
@@ -122,7 +148,7 @@ export const writeExcel = async (response, query, summary, activities, generated
   summarySheet.addRow([]);
   summarySheet.addRow(['Jenis Aktivitas', 'Jumlah', '']);
   for (const item of summary.by_type || []) {
-    summarySheet.addRow([item.activity_type, item.count, '']);
+    summarySheet.addRow([activityTypeLabel(item.activity_type), item.count, '']);
   }
 
   for (let rowNumber = 1; rowNumber <= summarySheet.rowCount; rowNumber += 1) {
@@ -197,7 +223,7 @@ export const writePdf = async (response, query, summary, activities, generatedAt
   y += 12;
   doc.text(`Role: ${query.role ? roleLabel(query.role) : 'Semua role terizinkan'} | Pengguna: ${query.user_name || (query.user_id ? 'Pengguna terpilih' : 'Semua pengguna pada role')}`, left, y, { width });
   y += 12;
-  doc.text(`Jenis aktivitas: ${query.activity_type || 'Semua'} | Status: ${query.status || 'Semua'} | Pencarian: ${query.search || '-'}`, left, y, { width });
+  doc.text(`Jenis aktivitas: ${query.activity_type ? activityTypeLabel(query.activity_type) : 'Semua'} | Status: ${query.status ? statusLabel(query.status) : 'Semua'} | Pencarian: ${query.search || '-'}`, left, y, { width });
   y += 16;
   doc.strokeColor(`#${GREEN_ACCENT}`).lineWidth(1).moveTo(left, y).lineTo(left + width, y).stroke();
   y += 10;
@@ -237,8 +263,8 @@ export const writePdf = async (response, query, summary, activities, generatedAt
 
   const getPdfValue = (activity, key, index) => {
     if (key === 'no') return index + 1;
-    if (key === 'role') return roleLabel(activity.role);
     if (key === 'action_at') return formatDate(activity.action_at || activity.assigned_at);
+    if (['role', 'activity_type', 'normalized_status'].includes(key)) return valueFor(activity, key, index);
     return activity[key] === null || activity[key] === undefined || activity[key] === '' ? '-' : String(activity[key]);
   };
 

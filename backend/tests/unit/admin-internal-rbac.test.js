@@ -99,7 +99,7 @@ test('T-F02: Proteksi Hirarki Role (Anti-Privilege Escalation)', async () => {
     },
     (err) => {
       assert.equal(err.statusCode, 403);
-      assert.ok(err.message.includes('Admin Internal hanya berwenang'));
+      assert.ok(err.message.includes('Helper Admin hanya berwenang'));
       return true;
     }
   );
@@ -144,7 +144,7 @@ test('T-F02: Proteksi Hirarki Role (Anti-Privilege Escalation)', async () => {
       },
       (err) => {
         assert.equal(err.statusCode, 403);
-        assert.ok(err.message.includes('Admin Internal tidak memiliki izin'));
+        assert.ok(err.message.includes('Helper Admin tidak memiliki izin'));
         return true;
       }
     );
@@ -156,7 +156,7 @@ test('T-F02: Proteksi Hirarki Role (Anti-Privilege Escalation)', async () => {
       },
       (err) => {
         assert.equal(err.statusCode, 403);
-        assert.ok(err.message.includes('Admin Internal tidak memiliki izin'));
+        assert.ok(err.message.includes('Helper Admin tidak memiliki izin'));
         return true;
       }
     );

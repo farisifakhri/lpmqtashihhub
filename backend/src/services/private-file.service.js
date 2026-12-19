@@ -52,7 +52,7 @@ export async function readPrivateFile(id, user) {
           user.roles.includes('ADMIN_INTERNAL') ||
           user.roles.includes('DISTRIBUTOR');
         if (!isAuthorizedRecapReader) {
-          fail(403, 'Akses berkas rekapan telaah pentashih bersifat rahasia dan dibatasi hanya untuk Pentashih terkait, Distributor, dan Admin Internal.');
+          fail(403, 'Akses berkas rekapan telaah pentashih bersifat rahasia dan dibatasi hanya untuk Pentashih terkait, Distributor, dan Helper Admin.');
         }
       } else {
         const receipt = await prisma.paymentRecord.findFirst({

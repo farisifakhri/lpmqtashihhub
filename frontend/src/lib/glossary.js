@@ -130,7 +130,7 @@ export const FILE_TYPE_LABELS = {
 // 10. Kamus Peran Pengguna (Role)
 export const ROLE_LABELS = {
   SUPERADMIN: 'Administrator Sistem',
-  ADMIN_INTERNAL: 'Helper Admin Penerimaan',
+  ADMIN_INTERNAL: 'Helper Admin',
   VERIFIKATOR: 'Verifikator Dokumen',
   VERIFICATOR: 'Verifikator Dokumen',
   DISTRIBUTOR: 'Koordinator Distribusi',

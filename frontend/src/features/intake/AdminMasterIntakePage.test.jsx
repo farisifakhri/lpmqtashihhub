@@ -12,7 +12,7 @@ describe('AdminMasterIntakePage Component', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       currentUser: {
         id: 'admin-1',
-        name: 'Petugas Admin Internal LPMQ',
+        name: 'Petugas Helper Admin LPMQ',
         role: 'ADMIN_INTERNAL',
         roles: ['ADMIN_INTERNAL'],
       },
@@ -169,7 +169,7 @@ describe('AdminMasterIntakePage Component', () => {
     fireEvent.click(screen.getByText('Periksa Naskah'));
 
     await waitFor(() => {
-      expect(screen.getByText('Master Fisik Telah Resmi Diterima oleh Admin Internal LPMQ')).toBeInTheDocument();
+      expect(screen.getByText('Master Fisik Telah Resmi Diterima oleh Helper Admin LPMQ')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Tugaskan Verifikator Sekarang/i })).toBeInTheDocument();
       expect(screen.getByText('Lihat / Cetak PDF Tanda Terima')).toBeInTheDocument();
     });

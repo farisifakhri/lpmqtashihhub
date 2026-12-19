@@ -63,7 +63,7 @@ export const InspectionReferencePanels = ({
     if (type === 'FOREIGN_TASHIH_CERTIFICATE') return 'Bukti Tashih';
     if (type === 'INTERNAL_TASHIH_PROOF') return 'Bukti Tashih Internal';
     if (type === 'SURAT_PERNYATAAN') return 'Surat Pernyataan';
-    if (type === 'DUMMY') return 'Dummy Cetak';
+    if (type === 'DUMMY') return 'Dumi Cetak';
     if (type === 'MASTER_COMPLETED') return 'Master Lengkap';
     return f.file_name || 'PDF Berkas';
   };
@@ -215,7 +215,7 @@ export const InspectionReferencePanels = ({
                       <strong className="text-ink font-semibold">{slaRevisionDays} HK</strong>
                     </div>
                     <div className="p-1.5 rounded-md bg-canvas border border-line">
-                      <span className="text-ink-muted block">Dummy</span>
+                      <span className="text-ink-muted block">Dumi</span>
                       <strong className="text-ink font-semibold">{slaDummyDays} HK</strong>
                     </div>
                   </div>

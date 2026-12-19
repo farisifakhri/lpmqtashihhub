@@ -234,7 +234,7 @@ test('B23-T6: Snapshot pengajuan tanpa kunci durasi tahap ditolak 409 (tanpa fal
     },
     err => {
       assert.equal(err.statusCode, 409);
-      assert.match(err.message, /SLA tahap INITIAL belum tercatat pada snapshot/i);
+      assert.match(err.message, /SLA tahap Penugasan Awal belum tercatat pada snapshot/i);
       return true;
     }
   );

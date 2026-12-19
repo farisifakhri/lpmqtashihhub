@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { showToast } from '@/components/ui/toast';
 import { documentationApi } from '@/api/documentation.api';
 import { courierLabel } from '@/lib/couriers';
+import { formatDate } from '@/features/intake/intake-parts';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -41,7 +42,7 @@ export const ExemplarReceiptCard = ({ registrationId, printingReports = [], prin
           <div className="font-semibold">5 Eksemplar Hasil Cetak Telah Diterima</div>
           {receipt && (
             <div className="text-xs mt-0.5">
-              Diterima {receipt.received_date} oleh {receipt.received_by?.name || 'Dokumentator'}
+              Diterima {formatDate(receipt.received_date)} oleh {receipt.received_by?.name || 'Dokumentator'}
               {receipt.tracking_no && receipt.tracking_no !== '-' ? ` · Resi ${receipt.tracking_no}` : ''}
             </div>
           )}
@@ -62,7 +63,7 @@ export const ExemplarReceiptCard = ({ registrationId, printingReports = [], prin
               <p>
                 {courierLabel(shipment.exemplar_courier)}
                 {shipment.exemplar_tracking_no && shipment.exemplar_tracking_no !== '-' && <> · Resi <span className="font-mono">{shipment.exemplar_tracking_no}</span></>}
-                {shipment.exemplar_dispatch_date && <> · Dikirim {shipment.exemplar_dispatch_date}</>}
+                {shipment.exemplar_dispatch_date && <> · Dikirim {formatDate(shipment.exemplar_dispatch_date)}</>}
               </p>
             </div>
           ) : (

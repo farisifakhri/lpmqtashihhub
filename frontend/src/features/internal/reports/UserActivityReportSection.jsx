@@ -10,6 +10,8 @@ import { showToast } from '@/components/ui/toast';
 import { QueuePagination } from '@/components/common/QueueOverview';
 import { formatReportValue } from './report-dashboard.utils.js';
 
+const USER_STATUS_LABELS = { INACTIVE: 'Nonaktif', SUSPENDED: 'Ditangguhkan' };
+
 const ACTIVITY_TYPES = [
   ['AUDIT_ACTION', 'Tindakan audit'],
   ['VERIFICATION', 'Verifikasi naskah'],
@@ -228,7 +230,7 @@ export function UserActivityReportSection({ dateQuery }) {
             <label htmlFor="activity-user" className="mb-1 block text-xs font-semibold text-ink">Pengguna</label>
             <select id="activity-user" value={selectedUserId} onChange={(event) => { setSelectedUserId(event.target.value); setPage(1); }} disabled={!role} className="min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 text-sm disabled:bg-surface-subtle">
               <option value="">Semua pengguna pada role</option>
-              {users.map((item) => <option key={item.id} value={item.id}>{item.name}{item.status !== 'ACTIVE' ? ` (${item.status})` : ''}</option>)}
+              {users.map((item) => <option key={item.id} value={item.id}>{item.name}{item.status !== 'ACTIVE' ? ` (${USER_STATUS_LABELS[item.status] || item.status})` : ''}</option>)}
             </select>
           </div>
           <div>

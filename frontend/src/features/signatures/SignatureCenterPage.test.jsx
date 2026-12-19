@@ -43,7 +43,7 @@ const mockMasterLetters = [
     institution: 'PT Mushaf Nusantara',
     publisher: { id: 'pub-1', legal_name: 'PT Mushaf Nusantara' },
     letter_drafted_at: '2026-11-10T03:00:00.000Z',
-    letter_drafted_by: { id: 'usr-admin-1', name: 'Admin Internal' },
+    letter_drafted_by: { id: 'usr-admin-1', name: 'Helper Admin' },
     // kedua Pemaraf sudah memaraf, sehingga surat siap TTE Kepala
     paraf_signed_at: '2026-11-10T05:00:00.000Z',
     paraf_required: 2,

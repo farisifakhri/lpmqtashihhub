@@ -634,7 +634,7 @@ export function PublisherPhysicalMasterTab({
               </form>
             ) : (
               <div role="status" className="rounded-lg border border-civic-warningLine bg-civic-warningSoft p-3 text-xs text-civic-warning">
-                Konfirmasi pengiriman resi tidak tersedia pada tahap ini. Formulir pengiriman hanya dapat digunakan saat pengajuan menunggu penugasan verifikator atau memerlukan perbaikan. Status saat ini: <strong>{formatRegistrationStatus(data?.status)}</strong>. Jika ini pengajuan baru dan master fisik belum dikirim, hubungi Admin Internal untuk memeriksa riwayat status sebelum proses dilanjutkan.
+                Konfirmasi pengiriman resi tidak tersedia pada tahap ini. Formulir pengiriman hanya dapat digunakan saat pengajuan menunggu penugasan verifikator atau memerlukan perbaikan. Status saat ini: <strong>{formatRegistrationStatus(data?.status)}</strong>. Jika ini pengajuan baru dan master fisik belum dikirim, hubungi Helper Admin untuk memeriksa riwayat status sebelum proses dilanjutkan.
               </div>
             )}
           </div>

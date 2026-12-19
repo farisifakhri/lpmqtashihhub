@@ -14,43 +14,61 @@ import { clsx } from 'clsx';
 import { fileApi } from '@/api/file.api';
 
 /**
- * 6 Pilihan Avatar Vektor Islami Modern (3 Pria & 3 Wanita)
- * Didesain khusus untuk Sistem Pentashihan Mushaf LPMQ Kemenag RI
- * Menggunakan SVG murni (ringan, tajam di semua resolusi, tanpa dependensi eksternal)
+ * 6 Pilihan Avatar Islami (3 Pria & 3 Wanita) untuk Sistem Pentashihan Mushaf LPMQ Kemenag RI.
+ * Ilustrasi 3D dibaca dari public/avatars/<id>.png (latar transparan); bila berkas belum ada, SVG vektor dipakai sebagai cadangan.
+ * tag & bg dipakai kartu pemilih avatar (AvatarPickerModal).
  */
 export const AVATAR_OPTIONS = [
   {
     id: 'pria-1',
+    image: '/avatars/pria-1.png',
+    tag: 'Terpopuler',
+    bg: 'from-brand-800 to-brand-600',
     gender: 'male',
     label: 'Peci Hitam Formal',
     description: 'Khas ASN Kemenag RI, wibawa & rapi',
   },
   {
     id: 'pria-2',
+    image: '/avatars/pria-2.png',
+    tag: 'Bersahaja',
+    bg: 'from-brand-200 to-brand-50',
     gender: 'male',
     label: 'Kopiah Putih Santri',
     description: 'Khas Ustadz / Pentashih bersahaja',
   },
   {
     id: 'pria-3',
+    image: '/avatars/pria-3.png',
+    tag: 'Teliti & Cerdas',
+    bg: 'from-civic-infoLine to-civic-infoSoft',
     gender: 'male',
     label: 'Pria Kacamata Cerdas',
     description: 'Profesional muda / Verifikator teliti',
   },
   {
     id: 'wanita-1',
+    image: '/avatars/wanita-1.png',
+    tag: 'Wibawa & Ramah',
+    bg: 'from-civic-successLine to-civic-successSoft',
     gender: 'female',
     label: 'Hijab Dinas Kemenag',
     description: 'Hijab rapi seragam, tertib & berwibawa',
   },
   {
     id: 'wanita-2',
+    image: '/avatars/wanita-2.png',
+    tag: 'Teduh & Khidmat',
+    bg: 'from-civic-dangerLine to-civic-dangerSoft',
     gender: 'female',
     label: 'Hijab Syar\'i Anggun',
     description: 'Hijab syar\'i sejuk, teduh & khidmat',
   },
   {
     id: 'wanita-3',
+    image: '/avatars/wanita-3.png',
+    tag: 'Dinamis & Cermat',
+    bg: 'from-brand-100 to-civicGold-100',
     gender: 'female',
     label: 'Hijab Kacamata Modern',
     description: 'Dinamis, cermat & profesional',
@@ -64,6 +82,7 @@ const sizeMap = {
   lg: { box: 'w-12 h-12', text: 'text-base', badge: 'w-5 h-5 -bottom-1 -right-1 p-0.5', iconSize: 13 },
   xl: { box: 'w-16 h-16', text: 'text-xl', badge: 'w-6 h-6 -bottom-1 -right-1 p-1', iconSize: 15 },
   '2xl': { box: 'w-20 h-20', text: 'text-2xl', badge: 'w-7 h-7 -bottom-1 -right-1 p-1', iconSize: 18 },
+  '3xl': { box: 'w-28 h-28', text: 'text-3xl', badge: 'w-8 h-8 -bottom-1 -right-1 p-1', iconSize: 20 },
 };
 
 function getRoleBadgeConfig(role) {
@@ -77,7 +96,7 @@ function getRoleBadgeConfig(role) {
     case 'ADMIN_INTERNAL':
       return {
         icon: Shield,
-        title: 'Admin Internal',
+        title: 'Helper Admin',
         bg: 'bg-brand-700 text-white border-brand-500',
       };
     case 'VERIFIKATOR':
@@ -455,6 +474,9 @@ export function UserAvatar({
   const currentSize = sizeMap[size] || sizeMap.md;
   const roleConfig = getRoleBadgeConfig(role);
   const [profileImageUrl, setProfileImageUrl] = useState(null);
+  const avatarOption = AVATAR_OPTIONS.find((opt) => opt.id === avatarId);
+  const avatarImage = avatarOption?.image;
+  const [failedImage, setFailedImage] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -497,9 +519,17 @@ export function UserAvatar({
 
   return (
     <div className={clsx('relative inline-flex shrink-0 select-none', currentSize.box, className)}>
-      <div className="w-full h-full rounded-full overflow-hidden shadow-2xs">
+      <div className={clsx('w-full h-full rounded-full overflow-hidden shadow-2xs', !profileImageUrl && avatarImage && failedImage !== avatarImage && ['bg-gradient-to-br', avatarOption.bg])}>
         {profileImageUrl ? (
           <img src={profileImageUrl} alt={`Foto profil ${name || 'pengguna'}`} className="h-full w-full object-cover" />
+        ) : avatarImage && failedImage !== avatarImage ? (
+          <img
+            src={avatarImage}
+            alt={`Avatar ${name || 'pengguna'}`}
+            className="h-full w-full object-cover object-top"
+            loading="lazy"
+            onError={() => setFailedImage(avatarImage)}
+          />
         ) : renderGraphic()}
       </div>
 

@@ -11,7 +11,7 @@ async function main() {
   // 1. Roles
   const rolesData = [
     { code: 'SUPERADMIN', name: 'Administrator Sistem LPMQ' },
-    { code: 'ADMIN_INTERNAL', name: 'Admin Internal LPMQ' },
+    { code: 'ADMIN_INTERNAL', name: 'Helper Admin' },
     { code: 'PENERBIT', name: 'Penerbit' },
     { code: 'VERIFIKATOR', name: 'Verifikator Berkas & Naskah' },
     { code: 'DISTRIBUTOR', name: 'Distributor Naskah Pentashihan' },

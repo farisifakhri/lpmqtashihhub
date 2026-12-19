@@ -471,7 +471,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
             ];
         }
 
-        // 7. Admin Internal (Helper Admin)
+        // 7. Helper Admin
         if (role === "ADMIN_INTERNAL" || (isAdmin && !isSuperAdmin && role !== "VERIFIKATOR" && role !== "DISTRIBUTOR" && role !== "PENTASHIH" && role !== "DOKUMENTATOR" && !isKepala)) {
             return [
                 {

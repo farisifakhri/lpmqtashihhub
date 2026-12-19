@@ -23,7 +23,7 @@ export const STATUS_DEFINITIONS = {
   READY_FOR_VERIFICATION: {
     phase: 'VERIFICATION',
     statusLabel: 'Menunggu Penugasan Verifikator',
-    statusDescription: 'Naskah telah diajukan dan master fisik diterima; menunggu Admin Internal menugaskan verifikator.',
+    statusDescription: 'Naskah telah diajukan dan master fisik diterima; menunggu Helper Admin menugaskan verifikator.',
     ownerRole: 'KEPALA_LPMQ',
     ownerRoleLabel: 'Kepala LPMQ',
     nextActionLabel: 'Terbitkan Nota Dinas & tugaskan verifikator',
@@ -208,11 +208,11 @@ export function getWorkflowViewModel(registration, currentUser) {
       const dispatched = registration.physical_dispatch_status === 'DISPATCHED';
       operationalStatusLabel = dispatched ? 'Menunggu penerimaan master fisik' : 'Menunggu pengiriman master fisik';
       operationalOwnerRole = 'ADMIN_INTERNAL';
-      operationalOwnerRoleLabel = 'Admin Internal';
+      operationalOwnerRoleLabel = 'Helper Admin';
       operationalNextAction = dispatched ? 'Terima dan periksa master fisik naskah' : 'Tunggu pengiriman master fisik dari penerbit';
       blockedReason = dispatched
-        ? 'Berkas dilaporkan terkirim; master fisik A4 belum diterima dan dicatat oleh Admin Internal LPMQ.'
-        : 'Menunggu penerbit mengirim dan menyerahkan master fisik A4 ke Admin Internal LPMQ.';
+        ? 'Berkas dilaporkan terkirim; master fisik A4 belum diterima dan dicatat oleh Helper Admin LPMQ.'
+        : 'Menunggu penerbit mengirim dan menyerahkan master fisik A4 ke Helper Admin LPMQ.';
     } else {
       operationalState = 'READY_FOR_ASSIGNMENT';
       operationalStatusLabel = 'Siap ditugaskan';
@@ -267,7 +267,7 @@ export function getWorkflowViewModel(registration, currentUser) {
       operationalStatusLabel = 'Perlu Perbaikan Master Fisik';
       operationalOwnerRole = 'PENERBIT';
       operationalOwnerRoleLabel = 'Penerbit';
-      operationalNextAction = 'Perbaiki jilid master fisik & serahkan ulang ke Admin Internal LPMQ';
+      operationalNextAction = 'Perbaiki jilid master fisik & serahkan ulang ke Helper Admin LPMQ';
       blockedReason =
         registration.physical_master_intake?.notes ||
         'Master fisik dikembalikan karena jilid tidak lengkap atau cacat.';

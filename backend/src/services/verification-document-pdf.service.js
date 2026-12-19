@@ -8,6 +8,7 @@ import QRCode from 'qrcode';
 import { prisma } from '../config/database.js';
 import { ENV } from '../config/env.js';
 import { fail } from './workflow-utils.js';
+import { decisionLabel } from '../utils/user-messages.js';
 import { readStoredFile } from './storage.service.js';
 
 const storageRoot = fileURLToPath(new URL('../../storage/private/', import.meta.url));
@@ -462,7 +463,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     const signX = 595 - margin - 220;
     page.drawText(`Jakarta, ${dateLabel}`, { x: signX, y, font, size: 8, color: black });
     y -= 12;
-    // Disposisi diterbitkan sistem (Admin Internal/Super Admin) atas nama Kepala LPMQ.
+    // Disposisi diterbitkan sistem (Helper Admin/Super Admin) atas nama Kepala LPMQ.
     page.drawText(`${KEPALA_TITLE},`, { x: signX, y, font: bold, size: 8, color: black });
     y -= 50;
     page.drawText(safeText(KEPALA_NAME, bold), { x: signX, y, font: bold, size: 8.5, color: black });
@@ -832,7 +833,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
 
     line(`Nomor Registrasi : ${content.registration_no || '-'}`);
     line(`Judul Naskah     : ${content.title || '-'}`);
-    line(`Keputusan        : ${content.decision || '-'}`);
+    line(`Keputusan        : ${decisionLabel(content.decision)}`);
     line(`Verifikator      : ${content.verifier_name || '-'}`);
     y -= 10;
 
