@@ -58,6 +58,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
     const { avatarId, setAvatarId } = useAvatar();
     const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false);
     const [openGroups, setOpenGroups] = React.useState({});
+    // Angka menu = item yang menunggu tindakan peran aktif, hanya di menu tempat aksinya; satu item memakai countKey ATAU badgeKey, tidak keduanya.
     const badgeCounts = useSidebarBadges(currentUser);
 
     const handleCycleRole = (e) => {
@@ -366,6 +367,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                         {
                             label: "Arsip Dokumen Posdok-Q",
                             path: "/internal/archive",
+                            badgeKey: "documentation_pending",
                             icon: <FolderCheck className="w-4 h-4 shrink-0" />,
                             description: "Penyimpanan master fisik & digital",
                         },
@@ -512,47 +514,44 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                         {
                             label: "4. Verifikasi Berkas",
                             path: "/internal/verifications?tab=ASSIGNED",
-                            badgeKey: "verification_assigned",
                             icon: <CheckSquare className="w-4 h-4 shrink-0" />,
                             description: "Penugasan & telaah berkas naskah",
                         },
                         {
-                            label: "4. Pembayaran PNBP",
+                            label: "5. Pembayaran PNBP",
                             path: "/internal/payments",
-                            badgeKey: "payments_pending_verification",
                             icon: <CreditCard className="w-4 h-4 shrink-0" />,
                             description: "Billing SIMPONI & validasi bayar",
                         },
                         {
-                            label: "5. Distribusi Sidang Tashih",
+                            label: "6. Distribusi Sidang Tashih",
                             path: "/internal/distributions",
-                            badgeKey: ["handover_pending", "distribution_waiting"],
                             icon: <Users className="w-4 h-4 shrink-0" />,
                             description: "Serah terima master & penugasan tim",
                         },
                         {
-                            label: "6. Sidang Pentashihan",
+                            label: "7. Sidang Pentashihan",
                             path: "/internal/tashih",
-                            badgeKey: ["tashih_initial", "tashih_revision"],
                             icon: <BookOpen className="w-4 h-4 shrink-0" />,
                             description: "Koreksi lafazh, harakat & naskah dumi",
                         },
                         {
-                            label: "7. Proses Perbaikan",
+                            label: "8. Proses Perbaikan",
                             path: "/internal/revision-process",
                             icon: <RotateCcw className="w-4 h-4 shrink-0" />,
                             description: "Naskah di penerbit & status kirim perbaikan",
                         },
                         {
-                            label: "8. Pengesahan & STT",
+                            label: "9. Pengesahan & STT",
                             path: "/internal/documents",
                             badgeKey: "stt_ready",
                             icon: <Award className="w-4 h-4 shrink-0" />,
                             description: "Berita acara & Surat Tanda Tashih",
                         },
                         {
-                            label: "9. Pengarsipan Naskah",
+                            label: "10. Pengarsipan Naskah",
                             path: "/internal/archive",
+                            badgeKey: "documentation_pending",
                             icon: <FolderCheck className="w-4 h-4 shrink-0" />,
                             description: "Arsip fisik Posdok-Q & digital",
                         },
@@ -629,7 +628,6 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                         icon: <PackageCheck className="w-4 h-4 shrink-0" />,
                         description: "Penerimaan master fisik naskah A4",
                         countKey: "master_intake_pending",
-                        badge: "Intake",
                     },
                     {
                         label: "3. Verifikasi Berkas",

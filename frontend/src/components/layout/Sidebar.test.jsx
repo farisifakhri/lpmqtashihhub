@@ -188,8 +188,24 @@ describe('Badge notifikasi sidebar', () => {
     const intake = screen.getByRole('link', { name: /Intake Master Fisik/ });
     expect((await within(intake).findByTestId('sidebar-pending-badge')).textContent).toContain('99+');
     expect(within(screen.getByRole('link', { name: /Pendaftaran Penerbit/ })).queryByTestId('sidebar-pending-badge')).toBeNull();
-    expect(within(screen.getByRole('link', { name: /Verifikasi Berkas/ })).getByTestId('sidebar-pending-badge').textContent).toContain('3');
-    expect(screen.getAllByTestId('sidebar-pending-badge')).toHaveLength(2);
+    // Verifikasi berkas dikerjakan Verifikator; Helper Admin tidak diberi angka untuk tahap peran lain.
+    expect(within(screen.getByRole('link', { name: /Verifikasi Berkas/ })).queryByTestId('sidebar-pending-badge')).toBeNull();
+    expect(screen.getAllByTestId('sidebar-pending-badge')).toHaveLength(1);
+  });
+
+  it('Super Admin tidak menampilkan label statis Intake dan hanya diberi angka untuk tahap administrasi', async () => {
+    mockBadges({ handover_pending: 4, tashih_initial: 2, stt_ready: 1 });
+    show('SUPERADMIN');
+    await waitFor(() => expect(notificationApi.getSidebarBadges).toHaveBeenCalled());
+    expect(screen.getByRole('link', { name: /Intake Master Fisik/ }).textContent).not.toMatch(/Fisik.*Intake/);
+    expect(screen.queryAllByTestId('sidebar-pending-badge')).toHaveLength(0);
+  });
+
+  it('Dokumentator diberi angka antrean pengarsipan', async () => {
+    mockBadges({ documentation_pending: 2 });
+    show('DOKUMENTATOR');
+    const link = screen.getByRole('link', { name: /Arsip Dokumen Posdok-Q/ });
+    expect(await within(link).findByTestId('sidebar-pending-badge')).toHaveTextContent('2');
   });
 
   it('menampilkan hitungan aktif gabungan pada menu pentashih', async () => {
