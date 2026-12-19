@@ -1,7 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Bell, Check, Clock, ArrowRight, Loader2, RefreshCw } from 'lucide-react';
-import { clsx } from 'clsx';
-import { Link } from 'react-router-dom';
+import { Bell } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { notificationApi } from '@/api/notification.api';
 import { NotificationInbox } from './NotificationInbox';
@@ -12,25 +10,6 @@ function isReadNotificationRecent(item, now = Date.now()) {
   if (!item.read_at) return false;
   const readAt = new Date(item.read_at).getTime();
   return Number.isFinite(readAt) && readAt >= now - READ_NOTIFICATION_RETENTION_MS;
-}
-
-function formatRelativeTime(isoString) {
-  if (!isoString) return '';
-  try {
-    const date = new Date(isoString);
-    const diffMs = Date.now() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    if (diffMins < 1) return 'Baru saja';
-    if (diffMins < 60) return `${diffMins} menit lalu`;
-    const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours} jam lalu`;
-    const diffDays = Math.floor(diffHours / 24);
-    if (diffDays === 1) return 'Kemarin';
-    if (diffDays < 7) return `${diffDays} hari lalu`;
-    return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-  } catch {
-    return '';
-  }
 }
 
 function resolveLink(item, activeRole) {
@@ -314,8 +293,7 @@ export const NotificationCenter = () => {
         )}
       </button>
 
-      {/* shortcut: tampilan inbox baru baru untuk Super Admin (uji coba); peran lain masih panel lama sampai disetujui. */}
-      {isOpen && activeRole === 'SUPERADMIN' && (
+      {isOpen && (
         <NotificationInbox
           items={currentItems}
           tab={tab}
@@ -331,143 +309,6 @@ export const NotificationCenter = () => {
           onMarkAll={handleMarkAllAsRead}
           onNavigate={() => setIsOpen(false)}
         />
-      )}
-
-      {isOpen && activeRole !== 'SUPERADMIN' && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-surface rounded-xl shadow-xl border border-line py-2 z-50 animate-slideUp">
-          {/* Header */}
-          <div className="px-4 py-2 border-b border-line flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h3 className="text-xs font-bold text-ink uppercase tracking-wider">
-                Pemberitahuan
-              </h3>
-              {loading && <Loader2 className="w-3 h-3 animate-spin text-ink-muted" />}
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-brand-900 bg-brand-50 px-2 py-0.5 rounded border border-brand-200">
-                {unreadCount} Perlu Tindakan
-              </span>
-              <button
-                type="button"
-                onClick={refreshNotifications}
-                disabled={loading}
-                className="p-1 text-ink-muted hover:text-brand-900 rounded transition-colors cursor-pointer"
-                title="Muat ulang pemberitahuan"
-              >
-                <RefreshCw className={clsx('w-3 h-3', loading && 'animate-spin')} />
-              </button>
-            </div>
-          </div>
-
-          {/* Tab Selector */}
-          <div className="grid grid-cols-2 p-1.5 mx-2 my-1.5 bg-surface-subtle rounded-lg text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setTab('ACTION_REQUIRED')}
-              className={clsx(
-                'py-1.5 rounded-md transition-colors text-center cursor-pointer',
-                tab === 'ACTION_REQUIRED'
-                  ? 'bg-surface text-ink shadow-2xs'
-                  : 'text-ink-muted hover:text-ink'
-              )}
-            >
-              Perlu Tindakan ({unreadCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('INFO')}
-              className={clsx(
-                'py-1.5 rounded-md transition-colors text-center cursor-pointer',
-                tab === 'INFO'
-                  ? 'bg-surface text-ink shadow-2xs'
-                  : 'text-ink-muted hover:text-ink'
-              )}
-            >
-              Informasi ({infoNotifications.length})
-            </button>
-          </div>
-
-          {/* List Content */}
-          <div className="max-h-72 overflow-y-auto px-2 py-1 space-y-1">
-            {loading && notifications.length === 0 ? (
-              <div className="py-8 text-center text-xs text-ink-muted flex flex-col items-center gap-2">
-                <Loader2 className="w-5 h-5 animate-spin text-brand-700" />
-                <span>Memuat pemberitahuan...</span>
-              </div>
-            ) : error && notifications.length === 0 ? (
-              <div className="py-6 text-center text-xs text-civic-danger space-y-2">
-                <p>{error}</p>
-                <button
-                  type="button"
-                  onClick={refreshNotifications}
-                  className="text-xs font-semibold text-brand-700 underline"
-                >
-                  Coba lagi
-                </button>
-              </div>
-            ) : currentItems.length === 0 ? (
-              <div className="py-6 text-center text-xs text-ink-muted">
-                Tidak ada pemberitahuan pada kategori ini.
-              </div>
-            ) : (
-              currentItems.map((item) => {
-                const link = resolveLink(item, activeRole);
-                const desc = resolveDesc(item);
-                const timeStr = formatRelativeTime(item.created_at || item.time);
-                const isUnread = !item.read_at;
-
-                return (
-                  <div
-                    key={item.id}
-                    className={clsx(
-                      'p-3 rounded-lg border transition-colors text-xs space-y-1',
-                      isUnread
-                        ? 'border-brand-200 bg-brand-50/40 hover:bg-brand-50/70'
-                        : 'border-line/60 hover:bg-surface-subtle'
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-ink truncate">{item.title}</span>
-                      <span className="text-xs text-ink-muted shrink-0 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {timeStr}
-                      </span>
-                    </div>
-                    <p className="text-xs text-ink-muted leading-relaxed">{desc}</p>
-                    <div className="pt-1 flex items-center justify-between">
-                      {link ? (
-                        <Link
-                          to={link}
-                          onClick={(e) => {
-                            if (isUnread) handleMarkAsRead(e, item.id);
-                            setIsOpen(false);
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:text-brand-800 hover:underline"
-                        >
-                          <span>Buka Pekerjaan</span>
-                          <ArrowRight className="w-3 h-3" />
-                        </Link>
-                      ) : (
-                        <span />
-                      )}
-                      {isUnread && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleMarkAsRead(e, item.id)}
-                          className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-brand-700 font-medium px-1.5 py-0.5 rounded hover:bg-surface border border-line/40 transition-colors cursor-pointer"
-                          title="Tandai sudah dibaca"
-                        >
-                          <Check className="w-3 h-3" />
-                          <span>Tandai dibaca</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
       )}
     </div>
   );
