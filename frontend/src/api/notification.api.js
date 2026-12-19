@@ -22,6 +22,8 @@ export const notificationApi = {
     });
   },
 
+  markAllAsRead: async () => apiClient('/notifications/read-all', { method: 'PATCH' }),
+
   markAsRead: async (id) => {
     return apiClient(`/notifications/${id}/read`, {
       method: 'PATCH',

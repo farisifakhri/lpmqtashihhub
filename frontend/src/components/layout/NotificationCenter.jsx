@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { notificationApi } from '@/api/notification.api';
+import { NotificationInbox } from './NotificationInbox';
 
 const READ_NOTIFICATION_RETENTION_MS = 24 * 60 * 60 * 1000;
 
@@ -267,6 +268,17 @@ export const NotificationCenter = () => {
     }
   };
 
+  const handleMarkAllAsRead = async () => {
+    try {
+      await notificationApi.markAllAsRead();
+      const now = new Date().toISOString();
+      setNotifications((prev) => prev.map((item) => (item.read_at ? item : { ...item, read_at: now })));
+      setUnreadCount(0);
+    } catch (err) {
+      console.warn('[NotificationCenter] Gagal menandai semua dibaca:', err.message);
+    }
+  };
+
   const actionRequiredNotifications = notifications.filter((item) => !item.read_at);
   const infoNotifications = notifications.filter((item) => isReadNotificationRecent(item));
 
@@ -302,7 +314,26 @@ export const NotificationCenter = () => {
         )}
       </button>
 
-      {isOpen && (
+      {/* shortcut: tampilan inbox baru baru untuk Super Admin (uji coba); peran lain masih panel lama sampai disetujui. */}
+      {isOpen && activeRole === 'SUPERADMIN' && (
+        <NotificationInbox
+          items={currentItems}
+          tab={tab}
+          setTab={setTab}
+          unreadCount={unreadCount}
+          infoCount={infoNotifications.length}
+          loading={loading}
+          error={error}
+          linkFor={(item) => resolveLink(item, activeRole)}
+          descFor={resolveDesc}
+          onRefresh={refreshNotifications}
+          onMarkRead={handleMarkAsRead}
+          onMarkAll={handleMarkAllAsRead}
+          onNavigate={() => setIsOpen(false)}
+        />
+      )}
+
+      {isOpen && activeRole !== 'SUPERADMIN' && (
         <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-surface rounded-xl shadow-xl border border-line py-2 z-50 animate-slideUp">
           {/* Header */}
           <div className="px-4 py-2 border-b border-line flex items-center justify-between">

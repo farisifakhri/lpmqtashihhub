@@ -28,6 +28,7 @@ router.get('/notifications', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT
 router.get('/notifications/unread-count', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => notifications.countMyUnreadNotifications(req.user)));
 // Badge sidebar: jumlah pekerjaan menunggu per menu, dicakup otomatis oleh peran user (semua peran).
 router.get('/sidebar-badges', authenticate, action(req => getSidebarBadges(req.user)));
+router.patch('/notifications/read-all', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => notifications.markAllNotificationsRead(req.user)));
 router.patch('/notifications/:id/read', authenticate, authorize('ADMIN_INTERNAL', 'PENERBIT', 'VERIFIKATOR', 'DISTRIBUTOR', 'PENTASHIH', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), validate(emptyAction), action(req => notifications.markNotificationRead(req.params.id, req.user)));
 
 // Pembayaran & Tagihan PNBP (Epic G: PR-VER-05)

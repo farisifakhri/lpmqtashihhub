@@ -15,7 +15,16 @@ export function listMyNotifications(user) {
     },
     orderBy: { created_at: 'desc' },
     take: 50,
+    include: { registration: { select: { registration_no: true, title: true } } },
   });
+}
+
+export async function markAllNotificationsRead(user) {
+  const { count } = await prisma.notification.updateMany({
+    where: { user_id: user.id, read_at: null },
+    data: { read_at: new Date() },
+  });
+  return { count };
 }
 
 export function countMyUnreadNotifications(user) {
