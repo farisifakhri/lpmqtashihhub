@@ -903,6 +903,12 @@ export async function decidePublisherRegistration(id, {
     throw err;
   }
 
+  // DISETUJUI & DITOLAK final (NPWP/NIB yang ditolak sudah dibebaskan); PERLU_PERBAIKAN menunggu kiriman ulang penerbit.
+  if (reg.status !== 'DIAJUKAN') {
+    const label = { PERLU_PERBAIKAN: 'Perlu Perbaikan', DISETUJUI: 'Disetujui', DITOLAK: 'Ditolak' }[reg.status] || reg.status;
+    fail(409, `Pendaftaran berstatus "${label}" sehingga putusan tidak dapat diambil. Putusan hanya untuk pendaftaran yang menunggu verifikasi.`);
+  }
+
   let revisionTokenRaw = null;
 
   const result = await prisma.$transaction(async tx => {

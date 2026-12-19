@@ -748,7 +748,7 @@ export const PublisherVerificationPage = () => {
                                                 className="cursor-pointer text-xs"
                                             >
                                                 <Eye className="w-3.5 h-3.5 mr-1" />
-                                                <span>Periksa & Putuskan</span>
+                                                <span>{reg.status === "DIAJUKAN" ? "Periksa & Putuskan" : "Lihat Detail"}</span>
                                             </Button>
                                         </div>
                                     </div>
@@ -1104,6 +1104,7 @@ export const PublisherVerificationPage = () => {
                                     </div>
 
                                     {/* 3. FORM PENGAMBILAN KEPUTUSAN VERIFIKASI */}
+                                    {detailData.status === "DIAJUKAN" ? (
                                     <div className="space-y-4 pt-4 border-t border-line">
                                         <p className="text-xs font-bold uppercase tracking-wider text-brand-fg">
                                             3. Putusan Verifikasi Administrasi (Sidang Penerbit)
@@ -1305,6 +1306,21 @@ export const PublisherVerificationPage = () => {
                                             </Button>
                                         </div>
                                     </div>
+                                    ) : (
+                                        <div role="status" className="pt-4 border-t border-line space-y-3">
+                                            <p className="text-xs font-bold uppercase tracking-wider text-brand-fg">3. Putusan Verifikasi Administrasi</p>
+                                            <p className="p-3.5 rounded-xl bg-surface-subtle border border-line text-xs text-ink leading-relaxed">
+                                                {detailData.status === "PERLU_PERBAIKAN"
+                                                    ? "Menunggu penerbit mengirim perbaikan. Putusan dapat diambil kembali setelah perbaikan dikirim."
+                                                    : detailData.status === "DISETUJUI"
+                                                        ? "Pendaftaran ini sudah disetujui. Putusan bersifat final dan tidak dapat diubah."
+                                                        : "Pendaftaran ini sudah ditolak. Putusan bersifat final dan tidak dapat diubah; penerbit dapat mengajukan pendaftaran baru."}
+                                            </p>
+                                            <div className="flex justify-end">
+                                                <Button variant="outline" size="sm" onClick={closeDetailModal}>Tutup</Button>
+                                            </div>
+                                        </div>
+                                    )}
                                 </>
                             ) : null}
                         </div>
