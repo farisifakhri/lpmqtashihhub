@@ -548,6 +548,8 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                   src={slide.src}
                   alt={slide.alt}
                   loading="eager"
+                  decoding="async"
+                  fetchPriority={index === 1 ? 'high' : 'low'}
                   className="absolute inset-0 h-full w-full object-cover object-center"
                 />
                 {(slide.title || slide.description) && (
