@@ -11,7 +11,7 @@ const CATEGORIES = [
   { test: /(^|_)(PAYMENT|BILLING)/, icon: CreditCard, tone: 'bg-civic-infoSoft text-civic-info' },
   { test: /(^|_)(HANDOVER|DISTRIBUTION|EXEMPLAR)/, icon: PackageCheck, tone: 'bg-civic-successSoft text-civic-success' },
   { test: /(^|_)(REVISION|RETURN|REJECT|REVOKED)/, icon: RotateCcw, tone: 'bg-civic-dangerSoft text-civic-danger' },
-  { test: /(^|_)(ASSIGN|VERIFICATION|APPROVAL|READY)/, icon: ClipboardCheck, tone: 'bg-brand-50 text-brand-700' },
+  { test: /(^|_)(ASSIGN|VERIFICATION|APPROVAL|READY)/, icon: ClipboardCheck, tone: 'bg-brand-50 text-brand-fg' },
 ];
 const DEFAULT_CATEGORY = { icon: Bell, tone: 'bg-surface-subtle text-ink-muted' };
 
@@ -139,7 +139,7 @@ function SingleRow({ item, linkFor, descFor, onMarkRead, onNavigate, nested = fa
           onClick={(e) => onMarkRead(e, item.id)}
           title="Tandai dibaca"
           aria-label={`Tandai dibaca: ${item.title}`}
-          className="absolute right-2 top-8 flex h-6 w-6 items-center justify-center rounded-md border border-line bg-surface text-ink-muted opacity-100 transition-opacity hover:text-brand-700 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+          className="absolute right-2 top-8 flex h-6 w-6 items-center justify-center rounded-md border border-line bg-surface text-ink-muted opacity-100 transition-opacity hover:text-brand-fg focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
         >
           <Check className="h-3.5 w-3.5" />
         </button>
@@ -209,7 +209,7 @@ export function NotificationInbox({
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-bold text-ink">Pemberitahuan</h3>
           {unreadCount > 0 && (
-            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">{unreadCount} baru</span>
+            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-fg">{unreadCount} baru</span>
           )}
         </div>
         <div className="flex items-center gap-1">
@@ -217,7 +217,7 @@ export function NotificationInbox({
             type="button"
             onClick={onMarkAll}
             disabled={unreadCount === 0}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-50 disabled:cursor-not-allowed disabled:text-ink-muted disabled:hover:bg-transparent"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand-fg transition-colors hover:bg-brand-50 disabled:cursor-not-allowed disabled:text-ink-muted disabled:hover:bg-transparent"
           >
             <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
             Tandai semua dibaca
@@ -274,11 +274,11 @@ export function NotificationInbox({
         ) : error && items.length === 0 ? (
           <div className="space-y-2 py-8 text-center text-xs text-civic-danger">
             <p>{error}</p>
-            <button type="button" onClick={onRefresh} className="font-semibold text-brand-700 underline">Coba lagi</button>
+            <button type="button" onClick={onRefresh} className="font-semibold text-brand-fg underline">Coba lagi</button>
           </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-fg">
               <Inbox className="h-5 w-5" aria-hidden="true" />
             </span>
             <p className="text-sm font-semibold text-ink">{tab === 'ACTION_REQUIRED' ? 'Semua beres' : 'Belum ada informasi'}</p>
