@@ -147,7 +147,7 @@ test('endpoint queue-counts dan sidebar-badge mengembalikan jumlah pembayaran PA
     const initialCounts = await callQueueCounts();
     assert.equal(initialCounts.payment_verification_pending, 2);
 
-    const initialBadges = await getSidebarBadges({ id: 'sa-1', roles: ['SUPERADMIN'] });
+    const initialBadges = await getSidebarBadges({ id: 'ver-1', roles: ['VERIFIKATOR'] });
     assert.equal(initialBadges.payments_pending_verification, 2);
 
     // Simulasikan 1 pembayaran diverifikasi menjadi VERIFIED dan 1 lagi ditolak ke UNPAID
