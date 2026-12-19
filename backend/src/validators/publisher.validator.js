@@ -9,15 +9,6 @@ export const updatePublisherProfileSchema = {
   }),
 };
 
-export const verifyPublisherSchema = {
-  body: z.object({
-    verification_status: z.enum(['VERIFIED', 'REJECTED'], {
-      errorMap: () => ({ message: 'Status verifikasi harus VERIFIED atau REJECTED' }),
-    }),
-    notes: z.string().optional(),
-  }),
-};
-
 export const adminEditPublisherSchema = {
   body: z.object({
     legal_name: z.string().trim().min(3, 'Nama badan hukum minimal 3 karakter').max(255).optional(),
