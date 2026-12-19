@@ -482,7 +482,7 @@ export const PublisherBillingPage = () => {
         {/* Quick Metrics Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
           <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-amber-300">
+            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-civicGold-500">
               <Clock className="w-5 h-5" />
             </div>
             <div>
@@ -492,7 +492,7 @@ export const PublisherBillingPage = () => {
           </div>
 
           <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-sky-300">
+            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-white">
               <Receipt className="w-5 h-5" />
             </div>
             <div>
@@ -502,7 +502,7 @@ export const PublisherBillingPage = () => {
           </div>
 
           <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-emerald-300">
+            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-brand-200">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
