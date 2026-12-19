@@ -338,7 +338,7 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
       expect(screen.getByText(/Penugasan Verifikator Baru: REG-2026-001/i)).toBeInTheDocument();
     });
 
-    const infoTab = screen.getByRole('button', { name: /Informasi/i });
+    const infoTab = screen.getByRole('tab', { name: /Informasi/i });
     fireEvent.click(infoTab);
 
     await waitFor(() => {
@@ -384,7 +384,7 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
       expect(screen.getByText(/Permohonan Persetujuan Draf Verifikasi/i)).toBeInTheDocument();
     });
 
-    const markBtn = screen.getByTitle('Tandai sudah dibaca');
+    const markBtn = screen.getByTitle('Tandai dibaca');
     fireEvent.click(markBtn);
 
     await waitFor(() => {
@@ -442,14 +442,14 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
     expect(bellButton.querySelector('.animate-ping')).toBeInTheDocument();
 
     fireEvent.click(bellButton);
-    fireEvent.click((await screen.findAllByTitle('Tandai sudah dibaca'))[0]);
+    fireEvent.click((await screen.findAllByTitle('Tandai dibaca'))[0]);
 
     bellButton = await screen.findByRole('button', {
       name: 'Pemberitahuan, 1 belum dibaca',
     });
     expect(within(bellButton).getByText('1')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTitle('Tandai sudah dibaca'));
+    fireEvent.click(screen.getByTitle('Tandai dibaca'));
     bellButton = await screen.findByRole('button', {
       name: 'Pemberitahuan, 0 belum dibaca',
     });
@@ -537,8 +537,8 @@ describe('App Shell Components: CommandSearch & NotificationCenter', () => {
       expect(screen.getByText('Penugasan pentashihan baru')).toBeInTheDocument();
     });
 
-    const actionLinks = screen.getAllByRole('link', { name: /Buka Pekerjaan/i });
-    expect(actionLinks[0]).toHaveAttribute('href', '/internal/verifications/assign-xyz-789?fallback_registration_id=reg-abc-123');
-    expect(actionLinks[1]).toHaveAttribute('href', '/internal/tashih');
+    // Seluruh baris adalah tautan ke pekerjaannya.
+    expect(screen.getByRole('link', { name: /Penugasan verifikasi naskah/ })).toHaveAttribute('href', '/internal/verifications/assign-xyz-789?fallback_registration_id=reg-abc-123');
+    expect(screen.getByRole('link', { name: /Penugasan pentashihan baru/ })).toHaveAttribute('href', '/internal/tashih');
   });
 });
