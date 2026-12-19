@@ -95,7 +95,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
   const getRoleConfig = (userRole) => {
     switch (userRole) {
       case 'SUPERADMIN':
-        return { label: 'Administrator Sistem', color: 'bg-brand-50 text-brand-900 border-brand-200' };
+        return { label: 'Super Admin', color: 'bg-brand-50 text-brand-900 border-brand-200' };
       case 'ADMIN_INTERNAL':
         return { label: 'Helper Admin', color: 'bg-surface-subtle text-ink border-line' };
       case 'VERIFIKATOR':

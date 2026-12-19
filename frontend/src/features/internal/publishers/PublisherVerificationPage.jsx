@@ -32,7 +32,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PrivateFileViewer } from "@/components/common/PrivateFileViewer";
 import { ConfirmationSummaryDialog } from "@/components/common/ConfirmationSummaryDialog";
 import { invalidateQueueCounts } from "@/api/queue.api";
-import { formatPublisherType } from "@/lib/glossary";
 
 const STATUS_TABS = [
     { id: "SEMUA", label: "Semua Permohonan" },
@@ -694,7 +693,7 @@ export const PublisherVerificationPage = () => {
                                             </div>
 
                                             <p className="text-xs text-ink-muted">
-                                                <span>{formatPublisherType(reg.jenis_penerbit)}</span>
+                                                <span>{reg.jenis_penerbit}</span>
                                                 {reg.email && <span> · {reg.email}</span>}
                                             </p>
 
@@ -857,7 +856,7 @@ export const PublisherVerificationPage = () => {
                                                     Jenis Badan Usaha
                                                 </span>
                                                 <span className="font-semibold text-ink">
-                                                    {formatPublisherType(detailData.jenis_penerbit)}
+                                                    {detailData.jenis_penerbit}
                                                 </span>
                                             </div>
                                             <div>

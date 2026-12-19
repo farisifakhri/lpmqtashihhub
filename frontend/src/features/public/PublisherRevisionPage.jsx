@@ -19,7 +19,6 @@ import kemenagLogo from "@/assets/kemenag1.png";
 import lpmqLogo from "@/assets/logo-lpmq1.png";
 import Switcher from "../darkmode/Switcher";
 import { publisherRegistrationApi } from "@/api/publisher-registration.api";
-import { formatPublisherType } from "@/lib/glossary";
 
 const DOC_LABEL_MAP = {
     SURAT_PENDAFTARAN: "Surat Permohonan Pendaftaran",
@@ -444,7 +443,7 @@ export const PublisherRevisionPage = () => {
                                     Jenis Penerbit
                                 </span>
                                 <span className="font-semibold text-ink">
-                                    {formatPublisherType(revisionData.jenis_penerbit)}
+                                    {revisionData.jenis_penerbit}
                                 </span>
                             </div>
                             <div>

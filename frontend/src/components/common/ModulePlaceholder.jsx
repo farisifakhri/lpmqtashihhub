@@ -114,8 +114,8 @@ const BUSINESS_TABLE_MAP = {
 
 // Kamus Penamaan Peran Resmi
 const ROLE_LABELS = {
-  SUPERADMIN: 'Administrator Sistem LPMQ',
-  ADMIN_INTERNAL: 'Administrator Sistem LPMQ',
+  SUPERADMIN: 'Super Admin',
+  ADMIN_INTERNAL: 'Helper Admin',
   PENERBIT: 'Penerbit / Pemohon Pentashihan',
   PUBLISHER: 'Penerbit / Pemohon Pentashihan',
   VERIFIKATOR: 'Petugas Verifikator Berkas & Naskah',

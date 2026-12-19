@@ -129,7 +129,7 @@ export const FILE_TYPE_LABELS = {
 
 // 10. Kamus Peran Pengguna (Role)
 export const ROLE_LABELS = {
-  SUPERADMIN: 'Administrator Sistem',
+  SUPERADMIN: 'Super Admin',
   ADMIN_INTERNAL: 'Helper Admin',
   VERIFIKATOR: 'Verifikator Dokumen',
   VERIFICATOR: 'Verifikator Dokumen',
@@ -239,13 +239,6 @@ export function formatFileType(type) {
   if (!type) return 'Berkas';
   return FILE_TYPE_LABELS[type] || String(type).replace(/_/g, ' ');
 }
-
-export const PUBLISHER_TYPE_LABELS = {
-  PERUSAHAAN: 'Perusahaan Swasta (PT/CV)',
-  LEMBAGA_PEMERINTAH: 'Instansi Pemerintah',
-  YAYASAN: 'Yayasan / Lembaga',
-};
-export const formatPublisherType = (type) => PUBLISHER_TYPE_LABELS[type] || type || '-';
 
 /**
  * Format peran pengguna.

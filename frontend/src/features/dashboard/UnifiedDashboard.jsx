@@ -311,7 +311,7 @@ export const UnifiedDashboard = () => {
   const greetingRoleLabel = isPublisher
     ? 'Penerbit Mushaf Terdaftar'
     : isSuperAdmin
-    ? 'Super Administrator Sistem LPMQ'
+    ? 'Super Admin LPMQ'
     : (userRoles.includes('ADMIN_INTERNAL') || currentUser?.role === 'ADMIN_INTERNAL')
     ? 'Helper Admin LPMQ'
     : `Petugas LPMQ — ${currentUser?.role || 'Staff'}`;
