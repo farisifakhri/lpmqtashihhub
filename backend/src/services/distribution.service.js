@@ -43,7 +43,7 @@ export function assignmentStageOptions({ isTashihRevision, revisionKind, hasAssi
   });
 }
 
-// Bukti pengiriman naskah iterasi perbaikan/dumi: diterima Admin Internal di loket, dan bila dikirim lewat
+// Bukti pengiriman naskah iterasi perbaikan/dumi: diterima Helper Admin di loket, dan bila dikirim lewat
 // kurir (bukan antar langsung) wajib ada nomor resi. Penerimaan loket sudah mencatat petugas, waktu, dan BAST.
 async function hasDispatchProof(tx, reg) {
   const intake = await tx.physicalMasterIntake?.findUnique({ where: { registration_id: reg.id } });
@@ -1467,7 +1467,7 @@ export const recordOutgoingDispatch = async (registrationId, data, user, req) =>
     // Penerbit pemilik pengajuan boleh mengoreksi resi keluar: ia yang menerima paket dan tahu nomor resi sebenarnya.
     const isOwner = Boolean(reg.publisher?.user_id) && reg.publisher.user_id === user.id;
     if (!isDistributor && !isAdmin && !isOwner) {
-      fail(403, 'Hanya petugas Distributor, Admin Internal, atau penerbit pemilik pengajuan yang berwenang mencatat resi pengiriman keluar.');
+      fail(403, 'Hanya petugas Distributor, Helper Admin, atau penerbit pemilik pengajuan yang berwenang mencatat resi pengiriman keluar.');
     }
 
     const dispatchDate = data.outgoing_dispatch_date ? new Date(data.outgoing_dispatch_date) : new Date();
@@ -1552,7 +1552,7 @@ export const sendPublisherReminder = async (registrationId, user, req) => {
     const isDistributor = user.roles.includes('DISTRIBUTOR') || reg.core_distributor_id === user.id;
     const isAdmin = user.roles.some((r) => ['ADMIN_INTERNAL', 'SUPERADMIN'].includes(r));
     if (!isDistributor && !isAdmin) {
-      fail(403, 'Hanya petugas Distributor atau Admin Internal yang berwenang mengirimkan pengingat perbaikan ke penerbit.');
+      fail(403, 'Hanya petugas Distributor atau Helper Admin yang berwenang mengirimkan pengingat perbaikan ke penerbit.');
     }
 
     if (reg.status !== 'REVISION_REQUIRED') {

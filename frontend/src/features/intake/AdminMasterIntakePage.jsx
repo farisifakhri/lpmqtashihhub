@@ -525,7 +525,7 @@ export const AdminMasterIntakePage = () => {
               ) : isReceived ? (
                 <div className="space-y-4">
                   <div className="rounded-lg border border-brand-100 bg-brand-50 p-4">
-                    <p className="text-sm font-bold text-brand-900">Master Fisik Telah Resmi Diterima oleh Admin Internal LPMQ</p>
+                    <p className="text-sm font-bold text-brand-900">Master Fisik Telah Resmi Diterima oleh Helper Admin LPMQ</p>
                     <dl className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
                       <div>
                         <dt className="text-brand-800">Nomor tanda terima</dt>
@@ -681,7 +681,7 @@ export const AdminMasterIntakePage = () => {
                   <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
                     <p className="flex items-center gap-1.5 text-xs text-ink-muted">
                       <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                      Petugas: <span className="font-semibold text-ink">{currentUser?.name || 'Admin Internal'}</span> · {formatDate(new Date())}
+                      Petugas: <span className="font-semibold text-ink">{currentUser?.name || 'Helper Admin'}</span> · {formatDate(new Date())}
                     </p>
                     <div className="flex flex-col-reverse gap-2 sm:flex-row">
                       <Button
@@ -766,7 +766,7 @@ export const AdminMasterIntakePage = () => {
             { label: 'Kondisi', value: conditionLabel(condition) },
             { label: 'Nomor Tanda Terima', value: receiptNo },
           ]}
-          impactMessage={selectedReg.status === 'REVISION_REQUIRED' ? 'Tanda terima resmi (TT-LPMQ) diterbitkan dan naskah fisik diteruskan kepada Distributor untuk sidang pentashihan.' : 'Tanda terima resmi (TT-LPMQ) akan diterbitkan ke akun penerbit dan naskah siap ditugaskan kepada Verifikator oleh Admin Internal.'}
+          impactMessage={selectedReg.status === 'REVISION_REQUIRED' ? 'Tanda terima resmi (TT-LPMQ) diterbitkan dan naskah fisik diteruskan kepada Distributor untuk sidang pentashihan.' : 'Tanda terima resmi (TT-LPMQ) akan diterbitkan ke akun penerbit dan naskah siap ditugaskan kepada Verifikator oleh Helper Admin.'}
           confirmLabel="Terbitkan Tanda Terima"
           confirmVariant="primary"
           loading={actionLoading}

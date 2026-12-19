@@ -323,7 +323,7 @@ describe('VerifikatorInboxPage Component', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       currentUser: {
         id: 'admin-1',
-        name: 'Admin Internal LPMQ',
+        name: 'Helper Admin LPMQ',
         role: 'ADMIN_INTERNAL',
         roles: ['ADMIN_INTERNAL'],
       },

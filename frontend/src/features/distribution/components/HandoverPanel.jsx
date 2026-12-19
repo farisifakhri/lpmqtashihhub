@@ -9,7 +9,7 @@ import { clsx } from 'clsx';
 
 const HANDOVER_STAGE_LABELS = {
   VERIFICATION_TO_DISTRIBUTION: 'Verifikator → Distributor',
-  ADMIN_TO_DISTRIBUTION: 'Admin Internal → Distributor',
+  ADMIN_TO_DISTRIBUTION: 'Helper Admin → Distributor',
 };
 
 // Jenis naskah fisik pada BAST (dari backend attachHandoverKind) agar Distributor tahu sidang yang menyusul.

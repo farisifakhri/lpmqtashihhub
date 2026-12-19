@@ -6,7 +6,7 @@ import { fileApi } from '@/api/file.api';
 
 const ROLE_PROFILES = {
   SUPERADMIN: { label: 'Super Admin', description: 'Mengelola konfigurasi dan tata kelola sistem LPMQ.' },
-  ADMIN_INTERNAL: { label: 'Admin Internal', description: 'Mendukung pengelolaan administrasi dan layanan internal.' },
+  ADMIN_INTERNAL: { label: 'Helper Admin', description: 'Mendukung pengelolaan administrasi dan layanan internal.' },
   VERIFIKATOR: { label: 'Verifikator', description: 'Memeriksa berkas dan naskah permohonan.' },
   VERIFICATOR: { label: 'Verifikator', description: 'Memeriksa berkas dan naskah permohonan.' },
   DISTRIBUTOR: { label: 'Distributor', description: 'Mengelola distribusi naskah dan penugasan tim.' },

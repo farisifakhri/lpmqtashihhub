@@ -247,7 +247,7 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
     });
   });
 
-  it('B18-FE-03b: Tata Usaha (Admin Internal) tidak lagi mendapat tombol paraf STT', async () => {
+  it('B18-FE-03b: Tata Usaha (Helper Admin) tidak lagi mendapat tombol paraf STT', async () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       currentUser: { id: 'tu-admin-1', name: 'Siti Tata Usaha', roles: ['ADMIN_INTERNAL'] },
     });

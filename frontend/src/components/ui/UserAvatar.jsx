@@ -77,7 +77,7 @@ function getRoleBadgeConfig(role) {
     case 'ADMIN_INTERNAL':
       return {
         icon: Shield,
-        title: 'Admin Internal',
+        title: 'Helper Admin',
         bg: 'bg-brand-700 text-white border-brand-500',
       };
     case 'VERIFIKATOR':

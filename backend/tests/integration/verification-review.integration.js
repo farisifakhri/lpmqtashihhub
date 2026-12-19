@@ -39,7 +39,7 @@ export async function runVerificationReviewTests({ test, prisma, base, loginAs, 
     { code: 'MANUSCRIPT_CONTENT', result: 'SESUAI' },
   ];
 
-  await test('PR-VER-03 Setup: Siapkan naskah dengan penerimaan fisik dan penugasan Admin Internal', async () => {
+  await test('PR-VER-03 Setup: Siapkan naskah dengan penerimaan fisik dan penugasan Helper Admin', async () => {
     reg = await expect('/registrations', publisherToken, 'POST', {
       service_type_id: serviceId,
       title: 'Naskah Uji Review Verifikator',

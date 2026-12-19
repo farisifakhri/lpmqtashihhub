@@ -637,7 +637,7 @@ test('Perbaikan sudah diajukan ulang: penerbit tidak bisa menambah berkas sampai
   const dbWith = (notes) => ({ statusHistory: { findFirst: async () => ({ to_status: 'REVISION_REQUIRED', notes }) } });
 
   await assert.rejects(
-    () => assertManuscriptAccess(reg, user, true, dbWith('Pengajuan perbaikan disubmit penerbit; menunggu naskah fisik diterima Admin Internal')),
+    () => assertManuscriptAccess(reg, user, true, dbWith('Pengajuan perbaikan disubmit penerbit; menunggu naskah fisik diterima Helper Admin')),
     (err) => err.statusCode === 409 && /sudah diajukan ulang/.test(err.message),
   );
   await assertManuscriptAccess(reg, user, true, dbWith('Perlu perbaikan naskah oleh penerbit'));

@@ -72,7 +72,7 @@ export const UnifiedDashboard = () => {
   const [reminderMessage, setReminderMessage] = useState('');
   const isAdminInternal = userRoles.includes('ADMIN_INTERNAL');
   const isDistributor = userRoles.includes('DISTRIBUTOR');
-  // Tim pentashih: naskah tim inti hanya oleh distributornya; naskah lama tanpa tim inti oleh Admin Internal. Super Admin hanya memantau.
+  // Tim pentashih: naskah tim inti hanya oleh distributornya; naskah lama tanpa tim inti oleh Helper Admin. Super Admin hanya memantau.
   const canAssignTeam = isAdminInternal;
   const canAssignTeamFor = (item) => (item.core_team_number ? isDistributor && item.core_distributor_id === currentUser?.id : isAdminInternal);
   const canAssignVerification = isAdmin;

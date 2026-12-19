@@ -463,7 +463,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     const signX = 595 - margin - 220;
     page.drawText(`Jakarta, ${dateLabel}`, { x: signX, y, font, size: 8, color: black });
     y -= 12;
-    // Disposisi diterbitkan sistem (Admin Internal/Super Admin) atas nama Kepala LPMQ.
+    // Disposisi diterbitkan sistem (Helper Admin/Super Admin) atas nama Kepala LPMQ.
     page.drawText(`${KEPALA_TITLE},`, { x: signX, y, font: bold, size: 8, color: black });
     y -= 50;
     page.drawText(safeText(KEPALA_NAME, bold), { x: signX, y, font: bold, size: 8.5, color: black });

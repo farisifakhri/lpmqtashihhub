@@ -62,7 +62,7 @@ test('B-08: sendPublisherReminder enforces DISTRIBUTOR or ADMIN_INTERNAL permiss
       },
       (err) => {
         assert.equal(err.statusCode, 403);
-        assert.match(err.message, /Hanya petugas Distributor atau Admin Internal yang berwenang/);
+        assert.match(err.message, /Hanya petugas Distributor atau Helper Admin yang berwenang/);
         return true;
       }
     );

@@ -42,7 +42,7 @@ export async function runVerificationPerformanceRbacTests({
     return result.json.data;
   };
 
-  // 1. Setup Admin Internal Murni (Role ADMIN_INTERNAL saja, bukan SUPERADMIN)
+  // 1. Setup Helper Admin Murni (Role ADMIN_INTERNAL saja, bukan SUPERADMIN)
   let internalAdminToken = null;
   const internalAdminEmail = `admin.internal.${Date.now()}@lpmq.kemenag.go.id`;
 
@@ -60,7 +60,7 @@ export async function runVerificationPerformanceRbacTests({
   const hashedPassword = await bcrypt.hash('password123', 10);
   const internalAdminUser = await prisma.user.create({
     data: {
-      name: 'Budi Santoso (Admin Internal)',
+      name: 'Budi Santoso (Helper Admin)',
       email: internalAdminEmail,
       password_hash: hashedPassword,
       status: 'ACTIVE',
@@ -123,7 +123,7 @@ export async function runVerificationPerformanceRbacTests({
       title: 'Mushaf Al-Qur\'an Uji RBAC Hardening PR-VER-07',
       mushaf_details: { penanggung_jawab_produk: 'Penanggung Jawab Uji', jenis_mushaf: 'Mushaf Standar Usmani' },
       estimated_juz: 30,
-      notes: 'Pengujian batas akses Super Admin vs Admin Internal',
+      notes: 'Pengujian batas akses Super Admin vs Helper Admin',
     };
     testReg = await expect('/registrations', publisherToken, 'POST', regPayload, 201);
     assert.ok(testReg.id);

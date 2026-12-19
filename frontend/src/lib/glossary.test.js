@@ -54,7 +54,7 @@ describe('Glosarium & Formatters Narasi Resmi (B-12)', () => {
     expect(formatRecapScope('TEAM')).toBe('Mewakili Tim (Kolektif)');
     expect(formatCourier('LOKET_LPMQ')).toBe('Serah Langsung ke Kantor LPMQ');
     expect(formatFileType('COVER')).toBe('Sampul / Cover Naskah');
-    expect(formatRole('ADMIN_INTERNAL')).toBe('Helper Admin Penerimaan');
+    expect(formatRole('ADMIN_INTERNAL')).toBe('Helper Admin');
     expect(formatUserStatus('ACTIVE')).toBe('Aktif');
   });
 });

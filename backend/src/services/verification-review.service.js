@@ -64,7 +64,7 @@ export const startVerification = (assignmentId, user, req) => prisma.$transactio
     select: { status: true, receipt_no: true },
   });
   if (physicalIntake?.status !== 'RECEIVED' || !physicalIntake.receipt_no) {
-    fail(409, 'Pemeriksaan tidak dapat dimulai sebelum master fisik diterima dan nomor tanda terima dicatat oleh Admin Internal.');
+    fail(409, 'Pemeriksaan tidak dapat dimulai sebelum master fisik diterima dan nomor tanda terima dicatat oleh Helper Admin.');
   }
   const startedAt = new Date();
   const updated = await tx.verificationAssignment.update({

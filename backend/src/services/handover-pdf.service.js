@@ -167,8 +167,8 @@ export async function renderHandoverPdf(handover) {
     y -= 13;
   };
 
-  // Naskah perbaikan/dumi diserahkan Admin Internal; master awal oleh verifikator.
-  const giverRole = handover.stage === 'ADMIN_TO_DISTRIBUTION' ? 'Admin Internal' : 'Verifikator';
+  // Naskah perbaikan/dumi diserahkan Helper Admin; master awal oleh verifikator.
+  const giverRole = handover.stage === 'ADMIN_TO_DISTRIBUTION' ? 'Helper Admin' : 'Verifikator';
   drawParty('1', `${giverRole} Pentashihan Mushaf Al-Qur'an`, handover.from_user?.name || giverRole, handover.from_user?.nip, 'PIHAK PERTAMA (yang menyerahkan)');
   drawParty('2', 'Distributor Naskah Pentashihan', handover.to_user?.name || 'Distributor', handover.to_user?.nip, 'PIHAK KEDUA (yang menerima)');
 

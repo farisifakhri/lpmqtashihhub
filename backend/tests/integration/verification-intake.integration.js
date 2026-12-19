@@ -85,7 +85,7 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
     await expect(`/registrations/${draft.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'LOKET_LPMQ', volume_count: 0 }, 400);
   });
 
-  await test('PR-VER-02: Admin Internal atau Superadmin dapat menugaskan verifikator aktif', async () => {
+  await test('PR-VER-02: Helper Admin atau Superadmin dapat menugaskan verifikator aktif', async () => {
     notaNo = `ND-VER-${reg.registration_no}`;
     const assignPath = `/registrations/${reg.id}/verification-assignments`;
     await expect(assignPath, adminToken, 'POST', { verifier_id: verifier.id, nota_no: notaNo }, 409);
@@ -103,7 +103,7 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
     assert.equal(received.status, 'RECEIVED');
     assert.equal((await expect(`/registrations/${reg.id}/receipt`, publisherToken)).physical_master.receipt_no, `TR-${reg.registration_no}`);
 
-    // P0-01: Verifikasi antrean kandidat penugasan Admin Internal
+    // P0-01: Verifikasi antrean kandidat penugasan Helper Admin
     const candidates = await expect('/verification-assignment-candidates', adminToken);
     assert.ok(candidates.items.some(item => item.id === reg.id));
     const candidateItem = candidates.items.find(item => item.id === reg.id);
@@ -117,7 +117,7 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
     const verifierObj = verifiersList.find(v => v.id === verifier.id);
     assert.equal(typeof verifierObj.active_assignment_count, 'number');
 
-    // P0-03: Notifikasi idempoten ke Admin Internal saat intake RECEIVED
+    // P0-03: Notifikasi idempoten ke Helper Admin saat intake RECEIVED
     const adminUser = await prisma.user.findUnique({ where: { email: 'admin.internal@lpmq.kemenag.go.id' } });
     const adminNotif = await prisma.notification.findFirst({
       where: { registration_id: reg.id, user_id: adminUser.id, type: 'VERIFICATION_ASSIGNMENT_REQUIRED' },
@@ -127,7 +127,7 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
 
     await expect(assignPath, adminToken, 'POST', { verifier_id: otherRole.id, nota_no: notaNo }, 400);
 
-    // Issue #21: verifikator tim inti hanya default; Admin Internal boleh memilih verifikator aktif lain.
+    // Issue #21: verifikator tim inti hanya default; Helper Admin boleh memilih verifikator aktif lain.
     await prisma.registration.update({ where: { id: reg.id }, data: { core_team_number: 1, core_verifier_id: otherRole.id } });
   });
 

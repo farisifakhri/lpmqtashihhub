@@ -114,13 +114,13 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
                 registration_id: reg.id,
                 from_user_id: user.id,
                 to_user_id: distributorId,
-                // Naskah perbaikan/dumi diserahkan Admin Internal, bukan verifikator.
+                // Naskah perbaikan/dumi diserahkan Helper Admin, bukan verifikator.
                 stage: 'ADMIN_TO_DISTRIBUTION',
                 receipt_no: receiptNo,
                 condition: data.condition || 'BAIK',
                 volume_count: Number(data.volume_count) || 30,
                 handed_over_at: new Date(),
-                notes: data.notes?.trim() || 'Naskah fisik perbaikan/dumi diserahkan Admin Internal ke Distributor',
+                notes: data.notes?.trim() || 'Naskah fisik perbaikan/dumi diserahkan Helper Admin ke Distributor',
                 status: 'PENDING',
               },
             });
@@ -130,7 +130,7 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
               reg,
               'WAITING_DISTRIBUTOR_RECEIPT',
               user,
-              `Naskah fisik perbaikan/dumi diterima Admin Internal (${user.name}) dan diserahkan kepada Distributor`,
+              `Naskah fisik perbaikan/dumi diterima Helper Admin (${user.name}) dan diserahkan kepada Distributor`,
               req
             );
 
@@ -148,7 +148,7 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
                 payload: {
                   handover_id: handover.id,
                   registration_no: reg.registration_no,
-                  message: `Naskah fisik perbaikan/dumi untuk pengajuan ${reg.registration_no} telah diterima Admin Internal dan diserahkan kepada Anda. Silakan konfirmasi penerimaan fisik.`,
+                  message: `Naskah fisik perbaikan/dumi untuk pengajuan ${reg.registration_no} telah diterima Helper Admin dan diserahkan kepada Anda. Silakan konfirmasi penerimaan fisik.`,
                   link: `/internal/distributions/handover?tab=PENDING&handover_id=${handover.id}`,
                 },
               },
@@ -167,7 +167,7 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
         payload: { status: data.decision, receipt_no: intake.receipt_no, notes: intake.notes },
       } });
 
-      // Notifikasi kepada Admin Internal untuk penugasan verifikator (hanya pada tahap verifikasi awal)
+      // Notifikasi kepada Helper Admin untuk penugasan verifikator (hanya pada tahap verifikasi awal)
       if (data.decision === 'RECEIVED' && reg.status === 'READY_FOR_VERIFICATION') {
         const assignmentAdmins = await tx.user.findMany({
           where: {
@@ -237,7 +237,7 @@ export const createVerificationAssignment = async (id, data, user, req) => {
       // karena naskah yang dikirim lebih dulu belum tentu lebih dulu siap ditugaskan.
       if (!reg.core_team_number && await allocateCoreTeam(tx, id, user, req)) reg = await registration(tx, id);
       if (!reg.core_team_number && !data.verifier_id) fail(400, 'Tim inti belum tersedia; pilih verifikator.');
-      // Verifikator tim inti hanya default; Admin Internal/Super Admin boleh memilih verifikator aktif lain (issue log #21).
+      // Verifikator tim inti hanya default; Helper Admin/Super Admin boleh memilih verifikator aktif lain (issue log #21).
       const targetVerifierId = data.verifier_id || reg.core_verifier_id;
       const verifier = await tx.user.findUnique({
         where: { id: targetVerifierId },
