@@ -77,20 +77,6 @@ export const getPublisherDirectory = async (req, res, next) => {
   }
 };
 
-export const verifyPublisher = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const updated = await publisherService.verifyPublisher(id, req.body, req);
-    res.status(200).json({
-      success: true,
-      message: 'Status verifikasi penerbit berhasil diperbarui.',
-      data: updated,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
 export const permitProfileEdit = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -126,7 +112,6 @@ export default {
   updateMyProfile,
   listPublishers,
   getPublisherDirectory,
-  verifyPublisher,
   permitProfileEdit,
   adminUpdatePublisher,
 };

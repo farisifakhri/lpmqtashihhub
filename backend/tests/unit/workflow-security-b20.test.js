@@ -45,7 +45,7 @@ test('B20-06: revokeAssignment menolak role ADMIN_INTERNAL (403) dan menolak ala
       },
       (err) => {
         assert.equal(err.statusCode, 403);
-        assert.match(err.message, /distributor atau administrator sistem/i);
+        assert.match(err.message, /distributor atau Super Admin/i);
         return true;
       }
     );

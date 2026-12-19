@@ -267,6 +267,13 @@ try {
   assert.equal(needRevisionRes.data.status, 'PERLU_PERBAIKAN');
   assert.equal(needRevisionRes.data.versi, 2);
 
+  // Selama menunggu perbaikan penerbit, putusan tidak dapat diambil.
+  const decideWhileRevision = await callJson(`/admin/publisher-registrations/${regId}/decision`, adminToken, 'POST', {
+    keputusan: 'SETUJUI',
+    versi: needRevisionRes.data.versi,
+  }, 409);
+  assert.match(decideWhileRevision.message, /putusan tidak dapat diambil/);
+
   // Ambil token perbaikan mentah dari DB (karena di email dikirim lewat mock)
   const tokenRecord = await prisma.publisherRevisionToken.findFirst({
     where: { registration_id: regId, used_at: null },
@@ -384,6 +391,13 @@ try {
     versi: 1,
   }, 200);
   assert.equal(rejectRes.data.status, 'DITOLAK');
+
+  // Penolakan bersifat final: pendaftaran yang sudah ditolak tidak dapat diputus ulang.
+  const redecideRejected = await callJson(`/admin/publisher-registrations/${regId2}/decision`, adminToken, 'POST', {
+    keputusan: 'SETUJUI',
+    versi: rejectRes.data.versi,
+  }, 409);
+  assert.match(redecideRejected.message, /Ditolak/);
 
   // Verifikasi active_npwp dan active_nib menjadi null
   const rejectedRecord = await prisma.publisherRegistration.findUnique({

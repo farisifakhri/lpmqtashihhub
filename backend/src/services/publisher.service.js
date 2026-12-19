@@ -162,35 +162,6 @@ export const listPublishers = async ({ status, search, page = 1, limit = 10 }) =
   };
 };
 
-export const verifyPublisher = async (publisherId, { verification_status, notes }, req) => {
-  const existing = await prisma.publisher.findUnique({
-    where: { id: publisherId },
-  });
-
-  if (!existing) {
-    const error = new Error('Penerbit tidak ditemukan.');
-    error.statusCode = 404;
-    throw error;
-  }
-
-  const updated = await prisma.publisher.update({
-    where: { id: publisherId },
-    data: { verification_status },
-  });
-
-  await logAudit({
-    actorId: req.user.id,
-    action: 'VERIFY_PUBLISHER',
-    subjectType: 'Publisher',
-    subjectId: publisherId,
-    beforeJson: existing,
-    afterJson: { ...updated, notes },
-    req,
-  });
-
-  return updated;
-};
-
 export const adminUpdatePublisher = async (publisherId, data, req) => {
   const existing = await prisma.publisher.findUnique({
     where: { id: publisherId },
@@ -379,6 +350,5 @@ export default {
   updateProfile,
   listPublishers,
   getPublisherDirectory,
-  verifyPublisher,
   adminUpdatePublisher,
 };

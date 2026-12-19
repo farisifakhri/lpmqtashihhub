@@ -26,11 +26,6 @@ export const publisherApi = {
     const endpoint = `/publishers/directory${queryString ? `?${queryString}` : ''}`;
     return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
-  verify: async (id, payload) =>
-    apiClient(`/publishers/${id}/verify`, {
-      method: 'PATCH',
-      body: payload,
-    }),
   getMyProfile: async () => apiClient('/publishers/me'),
   getMyCertificate: async (openInNewTab = true) => {
     const token = getAuthToken();
