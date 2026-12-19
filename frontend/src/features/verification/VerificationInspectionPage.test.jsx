@@ -142,7 +142,7 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
     const coverTabs = await screen.findAllByRole('button', { name: /Sampul \/ Cover/ });
     expect(coverTabs).toHaveLength(1);
     expect(coverTabs[0]).not.toHaveTextContent(/v\d/); // label versi (v1/v2) tidak lagi ditampilkan
-    expect(screen.getAllByRole('button', { name: /Dummy Cetak/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Dumi Cetak/ })).toHaveLength(1);
   });
 
   it('Studio Berkas memakai nama berkas asli kiriman penerbit, bukan nama generik', async () => {

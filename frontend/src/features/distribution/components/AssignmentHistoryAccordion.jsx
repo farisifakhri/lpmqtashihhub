@@ -4,9 +4,9 @@ import { clsx } from 'clsx';
 import { groupAssignmentsByPeriod } from '../distribution-view-model';
 
 const STAGE_LABELS = {
-  INITIAL: 'Pentashihan Awal',
-  REVISION: 'Revisi Naskah',
-  DUMMY: 'Naskah Dummy',
+  INITIAL: 'Naskah Awal',
+  REVISION: 'Naskah Perbaikan',
+  DUMMY: 'Naskah Dumi',
 };
 
 const formatDateTime = (value) => {

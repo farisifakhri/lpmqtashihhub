@@ -130,13 +130,13 @@ describe('ReviewProgressPanel Component', () => {
     // Iterasi terbaru lebih dulu, iterasi #1 tidak hilang.
     expect(iterasi2.compareDocumentPosition(iterasi1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    expect(within(iterasi2).getByText('Revisi Naskah')).toBeInTheDocument();
+    expect(within(iterasi2).getByText('Naskah Perbaikan')).toBeInTheDocument();
     expect(within(iterasi2).getByText('0/1 pentashih selesai')).toBeInTheDocument();
     expect(within(iterasi2).getByText('Pekan 2 · Desember 2026')).toBeInTheDocument();
     expect(within(iterasi2).getByText('Pentashih Iterasi Dua')).toBeInTheDocument();
     expect(within(iterasi2).queryByText(/Selesai:/)).toBeNull();
 
-    expect(within(iterasi1).getByText('Pentashihan Awal')).toBeInTheDocument();
+    expect(within(iterasi1).getByText('Naskah Awal')).toBeInTheDocument();
     expect(within(iterasi1).getByText('2/2 pentashih selesai')).toBeInTheDocument();
     expect(within(iterasi1).getByText('Pekan 1 · Desember 2026')).toBeInTheDocument();
     expect(within(iterasi1).getByText(/Ditugaskan: 1 Des 2026/)).toBeInTheDocument();

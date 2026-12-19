@@ -9,6 +9,7 @@ import { buildMyAssignmentsWhere } from './queue-filters.js';
 import { normalizeSearch } from '../utils/search.js';
 import { getNextDocumentNumber } from './document-number.service.js';
 
+const tanggalId = (ymd) => new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(new Date(`${ymd}T00:00:00+07:00`));
 const STAGE_LABELS = { INITIAL: 'Penugasan Awal', REVISION: 'Penugasan Perbaikan', DUMMY: 'Penugasan Dumi' };
 // Format berkas rekap hasil telaah internal pentashih: gambar (foto/pindaian), PDF, Word, atau ZIP.
 const RECAP_MIME_TYPES = [
@@ -185,7 +186,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
   const targetDay = new Date(`${targetDateStr}T00:00:00Z`);
   const dayOfWeek = targetDay.getUTCDay(); // 0 = Minggu, 6 = Sabtu
   if (dayOfWeek === 0 || dayOfWeek === 6) {
-    fail(422, `Tanggal tenggat waktu yang dipilih (${targetDateStr}) jatuh pada hari libur atau akhir pekan. Pilih hari kerja resmi.`);
+    fail(422, `Tanggal tenggat waktu yang dipilih (${tanggalId(targetDateStr)}) jatuh pada hari libur atau akhir pekan. Pilih hari kerja resmi.`);
   }
 
   if (tx.workingDay?.findUnique) {
@@ -193,7 +194,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
       where: { date: targetDay },
     });
     if (calendarDay && !calendarDay.is_working_day) {
-      fail(422, `Tanggal tenggat waktu yang dipilih (${targetDateStr}) jatuh pada hari libur atau akhir pekan. Pilih hari kerja resmi.`);
+      fail(422, `Tanggal tenggat waktu yang dipilih (${tanggalId(targetDateStr)}) jatuh pada hari libur atau akhir pekan. Pilih hari kerja resmi.`);
     }
   }
 
@@ -216,7 +217,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
   const exceedsMaxDue = targetDateStr > maxDueDateStr;
   if (exceedsMaxDue) {
     if (!isSuperAdmin) {
-      fail(422, `Tenggat waktu yang dipilih (${targetDateStr}) melebihi batas maksimal SLA (${maxDueDateStr}).`);
+      fail(422, `Tenggat waktu yang dipilih (${tanggalId(targetDateStr)}) melebihi batas maksimal SLA (${tanggalId(maxDueDateStr)}).`);
     }
     if (!dueOverrideReason || dueOverrideReason.trim().length < 10) {
       fail(422, 'Penetapan tenggat waktu melebihi batas maksimal SLA memerlukan alasan perpanjangan (minimal 10 karakter).');

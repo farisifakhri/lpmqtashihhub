@@ -80,7 +80,7 @@ describe('AssignmentHistoryPanel', () => {
 
     const iterationBadges = screen.getAllByText(/Iterasi #/);
     expect(iterationBadges.map((node) => node.textContent.trim())).toEqual(['Iterasi #2', 'Iterasi #1']);
-    expect(screen.getByText('Revisi Naskah')).toBeInTheDocument();
+    expect(screen.getByText('Naskah Perbaikan')).toBeInTheDocument();
     expect(screen.getByText('Alvita Eka Rahmah, S.Ag')).toBeInTheDocument();
   });
 
