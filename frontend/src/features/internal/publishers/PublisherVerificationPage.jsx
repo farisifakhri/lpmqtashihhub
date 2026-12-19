@@ -1327,12 +1327,8 @@ export const PublisherVerificationPage = () => {
                 }`}
                 description="Pastikan data dan dokumen telah diperiksa secara seksama sebelum mengonfirmasi putusan resmi sistem."
                 objectName={`${detailData?.nama_penerbit} (${detailData?.kode_pendaftaran})`}
-                statusChange={`${detailData?.status} → ${
-                    decisionType === "SETUJUI"
-                        ? "DISETUJUI"
-                        : decisionType === "PERLU_PERBAIKAN"
-                        ? "PERLU_PERBAIKAN"
-                        : "DITOLAK"
+                statusChange={`${STATUS_BADGES[detailData?.status]?.label || detailData?.status || "-"} → ${
+                    STATUS_BADGES[decisionType === "SETUJUI" ? "DISETUJUI" : decisionType === "PERLU_PERBAIKAN" ? "PERLU_PERBAIKAN" : "DITOLAK"].label
                 }`}
                 impactMessage={
                     decisionType === "SETUJUI"
