@@ -26,17 +26,11 @@ function stubPrisma(overrides = {}) {
   return { calls, restore };
 }
 
-test('Penerbit hanya menerima badge portal penerbit yang dicakup ke penerbitnya sendiri', async () => {
+test('Penerbit tidak memicu query badge karena menu penerbit memakai hitungan antrean', async () => {
   const { calls, restore } = stubPrisma();
   try {
-    const badges = await getSidebarBadges({ id: 'u-pub', roles: ['PENERBIT'], publisherId: 'pub-1' });
-    assert.deepEqual(Object.keys(badges).sort(), ['publisher_actions', 'publisher_billing']);
-    const regCall = calls.find(c => c.model === 'registration');
-    assert.equal(regCall.where.publisher_id, 'pub-1');
-    assert.deepEqual(regCall.where.status.in, ['REVISION_REQUIRED', 'REJECTED', 'AWAITING_PAYMENT', 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED']);
-    const payCall = calls.find(c => c.model === 'paymentRecord');
-    assert.equal(payCall.where.status, 'UNPAID');
-    assert.equal(payCall.where.registration.publisher_id, 'pub-1');
+    assert.deepEqual(await getSidebarBadges({ id: 'u-pub', roles: ['PENERBIT'], publisherId: 'pub-1' }), {});
+    assert.equal(calls.length, 0);
   } finally { restore(); }
 });
 
@@ -52,10 +46,10 @@ test('Verifikator hanya menghitung penugasan miliknya dan tidak menerima antrean
   const { calls, restore } = stubPrisma();
   try {
     const badges = await getSidebarBadges({ id: 'u-ver', roles: ['VERIFIKATOR'] });
-    for (const key of ['verification_assigned', 'verification_ready_to_send', 'verification_bast_ready', 'payments_pending_verification', 'signatures_pending']) {
+    for (const key of ['verification_assigned', 'payments_pending_verification', 'signatures_pending']) {
       assert.ok(key in badges, `${key} harus tersedia untuk verifikator`);
     }
-    for (const key of ['publisher_registrations', 'master_intake', 'verification_need_assignment', 'tashih_initial', 'publisher_actions']) {
+    for (const key of ['master_intake', 'master_requests_pending', 'stt_ready', 'documentation_pending']) {
       assert.ok(!(key in badges), `${key} tidak boleh tersedia untuk verifikator`);
     }
     const assignmentCalls = calls.filter(c => c.model === 'verificationAssignment');
@@ -66,28 +60,22 @@ test('Verifikator hanya menghitung penugasan miliknya dan tidak menerima antrean
   } finally { restore(); }
 });
 
-test('Helper Admin tidak menerima antrean pembayaran maupun sidang yang halamannya tidak dapat ia buka', async () => {
+test('Helper Admin hanya menerima antrean yang aksinya miliknya', async () => {
   const { restore } = stubPrisma();
   try {
     const badges = await getSidebarBadges({ id: 'u-adm', roles: ['ADMIN_INTERNAL'] });
-    assert.equal(badges.publisher_registrations, 2);
-    assert.equal(badges.verification_need_assignment, 2);
-    for (const key of ['payments_pending_verification', 'handover_pending', 'tashih_initial', 'tashih_revision', 'signatures_pending']) {
+    assert.deepEqual(Object.keys(badges).sort(), ['documentation_pending', 'master_intake', 'master_requests_pending', 'stt_ready']);
+    for (const key of ['payments_pending_verification', 'verification_assigned', 'signatures_pending']) {
       assert.ok(!(key in badges), `${key} tidak boleh tersedia untuk ADMIN_INTERNAL`);
     }
   } finally { restore(); }
 });
 
-test('Pentashih memisahkan sidang awal dan revisi, hanya untuk tugas miliknya yang belum ditelaah', async () => {
-  const { calls, restore } = stubPrisma({ assignment: args => (args.where.stage === 'INITIAL' ? 3 : 1) });
+test('Super Admin hanya menghitung permohonan master; antrean lain memakai hitungan antrean', async () => {
+  const { calls, restore } = stubPrisma();
   try {
-    const badges = await getSidebarBadges({ id: 'u-tas', roles: ['PENTASHIH'] });
-    assert.equal(badges.tashih_initial, 3);
-    assert.equal(badges.tashih_revision, 1);
-    for (const call of calls.filter(c => c.model === 'assignment')) {
-      assert.equal(call.where.assignee_id, 'u-tas');
-      assert.deepEqual(call.where.reviews, { none: {} });
-    }
+    assert.deepEqual(Object.keys(await getSidebarBadges({ id: 'u-sa', roles: ['SUPERADMIN'] })), ['master_requests_pending']);
+    assert.deepEqual(calls.map(c => c.model), ['masterMushafRequest']);
   } finally { restore(); }
 });
 
@@ -113,18 +101,18 @@ test('Tanda tangan hanya dihitung bila penanda tangan sebelumnya sudah menandata
   ];
   const { restore } = stubPrisma({ signatories });
   try {
-    const badges = await getSidebarBadges({ id: 'u-head', roles: ['KEPALA_LPMQ'] });
+    const badges = await getSidebarBadges({ id: 'u-ver', roles: ['VERIFIKATOR'] });
     assert.equal(badges.signatures_pending, 2);
   } finally { restore(); }
 });
 
 test('Antrean yang gagal dihitung dilewati tanpa menghilangkan badge lainnya', async () => {
-  const { restore } = stubPrisma({ publisherRegistration: () => { throw new Error('db down'); } });
+  const { restore } = stubPrisma({ masterMushafRequest: () => { throw new Error('db down'); } });
   const originalError = console.error;
   console.error = () => {};
   try {
     const badges = await getSidebarBadges({ id: 'u-adm', roles: ['ADMIN_INTERNAL'] });
-    assert.ok(!('publisher_registrations' in badges));
-    assert.equal(badges.verification_need_assignment, 2);
+    assert.ok(!('master_requests_pending' in badges));
+    assert.equal(badges.master_intake, 2);
   } finally { console.error = originalError; restore(); }
 });
