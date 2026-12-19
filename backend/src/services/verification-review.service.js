@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
 import { requireParaf, recordParaf, clearParaf, findParaf, parafProgress, assignedPemarafIds, pemarafGateActive, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, isDispensation } from './paraf.service.js';
 import { audit, fail, move, registration, requireRole, requireStatus } from './workflow-utils.js';
+import { documentTypeLabel, workStatusLabel } from '../utils/user-messages.js';
 import { assertAttachmentFileOwnership } from './resource-policy.service.js';
 import { computeDocumentHash, signVerificationDocument, assertDocumentFullySigned } from './verification-signing.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
@@ -849,7 +850,7 @@ export const revokeVerificationAssignment = (assignmentId, data, user, req) => p
     fail(409, 'Penugasan verifikasi tidak dapat dicabut karena draf pemeriksaan sedang dalam proses telaah atau tanda tangan. Kembalikan draf ke verifikator terlebih dahulu.');
   }
   if (!['ASSIGNED', 'IN_PROGRESS'].includes(assignment.status)) {
-    fail(409, `Penugasan tidak dapat dicabut pada status "${assignment.status}".`);
+    fail(409, `Penugasan tidak dapat dicabut pada status "${workStatusLabel(assignment.status)}".`);
   }
 
   const reg = await registration(tx, assignment.registration_id);
@@ -910,7 +911,7 @@ try { return await prisma.$transaction(async tx => {
     fail(409, 'Penugasan verifikasi tidak dapat dialihkan karena draf pemeriksaan sedang dalam proses telaah atau tanda tangan. Kembalikan draf ke verifikator terlebih dahulu.');
   }
   if (!['ASSIGNED', 'IN_PROGRESS'].includes(assignment.status)) {
-    fail(409, `Penugasan tidak dapat dialihkan pada status "${assignment.status}".`);
+    fail(409, `Penugasan tidak dapat dialihkan pada status "${workStatusLabel(assignment.status)}".`);
   }
 
   if (data.verifier_id === assignment.verifier_id) {
@@ -1098,7 +1099,7 @@ try { approvedResult = await prisma.$transaction(async tx => {
     fail(400, 'Hanya dokumen hasil verifikasi yang memerlukan persetujuan.');
   }
   if (doc.status !== 'SUBMITTED') {
-    fail(409, `Dokumen saat ini berstatus "${doc.status}". Hanya dokumen yang berstatus SUBMITTED yang dapat disetujui.`);
+    fail(409, `Dokumen saat ini berstatus "${workStatusLabel(doc.status)}". Hanya dokumen yang berstatus Diajukan yang dapat disetujui.`);
   }
 
   const reg = await registration(tx, doc.registration_id);
@@ -1155,7 +1156,7 @@ try { approvedResult = await prisma.$transaction(async tx => {
       }
     }
     if (documentNo.length < 3 || documentNo.length > 191) {
-      fail(400, `Nomor resmi ${rDoc.document_type} wajib diisi (3–191 karakter) sebelum persetujuan.`);
+      fail(400, `Nomor resmi ${documentTypeLabel(rDoc.document_type)} wajib diisi (3–191 karakter) sebelum persetujuan.`);
     }
     if (await tx.verificationDocument.findFirst({ where: { document_no: documentNo, id: { not: rDoc.id } }, select: { id: true } })) {
       fail(409, `Nomor dokumen ${documentNo} sudah digunakan.`);
@@ -1278,7 +1279,7 @@ export const returnVerificationDocument = (documentId, data, user, req) => prism
     fail(400, 'Hanya dokumen hasil verifikasi yang dapat dikembalikan.');
   }
   if (doc.status !== 'SUBMITTED') {
-    fail(409, `Dokumen saat ini berstatus "${doc.status}". Hanya dokumen yang berstatus SUBMITTED yang dapat dikembalikan.`);
+    fail(409, `Dokumen saat ini berstatus "${workStatusLabel(doc.status)}". Hanya dokumen yang berstatus Diajukan yang dapat dikembalikan.`);
   }
 
   const reg = await registration(tx, doc.registration_id);
@@ -1380,7 +1381,7 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
     fail(409, 'Surat hasil verifikasi sudah dikirimkan kepada penerbit sebelumnya.');
   }
   if (!['SIGNED', 'EMAIL_FAILED', 'EMAIL_QUEUED'].includes(doc.status)) {
-    fail(409, `Surat hasil verifikasi belum ditandatangani secara lengkap (status dokumen: ${doc.status}).`);
+    fail(409, `Surat hasil verifikasi belum ditandatangani secara lengkap (status dokumen: ${workStatusLabel(doc.status)}).`);
   }
 
   // Validasi seluruh penandatangan selesai
@@ -1450,7 +1451,7 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
     if (fresh?.status === 'SENT') {
       return { success: true, document: fresh, message: 'Surat hasil verifikasi sudah dikirimkan sebelumnya.' };
     }
-    fail(409, `Surat hasil verifikasi sedang dalam proses pengiriman atau belum siap dikirim (status: ${fresh?.status}).`);
+    fail(409, `Surat hasil verifikasi sedang dalam proses pengiriman atau belum siap dikirim (status: ${workStatusLabel(fresh?.status)}).`);
   }
 
   const idempotencyKey = `send_verification_${doc.id}_v${doc.version}`;
@@ -1669,7 +1670,7 @@ export const retryVerificationEmail = async (documentId, user, req) => {
 
   if (!doc) fail(404, 'Dokumen verifikasi tidak ditemukan.');
   if (!['EMAIL_FAILED', 'EMAIL_QUEUED'].includes(doc.status)) {
-    fail(409, `Hanya dokumen yang berstatus EMAIL_FAILED atau EMAIL_QUEUED (tersangkut) yang dapat dicoba kirim ulang (status saat ini: ${doc.status}).`);
+    fail(409, `Hanya dokumen yang berstatus Gagal kirim email atau Antre kirim email (tersangkut) yang dapat dicoba kirim ulang (status saat ini: ${workStatusLabel(doc.status)}).`);
   }
   const isPrivileged = user.roles?.includes('SUPERADMIN') || user.role === 'SUPERADMIN' || user.roles?.includes('ADMIN_INTERNAL');
   if (doc.assignment && doc.assignment.verifier_id !== user.id && !isPrivileged) {

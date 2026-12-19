@@ -1,6 +1,7 @@
 import { prisma } from '../config/database.js';
 import { randomUUID } from 'node:crypto';
 import { attachSlaDueAt, calculateDueAt, jakartaDate } from './sla.service.js';
+import { statusLabel, workStatusLabel } from '../utils/user-messages.js';
 import { fail, requireRole, registration, requireStatus, move, audit, resolveTashihRound, sidangFindings, documenterRecipientIds } from './workflow-utils.js';
 import { MANUAL_TEAM_ASSIGNMENT_ROLES } from '../middlewares/admin-internal.middleware.js';
 import { pemarafGateActive, findParaf, addPemarafSignature, parafProgress, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, settleParaf, assertCanDispense, hasParafedPersonally, assignedPemarafIds, parafSigners, OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
@@ -135,7 +136,7 @@ export async function resolvePentashihDueAt(tx, reg, stage, requestedDueAt = nul
   const slaDays = Number(rawSlaDays);
 
   if (!rawSlaDays || isNaN(slaDays) || slaDays < 1) {
-    fail(409, `SLA tahap ${stage} belum tercatat pada snapshot pendaftaran.`);
+    fail(409, `SLA tahap ${STAGE_LABELS[stage] || stage} belum tercatat pada snapshot pendaftaran.`);
   }
 
   // Hitung batas maksimal SLA (max_due):
@@ -646,7 +647,7 @@ export const revokeAssignment = (id, data, user, req = null) => prisma.$transact
     fail(409, 'Penugasan pentashih sudah dicabut sebelumnya.');
   }
   if (!['ASSIGNED', 'IN_PROGRESS', 'OVERDUE'].includes(assignment.status)) {
-    fail(409, `Penugasan tidak dapat dicabut pada status "${assignment.status}".`);
+    fail(409, `Penugasan tidak dapat dicabut pada status "${workStatusLabel(assignment.status)}".`);
   }
 
   const revokedAt = new Date();
@@ -1554,7 +1555,7 @@ export const sendPublisherReminder = async (registrationId, user, req) => {
     }
 
     if (reg.status !== 'REVISION_REQUIRED') {
-      fail(409, `Pengingat perbaikan hanya dapat dikirimkan saat pengajuan berstatus "REVISION_REQUIRED". Status saat ini adalah "${reg.status}".`);
+      fail(409, `Pengingat perbaikan hanya dapat dikirimkan saat pengajuan berstatus "${statusLabel('REVISION_REQUIRED')}". Status saat ini adalah "${statusLabel(reg.status)}".`);
     }
 
     const enteredAt = reg.stage_entered_at || reg.updated_at || reg.created_at;

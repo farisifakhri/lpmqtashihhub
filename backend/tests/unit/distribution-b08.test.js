@@ -28,7 +28,7 @@ test('B-08: sendPublisherReminder fails if registration is not in REVISION_REQUI
       },
       (err) => {
         assert.equal(err.statusCode, 409);
-        assert.match(err.message, /Pengingat perbaikan hanya dapat dikirimkan saat pengajuan berstatus "REVISION_REQUIRED"/);
+        assert.match(err.message, /Pengingat perbaikan hanya dapat dikirimkan saat pengajuan berstatus "Perlu perbaikan penerbit"/);
         return true;
       }
     );

@@ -14,6 +14,30 @@ const statusLabels = {
   PHYSICAL_HANDOVER_CORRECTION_REQUIRED: 'Perlu perbaikan master fisik dari serah-terima',
 };
 export const statusLabel = status => statusLabels[status] || 'Tidak dikenali';
+
+// Status dokumen & penugasan (verifikasi, sidang, surat resmi) untuk teks yang dibaca pengguna.
+const workStatusLabels = {
+  DRAFT: 'Draf', SUBMITTED: 'Diajukan', RETURNED: 'Dikembalikan', APPROVED: 'Disetujui',
+  SIGNING: 'Proses tanda tangan', SIGNED: 'Ditandatangani', EMAIL_QUEUED: 'Antre kirim email', SENT: 'Terkirim',
+  EMAIL_FAILED: 'Gagal kirim email', REVOKED: 'Dicabut', ISSUED: 'Diterbitkan', EXPIRED: 'Kedaluwarsa',
+  ASSIGNED: 'Ditugaskan', IN_PROGRESS: 'Sedang dikerjakan', COMPLETED: 'Selesai', OVERDUE: 'Terlambat',
+  WAITING_APPROVAL: 'Menunggu persetujuan Kepala LPMQ', WAITING_SIGNATURE: 'Menunggu tanda tangan', READY_TO_SEND: 'Siap dikirim',
+};
+export const workStatusLabel = status => workStatusLabels[status] || statusLabels[status] || status || '-';
+
+const decisionLabels = { PASSED: 'Lulus', REVISION_REQUIRED: 'Perlu perbaikan', REJECTED: 'Ditolak' };
+export const decisionLabel = decision => decisionLabels[decision] || decision || '-';
+
+const documentTypeLabels = {
+  SURAT_PERMOHONAN: 'Surat Permohonan Tanda Tashih', NOTA_DINAS_VERIFIKASI: 'Nota Dinas Verifikasi',
+  SURAT_HASIL_VERIFIKASI: 'Surat Hasil Verifikasi', SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI: 'Surat Pemberitahuan Hasil Verifikasi',
+  BERITA_ACARA_VERIFIKASI: 'Berita Acara Verifikasi', BERITA_ACARA_TASHIH: 'Berita Acara Pentashihan',
+  SURAT_TANDA_TASHIH: 'Surat Tanda Tashih (STT)', REVISION_RETURN_LETTER: 'Surat Hasil Sidang Perbaikan',
+  DUMMY_RESULT_LETTER: 'Surat Penerbitan Surat Tanda Tashih', DECREE_OF_ASSIGNMENT: 'Surat Penugasan Tim Pentashih',
+  SURAT_TUGAS: 'Surat Tugas Verifikasi', TANDA_TERIMA_FISIK: 'Tanda Terima Master Fisik',
+  BUKTI_PERMOHONAN: 'Tanda Terima Permohonan', KWITANSI_PNBP: 'Bukti Setor PNBP SIMPONI',
+};
+export const documentTypeLabel = type => documentTypeLabels[type] || type || '-';
 const roleLabels = {
   SUPERADMIN: 'administrator sistem', PENERBIT: 'admin penerbit', VERIFIKATOR: 'verifikator',
   ADMIN_INTERNAL: 'Helper Admin', DISTRIBUTOR: 'distributor', PENTASHIH: 'pentashih', DOKUMENTATOR: 'dokumentator', KEPALA_LPMQ: 'Kepala LPMQ', PEMARAF: 'Pemaraf',

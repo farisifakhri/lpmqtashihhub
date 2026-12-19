@@ -1,4 +1,8 @@
 import { fail, requireRole } from './workflow-utils.js';
+import { decisionLabel, documentTypeLabel } from '../utils/user-messages.js';
+
+const STAGE_TITLES = { INITIAL: 'naskah awal', REVISION: 'naskah perbaikan', DUMMY: 'naskah dumi' };
+const PARAF_SUBJECTS = { VERIFICATION_RESULT: 'hasil verifikasi', MASTER_LETTER: 'surat persetujuan master', DISTRIBUTOR_REVIEW: 'keputusan sidang distributor' };
 import { getReportDateRange } from './dashboard-report.service.js';
 import { getMatchingRoleCodes, getNipSearchVariants, isNonPnsSearchQuery, normalizeSearch } from '../utils/search.js';
 
@@ -365,7 +369,7 @@ export async function collectUserActivities(db, query, user) {
       completed_by: row.completed_at ? userName(row.verifier_id) : null,
       assigned_at: row.assigned_at, started_at: row.started_at,
       action_at: row.review_submitted_at || row.completed_at || row.started_at || row.assigned_at,
-      completed_at: row.completed_at, status: row.status, result: row.decision,
+      completed_at: row.completed_at, status: row.status, result: row.decision ? decisionLabel(row.decision) : null,
       notes: row.notes, source_table: 'verification_assignments',
     }));
   }
@@ -425,14 +429,14 @@ export async function collectUserActivities(db, query, user) {
       activity_id: `assignment:${row.id}`,
       user_id: row.assignee_id, user_name: userName(row.assignee_id),
       role: roleFor(row.assignee_id), activity_type: 'PENTASHIH_ASSIGNMENT',
-      activity_title: `Penugasan pentashihan ${row.stage || ''}`.trim(),
+      activity_title: `Penugasan pentashihan ${STAGE_TITLES[row.stage] || ''}`.trim(),
       reference_number: row.registration?.registration_no || null,
       assigned_to: userName(row.assignee_id),
       performed_by: completed ? userName(row.assignee_id) : null,
       completed_by: completed ? userName(row.assignee_id) : null,
       assigned_at: row.created_at, action_at: review?.completed_at || row.created_at,
       completed_at: completed ? review.completed_at : null,
-      status: row.status, result: review?.result || null,
+      status: row.status, result: review?.result ? decisionLabel(review.result) : null,
       notes: review?.notes || row.revocation_reason,
       source_table: 'assignments',
       evidence: completed,
@@ -466,7 +470,7 @@ export async function collectUserActivities(db, query, user) {
         activity_id: `verification-document:${row.id}:${actorId}`,
         user_id: actorId, user_name: userName(actorId), role,
         activity_type: 'VERIFICATION_DOCUMENT',
-        activity_title: row.document_type || 'Dokumen verifikasi',
+        activity_title: row.document_type ? documentTypeLabel(row.document_type) : 'Dokumen verifikasi',
         reference_number: row.document_no || row.registration?.registration_no || null,
         performed_by: userName(actorId),
         completed_by: isApprover && row.approved_at ? userName(actorId) : null,
@@ -484,7 +488,7 @@ export async function collectUserActivities(db, query, user) {
       activity_id: `document-signatory:${row.id}`, user_id: actorId,
       user_name: userName(actorId), role: roleFor(actorId),
       activity_type: 'DOCUMENT_SIGNATURE',
-      activity_title: row.official_document?.document_type || 'Tanda tangan dokumen',
+      activity_title: row.official_document?.document_type ? `Tanda tangan ${documentTypeLabel(row.official_document.document_type)}` : 'Tanda tangan dokumen',
       reference_number: row.official_document?.document_no || row.official_document?.registration?.registration_no || null,
       performed_by: userName(actorId),
       completed_by: row.signing_status === 'SIGNED' ? userName(actorId) : null,
@@ -501,7 +505,7 @@ export async function collectUserActivities(db, query, user) {
         activity_id: `paraf:${row.id}:${signer.id}`,
         user_id: signer.id, user_name: userName(signer.id),
         role: roleFor(signer.id), activity_type: 'PARAF',
-        activity_title: `Paraf ${row.subject_type}`,
+        activity_title: `Paraf ${PARAF_SUBJECTS[row.subject_type] || row.subject_type}`,
         reference_number: row.subject_id,
         assigned_to: (Array.isArray(row.assigned_ids) ? row.assigned_ids : [])
           .map((id) => userName(id)).filter(Boolean).join(', ') || null,
@@ -518,7 +522,7 @@ export async function collectUserActivities(db, query, user) {
         activity_id: `head-approval:${row.id}`, user_id: actorId,
         user_name: userName(actorId), role: roleFor(actorId),
         activity_type: 'Kepala_LPMQ_APPROVAL',
-        activity_title: `Persetujuan Kepala LPMQ: ${row.subject_type}`,
+        activity_title: `Persetujuan Kepala LPMQ: ${PARAF_SUBJECTS[row.subject_type] || row.subject_type}`,
         reference_number: row.subject_id,
         performed_by: userName(actorId),
         completed_by: userName(actorId),

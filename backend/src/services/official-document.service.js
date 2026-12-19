@@ -1,6 +1,7 @@
 import './pdf-text-guard.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { pendingSurveysForRegistration } from './survey.service.js';
+import { decisionLabel, documentTypeLabel, workStatusLabel } from '../utils/user-messages.js';
 import { fileURLToPath } from 'node:url';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -503,7 +504,7 @@ export async function renderDraft(document) {
 
   const docTitle = document.document_type === 'BERITA_ACARA_TASHIH'
     ? 'BERITA ACARA SIDANG PENTASHIHAN (DRAF)'
-    : `${document.document_type} (DRAF)`;
+    : `${documentTypeLabel(document.document_type).toUpperCase()} (DRAF)`;
 
   printLine(docTitle, true, 13);
   printLine(`Nomor Dokumen: ${document.document_no}  |  Versi: ${document.version}`, false, 9);
@@ -518,7 +519,7 @@ export async function renderDraft(document) {
   if (snap.verification && snap.verification.length > 0) {
     printLine('RINGKASAN VERIFIKASI AWAL', true, 10);
     snap.verification.forEach((v, idx) => {
-      printLine(`${idx + 1}. Verifikator: ${v.verifier?.name || '-'} | Keputusan: ${v.decision || 'SESUAI'}`, false, 9, 52);
+      printLine(`${idx + 1}. Verifikator: ${v.verifier?.name || '-'} | Keputusan: ${v.decision ? decisionLabel(v.decision) : 'Sesuai'}`, false, 9, 52);
       if (v.notes) printLine(`   Catatan: ${v.notes}`, false, 8, 52);
     });
     y -= 8;
@@ -527,7 +528,7 @@ export async function renderDraft(document) {
   if (snap.assignments && snap.assignments.length > 0) {
     printLine('RIWAYAT SIDANG PENTASHIHAN', true, 10);
     snap.assignments.forEach((a, idx) => {
-      printLine(`${idx + 1}. Anggota Sidang: ${a.assignee || '-'} (${a.team?.name || 'Tim Pentashihan'}) - Status: ${a.status || '-'}`, false, 9, 52);
+      printLine(`${idx + 1}. Anggota Sidang: ${a.assignee || '-'} (${a.team?.name || 'Tim Pentashihan'}) - Status: ${workStatusLabel(a.status)}`, false, 9, 52);
     });
     y -= 8;
   }

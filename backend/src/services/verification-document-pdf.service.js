@@ -8,6 +8,7 @@ import QRCode from 'qrcode';
 import { prisma } from '../config/database.js';
 import { ENV } from '../config/env.js';
 import { fail } from './workflow-utils.js';
+import { decisionLabel } from '../utils/user-messages.js';
 import { readStoredFile } from './storage.service.js';
 
 const storageRoot = fileURLToPath(new URL('../../storage/private/', import.meta.url));
@@ -832,7 +833,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
 
     line(`Nomor Registrasi : ${content.registration_no || '-'}`);
     line(`Judul Naskah     : ${content.title || '-'}`);
-    line(`Keputusan        : ${content.decision || '-'}`);
+    line(`Keputusan        : ${decisionLabel(content.decision)}`);
     line(`Verifikator      : ${content.verifier_name || '-'}`);
     y -= 10;
 
