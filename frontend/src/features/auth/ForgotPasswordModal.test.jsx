@@ -39,7 +39,7 @@ describe('ForgotPasswordModal Security & UX', () => {
     expect(screen.getByText('Jika akun terdaftar, petunjuk telah dikirim.')).toBeInTheDocument();
 
     // Verifikasi TIDAK berpindah otomatis ke langkah RESET (form token/password baru tidak muncul)
-    expect(screen.queryByLabelText(/Kode Pemulihan/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Kode Verifikasi/i)).not.toBeInTheDocument();
   });
 
   it('allows manual switch to reset step and validates password confirmation', async () => {
@@ -50,11 +50,11 @@ describe('ForgotPasswordModal Security & UX', () => {
 
     render(<ForgotPasswordModal isOpen={true} onClose={vi.fn()} />);
 
-    // Klik link "Sudah memiliki token reset?"
-    fireEvent.click(screen.getByRole('button', { name: /Sudah memiliki token reset\?/i }));
+    // Klik link "Sudah memiliki kode verifikasi?"
+    fireEvent.click(screen.getByRole('button', { name: /Sudah memiliki kode verifikasi\?/i }));
 
     // Sekarang field token dan password baru harus muncul
-    const tokenInput = screen.getByLabelText(/Kode Pemulihan/i);
+    const tokenInput = screen.getByLabelText(/Kode Verifikasi/i);
     const newPasswordInput = screen.getByLabelText(/^Kata Sandi Baru/i);
     const confirmPasswordInput = screen.getByLabelText(/Ulangi Kata Sandi Baru/i);
 

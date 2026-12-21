@@ -361,7 +361,7 @@ function normalizeResetPhone(value) {
 
 export const resetPassword = async ({ token, new_password, req }) => {
   if (!token || typeof token !== 'string') {
-    const error = new Error('Token pemulihan kata sandi tidak valid atau telah kedaluwarsa.');
+    const error = new Error('Kode verifikasi tidak valid atau telah kedaluwarsa.');
     error.statusCode = 400;
     throw error;
   }
@@ -374,19 +374,19 @@ export const resetPassword = async ({ token, new_password, req }) => {
   });
 
   if (!resetRecord) {
-    const error = new Error('Token pemulihan kata sandi tidak valid atau telah kedaluwarsa.');
+    const error = new Error('Kode verifikasi tidak valid atau telah kedaluwarsa.');
     error.statusCode = 400;
     throw error;
   }
 
   if (resetRecord.used_at) {
-    const error = new Error('Token pemulihan kata sandi telah digunakan.');
+    const error = new Error('Kode verifikasi telah digunakan.');
     error.statusCode = 400;
     throw error;
   }
 
   if (new Date() > new Date(resetRecord.expires_at)) {
-    const error = new Error('Token pemulihan kata sandi telah kedaluwarsa.');
+    const error = new Error('Kode verifikasi telah kedaluwarsa.');
     error.statusCode = 400;
     throw error;
   }
