@@ -8,6 +8,7 @@ import { logAudit } from './audit.service.js';
 import { emailProvider, sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppOtp } from './whatsapp-provider.service.js';
 import { withPemaraf } from '../utils/pemaraf.js';
+import { getPhoneSearchVariants } from '../utils/search.js';
 
 const USER_AUTH_INCLUDE = {
   roles: { include: { role: true } },
@@ -264,7 +265,8 @@ export const forgotPassword = async ({ email, phone, method = 'email', req }) =>
   const normalizedPhone = normalizeResetPhone(phone);
   const user = method === 'whatsapp'
     ? (normalizedPhone
-      ? await prisma.user.findFirst({ where: { whatsapp_number: normalizedPhone } })
+      // Nomor lama bisa tersimpan sebagai 08…, 62…, atau +62…; cocokkan ketiganya secara persis.
+      ? await prisma.user.findFirst({ where: { whatsapp_number: { in: getPhoneSearchVariants(normalizedPhone) } } })
       : null)
     : (normalizedEmail
       ? await prisma.user.findUnique({ where: { email: normalizedEmail } })
