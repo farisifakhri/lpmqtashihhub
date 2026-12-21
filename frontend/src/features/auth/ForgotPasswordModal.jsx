@@ -23,6 +23,12 @@ export const ForgotPasswordModal = ({ isOpen, onClose, initialToken = '' }) => {
     setSuccess('');
   }, [initialToken, isOpen]);
 
+  const handleMethodChange = (nextMethod) => {
+    setMethod(nextMethod);
+    setError('');
+    setSuccess('');
+  };
+
   const handleResetState = () => {
     setStep('REQUEST');
     setIdentifier('');
@@ -156,11 +162,11 @@ export const ForgotPasswordModal = ({ isOpen, onClose, initialToken = '' }) => {
               <legend className="block text-xs font-bold text-ink">Kirim kode melalui</legend>
               <div className="grid grid-cols-2 gap-2">
                 <label className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs ${method === 'email' ? 'border-brand-700 bg-brand-50 text-brand-fg' : 'border-line text-ink-muted'}`}>
-                  <input type="radio" name="reset-method" value="email" checked={method === 'email'} onChange={() => setMethod('email')} />
+                  <input type="radio" name="reset-method" value="email" checked={method === 'email'} onChange={() => handleMethodChange('email')} />
                   <Mail className="h-4 w-4" /> Email
                 </label>
                 <label className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs ${method === 'whatsapp' ? 'border-brand-700 bg-brand-50 text-brand-fg' : 'border-line text-ink-muted'}`}>
-                  <input type="radio" name="reset-method" value="whatsapp" checked={method === 'whatsapp'} onChange={() => setMethod('whatsapp')} />
+                  <input type="radio" name="reset-method" value="whatsapp" checked={method === 'whatsapp'} onChange={() => handleMethodChange('whatsapp')} />
                   <MessageCircle className="h-4 w-4" /> WhatsApp
                 </label>
               </div>
