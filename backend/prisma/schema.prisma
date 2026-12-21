@@ -1287,12 +1287,14 @@ model Notification {
   title           String
   payload         Json?
   read_at         DateTime?
+  wa_sent_at      DateTime? // diisi saat worker sudah memproses kiriman WhatsApp notifikasi ini
   created_at      DateTime  @default(now())
 
   // Relations
   user         User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
   registration Registration? @relation(fields: [registration_id], references: [id], onDelete: Cascade)
 
+  @@index([wa_sent_at])
   @@map("notifications")
 }
 

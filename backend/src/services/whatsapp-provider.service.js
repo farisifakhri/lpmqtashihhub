@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { ENV } from '../config/env.js';
 
 /**
@@ -39,68 +39,48 @@ export class MockWhatsAppProvider {
 
 export const whatsAppProvider = new MockWhatsAppProvider();
 
-export class QontakWhatsAppProvider {
-  async sendOtp({ to, recipientName, code }) {
-    if (!ENV.QONTAK_CLIENT_ID || !ENV.QONTAK_CLIENT_SECRET || !ENV.QONTAK_CHANNEL_INTEGRATION_ID || !ENV.QONTAK_TEMPLATE_UUID) {
-      throw new Error('Konfigurasi pengiriman OTP WhatsApp Qontak belum lengkap.');
-    }
-
-    const phone = normalizeWhatsAppPhone(to);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), ENV.QONTAK_TIMEOUT_MS);
-    try {
-      const endpoint = `${ENV.QONTAK_API_BASE_URL}/broadcasts/whatsapp/direct`;
-      const requestPath = new URL(endpoint).pathname;
-      const date = new Date().toUTCString();
-      const requestLine = `POST ${requestPath} HTTP/1.1`;
-      const signature = createHmac('sha256', ENV.QONTAK_CLIENT_SECRET)
-        .update(`date: ${date}\n${requestLine}`)
-        .digest('base64');
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          Authorization: `hmac username="${ENV.QONTAK_CLIENT_ID}", algorithm="hmac-sha256", headers="date request-line", signature="${signature}"`,
-          Date: date,
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          to_name: recipientName || 'Pengguna LPMQ',
-          to_number: phone,
-          message_template_id: ENV.QONTAK_TEMPLATE_UUID,
-          channel_integration_id: ENV.QONTAK_CHANNEL_INTEGRATION_ID,
-          language: { code: 'id' },
-          parameters: {
-            body: [{ key: '1', value_text: code, value: 'otp' }],
-            buttons: [{ index: '0', type: 'url', value: code }],
-          },
-        }),
-      });
-      const responseText = await response.text();
-      let result;
-      try { result = responseText ? JSON.parse(responseText) : {}; } catch { result = {}; }
-      if (!response.ok) {
-        const error = new Error(`Qontak menolak pengiriman OTP (HTTP ${response.status}).`);
-        error.statusCode = 502;
-        error.providerStatus = response.status;
-        throw error;
-      }
-      return { success: true, messageId: result?.data?.id || result?.id || `qontak_${randomUUID()}` };
-    } catch (error) {
-      if (error.name === 'AbortError') {
-        const timeoutError = new Error('Waktu tunggu pengiriman OTP WhatsApp Qontak habis.');
-        timeoutError.statusCode = 502;
-        throw timeoutError;
-      }
-      throw error;
-    } finally {
-      clearTimeout(timeout);
-    }
+// Kirim template WhatsApp lewat Qontak Open API (Bearer token, service-chat.qontak.com).
+// shortcut: access token statis tanpa refresh otomatis, tambah alur refresh_token bila token Qontak mulai kedaluwarsa.
+async function sendQontakTemplate({ to, recipientName, templateId, parameters, label }) {
+  if (!ENV.QONTAK_ACCESS_TOKEN || !ENV.QONTAK_CHANNEL_INTEGRATION_ID || !templateId) {
+    throw new Error(`Konfigurasi WhatsApp Qontak untuk ${label} belum lengkap.`);
   }
+  let response;
+  try {
+    response = await fetch(`${ENV.QONTAK_CHAT_API_BASE_URL}/broadcasts/whatsapp/direct`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${ENV.QONTAK_ACCESS_TOKEN}`,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      signal: AbortSignal.timeout(ENV.QONTAK_TIMEOUT_MS),
+      body: JSON.stringify({
+        to_name: recipientName || 'Pengguna LPMQ',
+        to_number: normalizeWhatsAppPhone(to),
+        message_template_id: templateId,
+        channel_integration_id: ENV.QONTAK_CHANNEL_INTEGRATION_ID,
+        language: { code: 'id' },
+        parameters,
+      }),
+    });
+  } catch (error) {
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+      const timeoutError = new Error(`Waktu tunggu pengiriman ${label} WhatsApp Qontak habis.`);
+      timeoutError.statusCode = 502;
+      throw timeoutError;
+    }
+    throw error;
+  }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(`Qontak menolak pengiriman ${label} (HTTP ${response.status}).`);
+    error.statusCode = 502;
+    error.providerStatus = response.status;
+    throw error;
+  }
+  return { success: true, messageId: result?.data?.id || `qontak_${randomUUID()}` };
 }
-
-const qontakWhatsAppProvider = new QontakWhatsAppProvider();
 
 function normalizeWhatsAppPhone(value) {
   let phone = String(value || '').trim().replace(/[\s()-]/g, '');
@@ -114,7 +94,16 @@ function normalizeWhatsAppPhone(value) {
 
 export async function sendWhatsAppOtp({ to, recipientName, code }) {
   if (ENV.WHATSAPP_DRIVER === 'qontak') {
-    return qontakWhatsAppProvider.sendOtp({ to, recipientName, code });
+    return sendQontakTemplate({
+      to,
+      recipientName,
+      templateId: ENV.QONTAK_TEMPLATE_UUID,
+      label: 'OTP',
+      parameters: {
+        body: [{ key: '1', value_text: code, value: 'otp' }],
+        buttons: [{ index: '0', type: 'url', value: code }],
+      },
+    });
   }
   const result = await whatsAppProvider.sendWhatsApp({
     to: String(to || '').trim(),
@@ -123,6 +112,39 @@ export async function sendWhatsAppOtp({ to, recipientName, code }) {
     payload: { recipientName, resetCode: code, expiresMinutes: 10 },
   });
   return result;
+}
+
+/**
+ * Mengirim pesan tugas baru ke WhatsApp penerima notifikasi.
+ * Driver qontak memakai template UTILITY: {{1}} nama penerima, {{2}} judul tugas.
+ */
+export function isTaskWhatsAppReady() {
+  return ENV.WHATSAPP_DRIVER !== 'qontak'
+    || Boolean(ENV.QONTAK_ACCESS_TOKEN && ENV.QONTAK_CHANNEL_INTEGRATION_ID && ENV.QONTAK_TASK_TEMPLATE_UUID);
+}
+
+export async function sendWhatsAppTaskNotification({ to, recipientName, title }) {
+  const phone = normalizeWhatsAppPhone(to);
+  if (ENV.WHATSAPP_DRIVER !== 'qontak') {
+    return whatsAppProvider.sendWhatsApp({
+      to: phone,
+      message: `Tugas baru di Layanan Tashih LPMQ: ${title}`,
+      template: 'TASK_NOTIFICATION',
+      payload: { recipientName, title },
+    });
+  }
+  return sendQontakTemplate({
+    to: phone,
+    recipientName,
+    templateId: ENV.QONTAK_TASK_TEMPLATE_UUID,
+    label: 'notifikasi tugas',
+    parameters: {
+      body: [
+        { key: '1', value_text: recipientName || 'Pengguna LPMQ', value: 'nama' },
+        { key: '2', value_text: String(title || 'Tugas baru').slice(0, 200), value: 'tugas' },
+      ],
+    },
+  });
 }
 
 /**
