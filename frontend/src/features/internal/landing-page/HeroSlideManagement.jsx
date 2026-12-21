@@ -3,6 +3,31 @@ import { AlertCircle, CheckCircle2, Edit2, Plus, Trash2, Upload, X } from 'lucid
 import { landingPageSlideApi } from '@/api/landing-page-slide.api';
 import defaultHeroImage from '@/assets/hero-beranda.webp';
 
+const HERO_IMAGE_MIN_WIDTH = 2560;
+const HERO_IMAGE_MIN_HEIGHT = 1128;
+const HERO_ASPECT_RATIO = 1024 / 451;
+
+async function getWebpDimensions(file) {
+  if (!file?.slice) return null;
+  const bytes = new Uint8Array(await file.slice(0, 30).arrayBuffer());
+  const textAt = (offset, length) => String.fromCharCode(...bytes.slice(offset, offset + length));
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const uint24LE = (offset) => bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
+  const chunk = textAt(12, 4);
+
+  if (chunk === 'VP8X' && bytes.length >= 30) {
+    return { width: 1 + uint24LE(24), height: 1 + uint24LE(27) };
+  }
+  if (chunk === 'VP8L' && bytes.length >= 25 && bytes[20] === 0x2f) {
+    const bits = view.getUint32(21, true);
+    return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff) };
+  }
+  if (chunk === 'VP8 ' && bytes.length >= 30) {
+    return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff };
+  }
+  return null;
+}
+
 const EMPTY_FORM = {
   title: '',
   description: '',
@@ -20,6 +45,7 @@ export function HeroSlideManagement() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [previewUrl, setPreviewUrl] = useState('');
+  const [imageDimensions, setImageDimensions] = useState(null);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -27,6 +53,7 @@ export function HeroSlideManagement() {
   const [toast, setToast] = useState(null);
   const previewUrls = useRef(new Set());
   const uploadPreviewUrl = useRef('');
+  const imageInspectionRequest = useRef(0);
 
   const releasePreviews = useCallback(() => {
     previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
@@ -68,14 +95,17 @@ export function HeroSlideManagement() {
   };
 
   const openNew = () => {
+    imageInspectionRequest.current += 1;
     setEditingId(null);
     setForm({ ...EMPTY_FORM, display_order: slides.length });
     setFormError('');
     setPreviewUrl('');
+    setImageDimensions(null);
     setFormOpen(true);
   };
 
   const openReplaceFallback = () => {
+    imageInspectionRequest.current += 1;
     setEditingId(null);
     setForm({
       ...EMPTY_FORM,
@@ -84,10 +114,12 @@ export function HeroSlideManagement() {
     });
     setFormError('');
     setPreviewUrl(defaultHeroImage);
+    setImageDimensions(null);
     setFormOpen(true);
   };
 
   const openEdit = (slide) => {
+    imageInspectionRequest.current += 1;
     setEditingId(slide.id);
     setForm({
       title: slide.title,
@@ -99,11 +131,13 @@ export function HeroSlideManagement() {
     });
     setFormError('');
     setPreviewUrl(slide.imagePreviewUrl);
+    setImageDimensions(null);
     setFormOpen(true);
   };
 
   const closeForm = () => {
     if (submitting) return;
+    imageInspectionRequest.current += 1;
     if (uploadPreviewUrl.current) {
       URL.revokeObjectURL(uploadPreviewUrl.current);
       uploadPreviewUrl.current = '';
@@ -112,17 +146,28 @@ export function HeroSlideManagement() {
     setEditingId(null);
     setForm({ ...EMPTY_FORM });
     setPreviewUrl('');
+    setImageDimensions(null);
     setFormError('');
   };
 
-  const handleFileChange = (event) => {
+  const handleFileChange = async (event) => {
     const file = event.target.files?.[0] || null;
+    const requestId = ++imageInspectionRequest.current;
     if (uploadPreviewUrl.current) URL.revokeObjectURL(uploadPreviewUrl.current);
     uploadPreviewUrl.current = file ? URL.createObjectURL(file) : '';
     setForm((current) => ({ ...current, file }));
+    setImageDimensions(null);
     setPreviewUrl(file ? uploadPreviewUrl.current : editingId
       ? slides.find((slide) => slide.id === editingId)?.imagePreviewUrl || ''
       : '');
+    if (file) {
+      try {
+        const dimensions = await getWebpDimensions(file);
+        if (requestId === imageInspectionRequest.current) setImageDimensions(dimensions);
+      } catch {
+        if (requestId === imageInspectionRequest.current) setImageDimensions(null);
+      }
+    }
   };
 
   const saveSlide = async (event) => {
@@ -205,7 +250,7 @@ export function HeroSlideManagement() {
         <div>
           <span className="inline-flex rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-800">Konten publik landing page</span>
           <h2 id="hero-slide-management-title" className="mt-2 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">Slideshow Beranda</h2>
-          <p className="mt-1 text-sm text-ink-muted">Kelola gambar bergerak di beranda. Gunakan WebP (maksimal 5 MB); gambar ditampilkan utuh dan menyesuaikan area layar.</p>
+          <p className="mt-1 text-sm text-ink-muted">Kelola gambar beranda. Berkas WebP disimpan tanpa kompresi ulang. Gunakan rasio banner 2,27:1 dan resolusi minimal 2560 × 1128 px agar tetap tajam di layar beresolusi tinggi (maksimal 5 MB).</p>
         </div>
         <button type="button" onClick={openNew} className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600">
           <Plus className="h-4 w-4" /> Tambah Slide
@@ -268,7 +313,7 @@ export function HeroSlideManagement() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="text-lg font-bold text-ink">{editingId ? 'Edit Slide Beranda' : 'Tambah Slide Beranda'}</h3>
-                <p className="mt-1 text-xs text-ink-muted">Gambar harus WebP, maksimal 5 MB.</p>
+                <p className="mt-1 text-xs text-ink-muted">WebP, maksimal 5 MB. Anjuran: 2560 × 1128 px atau lebih, dengan rasio 2,27:1. Berkas tidak dikompresi ulang.</p>
               </div>
               <button type="button" onClick={closeForm} aria-label="Tutup formulir" className="rounded-lg p-2 text-ink-muted hover:bg-surface-subtle"><X className="h-5 w-5" /></button>
             </div>
@@ -280,7 +325,34 @@ export function HeroSlideManagement() {
                 <input type="file" aria-label="Gambar WebP" accept=".webp,image/webp" onChange={handleFileChange} className="sr-only" />
               </span>
             </label>
-            {previewUrl && <div className="aspect-[1024/451] overflow-hidden rounded-xl bg-brand-950"><img src={previewUrl} alt="Pratinjau gambar slide" className="h-full w-full object-cover" /></div>}
+            {previewUrl && (
+              <div className="aspect-[1024/451] overflow-hidden rounded-xl bg-brand-950">
+                <img
+                  src={previewUrl}
+                  alt="Pratinjau gambar slide"
+                  className="h-full w-full object-cover"
+                  onLoad={(event) => {
+                    if (!form.file) {
+                      setImageDimensions({
+                        width: event.currentTarget.naturalWidth,
+                        height: event.currentTarget.naturalHeight,
+                      });
+                    }
+                  }}
+                />
+              </div>
+            )}
+            {imageDimensions && (
+              <div role="status" className="rounded-xl border border-line bg-surface-subtle px-3 py-2 text-xs leading-5 text-ink-muted">
+                Resolusi gambar: {imageDimensions.width} × {imageDimensions.height} px.
+                {(imageDimensions.width < HERO_IMAGE_MIN_WIDTH || imageDimensions.height < HERO_IMAGE_MIN_HEIGHT) && (
+                  <span className="block font-semibold text-civic-warning">Resolusi di bawah anjuran 2560 × 1128 px; gambar bisa tampak lembut saat diperbesar di layar beresolusi tinggi.</span>
+                )}
+                {(Math.abs((imageDimensions.width / imageDimensions.height) - HERO_ASPECT_RATIO) > 0.1) && (
+                  <span className="block">Rasio berbeda dari banner 2,27:1, jadi sebagian gambar akan terpotong di beranda.</span>
+                )}
+              </div>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block sm:col-span-2">
