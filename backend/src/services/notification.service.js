@@ -64,6 +64,8 @@ export async function dispatchPendingWhatsAppNotifications({ limit = 50 } = {}) 
     select: {
       id: true,
       title: true,
+      payload: true,
+      registration: { select: { registration_no: true, title: true } },
       user: { select: { name: true, whatsapp_number: true, status: true, roles: { select: { role: { select: { code: true } } } } } },
     },
   });
@@ -78,7 +80,14 @@ export async function dispatchPendingWhatsAppNotifications({ limit = 50 } = {}) 
     if (!count || !isTaskRole || user.status !== 'ACTIVE' || !user.whatsapp_number?.trim()) continue;
     try {
       // shortcut: gagal kirim tidak diulang (at-most-once), tambah kolom percobaan bila butuh retry.
-      await sendWhatsAppTaskNotification({ to: user.whatsapp_number, recipientName: user.name, title: notification.title });
+      const reg = notification.registration;
+      await sendWhatsAppTaskNotification({
+        to: user.whatsapp_number,
+        recipientName: user.name,
+        title: notification.title,
+        manuscript: reg ? [reg.registration_no, reg.title].filter(Boolean).join(' – ') : null,
+        link: notification.payload?.link,
+      });
       sent += 1;
     } catch (error) {
       console.error(`[WhatsAppTask] Notifikasi ${notification.id} gagal dikirim:`, error.message);
