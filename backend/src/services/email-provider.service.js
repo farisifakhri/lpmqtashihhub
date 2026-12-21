@@ -14,9 +14,10 @@ import { fail } from './workflow-utils.js';
  */
 
 export class MockEmailProvider {
-  constructor() {
+  constructor({ verbose } = {}) {
     this.sentMessages = [];
     this.failNext = false;
+    this.verbose = verbose;
   }
 
   setFailNext(shouldFail = true) {
@@ -42,19 +43,22 @@ export class MockEmailProvider {
     };
     this.sentMessages.push(record);
 
-    if (process.env.NODE_ENV !== 'test') {
+    const shouldLog = this.verbose !== undefined ? this.verbose : process.env.NODE_ENV !== 'test';
+    if (shouldLog) {
       const recipient = toName ? `${toName} <${to}>` : to;
+      const linkUrl = payload?.action_url || payload?.resetUrl || payload?.reset_url || payload?.revision_url;
+      const otpOrToken = payload?.resetCode || payload?.token;
       console.log('\n┌────────────────────────────────────────────────────────────────────────┐');
       console.log('│ [INTERNAL EMAIL DRIVER] Simulated Email Outbox                          │');
       console.log('├────────────────────────────────────────────────────────────────────────┤');
       console.log(`│ Kepada   : ${recipient}`);
       console.log(`│ Subjek   : ${subject}`);
       console.log(`│ Template : ${template || '-'}`);
-      if (payload?.action_url || payload?.reset_url || payload?.revision_url) {
-        console.log(`│ Tautan   : ${payload.action_url || payload.reset_url || payload.revision_url}`);
+      if (linkUrl) {
+        console.log(`│ Tautan   : ${linkUrl}`);
       }
-      if (payload?.token) {
-        console.log(`│ Token    : ${payload.token}`);
+      if (otpOrToken) {
+        console.log(`│ Kode/OTP : ${otpOrToken}`);
       }
       console.log(`│ MessageId: ${messageId}`);
       console.log('└────────────────────────────────────────────────────────────────────────┘\n');
@@ -159,8 +163,8 @@ export function renderEmailBody({ toName, template, payload }) {
 }
 
 export class SmtpEmailProvider {
-  constructor() {
-    this.transporter = nodemailer.createTransport({
+  constructor(transporter = null) {
+    this.transporter = transporter || nodemailer.createTransport({
       host: ENV.SMTP_HOST,
       port: ENV.SMTP_PORT,
       secure: ENV.SMTP_SECURE,
@@ -260,20 +264,31 @@ export async function sendOutboxEmail(tx, {
 
     return { outbox: updated, alreadySent: false };
   } catch (error) {
+    const errorTag = error.code
+      ? `[${error.code}${error.responseCode ? ` ${error.responseCode}` : ''}] `
+      : '';
+    const failureReason = `${errorTag}${error.message || 'Unknown error'}`.slice(0, 1000);
+
     const failed = await tx.emailOutbox.update({
       where: { id: outbox.id },
       data: {
         status: 'FAILED',
-        failure_reason: error.message,
+        failure_reason: failureReason,
         retry_count: { increment: 1 },
         last_attempt_at: new Date(),
       },
     });
 
-    // Lempar error agar pemanggil tahu pengiriman gagal
-    const err = new Error(`Pengiriman email gagal: ${error.message}`);
+    // Lempar error sambil mempertahankan metadata error asli dari Nodemailer/jaringan
+    const err = new Error(`Pengiriman email gagal: ${error.message}`, { cause: error });
     err.statusCode = 502;
     err.outbox = failed;
+    if (error.code) err.code = error.code;
+    if (error.responseCode !== undefined) err.responseCode = error.responseCode;
+    if (error.command) err.command = error.command;
+    if (error.response) err.response = error.response;
+    if (error.errno) err.errno = error.errno;
+    if (error.syscall) err.syscall = error.syscall;
     throw err;
   }
 }

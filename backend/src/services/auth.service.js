@@ -326,21 +326,50 @@ export const forgotPassword = async ({ email, phone, method = 'email', req }) =>
     }
   } catch (deliveryError) {
     await prisma.passwordResetToken.deleteMany({ where: { user_id: user.id } });
-    console.error(`[PasswordReset] Provider ${method} gagal mengirim instruksi reset sandi:`, {
-      code: deliveryError.code || 'UNKNOWN',
-      responseCode: deliveryError.providerStatus || deliveryError.responseCode || null,
-      message: deliveryError.message,
-    });
+    const rawCode = deliveryError?.code || deliveryError?.cause?.code || 'UNKNOWN';
+    const rawResponseCode = deliveryError?.providerStatus ?? deliveryError?.responseCode ?? deliveryError?.cause?.responseCode ?? null;
+    const rawCommand = deliveryError?.command || deliveryError?.cause?.command || null;
+    const rawResponse = deliveryError?.response || deliveryError?.cause?.response || null;
+    const sanitizedMessage = redactSensitiveLogText(deliveryError?.message || 'Unknown delivery error', [rawToken]);
+    const sanitizedResponse = rawResponse ? redactSensitiveLogText(rawResponse, [rawToken]) : null;
+    const logPayload = {
+      channel: method,
+      driver: method === 'whatsapp' ? ENV.WHATSAPP_DRIVER : ENV.MAIL_DRIVER,
+      ...(method === 'email'
+        ? { smtpHost: ENV.SMTP_HOST || null, smtpPort: ENV.SMTP_PORT || null }
+        : {}),
+      code: rawCode,
+      responseCode: rawResponseCode,
+      command: rawCommand,
+      response: sanitizedResponse,
+      message: sanitizedMessage,
+      ...(ENV.NODE_ENV !== 'production' && deliveryError?.stack
+        ? { stack: redactSensitiveLogText(deliveryError.stack, [rawToken]) }
+        : {}),
+    };
+
+    console.error(`[PasswordReset] Provider ${method} gagal mengirim instruksi reset sandi:`, logPayload);
     await logAudit({
       actorId: user.id,
       action: `PASSWORD_RESET_${method.toUpperCase()}_FAILED`,
       subjectType: 'User',
       subjectId: user.id,
       details: {
-        error: (deliveryError.message || '').slice(0, 255),
+        code: rawCode,
+        responseCode: rawResponseCode,
+        error: sanitizedMessage.slice(0, 255),
       },
       req,
     });
+
+    const deliveryFailureError = new Error(
+      method === 'whatsapp'
+        ? 'Gagal mengirim kode OTP melalui WhatsApp saat ini. Silakan coba beberapa saat lagi atau gunakan metode Email.'
+        : 'Gagal mengirim kode OTP melalui Email saat ini. Silakan coba beberapa saat lagi atau gunakan metode WhatsApp.'
+    );
+    deliveryFailureError.statusCode = 503;
+    deliveryFailureError.code = method === 'whatsapp' ? 'WHATSAPP_DELIVERY_FAILED' : 'EMAIL_DELIVERY_FAILED';
+    throw deliveryFailureError;
   }
 
   await logAudit({
@@ -353,6 +382,23 @@ export const forgotPassword = async ({ email, phone, method = 'email', req }) =>
 
   return GENERIC_RESPONSE;
 };
+
+function redactSensitiveLogText(value, extraSecrets = []) {
+  let text = String(value || '');
+  const secrets = [
+    ENV.SMTP_PASS,
+    ENV.JWT_SECRET,
+    ENV.QONTAK_CLIENT_SECRET,
+    ENV.QONTAK_ACCESS_TOKEN,
+    ENV.QONTAK_REFRESH_TOKEN,
+    ...extraSecrets,
+  ].filter((secret) => typeof secret === 'string' && secret.length >= 4);
+
+  for (const secret of secrets) {
+    text = text.split(secret).join('[REDACTED]');
+  }
+  return text;
+}
 
 function normalizeResetPhone(value) {
   if (typeof value !== 'string') return '';

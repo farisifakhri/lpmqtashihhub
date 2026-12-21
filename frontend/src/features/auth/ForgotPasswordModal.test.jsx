@@ -84,5 +84,38 @@ describe('ForgotPasswordModal Security & UX', () => {
 
     expect(screen.getByText('Kata sandi berhasil diperbarui.')).toBeInTheDocument();
   });
+
+  it('menampilkan alert error kontras saat pengiriman OTP gagal (503) tanpa kotak sukses dan tetap bisa ganti ke WhatsApp', async () => {
+    const emailErrorMsg = 'Gagal mengirim kode OTP melalui Email saat ini. Silakan coba beberapa saat lagi atau gunakan metode WhatsApp.';
+    authApi.forgotPassword
+      .mockRejectedValueOnce(Object.assign(new Error(emailErrorMsg), { status: 503 }))
+      .mockResolvedValueOnce({
+        success: true,
+        message: 'Jika nomor WhatsApp terdaftar, kode verifikasi telah dikirim ke WhatsApp tersebut.',
+      });
+
+    render(<ForgotPasswordModal isOpen={true} onClose={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText(/Alamat Email Terdaftar/i), { target: { value: 'user@kemenag.go.id' } });
+    fireEvent.click(screen.getByRole('button', { name: /Kirim Permohonan/i }));
+
+    const alertBox = await screen.findByRole('alert');
+    expect(alertBox).toHaveTextContent(emailErrorMsg);
+    expect(alertBox).toHaveClass('bg-civic-dangerSoft', 'border-civic-dangerLine', 'text-civic-danger');
+    expect(screen.queryByText(/Periksa kotak masuk/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Kode Verifikasi/i)).not.toBeInTheDocument();
+
+    // Pindah ke kanal WhatsApp tanpa menutup modal: error lama hilang & bisa kirim ulang
+    fireEvent.click(screen.getByLabelText(/WhatsApp/i));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Nomor WhatsApp Terdaftar/i), { target: { value: '+6281234567890' } });
+    fireEvent.click(screen.getByRole('button', { name: /Kirim Permohonan/i }));
+
+    await waitFor(() => {
+      expect(authApi.forgotPassword).toHaveBeenLastCalledWith('+6281234567890', 'whatsapp');
+    });
+    expect(await screen.findByText('Jika nomor WhatsApp terdaftar, kode verifikasi telah dikirim ke WhatsApp tersebut.')).toBeInTheDocument();
+  });
 });
 
