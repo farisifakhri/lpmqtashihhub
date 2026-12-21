@@ -13,4 +13,6 @@ test('email reset kata sandi memuat kode verifikasi dan tombol tautan reset', ()
   assert.match(text, /reset-password\?token=12345678/);
   assert.match(body.html, /href="https:\/\/tashihv2\.lpmqkemenag\.id\/reset-password\?token=12345678"/);
   assert.doesNotMatch(body.html + text, /token reset/i);
+  assert.match(text, /^Assalamualaikum Warahmatullahi Wabarakatuh Ahmad,/);
+  assert.match(body.html, /Kode verifikasi: <strong>12345678<\/strong>/);
 });

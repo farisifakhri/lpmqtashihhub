@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { LoginPage } from './LoginPage';
 import * as AuthContextModule from './AuthContext';
 
@@ -113,6 +113,23 @@ describe('LoginPage Protected Area Verification', () => {
     await waitFor(() => {
       expect(mockLogin).toHaveBeenCalledWith('user@example.com', 'secret123');
     });
+  });
+
+  it('setelah login kembali ke halaman asal beserta query tugasnya', async () => {
+    mockLogin.mockResolvedValue({ success: true, user: { roles: ['VERIFIKATOR'] } });
+    const Here = () => { const l = useLocation(); return <p>di {l.pathname}{l.search}</p>; };
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: { pathname: '/internal/tashih', search: '?assignment_id=123' } } }]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="*" element={<Here />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByLabelText(/Alamat email/i), { target: { value: 'v@lpmq.id' } });
+    fireEvent.change(screen.getByLabelText(/^kata sandi$/i), { target: { value: 'secret123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Sistem/i }));
+    expect(await screen.findByText('di /internal/tashih?assignment_id=123')).toBeInTheDocument();
   });
 
   it('renders Lupa kata sandi button and opens ForgotPasswordModal', () => {

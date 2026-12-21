@@ -29,7 +29,9 @@ export const LoginPage = () => {
     if (res?.success) {
       const isPublisher = res.user.roles?.includes('PENERBIT') || res.user.role === 'PENERBIT';
       const defaultTarget = isPublisher ? '/publisher' : '/internal';
-      const redirectTarget = location.state?.from?.pathname || defaultTarget;
+      // Bawa juga query (?assignment_id=…) agar tautan tugas dari WhatsApp tetap ke tugas yang tepat.
+      const from = location.state?.from;
+      const redirectTarget = from?.pathname ? `${from.pathname}${from.search || ''}` : defaultTarget;
       navigate(redirectTarget, { replace: true });
       return;
     }
