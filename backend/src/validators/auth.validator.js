@@ -41,7 +41,7 @@ export const forgotPasswordSchema = {
 
 export const resetPasswordSchema = {
   body: z.object({
-    token: z.string().min(1, 'Token reset kata sandi wajib disertakan'),
+    token: z.string().min(1, 'Kode verifikasi wajib disertakan'),
     new_password: z.string()
       .min(8, 'Kata sandi baru minimal 8 karakter')
       .regex(/[A-Z]/, 'Kata sandi baru harus mengandung minimal satu huruf kapital')

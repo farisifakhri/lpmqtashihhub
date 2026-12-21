@@ -257,8 +257,11 @@ export const forgotPassword = async ({ email, phone, method = 'email', req }) =>
     throw error;
   }
 
+  // Pesan sama untuk akun ada/tidak ada (anti-enumerasi), hanya berbeda per kanal.
   const GENERIC_RESPONSE = {
-    message: 'Jika akun terdaftar, petunjuk telah dikirim.',
+    message: method === 'whatsapp'
+      ? 'Jika nomor WhatsApp terdaftar, kode verifikasi telah dikirim ke WhatsApp tersebut.'
+      : 'Jika email terdaftar, kode verifikasi telah dikirim ke email tersebut.',
   };
 
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
@@ -361,7 +364,7 @@ function normalizeResetPhone(value) {
 
 export const resetPassword = async ({ token, new_password, req }) => {
   if (!token || typeof token !== 'string') {
-    const error = new Error('Token pemulihan kata sandi tidak valid atau telah kedaluwarsa.');
+    const error = new Error('Kode verifikasi tidak valid atau telah kedaluwarsa.');
     error.statusCode = 400;
     throw error;
   }
@@ -374,19 +377,19 @@ export const resetPassword = async ({ token, new_password, req }) => {
   });
 
   if (!resetRecord) {
-    const error = new Error('Token pemulihan kata sandi tidak valid atau telah kedaluwarsa.');
+    const error = new Error('Kode verifikasi tidak valid atau telah kedaluwarsa.');
     error.statusCode = 400;
     throw error;
   }
 
   if (resetRecord.used_at) {
-    const error = new Error('Token pemulihan kata sandi telah digunakan.');
+    const error = new Error('Kode verifikasi telah digunakan.');
     error.statusCode = 400;
     throw error;
   }
 
   if (new Date() > new Date(resetRecord.expires_at)) {
-    const error = new Error('Token pemulihan kata sandi telah kedaluwarsa.');
+    const error = new Error('Kode verifikasi telah kedaluwarsa.');
     error.statusCode = 400;
     throw error;
   }

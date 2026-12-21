@@ -53,7 +53,9 @@ export const ForgotPasswordModal = ({ isOpen, onClose, initialToken = '' }) => {
       const res = method === 'email'
         ? await authApi.forgotPassword(identifier)
         : await authApi.forgotPassword(identifier, method);
-      setSuccess(res.message || 'Jika akun terdaftar, petunjuk telah dikirim.');
+      setSuccess(res.message || (method === 'whatsapp'
+        ? 'Jika nomor WhatsApp terdaftar, kode verifikasi telah dikirim ke WhatsApp tersebut.'
+        : 'Jika email terdaftar, kode verifikasi telah dikirim ke email tersebut.'));
     } catch (err) {
       setError(err.message || 'Gagal memproses permohonan pemulihan kata sandi.');
     } finally {
@@ -67,7 +69,7 @@ export const ForgotPasswordModal = ({ isOpen, onClose, initialToken = '' }) => {
     setSuccess('');
 
     if (!token.trim()) {
-      setError('Token reset kata sandi wajib diisi.');
+      setError('Kode verifikasi wajib diisi.');
       return;
     }
 
@@ -177,7 +179,7 @@ export const ForgotPasswordModal = ({ isOpen, onClose, initialToken = '' }) => {
                 onClick={() => setStep('RESET')}
                 className="text-xs font-semibold text-brand-fg hover:underline"
               >
-                Sudah memiliki token reset?
+                Sudah memiliki kode verifikasi?
               </button>
               <Button
                 type="submit"
@@ -195,14 +197,14 @@ export const ForgotPasswordModal = ({ isOpen, onClose, initialToken = '' }) => {
           <form onSubmit={handleResetPassword} className="space-y-3.5">
             <div className="space-y-1">
               <label htmlFor="reset-token" className="block text-xs font-bold text-ink">
-                Kode Pemulihan <span className="text-civic-danger">*</span>
+                Kode Verifikasi <span className="text-civic-danger">*</span>
               </label>
               <input
                 id="reset-token"
                 type="text"
                 value={token}
                 onChange={(e) => setToken(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                placeholder="Masukkan kode 8 digit dari email"
+                placeholder="Masukkan 8 digit kode dari email atau WhatsApp"
                 inputMode="numeric"
                 maxLength={8}
                 pattern="[0-9]{8}"
