@@ -70,14 +70,14 @@ export const ENV = {
   LPMQ_QURAN_CACHE_DIR: process.env.LPMQ_QURAN_CACHE_DIR || './storage/quran-cache',
   LPMQ_QURAN_RETRY_COOLDOWN_MS: parseInt(process.env.LPMQ_QURAN_RETRY_COOLDOWN_MS || '300000', 10),
   WHATSAPP_DRIVER: (process.env.WHATSAPP_DRIVER || 'mock').toLowerCase(),
-  QONTAK_CLIENT_ID: process.env.QONTAK_CLIENT_ID || null,
-  QONTAK_CLIENT_SECRET: process.env.QONTAK_CLIENT_SECRET || null,
-  QONTAK_API_BASE_URL: (process.env.QONTAK_API_BASE_URL || 'https://api.mekari.com/qontak/chat/v1').replace(/\/$/, ''),
   QONTAK_CHANNEL_INTEGRATION_ID: process.env.QONTAK_CHANNEL_INTEGRATION_ID || null,
   QONTAK_WHATSAPP_BUSINESS_USER_ID: process.env.QONTAK_WHATSAPP_BUSINESS_USER_ID || null,
   QONTAK_TEMPLATE_NAME: process.env.QONTAK_TEMPLATE_NAME || null,
   QONTAK_TEMPLATE_UUID: process.env.QONTAK_TEMPLATE_UUID || null,
   QONTAK_TIMEOUT_MS: parseInt(process.env.QONTAK_TIMEOUT_MS || '15000', 10),
+  QONTAK_ACCESS_TOKEN: process.env.QONTAK_ACCESS_TOKEN || null,
+  QONTAK_CHAT_API_BASE_URL: (process.env.QONTAK_CHAT_API_BASE_URL || 'https://service-chat.qontak.com/api/open/v1').replace(/\/$/, ''),
+  QONTAK_TASK_TEMPLATE_UUID: process.env.QONTAK_TASK_TEMPLATE_UUID || null,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || null,
 };
 
@@ -97,8 +97,8 @@ if (!['mock', 'qontak'].includes(ENV.WHATSAPP_DRIVER)) {
   throw new Error('WHATSAPP_DRIVER harus bernilai "mock" atau "qontak".');
 }
 
-if (ENV.WHATSAPP_DRIVER === 'qontak' && (!ENV.QONTAK_CLIENT_ID || !ENV.QONTAK_CLIENT_SECRET || !ENV.QONTAK_CHANNEL_INTEGRATION_ID || !ENV.QONTAK_TEMPLATE_UUID)) {
-  console.warn('⚠️  Qontak OTP belum siap: isi QONTAK_CLIENT_ID, QONTAK_CLIENT_SECRET, QONTAK_CHANNEL_INTEGRATION_ID, dan QONTAK_TEMPLATE_UUID.');
+if (ENV.WHATSAPP_DRIVER === 'qontak' && (!ENV.QONTAK_ACCESS_TOKEN || !ENV.QONTAK_CHANNEL_INTEGRATION_ID || !ENV.QONTAK_TEMPLATE_UUID)) {
+  console.warn('⚠️  Qontak OTP belum siap: isi QONTAK_ACCESS_TOKEN, QONTAK_CHANNEL_INTEGRATION_ID, dan QONTAK_TEMPLATE_UUID.');
 }
 
 if (

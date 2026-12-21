@@ -3,6 +3,7 @@ import { ENV } from './config/env.js';
 import { prisma } from './config/database.js';
 import { markOverdue } from './services/sla.service.js';
 import { autoSyncGoogleHolidays } from './services/calendar.service.js';
+import { dispatchPendingWhatsAppNotifications } from './services/notification.service.js';
 
 const startServer = async () => {
   app.listen(ENV.PORT, '0.0.0.0', () => {
@@ -31,6 +32,15 @@ const startServer = async () => {
 
   void checkSla();
   setInterval(checkSla, 60_000).unref();
+
+  let dispatchingWa = false;
+  const dispatchWa = async () => {
+    if (dispatchingWa) return;
+    dispatchingWa = true;
+    try { await dispatchPendingWhatsAppNotifications(); } catch (error) { console.error('Kirim WhatsApp tugas gagal:', error.message); }
+    finally { dispatchingWa = false; }
+  };
+  setInterval(dispatchWa, 30_000).unref();
 
   // Libur nasional & cuti bersama dari Google Calendar: saat start lalu tiap 24 jam.
   const syncHolidays = () => autoSyncGoogleHolidays()
