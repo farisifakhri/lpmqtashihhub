@@ -121,19 +121,21 @@ export function isTaskWhatsAppReady() {
 
 /**
  * Mengirim pesan tugas baru ke WhatsApp penerima notifikasi.
- * Template UTILITY: body {{1}} nama, {{2}} tugas, {{3}} naskah; tombol Buka Tugas ber-URL statis (tanpa variabel).
+ * Template UTILITY: body {{1}} nama, {{2}} tugas, {{3}} naskah; tombol URL https://<app>/{{1}} = link tugas.
  */
-export async function sendWhatsAppTaskNotification({ to, recipientName, title, manuscript }) {
+export async function sendWhatsAppTaskNotification({ to, recipientName, title, manuscript, link }) {
   const phone = normalizeWhatsAppPhone(to);
   const name = recipientName || 'Pengguna LPMQ';
   const task = String(title || 'Tugas baru').slice(0, 200);
   const naskah = String(manuscript || '-').slice(0, 200);
+  // Tombol template berawalan https://<domain>/, jadi path dikirim tanpa domain dan garis miring depan.
+  const path = String(link || '').trim().replace(/^https?:\/\/[^/]+/i, '').replace(/^\/+/, '') || 'login';
   if (ENV.WHATSAPP_DRIVER !== 'qontak') {
     return whatsAppProvider.sendWhatsApp({
       to: phone,
       message: `Tugas baru di Layanan Tashih LPMQ: ${task} (Naskah: ${naskah})`,
       template: 'TASK_NOTIFICATION',
-      payload: { recipientName: name, title: task, manuscript: naskah },
+      payload: { recipientName: name, title: task, manuscript: naskah, path },
     });
   }
   return sendQontakTemplate({
@@ -147,6 +149,7 @@ export async function sendWhatsAppTaskNotification({ to, recipientName, title, m
         { key: '2', value_text: task, value: 'tugas' },
         { key: '3', value_text: naskah, value: 'naskah' },
       ],
+      buttons: [{ index: '0', type: 'url', value: path }],
     },
   });
 }

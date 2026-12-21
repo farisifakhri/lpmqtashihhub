@@ -64,6 +64,7 @@ export async function dispatchPendingWhatsAppNotifications({ limit = 50 } = {}) 
     select: {
       id: true,
       title: true,
+      payload: true,
       registration: { select: { registration_no: true, title: true } },
       user: { select: { name: true, whatsapp_number: true, status: true, roles: { select: { role: { select: { code: true } } } } } },
     },
@@ -85,6 +86,7 @@ export async function dispatchPendingWhatsAppNotifications({ limit = 50 } = {}) 
         recipientName: user.name,
         title: notification.title,
         manuscript: reg ? [reg.registration_no, reg.title].filter(Boolean).join(' – ') : null,
+        link: notification.payload?.link,
       });
       sent += 1;
     } catch (error) {
