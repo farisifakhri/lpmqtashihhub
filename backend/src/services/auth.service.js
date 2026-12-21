@@ -258,7 +258,7 @@ export const forgotPassword = async ({ email, phone, method = 'email', req }) =>
   }
 
   const GENERIC_RESPONSE = {
-    message: 'Jika email terdaftar, petunjuk telah dikirim.',
+    message: 'Jika akun terdaftar, petunjuk telah dikirim.',
   };
 
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';

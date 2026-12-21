@@ -188,7 +188,7 @@ test('P0-1 Auth: forgotPassword, resetPassword, changePassword, and authenticate
     assert.equal(resUnknown.resetToken, undefined, 'resetToken tidak boleh ada di respons email yang tidak ada');
     assert.equal(resExisting.resetToken, undefined, 'resetToken TIDAK BOLEH ADA di respons email yang ada!');
     assert.deepEqual(resUnknown, resExisting, 'Pesan dan struktur respons harus 100% identik');
-    assert.equal(resExisting.message, 'Jika email terdaftar, petunjuk telah dikirim.');
+    assert.equal(resExisting.message, 'Jika akun terdaftar, petunjuk telah dikirim.');
 
     // Periksa bahwa raw token hanya dikirim ke email via emailProvider
     const lastSentEmail = emailProvider.sentMessages[emailProvider.sentMessages.length - 1];
