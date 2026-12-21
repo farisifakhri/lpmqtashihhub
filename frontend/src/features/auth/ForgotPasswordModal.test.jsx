@@ -19,7 +19,7 @@ describe('ForgotPasswordModal Security & UX', () => {
   it('sends a generic recovery response without leaking token or auto-advancing', async () => {
     authApi.forgotPassword.mockResolvedValue({
       success: true,
-      message: 'Jika akun terdaftar, petunjuk telah dikirim.',
+      message: 'Jika email terdaftar, kode verifikasi telah dikirim ke email tersebut.',
     });
 
     render(<ForgotPasswordModal isOpen={true} onClose={vi.fn()} />);
@@ -36,7 +36,7 @@ describe('ForgotPasswordModal Security & UX', () => {
     });
 
     // Verifikasi pesan sukses generik ditampilkan
-    expect(screen.getByText('Jika akun terdaftar, petunjuk telah dikirim.')).toBeInTheDocument();
+    expect(screen.getByText('Jika email terdaftar, kode verifikasi telah dikirim ke email tersebut.')).toBeInTheDocument();
 
     // Verifikasi TIDAK berpindah otomatis ke langkah RESET (form token/password baru tidak muncul)
     expect(screen.queryByLabelText(/Kode Verifikasi/i)).not.toBeInTheDocument();

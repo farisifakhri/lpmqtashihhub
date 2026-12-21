@@ -257,8 +257,11 @@ export const forgotPassword = async ({ email, phone, method = 'email', req }) =>
     throw error;
   }
 
+  // Pesan sama untuk akun ada/tidak ada (anti-enumerasi), hanya berbeda per kanal.
   const GENERIC_RESPONSE = {
-    message: 'Jika akun terdaftar, petunjuk telah dikirim.',
+    message: method === 'whatsapp'
+      ? 'Jika nomor WhatsApp terdaftar, kode verifikasi telah dikirim ke WhatsApp tersebut.'
+      : 'Jika email terdaftar, kode verifikasi telah dikirim ke email tersebut.',
   };
 
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';

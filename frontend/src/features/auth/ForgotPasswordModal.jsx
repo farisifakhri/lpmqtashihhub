@@ -53,7 +53,9 @@ export const ForgotPasswordModal = ({ isOpen, onClose, initialToken = '' }) => {
       const res = method === 'email'
         ? await authApi.forgotPassword(identifier)
         : await authApi.forgotPassword(identifier, method);
-      setSuccess(res.message || 'Jika akun terdaftar, petunjuk telah dikirim.');
+      setSuccess(res.message || (method === 'whatsapp'
+        ? 'Jika nomor WhatsApp terdaftar, kode verifikasi telah dikirim ke WhatsApp tersebut.'
+        : 'Jika email terdaftar, kode verifikasi telah dikirim ke email tersebut.'));
     } catch (err) {
       setError(err.message || 'Gagal memproses permohonan pemulihan kata sandi.');
     } finally {
