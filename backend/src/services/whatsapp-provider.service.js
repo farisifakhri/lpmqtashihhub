@@ -114,35 +114,42 @@ export async function sendWhatsAppOtp({ to, recipientName, code }) {
   return result;
 }
 
-/**
- * Mengirim pesan tugas baru ke WhatsApp penerima notifikasi.
- * Driver qontak memakai template UTILITY: {{1}} nama penerima, {{2}} judul tugas.
- */
 export function isTaskWhatsAppReady() {
   return ENV.WHATSAPP_DRIVER !== 'qontak'
     || Boolean(ENV.QONTAK_ACCESS_TOKEN && ENV.QONTAK_CHANNEL_INTEGRATION_ID && ENV.QONTAK_TASK_TEMPLATE_UUID);
 }
 
-export async function sendWhatsAppTaskNotification({ to, recipientName, title }) {
+/**
+ * Mengirim pesan tugas baru ke WhatsApp penerima notifikasi.
+ * Template UTILITY: body {{1}} nama, {{2}} tugas, {{3}} naskah; tombol URL https://<app>/{{1}} = link tugas.
+ */
+export async function sendWhatsAppTaskNotification({ to, recipientName, title, manuscript, link }) {
   const phone = normalizeWhatsAppPhone(to);
+  const name = recipientName || 'Pengguna LPMQ';
+  const task = String(title || 'Tugas baru').slice(0, 200);
+  const naskah = String(manuscript || '-').slice(0, 200);
+  // Tombol template berawalan https://<domain>/, jadi path dikirim tanpa domain dan garis miring depan.
+  const path = String(link || '').trim().replace(/^https?:\/\/[^/]+/i, '').replace(/^\/+/, '') || 'login';
   if (ENV.WHATSAPP_DRIVER !== 'qontak') {
     return whatsAppProvider.sendWhatsApp({
       to: phone,
-      message: `Tugas baru di Layanan Tashih LPMQ: ${title}`,
+      message: `Tugas baru di Layanan Tashih LPMQ: ${task} (Naskah: ${naskah})`,
       template: 'TASK_NOTIFICATION',
-      payload: { recipientName, title },
+      payload: { recipientName: name, title: task, manuscript: naskah, path },
     });
   }
   return sendQontakTemplate({
     to: phone,
-    recipientName,
+    recipientName: name,
     templateId: ENV.QONTAK_TASK_TEMPLATE_UUID,
     label: 'notifikasi tugas',
     parameters: {
       body: [
-        { key: '1', value_text: recipientName || 'Pengguna LPMQ', value: 'nama' },
-        { key: '2', value_text: String(title || 'Tugas baru').slice(0, 200), value: 'tugas' },
+        { key: '1', value_text: name, value: 'nama' },
+        { key: '2', value_text: task, value: 'tugas' },
+        { key: '3', value_text: naskah, value: 'naskah' },
       ],
+      buttons: [{ index: '0', type: 'url', value: path }],
     },
   });
 }
