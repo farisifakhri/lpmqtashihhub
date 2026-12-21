@@ -77,24 +77,35 @@ const volume = (n, kode) => ({ volume: n, kode, jenis_mushaf_pegon: 'مصحف', 
 const issuedDocs = [
   { id: 'd-1', document_no: 'STT/1', issued_at: new Date('2026-12-01'), content_snapshot: { stt_volumes: [volume(1, 'A1'), volume(2, 'A2'), volume(3, 'A3')] },
     registration: { registration_no: 'REG-1', publisher: { legal_name: 'PT Satu' } } },
-  // STT lama tanpa tabel volume tetap dihitung satu, tetapi tidak muncul di Rekap STT
+  // Versi STT lain untuk registrasi yang sama: tetap satu pendaftaran, volume lama tanpa tabel dihitung satu.
   { id: 'd-2', document_no: 'STT/2', issued_at: new Date('2026-11-01'), content_snapshot: JSON.stringify({ title: 'lama' }),
-    registration: { registration_no: 'REG-2', publisher: { legal_name: 'PT Dua' } } },
+    registration: { registration_no: 'REG-1', publisher: { legal_name: 'PT Satu' } } },
 ];
 
 test('ringkasan: STT dihitung per volume, total PNBP dari pembayaran VERIFIED', async () => {
-  const count = { count: async () => 2 };
+  let issuedRegistrationWhere;
+  const registration = { count: async ({ where }) => {
+    if (where.official_documents) {
+      issuedRegistrationWhere = where;
+      return 1;
+    }
+    return 2;
+  } };
   let paymentWhere;
   await withDelegates({
     $transaction: async (ops) => Promise.all(ops),
-    publisher: count, registration: count, verificationAssignment: count, assignment: count, documentationItem: count,
+    publisher: { count: async () => 2 }, registration, verificationAssignment: { count: async () => 2 }, assignment: { count: async () => 2 }, documentationItem: { count: async () => 2 },
     paymentRecord: { count: async () => 2, aggregate: async ({ where }) => { paymentWhere = where; return { _sum: { amount: '1250000' } }; } },
-    officialDocument: { count: async () => 2, findMany: async () => issuedDocs },
+    officialDocument: { findMany: async () => issuedDocs },
   }, async () => {
     const { summary } = await getDashboardSummary({}, admin);
-    assert.equal(summary.issued_stt, 2);
+    assert.equal(summary.issued_stt, 1);
     assert.equal(summary.issued_stt_volumes, 4);
     assert.equal(summary.pnbp_received, 1250000);
+    assert.deepEqual(issuedRegistrationWhere.official_documents.some, {
+      document_type: 'SURAT_TANDA_TASHIH',
+      status: 'ISSUED',
+    });
     assert.equal(paymentWhere.status, 'VERIFIED');
   });
 });

@@ -114,11 +114,15 @@ export const getDashboardSummary = async (filters, user) => {
       },
     }),
     prisma.assignment.count({ where: dateWhere('created_at', range) }),
-    prisma.officialDocument.count({
+    prisma.registration.count({
       where: {
-        ...dateWhere('issued_at', range),
-        document_type: 'SURAT_TANDA_TASHIH',
-        status: 'ISSUED',
+        official_documents: {
+          some: {
+            ...dateWhere('issued_at', range),
+            document_type: 'SURAT_TANDA_TASHIH',
+            status: 'ISSUED',
+          },
+        },
       },
     }),
     prisma.documentationItem.count({
@@ -161,7 +165,7 @@ export const getDashboardSummary = async (filters, user) => {
       verification_results: 'Baris VerificationAssignment yang dibuat pada periode terpilih dan memiliki keputusan; seluruh riwayat penugasan dihitung.',
       verified_payments: 'PaymentRecord berstatus terkini VERIFIED dengan verified_at pada periode terpilih.',
       pentashih_assignments: 'Jumlah baris Assignment yang dibuat pada periode terpilih, termasuk status REVOKED.',
-      issued_stt: 'Pendaftaran mushaf yang STT-nya berstatus ISSUED dengan issued_at pada periode terpilih (satu per dokumen STT).',
+      issued_stt: 'Jumlah pendaftaran mushaf unik yang memiliki STT berstatus ISSUED dengan issued_at pada periode terpilih.',
       issued_stt_volumes: 'Jumlah volume/ukuran pada STT berstatus ISSUED (satu baris tabel draf STT = satu STT); dokumen tanpa tabel volume dihitung satu.',
       pnbp_received: 'Jumlah nominal PaymentRecord berstatus VERIFIED (dikonfirmasi verifikator) dengan verified_at pada periode terpilih.',
       exemplar_receipts: 'Baris DocumentationItem terkonfirmasi RECEIVED dengan quantity_actual minimal 5 dan checked_at pada periode terpilih.',
