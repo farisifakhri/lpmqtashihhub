@@ -310,8 +310,6 @@ export const forgotPassword = async ({ email, phone, method = 'email', req }) =>
     if (method === 'whatsapp') {
       await sendWhatsAppOtp({ to: user.whatsapp_number, recipientName: user.name, code: rawToken });
     } else {
-      const clientUrl = ENV.PUBLIC_APP_URL || 'http://localhost:3000';
-      const resetUrl = `${clientUrl}/reset-password?token=${rawToken}`;
       const result = await sendOutboxEmail(prisma, {
         registrationId: null,
         documentId: null,
@@ -320,7 +318,7 @@ export const forgotPassword = async ({ email, phone, method = 'email', req }) =>
         recipientName: user.name,
         subject: 'Petunjuk Pemulihan Kata Sandi - Layanan Tashih LPMQ',
         template: 'PASSWORD_RESET',
-        payload: { resetCode: rawToken, resetUrl, expiresMinutes: 10 },
+        payload: { resetCode: rawToken, expiresMinutes: 10 },
       });
       console.info(`[PasswordReset] Email masuk outbox dan dikirim. Outbox ID: ${result?.outbox?.id || 'tersimpan'}`);
     }

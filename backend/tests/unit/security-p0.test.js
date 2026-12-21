@@ -194,8 +194,9 @@ test('P0-1 Auth: forgotPassword, resetPassword, changePassword, and authenticate
     const lastSentEmail = emailProvider.sentMessages[emailProvider.sentMessages.length - 1];
     assert.ok(lastSentEmail, 'Email petunjuk reset password harus dikirim');
     assert.equal(lastSentEmail.to, fakeUser.email);
-    assert.ok(lastSentEmail.payload.resetUrl.includes('/reset-password?token='));
-    const rawToken = lastSentEmail.payload.resetUrl.split('token=')[1];
+    assert.equal(lastSentEmail.payload.resetUrl, undefined, 'email reset tidak memuat tautan');
+    const rawToken = lastSentEmail.payload.resetCode;
+    assert.match(rawToken, /^\d{8}$/);
 
     // Periksa bahwa di database hanya tersimpan hash token SHA-256, bukan raw token
     const expectedHash = crypto.createHash('sha256').update(rawToken).digest('hex');

@@ -115,8 +115,9 @@ export function renderEmailBody({ toName, template, payload }) {
       if (payload.resetCode) {
         // Gaya surat mengikuti email layanan Kemenag lain: salam, poin tebal, penutup terima kasih.
         const greeting = `Assalamualaikum Warahmatullahi Wabarakatuh${toName ? ` ${toName}` : ''},`;
-        const steps = 'Klik tombol Atur Ulang Kata Sandi di bawah, atau buka halaman masuk, pilih Lupa Password lalu Sudah memiliki kode verifikasi, dan masukkan kode tersebut.';
-        const validity = `Kode dan tautan berlaku ${expiresMinutes} menit dan hanya dapat digunakan satu kali. Jika Anda tidak meminta atur ulang kata sandi, abaikan email ini.`;
+        // Tanpa tautan: email berisi link reset dari pengirim baru sering masuk Spam Gmail.
+        const steps = 'Buka halaman masuk, pilih Lupa Password lalu Sudah memiliki kode verifikasi, dan masukkan kode tersebut.';
+        const validity = `Kode berlaku ${expiresMinutes} menit dan hanya dapat digunakan satu kali. Jika Anda tidak meminta atur ulang kata sandi, abaikan email ini.`;
         messageText = [
           greeting,
           '',
@@ -125,21 +126,16 @@ export function renderEmailBody({ toName, template, payload }) {
           'Permintaan atur ulang kata sandi akun Layanan Tashih LPMQ Anda telah kami terima.',
           '',
           steps,
-          ...(payload.resetUrl ? ['', `Tautan atur ulang kata sandi: ${payload.resetUrl}`] : []),
           '',
           validity,
           '',
           'Terima kasih telah menggunakan Layanan Tashih LPMQ.',
         ].join('\n');
-        const button = payload.resetUrl
-          ? `<p><a href="${escapeHtml(payload.resetUrl)}" style="display:inline-block;background:#166534;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Atur Ulang Kata Sandi</a></p><p style="font-size:12px;color:#6b7280">Jika tombol tidak dapat dibuka, salin tautan berikut ke browser:<br>${escapeHtml(payload.resetUrl)}</p>`
-          : '';
         html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.7;color:#1f2937">`
           + `<p>Assalamualaikum Warahmatullahi Wabarakatuh${name},</p>`
           + `<p>Kode verifikasi: <strong>${escapeHtml(payload.resetCode)}</strong></p>`
           + `<p><strong>Permintaan atur ulang kata sandi akun Layanan Tashih LPMQ Anda telah kami terima.</strong></p>`
-          + `<p>Klik tombol <strong>Atur Ulang Kata Sandi</strong> di bawah, atau buka halaman masuk, pilih <strong>Lupa Password</strong> lalu <strong>Sudah memiliki kode verifikasi</strong>, dan masukkan kode tersebut.</p>`
-          + button
+          + `<p>Buka halaman masuk, pilih <strong>Lupa Password</strong> lalu <strong>Sudah memiliki kode verifikasi</strong>, dan masukkan kode tersebut.</p>`
           + `<p>${escapeHtml(validity)}</p>`
           + `<p>Terima kasih telah menggunakan Layanan Tashih LPMQ.</p></div>`;
       } else {
