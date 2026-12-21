@@ -47,6 +47,8 @@ export async function markNotificationRead(id, user) {
 }
 
 const WHATSAPP_DISPATCH_WINDOW_MS = 60 * 60 * 1000;
+// Hanya peran ini yang menerima WhatsApp untuk tugas baru; notifikasi peran lain tetap di panel aplikasi.
+export const WHATSAPP_TASK_ROLES = ['VERIFIKATOR', 'DISTRIBUTOR', 'DOKUMENTATOR'];
 
 /**
  * Worker: kirim WhatsApp untuk notifikasi baru yang sudah ter-commit.
@@ -59,7 +61,11 @@ export async function dispatchPendingWhatsAppNotifications({ limit = 50 } = {}) 
     where: { wa_sent_at: null, created_at: { gte: new Date(Date.now() - WHATSAPP_DISPATCH_WINDOW_MS) } },
     orderBy: { created_at: 'asc' },
     take: limit,
-    select: { id: true, title: true, user: { select: { name: true, whatsapp_number: true, status: true } } },
+    select: {
+      id: true,
+      title: true,
+      user: { select: { name: true, whatsapp_number: true, status: true, roles: { select: { role: { select: { code: true } } } } } },
+    },
   });
   let sent = 0;
   for (const notification of pending) {
@@ -68,7 +74,8 @@ export async function dispatchPendingWhatsAppNotifications({ limit = 50 } = {}) 
       data: { wa_sent_at: new Date() },
     });
     const user = notification.user;
-    if (!count || user?.status !== 'ACTIVE' || !user.whatsapp_number?.trim()) continue;
+    const isTaskRole = user?.roles?.some(({ role }) => WHATSAPP_TASK_ROLES.includes(role.code));
+    if (!count || !isTaskRole || user.status !== 'ACTIVE' || !user.whatsapp_number?.trim()) continue;
     try {
       // shortcut: gagal kirim tidak diulang (at-most-once), tambah kolom percobaan bila butuh retry.
       await sendWhatsAppTaskNotification({ to: user.whatsapp_number, recipientName: user.name, title: notification.title });

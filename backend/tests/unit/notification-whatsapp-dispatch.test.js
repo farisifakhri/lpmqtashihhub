@@ -5,20 +5,23 @@ import { dispatchPendingWhatsAppNotifications } from '../../src/services/notific
 import { whatsAppProvider } from '../../src/services/whatsapp-provider.service.js';
 import { ENV } from '../../src/config/env.js';
 
-test('dispatchPendingWhatsAppNotifications mengirim sekali per notifikasi dan melewati penerima tanpa nomor', async () => {
+const role = (code) => [{ role: { code } }];
+
+test('dispatchPendingWhatsAppNotifications hanya mengirim ke verifikator/distributor/dokumentator, sekali per notifikasi', async () => {
   const originals = { findMany: prisma.notification.findMany, updateMany: prisma.notification.updateMany, driver: ENV.WHATSAPP_DRIVER };
   ENV.WHATSAPP_DRIVER = 'mock';
   const claimed = [];
   prisma.notification.findMany = async () => [
-    { id: 'n-1', title: 'Penugasan pentashihan baru', user: { name: 'Ahmad', whatsapp_number: '081234567890', status: 'ACTIVE' } },
-    { id: 'n-2', title: 'Tugas lain', user: { name: 'Budi', whatsapp_number: null, status: 'ACTIVE' } },
-    { id: 'n-3', title: 'Sudah diklaim worker lain', user: { name: 'Citra', whatsapp_number: '081200000000', status: 'ACTIVE' } },
+    { id: 'n-1', title: 'Penugasan pentashihan baru', user: { name: 'Ahmad', whatsapp_number: '081234567890', status: 'ACTIVE', roles: role('VERIFIKATOR') } },
+    { id: 'n-2', title: 'Tugas lain', user: { name: 'Budi', whatsapp_number: null, status: 'ACTIVE', roles: role('DISTRIBUTOR') } },
+    { id: 'n-3', title: 'Sudah diklaim worker lain', user: { name: 'Citra', whatsapp_number: '081200000000', status: 'ACTIVE', roles: role('DOKUMENTATOR') } },
+    { id: 'n-4', title: 'Notifikasi penerbit', user: { name: 'Dedi', whatsapp_number: '081211111111', status: 'ACTIVE', roles: role('PENERBIT') } },
   ];
   prisma.notification.updateMany = async ({ where }) => { claimed.push(where.id); return { count: where.id === 'n-3' ? 0 : 1 }; };
   const before = whatsAppProvider.sentMessages.length;
   try {
-    assert.deepEqual(await dispatchPendingWhatsAppNotifications(), { processed: 3, sent: 1 });
-    assert.deepEqual(claimed, ['n-1', 'n-2', 'n-3']);
+    assert.deepEqual(await dispatchPendingWhatsAppNotifications(), { processed: 4, sent: 1 });
+    assert.deepEqual(claimed, ['n-1', 'n-2', 'n-3', 'n-4']);
     const sentNow = whatsAppProvider.sentMessages.slice(before);
     assert.equal(sentNow.length, 1);
     assert.equal(sentNow[0].to, '6281234567890');
