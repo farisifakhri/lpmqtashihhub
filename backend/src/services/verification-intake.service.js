@@ -7,7 +7,8 @@ import { parafProgress } from './paraf.service.js';
 import {
   buildUnassignedVerificationWhere
 } from './queue-filters.js';
-import { calculateDueAt } from './sla.service.js';
+import { calculateDueAt, workingCalendar } from './sla.service.js';
+import { VERIFICATION_SLA_TARGET_MINUTES } from './verification-sla.service.js';
 import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
 import { allocateCoreTeam, consumeRotationTurn, teamSnapshotForVerifier } from './core-team.service.js';
 import { getNipSearchVariants, normalizeSearch } from '../utils/search.js';
@@ -513,7 +514,24 @@ export const listVerificationAssignments = async (query, user) => {
     }));
     return { ...item, paraf: row ? { signers, assigned, pemaraf, complete, required } : null };
   });
-  return { items: queueItems(withParaf, item => byStage ? item.registration.stage_entered_at : item.assigned_at, skip, !isHistory && (query.status !== 'COMPLETED' || Boolean(query.registration_status))), pagination: { total, page: query.page, limit: query.limit, totalPages: Math.ceil(total / query.limit) } };
+  // Kalender libur untuk kartu SLA (satu query untuk seluruh halaman); tanpa ini sisa waktu di frontend menghitung hari libur.
+  const now = Date.now();
+  const starts = withParaf.map(item => item.assigned_at).filter(Boolean).map(d => new Date(d).getTime());
+  const calendar = starts.length
+    ? await workingCalendar(prisma, new Date(Math.min(...starts)), new Date(Math.max(now, ...withParaf.map(item => (item.due_at ? new Date(item.due_at).getTime() : 0)))))
+    : { holidays: [], workdays: [] };
+  const withSla = withParaf.map(item => ({
+    ...item,
+    sla: item.assigned_at && item.due_at ? {
+      started_at: item.assigned_at,
+      due_at: item.due_at,
+      completed_at: item.completed_at || null,
+      target_minutes: VERIFICATION_SLA_TARGET_MINUTES,
+      holidays: calendar.holidays,
+      workdays: calendar.workdays,
+    } : null,
+  }));
+  return { items: queueItems(withSla, item => byStage ? item.registration.stage_entered_at : item.assigned_at, skip, !isHistory && (query.status !== 'COMPLETED' || Boolean(query.registration_status))), pagination: { total, page: query.page, limit: query.limit, totalPages: Math.ceil(total / query.limit) } };
 };
 
 export const listVerifiers = async (queryOrUser, maybeUser) => {

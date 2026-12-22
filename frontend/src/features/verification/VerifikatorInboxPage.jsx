@@ -8,6 +8,7 @@ import { verificationApi } from '@/api/verification.api';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
+import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
@@ -950,10 +951,28 @@ export const VerifikatorInboxPage = () => {
                         <span className="font-mono font-bold text-ink bg-surface-subtle px-2 py-0.5 rounded border border-line text-xs">
                           {reg.registration_no || '-'}
                         </span>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <StatusBadge status={reg.status || item.status} size="sm" />
                           {item.due_at && (
-                            <SlaIndicator dueAt={item.due_at} targetDuration="2 hari" showProgress={false} />
+                            <SlaIndicator
+                              dueAt={item.due_at}
+                              startAt={item.sla?.started_at}
+                              completedAt={item.sla?.completed_at}
+                              targetMinutes={item.sla?.target_minutes}
+                              holidays={item.sla?.holidays}
+                              workdays={item.sla?.workdays}
+                              targetDuration="2 hari"
+                              showProgress={false}
+                            />
+                          )}
+                          {item.sla && (
+                            <SlaPercentBadge
+                              startAt={item.sla.started_at}
+                              endAt={item.sla.completed_at}
+                              targetMinutes={item.sla.target_minutes}
+                              holidays={item.sla.holidays}
+                              workdays={item.sla.workdays}
+                            />
                           )}
                         </div>
                       </div>
