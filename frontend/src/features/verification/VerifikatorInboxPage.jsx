@@ -951,31 +951,36 @@ export const VerifikatorInboxPage = () => {
                         <span className="font-mono font-bold text-ink bg-surface-subtle px-2 py-0.5 rounded border border-line text-xs">
                           {reg.registration_no || '-'}
                         </span>
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <StatusBadge status={reg.status || item.status} size="sm" />
-                          {item.due_at && (
-                            <SlaIndicator
-                              dueAt={item.due_at}
-                              startAt={item.sla?.started_at}
-                              completedAt={item.sla?.completed_at}
-                              targetMinutes={item.sla?.target_minutes}
-                              holidays={item.sla?.holidays}
-                              workdays={item.sla?.workdays}
-                              targetDuration="2 hari"
-                              showProgress={false}
-                            />
-                          )}
-                          {item.sla && (
-                            <SlaPercentBadge
-                              startAt={item.sla.started_at}
-                              endAt={item.sla.completed_at}
-                              targetMinutes={item.sla.target_minutes}
-                              holidays={item.sla.holidays}
-                              workdays={item.sla.workdays}
-                            />
-                          )}
-                        </div>
+                        <StatusBadge status={reg.status || item.status} size="sm" />
                       </div>
+
+                      {/* SLA: baris sendiri agar badge tidak menumpuk di pojok kanan */}
+                      {item.due_at && (
+                        <div className="rounded-xl border border-line/60 bg-canvas dark:bg-surface-subtle p-2.5 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi · 2 HK</span>
+                            {item.sla && (
+                              <SlaPercentBadge
+                                className="shrink-0"
+                                startAt={item.sla.started_at}
+                                endAt={item.sla.completed_at}
+                                targetMinutes={item.sla.target_minutes}
+                                holidays={item.sla.holidays}
+                                workdays={item.sla.workdays}
+                              />
+                            )}
+                          </div>
+                          <SlaIndicator
+                            dueAt={item.due_at}
+                            startAt={item.sla?.started_at}
+                            completedAt={item.sla?.completed_at}
+                            targetMinutes={item.sla?.target_minutes}
+                            holidays={item.sla?.holidays}
+                            workdays={item.sla?.workdays}
+                            targetDuration="2 hari"
+                          />
+                        </div>
+                      )}
 
                       {/* Title & Publisher */}
                       <div>
