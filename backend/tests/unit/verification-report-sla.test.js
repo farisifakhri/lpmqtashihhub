@@ -5,7 +5,7 @@ import { getVerificationPerformanceReport } from '../../src/services/verificatio
 
 test('verification report stops SLA duration and overdue count at Head approval', async () => {
   const completedAt = new Date('2026-03-10T12:00:00Z');
-  const startedAt = new Date('2026-03-10T09:00:00Z');
+  const assignedAt = new Date('2026-03-10T09:00:00Z');
   const originals = {
     registration: prisma.registration.findMany,
     verificationAssignment: prisma.verificationAssignment.findMany,
@@ -19,14 +19,14 @@ test('verification report stops SLA duration and overdue count at Head approval'
       {
         status: 'READY_TO_SEND',
         decision: 'PASSED',
-        started_at: startedAt,
+        assigned_at: assignedAt,
         completed_at: completedAt,
         due_at: new Date('2026-03-09T12:00:00Z'),
       },
       {
         status: 'IN_PROGRESS',
         decision: null,
-        started_at: startedAt,
+        assigned_at: assignedAt,
         completed_at: null,
         due_at: new Date('2026-03-09T12:00:00Z'),
       },

@@ -402,7 +402,7 @@ export const NewRegistrationPage = () => {
           setHasAutosaveDraft(true);
         }
       }
-    } catch {}
+    } catch { }
   }, [AUTOSAVE_KEY]);
 
   // Restore autosaved draft
@@ -435,14 +435,14 @@ export const NewRegistrationPage = () => {
       if (data.currentStep) setCurrentStep(data.currentStep);
       setHasAutosaveDraft(false);
       setSuccessMsg('Draf dari sesi sebelumnya berhasil dipulihkan.');
-    } catch {}
+    } catch { }
   };
 
   const handleDiscardAutosave = () => {
     try {
       sessionStorage.removeItem(AUTOSAVE_KEY);
       sessionStorage.removeItem('lpmq_registration_autosave_v1');
-    } catch {}
+    } catch { }
     setHasAutosaveDraft(false);
   };
 
@@ -487,7 +487,7 @@ export const NewRegistrationPage = () => {
             savedAt: new Date().toISOString(),
           };
           sessionStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot));
-        } catch {}
+        } catch { }
       }
     }, 800);
 
@@ -543,7 +543,7 @@ export const NewRegistrationPage = () => {
             setPreviousRegistrations(res.items);
           }
         })
-        .catch(() => {})
+        .catch(() => { })
         .finally(() => setLoadingPrevRegs(false));
     }
   }, [kategoriPendaftaran]);
@@ -1068,21 +1068,21 @@ export const NewRegistrationPage = () => {
         bukti_tashih_internal_file_id: uploadedTashihInternalId,
         ...(kategoriPendaftaran === 'Perpanjangan Tanda Tashih'
           ? {
-              nomor_pendaftaran_lama: noPendaftaranLama.trim(),
-              nomor_kode_ukuran_lama: nomorKodeUkuranLama.trim(),
-              surat_pernyataan_file_id: uploadedPernyataanId,
-            }
+            nomor_pendaftaran_lama: noPendaftaranLama.trim(),
+            nomor_kode_ukuran_lama: nomorKodeUkuranLama.trim(),
+            surat_pernyataan_file_id: uploadedPernyataanId,
+          }
           : {}),
         ...(kategoriPendaftaran === 'Mushaf Luar Negeri'
           ? {
-              country_of_origin: negaraAsalMushaf,
-              negara_asal_mushaf: negaraAsalMushaf,
-              foreign_publisher_name: penerbitAsalMushaf.trim(),
-              penerbit_asal_mushaf: penerbitAsalMushaf.trim(),
-              foreign_tashih_institution: lembagaPentashihAsal.trim(),
-              lembaga_pentashih_asal_mushaf: lembagaPentashihAsal.trim(),
-              bukti_tashih_file_id: uploadedBuktiTashihId,
-            }
+            country_of_origin: negaraAsalMushaf,
+            negara_asal_mushaf: negaraAsalMushaf,
+            foreign_publisher_name: penerbitAsalMushaf.trim(),
+            penerbit_asal_mushaf: penerbitAsalMushaf.trim(),
+            foreign_tashih_institution: lembagaPentashihAsal.trim(),
+            lembaga_pentashih_asal_mushaf: lembagaPentashihAsal.trim(),
+            bukti_tashih_file_id: uploadedBuktiTashihId,
+          }
           : {}),
       };
 
@@ -1169,7 +1169,7 @@ export const NewRegistrationPage = () => {
       // Clear autosaved draft on successful submit / save
       try {
         sessionStorage.removeItem(AUTOSAVE_KEY);
-      } catch {}
+      } catch { }
 
       if (isDirectSubmit) {
         // Nomor registrasi baru terbit saat dikirim, jadi diambil dari jawaban submit.
@@ -1637,7 +1637,7 @@ export const NewRegistrationPage = () => {
                   ...((isDigital || isAudioVisual) && (apkFile || apkFileId || apkUrl)
                     ? [{
                         key: 'apk',
-                        label: apkFile || apkFileId ? 'File APK' : 'Tautan naskah',
+                        label: apkFile || (!apkUrl && apkFileId) ? 'File APK' : 'Tautan naskah',
                         value: apkFile?.name || storedFiles.APK?.file_name || apkUrl || 'Berkas tersimpan',
                         breakAll: true,
                       }]

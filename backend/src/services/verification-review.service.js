@@ -671,45 +671,36 @@ export const getVerificationAssignmentDetail = async (assignmentId, user) => {
   const now = new Date();
   const dueAt = assignment.due_at ? new Date(assignment.due_at) : null;
   const rawOverdue = dueAt && now.getTime() > dueAt.getTime();
-  const isOverdue = ['ASSIGNED', 'IN_PROGRESS'].includes(assignment.status) && rawOverdue;
+  const isOverdue = !assignment.completed_at && ['ASSIGNED', 'IN_PROGRESS', 'WAITING_APPROVAL', 'WAITING_SIGNATURE'].includes(assignment.status) && rawOverdue;
   const remainingMs = dueAt ? Math.max(0, dueAt.getTime() - now.getTime()) : null;
-  const slaStartedAt = assignment.started_at || assignment.assigned_at;
+  // Satu acuan SLA dengan portal penerbit: mulai assigned_at (acuan due_at), selesai saat TTD Kepala (completed_at).
+  const slaStartedAt = assignment.assigned_at || assignment.started_at;
   const slaCalendar = slaStartedAt ? await workingCalendar(prisma, slaStartedAt, new Date(Math.max(now.getTime(), dueAt ? dueAt.getTime() : 0))) : null;
 
   let currentStageOwner = 'NONE';
   let verifierPerformance = 'ON_TRACK';
+  // Sebelum TTD: berjalan (OVERDUE bila lewat due_at). Sesudah TTD: hasil terkunci.
+  const lockedPerformance = () => {
+    if (!assignment.completed_at || !dueAt) return rawOverdue ? 'OVERDUE' : 'ON_TRACK';
+    const outcome = assignment.sla_outcome || determineVerificationSlaOutcome(dueAt, assignment.completed_at);
+    return outcome === 'LATE' ? 'LATE' : 'ON_TIME';
+  };
 
   if (['ASSIGNED', 'IN_PROGRESS'].includes(assignment.status)) {
     currentStageOwner = 'VERIFIKATOR';
-    verifierPerformance = rawOverdue ? 'OVERDUE' : 'ON_TRACK';
+    verifierPerformance = lockedPerformance();
   } else if (assignment.status === 'WAITING_APPROVAL') {
     currentStageOwner = 'KEPALA_LPMQ';
-    if (assignment.review_submitted_at && dueAt) {
-      verifierPerformance = new Date(assignment.review_submitted_at).getTime() <= dueAt.getTime() ? 'ON_TIME' : 'LATE';
-    } else {
-      verifierPerformance = 'ON_TRACK';
-    }
+    verifierPerformance = lockedPerformance();
   } else if (assignment.status === 'WAITING_SIGNATURE') {
     currentStageOwner = 'SIGNATORIES';
-    if (assignment.review_submitted_at && dueAt) {
-      verifierPerformance = new Date(assignment.review_submitted_at).getTime() <= dueAt.getTime() ? 'ON_TIME' : 'LATE';
-    } else {
-      verifierPerformance = 'ON_TRACK';
-    }
+    verifierPerformance = lockedPerformance();
   } else if (assignment.status === 'READY_TO_SEND') {
     currentStageOwner = 'VERIFIKATOR';
-    if (assignment.review_submitted_at && dueAt) {
-      verifierPerformance = new Date(assignment.review_submitted_at).getTime() <= dueAt.getTime() ? 'ON_TIME' : 'LATE';
-    } else {
-      verifierPerformance = 'ON_TRACK';
-    }
+    verifierPerformance = lockedPerformance();
   } else if (assignment.status === 'COMPLETED') {
     currentStageOwner = 'NONE';
-    if (assignment.review_submitted_at && dueAt) {
-      verifierPerformance = new Date(assignment.review_submitted_at).getTime() <= dueAt.getTime() ? 'ON_TIME' : 'LATE';
-    } else {
-      verifierPerformance = 'ON_TIME';
-    }
+    verifierPerformance = lockedPerformance();
   } else if (assignment.status === 'REVOKED') {
     currentStageOwner = 'NONE';
     verifierPerformance = 'REVOKED';
@@ -1195,7 +1186,7 @@ try { approvedResult = await prisma.$transaction(async tx => {
 
   // SLA telaah berakhir saat Kepala mengesahkan; pengiriman hasil dicatat terpisah.
   if (doc.assignment_id) {
-    const startPoint = doc.assignment?.started_at || doc.assignment?.assigned_at || now;
+    const startPoint = doc.assignment?.assigned_at || doc.assignment?.started_at || now;
     const workingDaysUsed = await countWorkingDays(tx, startPoint, now, { applyCutoff: true });
     const slaOutcome = determineVerificationSlaOutcome(doc.assignment?.due_at, now);
     const resultDocument = relatedDocs.find(item =>

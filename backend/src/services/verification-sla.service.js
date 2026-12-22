@@ -157,7 +157,8 @@ export async function computeVerificationSla(db, { assignment, paraf = null, pay
     };
   }
 
-  const startedAt = new Date(assignment.started_at || assignment.assigned_at);
+  // Sama dengan acuan due_at (calculateDueAt dari assigned_at), agar sisa waktu & status sejalan.
+  const startedAt = new Date(assignment.assigned_at || assignment.started_at);
   const dueAt = assignment.due_at ? new Date(assignment.due_at) : null;
   const lockedAt = assignment.completed_at ? new Date(assignment.completed_at) : null;
   const cutoff = lockedAt || now;
