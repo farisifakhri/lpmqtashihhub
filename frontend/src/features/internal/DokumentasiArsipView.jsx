@@ -11,6 +11,7 @@ import { TashihLoader } from '@/components/ui/TashihLoader';
 import { DokumentatorDocumentsPanel } from './components/DokumentatorDocumentsPanel';
 import { DokumentatorArchiveForm } from './components/DokumentatorArchiveForm';
 import { layananLabel } from '@/lib/glossary';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 // Sama dengan authorize POST /registrations/:id/documentation di backend
 const ARCHIVE_RECORDER_ROLES = ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'];
@@ -48,7 +49,7 @@ const localDay = (value) => {
 
 const MetaItem = ({ label, children }) => (
   <div className="min-w-0">
-    <dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{label}</dt>
+    <dt className="text-2xs font-semibold uppercase tracking-wider text-ink-muted">{label}</dt>
     <dd className="mt-0.5 text-sm text-ink break-words">{children || '—'}</dd>
   </div>
 );
@@ -288,23 +289,16 @@ export const DokumentasiArsipView = () => {
 
   return (
     <main className="mx-auto max-w-7xl space-y-5 pb-12">
-      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="hidden sm:flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 border border-brand-100 text-brand-700">
-            <FolderArchive className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-ink">Arsip Dokumen</h1>
-            <p className="text-sm text-ink-muted">Kumpulan dokumen dan formulir verifikasi dokumentasi per pendaftaran mushaf.</p>
-          </div>
-        </div>
-        {!selectedId && (
-          <Button variant="outline" size="sm" onClick={fetchList} disabled={loading} className="self-start sm:self-center">
+      <PageHeader
+        title="Arsip Dokumen"
+        subtitle="Kumpulan dokumen dan formulir verifikasi dokumentasi per pendaftaran mushaf."
+        actions={!selectedId && (
+          <Button variant="outline" size="sm" onClick={fetchList} disabled={loading}>
             <RefreshCw className={clsx('w-4 h-4', loading && 'animate-spin')} />
             Segarkan
           </Button>
         )}
-      </header>
+      />
 
       {selectedId ? (
         <ArchiveDetail id={selectedId} canRecordArchive={canRecordArchive} onBack={closeDetail} onSaved={fetchList} />
@@ -344,15 +338,15 @@ export const DokumentasiArsipView = () => {
                 className={clsx(FIELD, 'w-full pl-9')}
               />
             </div>
-            <label className="md:col-span-2 text-[11px] font-semibold text-ink-muted">
+            <label className="md:col-span-2 text-2xs font-semibold text-ink-muted">
               Dari tanggal
               <input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} className={clsx(FIELD, 'w-full mt-1')} />
             </label>
-            <label className="md:col-span-2 text-[11px] font-semibold text-ink-muted">
+            <label className="md:col-span-2 text-2xs font-semibold text-ink-muted">
               Sampai tanggal
               <input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} className={clsx(FIELD, 'w-full mt-1')} />
             </label>
-            <label className="md:col-span-3 text-[11px] font-semibold text-ink-muted">
+            <label className="md:col-span-3 text-2xs font-semibold text-ink-muted">
               Jenis pendaftaran
               <select value={jenis} onChange={(e) => { setJenis(e.target.value); setPage(1); }} className={clsx(FIELD, 'w-full mt-1')}>
                 <option value="ALL">Semua Jenis Pendaftaran</option>
@@ -392,11 +386,11 @@ export const DokumentasiArsipView = () => {
                       <span className="truncate">{reg.publisher?.legal_name || 'Penerbit'}</span>
                     </p>
                   </div>
-                  <span className="shrink-0 self-start sm:self-center rounded-full border border-line bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink">
+                  <span className="shrink-0 self-start sm:self-center rounded-full border border-line bg-surface-subtle px-2.5 py-1 text-2xs font-semibold text-ink">
                     {jenisLabel(reg)}
                   </span>
                   {!isArchiveFilled(reg) && (
-                    <span className="shrink-0 self-start sm:self-center rounded-full bg-civic-warningSoft border border-civic-warningLine px-2 py-0.5 text-[10px] font-semibold text-civic-warning">
+                    <span className="shrink-0 self-start sm:self-center rounded-full bg-civic-warningSoft border border-civic-warningLine px-2 py-0.5 text-2xs font-semibold text-civic-warning">
                       Belum dilihat
                     </span>
                   )}

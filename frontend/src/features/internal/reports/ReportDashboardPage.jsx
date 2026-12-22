@@ -372,7 +372,7 @@ export function ReportDashboardPage() {
                     <p className="mt-1 text-2xl font-bold tabular-nums text-ink" aria-live="polite">
                       {summaryLoading ? '…' : formatReportValue(summary?.summary?.[key], type)}
                     </p>
-                    <p className="mt-1 text-[11px] leading-4 text-ink-muted">{detail}</p>
+                    <p className="mt-1 text-2xs leading-4 text-ink-muted">{detail}</p>
                   </div>
                 </div>
               </Card>

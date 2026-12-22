@@ -124,7 +124,7 @@ export function FollowUpForm({ complaint, api, run, busy, error, onCancel }) {
           <input id="berkas-tindak-lanjut" ref={fileInput} type="file" accept=".pdf,application/pdf"
             aria-describedby="berkas-tindak-lanjut-info" aria-invalid={Boolean(fileError)}
             onChange={(e) => setFile(e.target.files?.[0] || null)} className={textareaClass} />
-          <div className="mt-1 flex items-center justify-between gap-3 text-[11px]">
+          <div className="mt-1 flex items-center justify-between gap-3 text-2xs">
             <p id="berkas-tindak-lanjut-info" className={fileError ? 'text-civic-danger' : 'text-ink-muted'}>
               {fileError || 'Format PDF, maksimal 2 MB.'}
             </p>

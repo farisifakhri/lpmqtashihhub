@@ -96,7 +96,7 @@ const TrackTimeline = ({ item }) => {
               <p className={`font-bold ${style.label}`}>{step.label}</p>
               {step.status && <div className="mt-1"><StatusBadge status={step.status} size="sm" /></div>}
               {step.actor && <p className="mt-0.5 text-ink">{step.actor}</p>}
-              {step.note && <p className="mt-0.5 font-mono text-[11px] text-ink-muted">{step.note}</p>}
+              {step.note && <p className="mt-0.5 font-mono text-2xs text-ink-muted">{step.note}</p>}
               <p className="mt-0.5 text-ink-muted">{formatDateTime(step.at) || (step.state === 'done' ? '' : 'Belum')}</p>
               <span className="sr-only">{step.state === 'done' ? '(selesai)' : step.state === 'current' ? '(sedang berjalan)' : '(belum)'}</span>
             </div>

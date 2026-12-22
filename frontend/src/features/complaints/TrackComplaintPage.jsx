@@ -108,7 +108,7 @@ export function TrackComplaintPage() {
             Lacak Pengaduan
           </button>
         </div>
-        <p className="mt-2 text-[11px] text-ink-muted">Contoh format: ADU-KC-20261111-XXXXXXXX</p>
+        <p className="mt-2 text-2xs text-ink-muted">Contoh format: ADU-KC-20261111-XXXXXXXX</p>
       </form>
 
       <div className="mt-6 space-y-5" aria-live="polite">

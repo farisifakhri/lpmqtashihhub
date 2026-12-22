@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import * as confirmModule from '@/components/ui/confirm';
 import { CoreTeamPage } from './CoreTeamPage';
 import apiClient from '@/api/client';
 import { userApi } from '@/api/user.api';
@@ -40,7 +41,7 @@ describe('CoreTeamPage (rotasi tim inti)', () => {
   });
 
   it('menampilkan kartu tim inti per tahun, membuat tahun baru, dan mengaktifkan tahun lain', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(confirmModule, 'confirmAction').mockReturnValue(true);
     apiClient.mockResolvedValue({ data: {
       active_version: 3, next_team_number: 1, rosters: roster, selected_year: 2026, active_year: 2026,
       periods: [{ year: 2026, version: 3, team_count: 2, is_active: true }, { year: 2027, version: 4, team_count: 2, is_active: false }],
@@ -63,7 +64,7 @@ describe('CoreTeamPage (rotasi tim inti)', () => {
   });
 
   it('tombol cuti menonaktifkan anggota tim inti aktif lewat endpoint cuti', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(confirmModule, 'confirmAction').mockReturnValue(true);
     apiClient.mockResolvedValue({ data: {
       active_version: 3, next_team_number: 1, selected_year: 2026, active_year: 2026,
       periods: [{ year: 2026, version: 3, team_count: 2, is_active: true }],

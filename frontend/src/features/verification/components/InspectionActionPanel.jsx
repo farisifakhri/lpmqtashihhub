@@ -36,7 +36,7 @@ export const InspectionActionPanel = ({
               <span className="font-semibold text-ink flex items-center gap-1.5">
                 <span>Checklist: {sesuaiCount + tidakBerlakuCount}/{totalChecklistCount} Selesai</span>
                 {tidakSesuaiCount > 0 && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-civic-dangerSoft text-civic-danger border border-civic-dangerLine">
+                  <span className="text-2xs font-bold px-1.5 py-0.2 rounded bg-civic-dangerSoft text-civic-danger border border-civic-dangerLine">
                     {tidakSesuaiCount} Tidak Sesuai (Ditolak)
                   </span>
                 )}

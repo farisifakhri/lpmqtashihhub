@@ -323,7 +323,7 @@ export function FaqManagement() {
       <Toast toast={toast} />
       <div className="flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="inline-flex rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-800">Konten publik landing page</span>
+          <span className="inline-flex rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-2xs font-bold text-brand-800">Konten publik landing page</span>
           <h2 id="faq-management-title" className="mt-2 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">Kelola FAQ</h2>
           <p className="mt-1 text-sm text-ink-muted">Buat, perbarui, dan atur publikasi pertanyaan yang sering diajukan.</p>
         </div>

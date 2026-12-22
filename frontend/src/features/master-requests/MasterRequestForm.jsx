@@ -291,7 +291,7 @@ export const MasterRequestForm = ({ defaults = {}, onSubmitted }) => {
       {/* Panel informasi & kemajuan */}
       <aside className="space-y-5 xl:sticky xl:top-24 xl:self-start">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-lpmq-soft px-3 py-1 text-[11px] font-semibold text-lpmq-dark">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-lpmq-soft px-3 py-1 text-2xs font-semibold text-lpmq-dark">
             <BookOpen className="h-3.5 w-3.5" aria-hidden="true" /> Layanan gratis LPMQ
           </span>
           <h1 className="mt-3 text-[28px] font-extrabold leading-tight tracking-tight text-ink">
@@ -565,7 +565,7 @@ export const MasterRequestForm = ({ defaults = {}, onSubmitted }) => {
               {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {submitting ? 'Mengirim...' : 'Kirim Permohonan'}
             </button>
-            {!agreed && <span className="text-[11px] text-ink-muted">Centang persetujuan untuk mengirim.</span>}
+            {!agreed && <span className="text-2xs text-ink-muted">Centang persetujuan untuk mengirim.</span>}
           </div>
         </div>
       </form>

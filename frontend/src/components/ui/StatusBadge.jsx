@@ -156,7 +156,7 @@ export const StatusBadge = ({
       {showIcon && renderIcon()}
       <span>{label}</span>
       {vm?.isSlaPaused && (
-        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-civic-warningSoft text-civic-warning border border-civic-warningLine ml-1">
+        <span className="text-2xs font-bold px-1.5 py-0.5 rounded bg-civic-warningSoft text-civic-warning border border-civic-warningLine ml-1">
           Di luar SLA
         </span>
       )}

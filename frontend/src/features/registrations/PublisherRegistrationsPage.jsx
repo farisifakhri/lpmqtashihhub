@@ -21,6 +21,7 @@ import { QueuePagination } from '@/components/common/QueueOverview';
 import { PublisherRegistrationCard } from './PublisherRegistrationCard';
 import { DocumentArchive } from '@/components/common/DocumentArchive';
 import { registrationNoLabel } from '@/lib/registration-number';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const STATUS_FILTER_OPTIONS = [
   ['ALL', 'Semua permohonan'],
@@ -136,29 +137,21 @@ export function PublisherRegistrationsPage({
         </Link>
       </div>
 
-      {/* Main Page Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-ink">
-            {documents ? 'Arsip Dokumen' : 'Permohonan Saya'}
-          </h1>
-          <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-            {documents
-              ? 'Surat pemberitahuan, disposisi, hasil tashih, dan semua versi dokumen resmi permohonan Anda.'
-              : 'Pantau status penelaahan naskah, lacak berkas fisik, dan tindak lanjuti tahapan pentashihan.'}
-          </p>
-        </div>
-
-        {!documents && (
+      <PageHeader
+        title={documents ? 'Arsip Dokumen' : 'Permohonan Saya'}
+        subtitle={documents
+          ? 'Surat pemberitahuan, disposisi, hasil tashih, dan semua versi dokumen resmi permohonan Anda.'
+          : 'Pantau status penelaahan naskah, lacak berkas fisik, dan tindak lanjuti tahapan pentashihan.'}
+        actions={!documents && (
           <Link
             to="/publisher/new-registration"
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-800 text-white px-4 py-2.5 text-xs font-bold hover:bg-brand-900 shadow-xs transition-colors"
+            className="inline-flex items-center gap-2 rounded-lg bg-brand-800 px-4 py-2.5 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-brand-900"
           >
             <Plus className="h-4 w-4" />
             Permohonan Tanda Tashih Baru
           </Link>
         )}
-      </header>
+      />
 
       {/* Modern Filter Toolbar */}
       <div className="space-y-3">

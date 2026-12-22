@@ -395,7 +395,7 @@ export function AddressAutocomplete({ value, onChange, onLocationChange, id, cla
                     className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-xl border border-line-strong bg-surface shadow-lg"
                 >
                     {(showRecent || osmResults || searching) && (
-                        <li role="presentation" className="px-3.5 pt-2 pb-1 text-[11px] font-semibold text-ink-muted">
+                        <li role="presentation" className="px-3.5 pt-2 pb-1 text-2xs font-semibold text-ink-muted">
                             {searching ? "Mencari di OpenStreetMap…" : osmResults ? "Hasil OpenStreetMap" : "Terbaru"}
                         </li>
                     )}
@@ -446,7 +446,7 @@ export function AddressAutocomplete({ value, onChange, onLocationChange, id, cla
                             )}
                         </li>
                     ))}
-                    <li role="presentation" className="flex justify-between gap-2 border-t border-line px-3.5 py-1 text-[10px] text-ink-muted">
+                    <li role="presentation" className="flex justify-between gap-2 border-t border-line px-3.5 py-1 text-2xs text-ink-muted">
                         <span>{osmResults || searching ? "" : "Tekan Enter untuk hasil lengkap OpenStreetMap"}</span>
                         <span>Data © OpenStreetMap contributors</span>
                     </li>
@@ -492,7 +492,7 @@ export function AddressAutocomplete({ value, onChange, onLocationChange, id, cla
                     )}
                 </MapContainer>
             </div>
-            <p className="mt-1 text-[11px] text-ink-muted">
+            <p className="mt-1 text-2xs text-ink-muted">
                 Cari alamat lalu geser pin, atau klik peta, tepat di gedung kantor Anda; alamat diisi otomatis dan tetap bisa diedit (lengkapi nomor/RT/RW). Pin samar = alamat terbaru.
             </p>
         </div>

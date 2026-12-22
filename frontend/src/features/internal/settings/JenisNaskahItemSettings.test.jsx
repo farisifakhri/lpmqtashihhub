@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import * as confirmModule from '@/components/ui/confirm';
 
 vi.mock('@/api/master.api', () => ({
   masterApi: {
@@ -43,7 +44,7 @@ describe('JenisNaskahItemSettings', () => {
     const DIGITAL = { id: 'i-2', code: 'DIGITAL', name: 'Digital', group_number: 2, role: 'DASAR', status: 'ACTIVE', fee_per_unit: '1000000', duration_initial: 15, duration_revision: 7, duration_dummy: 3 };
     masterApi.getJenisNaskahItems.mockResolvedValue({ data: [{ ...JUZ30, group_number: 1, status: 'ACTIVE' }, DIGITAL] });
     masterApi.removeJenisNaskahItem.mockResolvedValue({ data: DIGITAL });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(confirmModule, 'confirmAction').mockReturnValue(true);
     render(<JenisNaskahItemSettings />);
 
     await screen.findByLabelText("Tarif per unit Al-Qur'an 30 Juz");

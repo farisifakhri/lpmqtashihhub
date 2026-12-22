@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import * as confirmModule from '@/components/ui/confirm';
 import { MemoryRouter } from 'react-router-dom';
 import { SurveyManagementPage } from './SurveyManagementPage';
 import { surveyApi } from '@/api/survey.api';
@@ -31,7 +32,7 @@ describe('SurveyManagementPage (Super Admin)', () => {
     }
     // Sudah ada jawaban → tetap dihapus tanpa konfirmasi, jawabannya ikut terbuang.
     const remove = vi.spyOn(surveyApi, 'deleteSurvey').mockResolvedValue({ data: null });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.spyOn(confirmModule, 'confirmAction').mockReturnValue(true);
     const toast = vi.spyOn(toastModule, 'showToast');
     fireEvent.click(screen.getByRole('button', { name: 'Hapus Survei IKM 2027' }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith('s1', 'true'));
@@ -265,7 +266,7 @@ describe('SurveyManagementPage (Super Admin)', () => {
   it('tombol Hapus unsur tetap jalan walau unsurnya dipakai, tanpa konfirmasi', async () => {
     surveyApi.listUnsur.mockResolvedValue({ data: [unsur, { ...unsur, id: 'u2', name: 'Unsur terpakai', is_standard: false, _count: { items: 2 } }] });
     const remove = vi.spyOn(surveyApi, 'deleteUnsur').mockResolvedValue({ data: unsur });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.spyOn(confirmModule, 'confirmAction').mockReturnValue(true);
     const toast = vi.spyOn(toastModule, 'showToast');
     renderPage('/internal/surveys?tab=unsur');
 
@@ -288,7 +289,7 @@ describe('SurveyManagementPage (Super Admin)', () => {
 
   it('Nama Unsur menampilkan nomor urut Pedoman dan tombol Pulihkan Unsur Baku memanggil API', async () => {
     const restore = vi.spyOn(surveyApi, 'restoreStandardUnsur').mockResolvedValue({ data: [unsur] });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(confirmModule, 'confirmAction').mockReturnValue(true);
     renderPage('/internal/surveys?tab=unsur');
     expect(await screen.findByText('1.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Pulihkan Unsur Baku/ }));
@@ -370,7 +371,7 @@ describe('SurveyManagementPage (Super Admin)', () => {
   it('Pertanyaan Survei: Nama survei memasukkan pertanyaan ke survei; hapus tanpa konfirmasi dengan notifikasi 2 detik', async () => {
     const create = vi.spyOn(surveyApi, 'createQuestion').mockResolvedValue({ data: question });
     const remove = vi.spyOn(surveyApi, 'deleteQuestion').mockResolvedValue({ data: question });
-    const confirm = vi.spyOn(window, 'confirm');
+    const confirm = vi.spyOn(confirmModule, 'confirmAction');
     const toast = vi.spyOn(toastModule, 'showToast');
     surveyApi.listQuestions.mockResolvedValue({ data: [{ ...question, items: [{ survey: { id: 's1', name: 'Survei IKM 2027' } }], _count: { items: 1, answers: 0 } }, { ...question, id: 'q9', text: 'Pertanyaan bebas', items: [], _count: { items: 0, answers: 0 } }] });
     renderPage('/internal/surveys?tab=pertanyaan');
@@ -398,7 +399,7 @@ describe('SurveyManagementPage (Super Admin)', () => {
   it('pertanyaan yang sudah dijawab tetap bisa dihapus tanpa konfirmasi', async () => {
     surveyApi.listQuestions.mockResolvedValue({ data: [{ ...question, items: [], _count: { items: 0, answers: 3 } }] });
     const remove = vi.spyOn(surveyApi, 'deleteQuestion').mockResolvedValue({ data: null });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.spyOn(confirmModule, 'confirmAction').mockReturnValue(true);
     renderPage('/internal/surveys?tab=pertanyaan');
 
     const toast = vi.spyOn(toastModule, 'showToast');

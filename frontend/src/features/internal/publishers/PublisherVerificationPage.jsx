@@ -29,6 +29,8 @@ import { publisherRegistrationApi } from "@/api/publisher-registration.api";
 import { AccountSlaSummary } from "@/components/common/AccountSlaSummary";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { showToast } from "@/components/ui/toast";
 import { PrivateFileViewer } from "@/components/common/PrivateFileViewer";
 import { ConfirmationSummaryDialog } from "@/components/common/ConfirmationSummaryDialog";
 import { invalidateQueueCounts } from "@/api/queue.api";
@@ -401,7 +403,7 @@ export const PublisherVerificationPage = () => {
                 openDetailModal(detailData.id);
             }
         } catch (err) {
-            alert(err.message || "Gagal menerbitkan ulang token perbaikan.");
+            showToast(err.message || "Gagal menerbitkan ulang token perbaikan.");
         } finally {
             setIsResendingToken(false);
         }
@@ -416,7 +418,7 @@ export const PublisherVerificationPage = () => {
                 doc.nama_asli || `${doc.tipe}.pdf`
             );
         } catch (err) {
-            alert(err.message || "Gagal mengunduh dokumen.");
+            showToast(err.message || "Gagal mengunduh dokumen.");
         }
     };
 
@@ -428,38 +430,22 @@ export const PublisherVerificationPage = () => {
                 `sertifikat-${detailData.kode_pendaftaran}.pdf`
             );
         } catch (err) {
-            alert(err.message || "Gagal mengunduh sertifikat penerbit.");
+            showToast(err.message || "Gagal mengunduh sertifikat penerbit.");
         }
     };
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8 animate-page-in">
-            {/* Header Halaman */}
-            <header className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-100 text-brand-800 text-xs font-bold uppercase tracking-wider mb-1">
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Tata Kelola Penerbit</span>
-                    </div>
-                    <h1 className="text-2xl font-bold text-ink">
-                        Verifikasi Pendaftaran Penerbit
-                    </h1>
-                    <p className="mt-1 max-w-2xl text-xs sm:text-sm text-ink-muted">
-                        Pemeriksaan berkas legalitas, peninjauan potensi risiko keamanan berkas, dan pengambilan keputusan persetujuan pendaftaran akun penerbit mushaf Al-Qur'an.
-                    </p>
-                </div>
-
-                <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isLoading}
-                    onClick={loadRegistrations}
-                    className="cursor-pointer"
-                >
-                    <RefreshCw className={`h-4 w-4 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
-                    <span>Muat Ulang</span>
-                </Button>
-            </header>
+        <div className="space-y-6 animate-page-in">
+            <PageHeader
+                title="Verifikasi Pendaftaran Penerbit"
+                subtitle="Pemeriksaan berkas legalitas, peninjauan potensi risiko keamanan berkas, dan pengambilan keputusan persetujuan pendaftaran akun penerbit mushaf Al-Qur'an."
+                actions={(
+                    <Button variant="outline" size="sm" disabled={isLoading} onClick={loadRegistrations}>
+                        <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+                        Muat Ulang
+                    </Button>
+                )}
+            />
 
             {/* Alert Notifikasi Sukses / Error */}
             {successMessage && (
@@ -497,7 +483,7 @@ export const PublisherVerificationPage = () => {
                                 <h3 className="text-xs sm:text-sm font-bold text-ink">
                                     Tautan & Token Perbaikan Resmi Diterbitkan
                                 </h3>
-                                <p className="text-[11px] text-ink-muted">
+                                <p className="text-2xs text-ink-muted">
                                     Pemohon: <strong>{issuedRevisionInfo.publisherName}</strong> ({issuedRevisionInfo.code}) · Berlaku 14 hari
                                 </p>
                             </div>
@@ -535,7 +521,7 @@ export const PublisherVerificationPage = () => {
                                 )}
                             </button>
                         </div>
-                        <p className="text-[11px] text-ink-muted">
+                        <p className="text-2xs text-ink-muted">
                             Token: <code className="font-mono text-xs text-brand-fg select-all">{issuedRevisionInfo.token}</code>
                         </p>
                     </div>
@@ -633,7 +619,7 @@ export const PublisherVerificationPage = () => {
                     </form>
                 </div>
 
-                <div className="text-[11px] text-ink-muted flex items-center justify-between border-t border-line/60 pt-2.5">
+                <div className="text-2xs text-ink-muted flex items-center justify-between border-t border-line/60 pt-2.5">
                     <span>
                         Menampilkan <strong>{items.length}</strong> dari <strong>{pagination.total_records}</strong> permohonan pendaftaran.
                     </span>
@@ -687,7 +673,7 @@ export const PublisherVerificationPage = () => {
                                                 <h2 className="font-bold text-ink text-sm sm:text-base leading-tight">
                                                     {reg.nama_penerbit}
                                                 </h2>
-                                                <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-surface-subtle border border-line text-ink-muted">
+                                                <span className="font-mono text-2xs font-bold px-2 py-0.5 rounded-md bg-surface-subtle border border-line text-ink-muted">
                                                     {reg.kode_pendaftaran}
                                                 </span>
                                             </div>
@@ -697,7 +683,7 @@ export const PublisherVerificationPage = () => {
                                                 {reg.email && <span> · {reg.email}</span>}
                                             </p>
 
-                                            <div className="flex flex-wrap items-center gap-3 text-[11px] text-ink-muted pt-1">
+                                            <div className="flex flex-wrap items-center gap-3 text-2xs text-ink-muted pt-1">
                                                 <span className="flex items-center gap-1">
                                                     <Calendar className="w-3.5 h-3.5 text-brand-fg" />
                                                     Diajukan:{" "}
@@ -712,7 +698,7 @@ export const PublisherVerificationPage = () => {
 
                                                 {/* Peringatan Keamanan: Tautan Terdeteksi */}
                                                 {reg.tautan_terdeteksi && (
-                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-civic-warningSoft text-civic-warning border border-civic-warningLine font-bold text-[10px]">
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-civic-warningSoft text-civic-warning border border-civic-warningLine font-bold text-2xs">
                                                         <AlertTriangle className="w-3 h-3" />
                                                         Ada Tautan di Dokumen
                                                     </span>
@@ -804,7 +790,7 @@ export const PublisherVerificationPage = () => {
                         {/* Header Modal */}
                         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between bg-surface shrink-0">
                             <div>
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-brand-fg">
+                                <span className="text-2xs font-bold uppercase tracking-wider text-brand-fg">
                                     Verifikasi Berkas & Sidang Keputusan
                                 </span>
                                 <h2 className="text-lg font-bold text-ink">
@@ -844,7 +830,7 @@ export const PublisherVerificationPage = () => {
 
                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-xl bg-surface-subtle border border-line text-xs">
                                             <div>
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                                     Kode Pendaftaran
                                                 </span>
                                                 <span className="font-mono font-bold text-ink">
@@ -852,7 +838,7 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                                     Jenis Badan Usaha
                                                 </span>
                                                 <span className="font-semibold text-ink">
@@ -860,7 +846,7 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                                     Status Permohonan
                                                 </span>
                                                 <span className="font-semibold text-ink">
@@ -868,7 +854,7 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                                     NPWP Badan
                                                 </span>
                                                 <span className="font-mono font-semibold text-ink">
@@ -876,7 +862,7 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                                     NIB (OSS)
                                                 </span>
                                                 <span className="font-mono font-semibold text-ink">
@@ -884,7 +870,7 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                                     Versi Record
                                                 </span>
                                                 <span className="font-semibold text-ink">
@@ -892,7 +878,7 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                             </div>
                                             <div className="sm:col-span-2 lg:col-span-3">
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                                     Alamat Lengkap Kantor (Alamat Pengiriman Naskah Fisik)
                                                 </span>
                                                 <span className="font-medium text-ink leading-relaxed">
@@ -900,7 +886,7 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                                     Penanggung Jawab (PIC)
                                                 </span>
                                                 <span className="font-semibold text-ink">
@@ -908,7 +894,7 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                                     Nomor WhatsApp / HP
                                                 </span>
                                                 <span className="font-mono text-ink">
@@ -916,7 +902,7 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                                     Email Resmi
                                                 </span>
                                                 <span className="text-ink">
@@ -933,7 +919,7 @@ export const PublisherVerificationPage = () => {
                                                         <KeyRound className="w-4 h-4" />
                                                         <span>Status Token Perbaikan</span>
                                                     </div>
-                                                    <p className="text-[11px] text-ink-muted">
+                                                    <p className="text-2xs text-ink-muted">
                                                         {detailData.revision_token_info ? (
                                                             <>
                                                                 Status:{" "}
@@ -1019,19 +1005,19 @@ export const PublisherVerificationPage = () => {
                                                                         {label}
                                                                     </span>
                                                                     {isKtp && (
-                                                                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-surface-subtle border border-line text-ink-muted">
+                                                                        <span className="text-2xs font-semibold px-2 py-0.5 rounded bg-surface-subtle border border-line text-ink-muted">
                                                                             Audit Terpantau
                                                                         </span>
                                                                     )}
                                                                 </div>
-                                                                <p className="text-[11px] text-ink-muted truncate">
+                                                                <p className="text-2xs text-ink-muted truncate">
                                                                     Nama file: {doc.nama_asli} ·{" "}
                                                                     {Math.round((doc.ukuran_bytes || 0) / 1024)} KB
                                                                 </p>
 
                                                                 {/* Indikator Peringatan Tautan Terdeteksi */}
                                                                 {doc.tautan_terdeteksi && (
-                                                                    <div className="p-2 rounded-lg bg-civic-warningSoft border border-civic-warningLine text-[11px] text-civic-warning space-y-1">
+                                                                    <div className="p-2 rounded-lg bg-civic-warningSoft border border-civic-warningLine text-2xs text-civic-warning space-y-1">
                                                                         <div className="flex items-center gap-1.5 font-bold">
                                                                             <AlertTriangle className="w-3.5 h-3.5" />
                                                                             <span>Peringatan Keamanan: Terdeteksi Tautan URL di Dokumen</span>
@@ -1039,7 +1025,7 @@ export const PublisherVerificationPage = () => {
                                                                         {doc.daftar_tautan?.length > 0 && (
                                                                             <ul className="list-disc pl-4 text-ink-muted">
                                                                                 {doc.daftar_tautan.map((url, idx) => (
-                                                                                    <li key={idx} className="break-all font-mono text-[10px]">
+                                                                                    <li key={idx} className="break-all font-mono text-2xs">
                                                                                         {url}
                                                                                     </li>
                                                                                 ))}
@@ -1125,7 +1111,7 @@ export const PublisherVerificationPage = () => {
                                                     <CheckCircle2 className="w-4 h-4 text-brand-700" />
                                                     <span>Setujui Akun</span>
                                                 </div>
-                                                <span className="text-[11px] text-ink-muted leading-tight">
+                                                <span className="text-2xs text-ink-muted leading-tight">
                                                     Aktifkan akun penerbit agar dapat login dan mengajukan tashih.
                                                 </span>
                                             </button>
@@ -1143,7 +1129,7 @@ export const PublisherVerificationPage = () => {
                                                     <AlertTriangle className="w-4 h-4" />
                                                     <span>Perlu Perbaikan</span>
                                                 </div>
-                                                <span className="text-[11px] text-ink-muted leading-tight">
+                                                <span className="text-2xs text-ink-muted leading-tight">
                                                     Tandai dokumen yang perlu direvisi sebelum mengirim tautan perbaikan.
                                                 </span>
                                             </button>
@@ -1161,7 +1147,7 @@ export const PublisherVerificationPage = () => {
                                                     <XCircle className="w-4 h-4" />
                                                     <span>Tolak Pendaftaran</span>
                                                 </div>
-                                                <span className="text-[11px] text-ink-muted leading-tight">
+                                                <span className="text-2xs text-ink-muted leading-tight">
                                                     Tolak final dan bebaskan NPWP/NIB agar dapat mendaftar baru.
                                                 </span>
                                             </button>
@@ -1173,7 +1159,7 @@ export const PublisherVerificationPage = () => {
                                                     <p className="text-xs font-bold text-ink">
                                                         Dokumen yang perlu direvisi
                                                     </p>
-                                                    <p className="mt-0.5 text-[11px] leading-relaxed text-ink-muted">
+                                                    <p className="mt-0.5 text-2xs leading-relaxed text-ink-muted">
                                                         Tandai hanya dokumen yang harus diperbaiki. Penerbit akan diminta mengganti dokumen yang dipilih saja.
                                                     </p>
                                                 </div>
@@ -1208,13 +1194,13 @@ export const PublisherVerificationPage = () => {
                                                                         <span className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
                                                                             {label}
                                                                             {checked && (
-                                                                                <span className="inline-flex items-center gap-0.5 rounded-full border border-civic-warningLine bg-civic-warningSoft px-1.5 py-0.5 text-[9px] font-bold text-civic-warning">
+                                                                                <span className="inline-flex items-center gap-0.5 rounded-full border border-civic-warningLine bg-civic-warningSoft px-1.5 py-0.5 text-2xs font-bold text-civic-warning">
                                                                                     <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                                                                                     Dipilih
                                                                                 </span>
                                                                             )}
                                                                         </span>
-                                                                        <span className="mt-0.5 block truncate text-[10px] text-ink-muted">
+                                                                        <span className="mt-0.5 block truncate text-2xs text-ink-muted">
                                                                             {doc.nama_asli}
                                                                         </span>
                                                                     </span>
@@ -1223,11 +1209,11 @@ export const PublisherVerificationPage = () => {
                                                         })}
                                                     </div>
                                                 ) : (
-                                                    <p className="rounded-lg border border-line bg-surface p-2.5 text-[11px] text-ink-muted">
+                                                    <p className="rounded-lg border border-line bg-surface p-2.5 text-2xs text-ink-muted">
                                                         Tidak ada berkas terunggah. Gunakan catatan keputusan untuk menjelaskan data yang perlu diperbaiki.
                                                     </p>
                                                 )}
-                                                <p className="text-[10px] text-ink-muted">
+                                                <p className="text-2xs text-ink-muted">
                                                     Jika perbaikan hanya menyangkut data identitas atau kontak, biarkan semua dokumen tidak terpilih dan jelaskan pada catatan.
                                                 </p>
                                             </div>
@@ -1501,7 +1487,7 @@ export const PublisherVerificationPage = () => {
                                     className="w-full px-3 py-2 bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 text-ink"
                                     required
                                 />
-                                <p className="text-[11px] text-ink-muted">
+                                <p className="text-2xs text-ink-muted">
                                     Aksi perbaikan data ini akan tercatat dalam log audit resmi LPMQ beserta identitas Super Admin pelaksana.
                                 </p>
                             </div>

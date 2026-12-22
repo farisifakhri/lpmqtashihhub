@@ -57,7 +57,7 @@ export const COMPLAINT_STATUS_ORDER = Object.keys(COMPLAINT_STATUS_META);
 export const ComplaintStatusPill = ({ status }) => {
   const meta = COMPLAINT_STATUS_META[status];
   return (
-    <span className={`inline-flex whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-bold ${meta?.className || 'border-line bg-surface-subtle text-ink-muted'}`}>
+    <span className={`inline-flex whitespace-nowrap rounded-md border px-2 py-0.5 text-2xs font-bold ${meta?.className || 'border-line bg-surface-subtle text-ink-muted'}`}>
       {meta?.label || status}
     </span>
   );

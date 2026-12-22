@@ -18,7 +18,7 @@ const StepTracker = ({ status }) => {
         return (
           <li key={step.key} className="flex flex-col gap-1.5">
             <span className={`h-1.5 rounded-full ${done ? 'bg-lpmq-green' : active ? 'bg-lpmq-green/50' : 'bg-surface-subtle'}`} />
-            <span className={`flex items-center gap-1 text-[11px] ${done || active ? 'font-semibold text-ink' : 'text-ink-muted'}`}>
+            <span className={`flex items-center gap-1 text-2xs ${done || active ? 'font-semibold text-ink' : 'text-ink-muted'}`}>
               {done && <Check className="h-3 w-3 text-lpmq-green" aria-hidden="true" />}
               {step.label}
               <span className="sr-only">{done ? '(selesai)' : active ? '(sedang berjalan)' : '(belum)'}</span>

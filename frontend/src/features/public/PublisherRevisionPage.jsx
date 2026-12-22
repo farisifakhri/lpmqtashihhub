@@ -306,7 +306,7 @@ export const PublisherRevisionPage = () => {
                             <div>
                                 <label
                                     htmlFor="manual-token-field"
-                                    className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1.5"
+                                    className="block text-2xs font-bold uppercase tracking-wider text-ink-muted mb-1.5"
                                 >
                                     Token Perbaikan atau Kode Pendaftaran
                                 </label>
@@ -421,7 +421,7 @@ export const PublisherRevisionPage = () => {
                             <div className="p-3 rounded-lg bg-surface border border-line text-xs font-medium text-ink leading-relaxed">
                                 "{revisionData.alasan_perbaikan || "Harap lengkapi dan perbaiki berkas pendaftaran Anda."}"
                             </div>
-                            <p className="text-[11px] text-ink-muted leading-tight">
+                            <p className="text-2xs text-ink-muted leading-tight">
                                 {Array.isArray(revisionData.dokumen_perlu_diperbaiki)
                                     ? "Unggah ulang hanya dokumen bertanda Perlu Revisi. Dokumen lain tidak perlu dikirim kembali."
                                     : "Untuk permintaan revisi lama, ikuti catatan verifikator. Unggah ulang hanya dokumen yang disebut dalam catatan tersebut."}
@@ -431,7 +431,7 @@ export const PublisherRevisionPage = () => {
                         {/* Info Ringkas Pendaftaran */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-surface-subtle/70 border border-line text-xs">
                             <div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                     Kode Pendaftaran
                                 </span>
                                 <span className="font-mono font-bold text-ink">
@@ -439,7 +439,7 @@ export const PublisherRevisionPage = () => {
                                 </span>
                             </div>
                             <div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                     Jenis Penerbit
                                 </span>
                                 <span className="font-semibold text-ink">
@@ -447,7 +447,7 @@ export const PublisherRevisionPage = () => {
                                 </span>
                             </div>
                             <div>
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                                     Email Akun
                                 </span>
                                 <span className="font-semibold text-ink">
@@ -489,7 +489,7 @@ export const PublisherRevisionPage = () => {
                                                     <span className="text-xs font-bold text-ink">
                                                         {label}
                                                     </span>
-                                                    <div className="flex items-center gap-2 mt-0.5 text-[11px] text-ink-muted">
+                                                    <div className="flex items-center gap-2 mt-0.5 text-2xs text-ink-muted">
                                                         <span>Berkas saat ini: {doc.nama_file || "-"}</span>
                                                         <span>· {maxLabel}</span>
                                                     </div>
@@ -497,22 +497,22 @@ export const PublisherRevisionPage = () => {
 
                                                 <div>
                                                     {needsReplacement ? (
-                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-civic-warningSoft text-civic-warning border border-civic-warningLine">
+                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-bold bg-civic-warningSoft text-civic-warning border border-civic-warningLine">
                                                             <AlertTriangle className="w-3 h-3" />
                                                             Perlu Diganti
                                                         </span>
                                                     ) : markedAsUnchanged ? (
-                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-subtle text-ink-muted border border-line">
+                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-bold bg-surface-subtle text-ink-muted border border-line">
                                                             <CheckCircle2 className="w-3 h-3" />
                                                             Tidak Perlu Revisi
                                                         </span>
                                                     ) : needsManualReview ? (
-                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-civic-warningSoft text-civic-warning border border-civic-warningLine">
+                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-bold bg-civic-warningSoft text-civic-warning border border-civic-warningLine">
                                                             <AlertTriangle className="w-3 h-3" />
                                                             Cek Catatan
                                                         </span>
                                                     ) : (
-                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-50 text-brand-800 border border-brand-100">
+                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-bold bg-brand-50 text-brand-800 border border-brand-100">
                                                             <CheckCircle2 className="w-3 h-3" />
                                                             Valid / Sesuai
                                                         </span>
@@ -524,7 +524,7 @@ export const PublisherRevisionPage = () => {
                                             <div className="pt-1.5 border-t border-line/60">
                                                 {canReplace ? (
                                                     <>
-                                                        <label className="block text-[11px] text-ink-muted mb-1">
+                                                        <label className="block text-2xs text-ink-muted mb-1">
                                                             {needsReplacement
                                                                 ? "Pilih berkas baru untuk menggantikan dokumen ini (wajib):"
                                                                 : "Jika catatan verifikator menyebut dokumen ini, pilih berkas pengganti:"}
@@ -538,17 +538,17 @@ export const PublisherRevisionPage = () => {
                                                         />
                                                     </>
                                                 ) : (
-                                                    <p className="text-[11px] text-ink-muted">
+                                                    <p className="text-2xs text-ink-muted">
                                                         Dokumen ini tidak ditandai untuk revisi dan tidak perlu diunggah kembali.
                                                     </p>
                                                 )}
                                                 {fileErrors[doc.tipe] && (
-                                                    <p className="text-[11px] text-civic-danger mt-1">
+                                                    <p className="text-2xs text-civic-danger mt-1">
                                                         {fileErrors[doc.tipe]}
                                                     </p>
                                                 )}
                                                 {replacementFiles[doc.tipe] && (
-                                                    <p className="text-[11px] text-brand-700 font-semibold mt-1">
+                                                    <p className="text-2xs text-brand-700 font-semibold mt-1">
                                                         Berkas baru siap diunggah: {replacementFiles[doc.tipe].name}
                                                     </p>
                                                 )}
@@ -654,7 +654,7 @@ export const PublisherRevisionPage = () => {
                                     </>
                                 )}
                             </button>
-                            <p className="text-[11px] text-center text-ink-muted mt-2">
+                            <p className="text-2xs text-center text-ink-muted mt-2">
                                 Tautan perbaikan ini bersifat sekali pakai dan akan langsung hangus setelah formulir berhasil dikirimkan.
                             </p>
                         </div>
@@ -663,7 +663,7 @@ export const PublisherRevisionPage = () => {
             </div>
 
             {/* Footer */}
-            <div className="mt-6 text-center text-[11px] text-ink-muted">
+            <div className="mt-6 text-center text-2xs text-ink-muted">
                 Lajnah Pentashihan Mushaf Al-Qur'an &copy; 2026 Kementerian Agama RI
             </div>
         </div>

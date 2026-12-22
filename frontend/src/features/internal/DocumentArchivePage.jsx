@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useAuth } from '@/features/auth/AuthContext';
 import { accessRoles } from '@/lib/roles';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { DokumentasiArsipView } from './DokumentasiArsipView';
 
 // Sama dengan authorize GET /registrations/:id/documentation di backend
@@ -73,10 +74,7 @@ function RegistrationArchiveList() {
   const selectedItem = items.find(item => item.id === selectedId);
 
   return <main className="mx-auto max-w-7xl space-y-5 pb-12">
-    <header>
-      <h1 className="text-2xl font-bold text-ink">Arsip Dokumen</h1>
-      <p className="text-sm text-ink-muted">Semua versi surat, disposisi, dan hasil tashih untuk laporan Posdok-Q.</p>
-    </header>
+    <PageHeader title="Arsip Dokumen" subtitle="Semua versi surat, disposisi, dan hasil tashih untuk laporan Posdok-Q." />
 
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Panel Kiri: Daftar Naskah */}

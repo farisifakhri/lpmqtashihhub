@@ -224,7 +224,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
                 placeholder="Contoh: Jl. Menara No. 25, Kauman, Kudus, Jawa Tengah 59315"
                 className="w-full rounded-lg border border-line p-2 text-xs bg-white"
               />
-              <p className="text-[11px] text-ink-muted">
+              <p className="text-2xs text-ink-muted">
                 Alamat ini hanya dipakai untuk label ini dan tidak mengubah profil penerbit.
               </p>
             </div>

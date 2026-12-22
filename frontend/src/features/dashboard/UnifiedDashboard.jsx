@@ -3,6 +3,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { accessRoles } from '@/lib/roles';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { confirmAction } from '@/components/ui/confirm';
 import {
   CheckSquare,
   Users,
@@ -92,9 +93,11 @@ export const UnifiedDashboard = () => {
   const changeStatusFilter = value => { setStatusFilter(value); setPage(1); };
 
   const handleRemindPublisher = async (item) => {
-    if (!window.confirm(`Kirim notifikasi pengingat perbaikan naskah ke ${item.publisher?.legal_name || 'penerbit'}?`)) {
-      return;
-    }
+    if (!(await confirmAction({
+      title: 'Kirim pengingat perbaikan?',
+      message: `Notifikasi pengingat perbaikan naskah dikirim ke ${item.publisher?.legal_name || 'penerbit'}.`,
+      confirmLabel: 'Kirim Pengingat',
+    }))) return;
     setRemindingId(item.id);
     setReminderMessage('');
     try {
@@ -845,7 +848,7 @@ export const UnifiedDashboard = () => {
                       <td className="py-4 px-6 text-xs">
                         <div className="space-y-1.5">
                           <div className="flex items-center gap-1.5" title="Verifikator Berkas">
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-50 text-brand-900 border border-brand-200 shrink-0">
+                            <span className="text-2xs font-bold px-1.5 py-0.5 rounded bg-brand-50 text-brand-900 border border-brand-200 shrink-0">
                               Verifikator
                             </span>
                             <span className="font-semibold text-ink truncate max-w-[130px]">
@@ -855,7 +858,7 @@ export const UnifiedDashboard = () => {
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5" title="Distributor Sidang">
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-civic-infoSoft text-civic-info border border-civic-infoLine shrink-0">
+                            <span className="text-2xs font-bold px-1.5 py-0.5 rounded bg-civic-infoSoft text-civic-info border border-civic-infoLine shrink-0">
                               Distributor
                             </span>
                             <span className="font-semibold text-ink truncate max-w-[130px]">

@@ -89,12 +89,12 @@ export function InspectionDocumentStudio({
                   Studio Berkas & Naskah Digital
                 </h3>
                 {allFiles.length > 0 && (
-                  <span className="text-[11px] font-mono px-2 py-0.2 rounded-full bg-brand-50 text-brand-900 border border-brand-200 font-bold">
+                  <span className="text-2xs font-mono px-2 py-0.2 rounded-full bg-brand-50 text-brand-900 border border-brand-200 font-bold">
                     {allFiles.length} Berkas
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-ink-muted hidden sm:block">
+              <p className="text-2xs text-ink-muted hidden sm:block">
                 {allFiles.length > 0
                   ? 'Pratinjau naskah & dokumen kelengkapan administrasi pemohon'
                   : 'Master cetak fisik di ruang pentashihan TMII'}
@@ -198,10 +198,10 @@ export function InspectionDocumentStudio({
                   <span className="font-bold text-ink truncate">
                     {getFileLabel(activeFile)}
                   </span>
-                  <span className="text-ink-muted truncate text-[11px]">
+                  <span className="text-ink-muted truncate text-2xs">
                     · {activeFile.file_name || activeFile.original_name || 'Dokumen PDF'}
                   </span>
-                  <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-white border border-line text-ink-muted shrink-0">
+                  <span className="font-mono text-2xs px-1.5 py-0.2 rounded bg-white border border-line text-ink-muted shrink-0">
                     {activeFile.type === 'LINK' ? 'Tautan' : activeFile.file_size ? `${Math.round(activeFile.file_size / 1024)} KB` : 'PDF'}
                   </span>
                 </div>
@@ -212,7 +212,7 @@ export function InspectionDocumentStudio({
                       href={activeFile.file_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-800 hover:underline px-2 py-0.5"
+                      className="inline-flex items-center gap-1 text-2xs font-semibold text-brand-800 hover:underline px-2 py-0.5"
                     >
                       <ExternalLink className="w-3 h-3" />
                       <span>Tab Baru</span>
@@ -259,7 +259,7 @@ export function InspectionDocumentStudio({
                         <BookOpen className="w-7 h-7" />
                       </div>
                       <div className="space-y-1">
-                        <span className="text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-900 border border-brand-200 inline-block">
+                        <span className="text-2xs font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-900 border border-brand-200 inline-block">
                           Master Cetak Fisik Resmi
                         </span>
                         <h4 className="text-base font-bold text-ink leading-snug">
@@ -273,7 +273,7 @@ export function InspectionDocumentStudio({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2">
                       <div className="p-3 rounded-xl border border-line bg-surface-subtle space-y-1">
-                        <span className="text-[10px] font-bold text-ink-muted uppercase">Tanda Terima Fisik Naskah</span>
+                        <span className="text-2xs font-bold text-ink-muted uppercase">Tanda Terima Fisik Naskah</span>
                         <div className="flex items-center justify-between">
                           <span className="font-mono font-bold text-brand-900 text-xs">
                             {physicalMaster?.receipt_no || 'TT-LPMQ-PENDING'}
@@ -282,7 +282,7 @@ export function InspectionDocumentStudio({
                             <button
                               type="button"
                               onClick={() => handleCopyReceipt(physicalMaster.receipt_no)}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-800 hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-2xs font-bold text-brand-800 hover:underline cursor-pointer"
                             >
                               {copiedReceipt ? <Check className="w-3 h-3 text-brand-700" /> : <Copy className="w-3 h-3" />}
                               {copiedReceipt ? 'Disalin' : 'Salin'}
@@ -292,21 +292,21 @@ export function InspectionDocumentStudio({
                       </div>
 
                       <div className="p-3 rounded-xl border border-line bg-surface-subtle space-y-1">
-                        <span className="text-[10px] font-bold text-ink-muted uppercase">Format & Jumlah</span>
+                        <span className="text-2xs font-bold text-ink-muted uppercase">Format & Jumlah</span>
                         <p className="text-xs font-semibold text-ink">
                           Format {physicalMaster?.format || 'A4'} · {physicalMaster?.volume_count || 30} Jilid
                         </p>
                       </div>
 
                       <div className="p-3 rounded-xl border border-line bg-surface-subtle space-y-1">
-                        <span className="text-[10px] font-bold text-ink-muted uppercase">Kondisi Berkas</span>
+                        <span className="text-2xs font-bold text-ink-muted uppercase">Kondisi Berkas</span>
                         <p className="text-xs font-semibold text-brand-800">
                           {physicalMaster?.condition || 'BAIK & LENGKAP'}
                         </p>
                       </div>
 
                       <div className="p-3 rounded-xl border border-line bg-surface-subtle space-y-1">
-                        <span className="text-[10px] font-bold text-ink-muted uppercase">Lokasi Penelaahan</span>
+                        <span className="text-2xs font-bold text-ink-muted uppercase">Lokasi Penelaahan</span>
                         <p className="text-xs font-semibold text-ink">
                           LPMQ TMII, Jakarta Timur
                         </p>
@@ -339,16 +339,16 @@ export function InspectionDocumentStudio({
               </span>
               <span className="text-ink-muted hidden sm:inline">·</span>
               {physicalMaster?.receipt_no ? (
-                <span className="font-mono text-[11px] bg-brand-100 text-brand-800 border border-brand-200 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
+                <span className="font-mono text-2xs bg-brand-100 text-brand-800 border border-brand-200 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
                   <span>✓ Fisik Diterima: {physicalMaster.receipt_no}</span>
                 </span>
               ) : (
-                <span className="font-mono text-[11px] bg-surface-subtle text-ink-muted border border-line px-2 py-0.5 rounded-full">
+                <span className="font-mono text-2xs bg-surface-subtle text-ink-muted border border-line px-2 py-0.5 rounded-full">
                   Penerimaan: Menunggu Verifikasi Fisik
                 </span>
               )}
               <span className="text-ink-muted hidden md:inline">·</span>
-              <span className="text-ink-muted text-[11px] hidden md:inline">
+              <span className="text-ink-muted text-2xs hidden md:inline">
                 Format: <strong>{physicalMaster?.format || 'A4'}</strong> ({physicalMaster?.volume_count || 30} Jilid)
               </span>
             </div>
@@ -368,14 +368,14 @@ export function InspectionDocumentStudio({
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                 {/* Identitas Pemohon */}
                 <div className="p-3 bg-white rounded-xl border border-line space-y-1 shadow-2xs">
-                  <span className="text-[10px] font-bold text-ink-muted uppercase tracking-wider block">
+                  <span className="text-2xs font-bold text-ink-muted uppercase tracking-wider block">
                     Penerbit Pemohon
                   </span>
                   <p className="font-bold text-ink text-xs">{publisher.legal_name || '-'}</p>
-                  <p className="text-ink-muted text-[11px] leading-relaxed line-clamp-2">
+                  <p className="text-ink-muted text-2xs leading-relaxed line-clamp-2">
                     {publisher.address || 'Alamat kantor terdaftar'}
                   </p>
-                  <div className="pt-1 text-[11px] text-ink-muted flex items-center gap-1.5">
+                  <div className="pt-1 text-2xs text-ink-muted flex items-center gap-1.5">
                     <span>Layanan:</span>
                     <strong className="text-brand-900 font-semibold">
                       {layananLabel(registration, 'Mushaf Standar')}
@@ -385,7 +385,7 @@ export function InspectionDocumentStudio({
 
                 {/* Tanda Terima Fisik */}
                 <div className="p-3 bg-white rounded-xl border border-line space-y-1 shadow-2xs">
-                  <span className="text-[10px] font-bold text-ink-muted uppercase tracking-wider block">
+                  <span className="text-2xs font-bold text-ink-muted uppercase tracking-wider block">
                     Penerimaan Master Fisik di TMII
                   </span>
                   {physicalMaster?.receipt_no ? (
@@ -397,22 +397,22 @@ export function InspectionDocumentStudio({
                         <button
                           type="button"
                           onClick={() => handleCopyReceipt(physicalMaster.receipt_no)}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-800 hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-2xs font-bold text-brand-800 hover:underline cursor-pointer"
                         >
                           {copiedReceipt ? <Check className="w-3 h-3 text-brand-700" /> : <Copy className="w-3 h-3" />}
                           {copiedReceipt ? 'Tersalin' : 'Salin'}
                         </button>
                       </div>
-                      <p className="text-ink-muted text-[11px]">
+                      <p className="text-ink-muted text-2xs">
                         Format: <strong>{physicalMaster.format || 'A4'}</strong> ·{' '}
                         <strong>{physicalMaster.volume_count || 30} Jilid</strong>
                       </p>
-                      <p className="text-brand-800 font-semibold text-[11px]">
+                      <p className="text-brand-800 font-semibold text-2xs">
                         Kondisi: {physicalMaster.condition || 'Baik'}
                       </p>
                     </div>
                   ) : (
-                    <p className="text-ink-muted text-[11px] italic">
+                    <p className="text-ink-muted text-2xs italic">
                       Menunggu verifikasi fisik di Penerimaan LPMQ.
                     </p>
                   )}
@@ -420,7 +420,7 @@ export function InspectionDocumentStudio({
 
                 {/* SLA Indicator */}
                 <div className="p-3 bg-white rounded-xl border border-line shadow-2xs flex flex-col justify-center">
-                  <span className="text-[10px] font-bold text-ink-muted uppercase tracking-wider block mb-1">
+                  <span className="text-2xs font-bold text-ink-muted uppercase tracking-wider block mb-1">
                     Target Waktu Layanan (SLA)
                   </span>
                   {assignment?.sla ? (

@@ -71,7 +71,7 @@ export function buildSections(items, now = new Date()) {
 
 function TimeStamp({ iso }) {
   return (
-    <time dateTime={iso} title={fullTime(iso)} className="shrink-0 text-[11px] tabular-nums text-ink-muted">
+    <time dateTime={iso} title={fullTime(iso)} className="shrink-0 text-2xs tabular-nums text-ink-muted">
       {relativeTime(iso)}
     </time>
   );
@@ -165,7 +165,7 @@ function GroupRow({ row, linkFor, descFor, onMarkRead, onNavigate }) {
       >
         <span className={clsx('relative mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', tone)}>
           <Icon className="h-4 w-4" aria-hidden="true" />
-          <span className="absolute -bottom-1 -right-1 rounded-full border border-surface bg-ink px-1 text-[10px] font-bold leading-4 text-surface">
+          <span className="absolute -bottom-1 -right-1 rounded-full border border-surface bg-ink px-1 text-2xs font-bold leading-4 text-surface">
             {row.items.length}
           </span>
         </span>
@@ -209,7 +209,7 @@ export function NotificationInbox({
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-bold text-ink">Pemberitahuan</h3>
           {unreadCount > 0 && (
-            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-fg">{unreadCount} baru</span>
+            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-2xs font-semibold text-brand-fg">{unreadCount} baru</span>
           )}
         </div>
         <div className="flex items-center gap-1">
@@ -250,7 +250,7 @@ export function NotificationInbox({
               )}
             >
               {label}
-              <span className={clsx('min-w-5 rounded-full px-1.5 text-[10px] leading-5', tab === key && count > 0 ? 'bg-brand-800 text-surface' : 'bg-line text-ink-muted')}>
+              <span className={clsx('min-w-5 rounded-full px-1.5 text-2xs leading-5', tab === key && count > 0 ? 'bg-brand-800 text-surface' : 'bg-line text-ink-muted')}>
                 {count}
               </span>
             </button>
@@ -291,7 +291,7 @@ export function NotificationInbox({
         ) : (
           sections.map((section) => (
             <section key={section.label} className="pt-1">
-              <h4 className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-ink-muted">{section.label}</h4>
+              <h4 className="px-3 pt-2 pb-1 text-2xs font-bold uppercase tracking-widest text-ink-muted">{section.label}</h4>
               {section.rows.map((row) => (row.items.length > 1 ? (
                 <GroupRow key={row.key} row={row} linkFor={linkFor} descFor={descFor} onMarkRead={onMarkRead} onNavigate={onNavigate} />
               ) : (

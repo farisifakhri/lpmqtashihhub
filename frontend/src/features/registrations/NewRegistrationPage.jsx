@@ -6,6 +6,7 @@ import { invalidateQueueCounts } from '@/api/queue.api';
 import { fileApi } from '@/api/file.api';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { RegistrationReceiptDialog } from './RegistrationReceiptDialog';
 import {
   RegistrationStepper,
@@ -1202,26 +1203,17 @@ export const NewRegistrationPage = () => {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-28 lg:pb-12 animate-fadeIn">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-line">
-        <div>
-          <Link
-            to="/publisher"
-            className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-brand-700 font-semibold mb-1 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Kembali ke Dasbor
-          </Link>
-          <h1 className="text-xl sm:text-2xl font-black text-ink tracking-tight">
-            Formulir Permohonan Surat Tanda Tashih
-          </h1>
-          <p className="text-xs text-ink-muted mt-0.5">
-            Layanan Surat Tanda Tashih — Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ) Kemenag RI
-          </p>
-        </div>
-
-        {/* Global Action Toolbar */}
-        <div className="flex items-center gap-2 self-start sm:self-auto flex-shrink-0">
+      <Link
+        to="/publisher"
+        className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-brand-700 font-semibold transition-colors"
+      >
+        <ArrowLeft className="w-3.5 h-3.5" />
+        Kembali ke Dasbor
+      </Link>
+      <PageHeader
+        title="Formulir Permohonan Surat Tanda Tashih"
+        subtitle="Layanan Surat Tanda Tashih — Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ) Kemenag RI"
+        actions={<>
           <Button
             type="button"
             variant="outline"
@@ -1245,8 +1237,8 @@ export const NewRegistrationPage = () => {
           >
             {isSubmitting ? (uploadingFiles ? 'Mengunggah Berkas...' : 'Memproses...') : 'Kirim Permohonan'}
           </Button>
-        </div>
-      </div>
+        </>}
+      />
 
       {/* Autosave Draft Notification Banner */}
       {hasAutosaveDraft && (

@@ -32,6 +32,7 @@ import { DokumentatorHistoryModal } from './components/DokumentatorHistoryModal'
 import { SttDraftDialog } from './components/SttDraftDialog';
 import { ExemplarReceiptCard } from './components/ExemplarReceiptCard';
 import { layananLabel } from '@/lib/glossary';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const archiveHref = (id) => `/internal/archive?id=${encodeURIComponent(id)}`;
 
@@ -111,7 +112,7 @@ const SttProgress = ({ reg }) => {
           )}
           <span
             className={clsx(
-              'relative z-10 flex items-center justify-center w-6 h-6 rounded-full border-2 text-[11px] font-bold',
+              'relative z-10 flex items-center justify-center w-6 h-6 rounded-full border-2 text-2xs font-bold',
               STEP_DOT[step.state]
             )}
           >
@@ -119,7 +120,7 @@ const SttProgress = ({ reg }) => {
           </span>
           <span
             className={clsx(
-              'mt-1.5 text-[11px] leading-tight truncate max-w-full px-0.5',
+              'mt-1.5 text-2xs leading-tight truncate max-w-full px-0.5',
               step.state === 'todo' ? 'text-ink-muted' : 'text-ink font-semibold'
             )}
           >
@@ -471,25 +472,10 @@ export const DokumentatorArchivePage = () => {
         objectName={sttSubmitTarget?.label}
         loading={saving}
       />
-      {/* Page Header */}
-      <div className="bg-surface border-b border-line -mt-6 -mx-6 px-6 py-5 sm:px-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="hidden sm:flex w-12 h-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 border border-brand-100 text-brand-700">
-              <FolderArchive className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-brand-fg">
-                Modul Pengarsipan & Verifikasi Fisik
-              </div>
-              <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight mt-0.5">
-                Dokumentator: Pengarsipan Naskah & Deposit Mushaf
-              </h1>
-              <p className="text-sm text-ink-muted mt-1 max-w-3xl">
-                Pencatatan berkas arsip naskah master, verifikasi tanda terima deposit 5 eksemplar, dan evaluasi mutu fisik sesuai standar Tashih.go.id.
-              </p>
-            </div>
-          </div>
+      <PageHeader
+        title="Dokumentator: Pengarsipan Naskah & Deposit Mushaf"
+        subtitle="Pencatatan berkas arsip naskah master, verifikasi tanda terima deposit 5 eksemplar, dan evaluasi mutu fisik sesuai standar Tashih.go.id."
+        actions={(
           <Button
             variant="outline"
             size="sm"
@@ -498,13 +484,12 @@ export const DokumentatorArchivePage = () => {
               if (selectedId) loadDetail(selectedId);
             }}
             disabled={loadingList}
-            className="self-start md:self-center"
           >
             <RefreshCw className={clsx('w-4 h-4', loadingList && 'animate-spin')} />
             Segarkan
           </Button>
-        </div>
-      </div>
+        )}
+      />
 
       {/* Main Grid: Master List (Left) and Workspace (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -550,7 +535,7 @@ export const DokumentatorArchivePage = () => {
                 <SlidersHorizontal className="w-4 h-4" />
                 <span className="hidden sm:inline">Filter</span>
                 {activeDropdownCount > 0 && (
-                  <span className="rounded-full bg-brand-700 px-1.5 text-[10px] leading-4 text-white tabular-nums">
+                  <span className="rounded-full bg-brand-700 px-1.5 text-2xs leading-4 text-white tabular-nums">
                     {activeDropdownCount}
                   </span>
                 )}
@@ -629,12 +614,12 @@ export const DokumentatorArchivePage = () => {
 
             {/* Filter Tabs */}
             <div className="mt-3 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Tahap</span>
+              <span className="text-2xs font-semibold uppercase tracking-wider text-ink-muted">Tahap</span>
               {hasActiveFilter && (
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="text-[11px] font-semibold text-brand-fg hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+                  className="text-2xs font-semibold text-brand-fg hover:underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
                 >
                   Reset filter
                 </button>
@@ -661,7 +646,7 @@ export const DokumentatorArchivePage = () => {
                       {tab.label}
                       <span
                         className={clsx(
-                          'min-w-[1.25rem] rounded-full px-1.5 text-[10px] leading-4 tabular-nums',
+                          'min-w-[1.25rem] rounded-full px-1.5 text-2xs leading-4 tabular-nums',
                           active ? 'bg-white/20 text-white' : 'bg-surface-subtle text-ink-muted'
                         )}
                       >
@@ -712,7 +697,7 @@ export const DokumentatorArchivePage = () => {
                       {/* Card Header */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-[11px] font-mono text-ink-muted">
+                          <div className="flex items-center gap-1.5 text-2xs font-mono text-ink-muted">
                             <span className="font-semibold text-brand-800">{item.registration_no}</span>
                             <span aria-hidden="true">·</span>
                             <span>{new Date(item.created_at).toLocaleDateString('id-ID')}</span>
@@ -741,7 +726,7 @@ export const DokumentatorArchivePage = () => {
                       <div className="mt-3.5 rounded-lg border border-line bg-surface-subtle/70 px-2 pt-2.5 pb-2">
                         <SttProgress reg={item} />
                         {(sttDoc || archiveCode) && (
-                          <div className="mt-2 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[11px] font-mono text-ink-muted">
+                          <div className="mt-2 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-2xs font-mono text-ink-muted">
                             {sttDoc && <span className="truncate">STT: <span className="text-brand-800">{sttDoc.document_no}</span></span>}
                             {archiveCode && <span className="truncate text-civic-success">Arsip: {archiveCode}</span>}
                           </div>

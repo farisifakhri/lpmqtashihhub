@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import apiClient from '@/api/client';
 import { userApi } from '@/api/user.api';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { confirmAction } from '@/components/ui/confirm';
 
 const fields = [
   ['verifier_id', 'VERIFIKATOR', 'Verifikator'],
@@ -118,22 +120,22 @@ export function CoreTeamPage() {
   // Status akun anggota yang tersimpan di roster tahun terpilih (untuk tombol cuti).
   const savedStatus = new Map(savedRosters.flatMap(row => [row.verifier, row.distributor, row.documenter])
     .filter(Boolean).map(account => [account.id, account.status]));
-  const toggleLeave = (account, onLeave) => {
+  const toggleLeave = async (account, onLeave) => {
     const question = onLeave
-      ? `Cutikan ${account.name}? Akunnya dinonaktifkan dan tugas baru posisinya dilanjutkan petugas posisi yang sama dari tim berikutnya.`
-      : `Aktifkan kembali ${account.name} dari cuti?`;
-    if (!window.confirm(question)) return;
+      ? { title: `Cutikan ${account.name}?`, message: 'Akunnya dinonaktifkan dan tugas baru posisinya dilanjutkan petugas posisi yang sama dari tim berikutnya.', confirmLabel: 'Cutikan' }
+      : { title: `Aktifkan kembali ${account.name}?`, message: 'Akun kembali aktif dari cuti.', confirmLabel: 'Aktifkan' };
+    if (!(await confirmAction(question))) return;
     save(`/core-teams/members/${account.id}/leave`, { on_leave: onLeave }, {
       success: onLeave ? `${account.name} dicutikan. Tugas baru posisinya dilanjutkan tim berikutnya.` : `${account.name} aktif kembali.`,
       refreshUsers: true,
     });
   };
 
-  return <main className="max-w-6xl mx-auto p-6 space-y-6">
-    <div>
-      <h1 className="text-2xl font-bold">Rotasi tim inti</h1>
-      <p className="text-sm text-ink-muted">Tim dipilih urut saat verifikator ditugaskan. Tim yang sudah melekat pada permohonan tetap sama.</p>
-    </div>
+  return <main className="max-w-7xl mx-auto space-y-6 pb-12">
+    <PageHeader
+      title="Rotasi tim inti"
+      subtitle="Tim dipilih urut saat verifikator ditugaskan. Tim yang sudah melekat pada permohonan tetap sama."
+    />
     {error && <p role="alert" className="text-civic-danger">{error}</p>}
     {message && <p role="status" className="text-brand-fg">{message}</p>}
     <section className="border rounded-xl p-4 space-y-3">
@@ -196,8 +198,8 @@ export function CoreTeamPage() {
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy || period.year === selectedYear} onClick={() => openYear(period.year)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">{period.year === selectedYear ? 'Sedang dikelola' : 'Kelola'}</button>
             {period.is_active
-              ? <button type="button" disabled={busy} onClick={() => window.confirm(`Nonaktifkan Tim Inti ${period.year}? Naskah baru tidak mendapat tim otomatis sampai ada tim inti yang diaktifkan.`) && save(`/core-teams/periods/${period.year}/deactivate`, undefined, { method: 'POST', success: `Tim Inti ${period.year} dinonaktifkan.` })} className="rounded border border-civic-danger px-3 py-1.5 text-sm text-civic-danger disabled:opacity-50">Nonaktifkan</button>
-              : <button type="button" disabled={busy} onClick={() => window.confirm(`Aktifkan Tim Inti ${period.year}? Naskah baru berikutnya memakai tim inti ini, dan naskah yang belum ditugaskan verifikator dari tim inti tahun lain ikut dirotasi ulang.`) && activate(period.year)} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
+              ? <button type="button" disabled={busy} onClick={async () => (await confirmAction({ title: `Nonaktifkan Tim Inti ${period.year}?`, message: 'Naskah baru tidak mendapat tim otomatis sampai ada tim inti yang diaktifkan.', confirmLabel: 'Nonaktifkan', variant: 'danger' })) && save(`/core-teams/periods/${period.year}/deactivate`, undefined, { method: 'POST', success: `Tim Inti ${period.year} dinonaktifkan.` })} className="rounded border border-civic-danger px-3 py-1.5 text-sm text-civic-danger disabled:opacity-50">Nonaktifkan</button>
+              : <button type="button" disabled={busy} onClick={async () => (await confirmAction({ title: `Aktifkan Tim Inti ${period.year}?`, message: 'Naskah baru berikutnya memakai tim inti ini, dan naskah yang belum ditugaskan verifikator dari tim inti tahun lain ikut dirotasi ulang.', confirmLabel: 'Aktifkan' })) && activate(period.year)} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
           </div>
         </div>)}
         <div className={`rounded-xl border border-dashed p-4 space-y-2 flex flex-col justify-between ${draftYear ? 'border-brand-700 ring-1 ring-brand-700' : ''}`}>
@@ -218,8 +220,8 @@ export function CoreTeamPage() {
       </div>
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="text-left p-2">Tim</th>{fields.map(([, , label]) => <th key={label} className="text-left p-2">{label}</th>)}</tr></thead>
         <tbody>{teams.map((team, index) => <tr key={team.team_number} className={`border-t ${team.team_number === assignTeam ? 'bg-brand-50' : ''}`}><td className="p-2">{team.team_number}
-          {team.team_number === assignTeam && <span className="block text-[10px] font-semibold text-brand-800">Berikutnya ditugaskan ({config.pending_assignment[0].registration_no})</span>}
-          {team.team_number === config?.next_team_number && <span className="block text-[10px] text-ink-muted">Giliran penugasan berikutnya</span>}</td>{fields.map(([field, role, label]) =>
+          {team.team_number === assignTeam && <span className="block text-2xs font-semibold text-brand-800">Berikutnya ditugaskan ({config.pending_assignment[0].registration_no})</span>}
+          {team.team_number === config?.next_team_number && <span className="block text-2xs text-ink-muted">Giliran penugasan berikutnya</span>}</td>{fields.map(([field, role, label]) =>
           <td key={field} className="p-2 align-top"><select aria-label={`${label} tim ${team.team_number}`} value={team[field]} onChange={event => updateTeam(index, field, event.target.value)} className="border rounded p-2 w-full min-w-44"><option value="">Pilih akun aktif</option>{(users[role] || [])
             .filter(account => account.id === team[field] || !takenIds.has(account.id))
             .map(account => <option key={account.id} value={account.id}>{account.name}</option>)}

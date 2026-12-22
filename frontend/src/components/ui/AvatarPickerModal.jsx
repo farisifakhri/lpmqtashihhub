@@ -61,7 +61,7 @@ export function AvatarPickerModal({
             <div className="hidden items-center gap-2.5 rounded-xl border border-civicGold-500/40 bg-civicGold-100 px-3 py-2 sm:flex">
               <UserAvatar avatarId={currentAvatarId} name={userName} role={userRole} size="md" />
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold text-civicGold-700">Avatar Aktif Anda</div>
+                <div className="text-2xs font-semibold text-civicGold-700">Avatar Aktif Anda</div>
                 <div className="max-w-40 truncate text-sm font-bold text-ink">
                   {AVATAR_OPTIONS.find((opt) => opt.id === currentAvatarId)?.label || 'Monogram Rub el Hizb'}
                 </div>
@@ -97,7 +97,7 @@ export function AvatarPickerModal({
               <div className="flex flex-wrap items-center gap-2 text-sm font-bold leading-snug text-ink sm:text-base">
                 Rub el Hizb Monogram (۞)
                 {!currentAvatarId && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-brand-700 text-white font-semibold">
+                  <span className="text-2xs px-2 py-0.5 rounded-full bg-brand-700 text-white font-semibold">
                     Aktif
                   </span>
                 )}
@@ -130,7 +130,7 @@ export function AvatarPickerModal({
                       )}
                     >
                       <div className={clsx('relative flex h-36 items-end justify-center bg-gradient-to-br', opt.bg)}>
-                        <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-ink shadow-xs">
+                        <span className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2.5 py-0.5 text-2xs font-semibold text-ink shadow-xs">
                           {opt.tag}
                         </span>
                         {isSelected && (

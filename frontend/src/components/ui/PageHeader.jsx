@@ -15,14 +15,14 @@ export const PageHeader = ({
   return (
     <header
       className={clsx(
-        'space-y-3 rounded-xl border border-line bg-surface p-5 shadow-2xs',
+        'rounded-xl border border-line bg-surface p-5 shadow-2xs',
         sticky && 'sticky top-16 z-20',
         className
       )}
     >
-      {/* Breadcrumb Bar */}
+      {/* Hanya di HP: mulai sm, breadcrumb sudah tampil di topbar (Navbar). */}
       {breadcrumbs.length > 0 && (
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-muted font-medium">
+        <nav aria-label="Breadcrumb" className="mb-3 flex sm:hidden items-center gap-1.5 text-xs text-ink-muted font-medium">
           {breadcrumbs.map((crumb, idx) => {
             const isLast = idx === breadcrumbs.length - 1;
             return (

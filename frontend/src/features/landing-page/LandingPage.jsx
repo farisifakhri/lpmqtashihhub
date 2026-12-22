@@ -703,7 +703,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                         <span className="text-2xl sm:text-3xl font-black text-ink tracking-tight">
                           <StatCounter target={stat.count} isVisible={statsVisible} />
                         </span>
-                        <span className="text-[11px] sm:text-xs font-semibold text-ink-muted leading-snug">
+                        <span className="text-2xs sm:text-xs font-semibold text-ink-muted leading-snug">
                           {stat.label}
                         </span>
                       </div>
@@ -712,7 +712,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                 </div>
 
                 {/* Keterangan Tanggal Pembaruan Data Statistik */}
-                <p className="text-[11px] text-ink-muted text-center sm:text-left">
+                <p className="text-2xs text-ink-muted text-center sm:text-left">
                   Data diambil per tanggal: {formatStatisticsDate(statsDate)}
                 </p>
               </div>

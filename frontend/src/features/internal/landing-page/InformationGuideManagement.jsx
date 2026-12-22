@@ -402,7 +402,7 @@ export function InformationGuideManagement({ section = 'GUIDE' }) {
           <>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-xs">
-                <thead className="border-b border-line bg-surface-subtle text-[11px] font-bold uppercase tracking-wide text-ink-muted">
+                <thead className="border-b border-line bg-surface-subtle text-2xs font-bold uppercase tracking-wide text-ink-muted">
                   <tr>
                     {hasNumberColumn && <th scope="col" className="w-16 px-4 py-3">No</th>}
                     <th scope="col" className="px-4 py-3">{isSop ? `Judul ${itemName}` : isSiaranPers ? 'Judul Pers' : 'Judul Informasi'}</th>
@@ -422,7 +422,7 @@ export function InformationGuideManagement({ section = 'GUIDE' }) {
                       </td>
                       <td className="px-4 py-3.5">
                         <span
-                          className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                          className={`inline-flex rounded-full border px-2.5 py-1 text-2xs font-semibold ${
                             item.is_published
                               ? 'border-civic-successLine bg-civic-successSoft text-civic-success'
                               : 'border-line bg-surface-subtle text-ink-muted'
@@ -597,7 +597,7 @@ export function InformationGuideManagement({ section = 'GUIDE' }) {
                     onChange={handleFile}
                     className="block w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-800"
                   />
-                  <p className="text-[11px] text-ink-muted">
+                  <p className="text-2xs text-ink-muted">
                     {form.file?.name || form.file_name || 'Format PDF, DOC, atau DOCX; maksimal 15 MB.'}
                   </p>
                 </div>

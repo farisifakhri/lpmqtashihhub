@@ -32,7 +32,7 @@ const LetterFlow = ({ paraf, signers, required }) => {
   return (
     <ol className="mt-2.5 space-y-1" aria-label="Alur surat hasil verifikasi">
       {steps.map((step, i) => (
-        <li key={step.label} className="relative flex items-center gap-2 text-[11px]">
+        <li key={step.label} className="relative flex items-center gap-2 text-2xs">
           {i < steps.length - 1 && (
             <span aria-hidden="true" className={`absolute left-[5px] top-3 h-3 w-0.5 ${step.state === 'done' ? 'bg-civic-success' : 'bg-line'}`} />
           )}
@@ -141,7 +141,7 @@ export const VerificationApprovalTable = ({ assignments, currentUser, onRefresh 
                 <th scope="col" className="px-6 py-3.5 text-right">
                   {mode && eligibleRows.length > 0 ? (
                     <span className="inline-flex items-center gap-2 normal-case tracking-normal">
-                      <span className="text-[11px] font-semibold">{allSelected ? 'Semua dipilih' : `Pilih semua (${eligibleRows.length})`}</span>
+                      <span className="text-2xs font-semibold">{allSelected ? 'Semua dipilih' : `Pilih semua (${eligibleRows.length})`}</span>
                       <ParafSelectBox size="sm" checked={allSelected} partial={selectedItems.length > 0} onChange={toggleAll}
                         label={allSelected ? 'Batalkan pilihan semua draf' : `Pilih semua ${eligibleRows.length} draf ${mode === 'approve' ? 'yang siap Anda sahkan' : 'yang menunggu paraf Anda'}`} />
                     </span>
@@ -175,12 +175,12 @@ export const VerificationApprovalTable = ({ assignments, currentUser, onRefresh 
                     <td className="px-6 py-4 align-top text-xs">
                       <div className="space-y-1.5">
                         <div className="flex items-center gap-1.5">
-                          <span className="shrink-0 rounded border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-900">Verifikator</span>
+                          <span className="shrink-0 rounded border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-2xs font-bold text-brand-900">Verifikator</span>
                           <span className="max-w-[130px] truncate font-semibold text-ink">{item.verifier?.name || <span className="font-normal italic text-ink-muted">Belum ditugaskan</span>}</span>
                         </div>
                         {(item.paraf?.pemaraf || []).map((p) => (
                           <div key={p.id} className="flex items-center gap-1.5">
-                            <span className="shrink-0 rounded border border-civic-warningLine bg-civic-warningSoft px-1.5 py-0.5 text-[10px] font-bold text-civic-warning">Pemaraf</span>
+                            <span className="shrink-0 rounded border border-civic-warningLine bg-civic-warningSoft px-1.5 py-0.5 text-2xs font-bold text-civic-warning">Pemaraf</span>
                             <span className={`max-w-[130px] truncate font-semibold ${p.id === currentUser?.id ? 'text-brand-800' : 'text-ink'}`}>
                               {p.name}{p.id === currentUser?.id ? ' (Anda)' : ''}
                             </span>
@@ -211,10 +211,10 @@ export const VerificationApprovalTable = ({ assignments, currentUser, onRefresh 
                         </Link>
                         {isPemaraf && (mySignature ? (
                           // Sudah diparaf: cap pengganti kotak pilih, mengikuti alur surat.
-                          <span className="inline-flex -rotate-2 flex-col items-center rounded-lg border-2 border-civic-success px-2 py-1 text-[10px] font-black uppercase leading-tight tracking-wide text-civic-success"
+                          <span className="inline-flex -rotate-2 flex-col items-center rounded-lg border-2 border-civic-success px-2 py-1 text-2xs font-black uppercase leading-tight tracking-wide text-civic-success"
                             title={`Anda memaraf pada ${formatDate(mySignature.signed_at)}`}>
                             <span className="inline-flex items-center gap-1"><Stamp className="h-3 w-3" aria-hidden="true" /> Diparaf</span>
-                            <span className="font-mono text-[9px] font-semibold normal-case">{formatDate(mySignature.signed_at)}</span>
+                            <span className="font-mono text-2xs font-semibold normal-case">{formatDate(mySignature.signed_at)}</span>
                           </span>
                         ) : eligible ? (
                           <ParafSelectBox checked={checked} onChange={() => toggle(key)}

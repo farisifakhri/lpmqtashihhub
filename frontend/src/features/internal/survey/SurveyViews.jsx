@@ -416,8 +416,8 @@ const scoreVariant = (value, max = 4) => {
 const DetailSection = ({ title, count, children }) => (
   <section className="rounded-xl border border-line bg-white overflow-hidden">
     <h5 className="flex items-center justify-between gap-2 border-b border-line bg-surface-subtle/60 px-4 py-2.5">
-      <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">{title}</span>
-      {count != null && <span className="text-[11px] font-semibold text-ink-muted tabular-nums">{count}</span>}
+      <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted">{title}</span>
+      {count != null && <span className="text-2xs font-semibold text-ink-muted tabular-nums">{count}</span>}
     </h5>
     {children}
   </section>
@@ -438,7 +438,7 @@ function ResponseDetail({ response: r }) {
           <ol className="divide-y divide-line/70">
             {answers.map((a, i) => (
               <li key={a.id} className="flex items-start gap-3 px-4 py-3">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[10px] font-bold text-ink-muted tabular-nums">{i + 1}</span>
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-2xs font-bold text-ink-muted tabular-nums">{i + 1}</span>
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-xs leading-relaxed text-ink-muted">{a.question.text}</p>
                   {a.option?.label ? (
@@ -460,13 +460,13 @@ function ResponseDetail({ response: r }) {
           <dl className="grid gap-px bg-line/70 sm:grid-cols-2">
             {r.overall_satisfaction != null && (
               <div className="bg-white px-4 py-3">
-                <dt className="text-[11px] text-ink-muted">Kepuasan keseluruhan</dt>
+                <dt className="text-2xs text-ink-muted">Kepuasan keseluruhan</dt>
                 <dd className="mt-1"><Badge variant={scoreVariant(r.overall_satisfaction, 5)}>{r.overall_satisfaction} — {SATISFACTION_LABELS[r.overall_satisfaction]}</Badge></dd>
               </div>
             )}
             {r.nps_score != null && (
               <div className="bg-white px-4 py-3">
-                <dt className="text-[11px] text-ink-muted">Loyalitas (1–10)</dt>
+                <dt className="text-2xs text-ink-muted">Loyalitas (1–10)</dt>
                 <dd className="mt-1"><Badge variant={scoreVariant(r.nps_score, 10)}>{r.nps_score}</Badge></dd>
               </div>
             )}

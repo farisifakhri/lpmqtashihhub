@@ -215,7 +215,7 @@ export function PublisherDigitalFilesTab({
                                 <span className="text-xs font-bold text-ink">
                                     Format Baku Surat Permohonan Naskah Tashih
                                 </span>
-                                <span className="text-[10px] font-semibold text-brand-800 bg-brand-100 px-1.5 py-0.5 rounded border border-brand-200">
+                                <span className="text-2xs font-semibold text-brand-800 bg-brand-100 px-1.5 py-0.5 rounded border border-brand-200">
                                     Resmi Kemenag
                                 </span>
                             </div>
@@ -239,7 +239,7 @@ export function PublisherDigitalFilesTab({
                                 </button>
                             </div>
                         </div>
-                        <p className="text-[11px] text-ink-muted leading-relaxed">
+                        <p className="text-2xs text-ink-muted leading-relaxed">
                             Format baku resmi surat permohonan tanda tashih dari penerbit yang diajukan ke Kepala LPMQ.
                         </p>
                     </div>
@@ -260,7 +260,7 @@ export function PublisherDigitalFilesTab({
                                                 {FILE_TYPES[item.type] || item.type}
                                             </span>
                                             {item.type === "SURAT_PERMOHONAN" && (
-                                                <span className="text-[10px] text-ink-muted block">
+                                                <span className="text-2xs text-ink-muted block">
                                                     Surat permohonan resmi bertanda tangan pimpinan penerbit
                                                 </span>
                                             )}
@@ -301,7 +301,7 @@ export function PublisherDigitalFilesTab({
                                             </>
                                         ) : (
                                             <div className="flex items-center gap-2">
-                                                <span className="text-[11px] font-semibold text-civic-warning bg-civic-warningSoft border border-civic-warningLine px-2 py-0.5 rounded-md">
+                                                <span className="text-2xs font-semibold text-civic-warning bg-civic-warningSoft border border-civic-warningLine px-2 py-0.5 rounded-md">
                                                     Belum diunggah
                                                 </span>
                                                 {item.type === "SURAT_PERMOHONAN" && (

@@ -3,6 +3,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { userApi } from '@/api/user.api';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PageHeader } from '@/components/ui/PageHeader';
 import {
   Users,
   UserPlus,
@@ -11,7 +12,6 @@ import {
   Edit2,
   Trash2,
   Shield,
-  ShieldCheck,
   Building2,
   Key,
   CheckCircle2,
@@ -299,34 +299,11 @@ export const UserManagementPage = () => {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
-      {/* Header Banner */}
-      <div className="bg-brand-900 text-white rounded-xl p-6 sm:p-7 shadow-2xs border border-brand-800">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-md bg-white/10 border border-white/20 text-xs font-semibold tracking-wide text-brand-100 uppercase">
-              <ShieldCheck className="w-3.5 h-3.5 text-civicGold-700" />
-              Kontrol Administrator & Hak Akses
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white font-sans">
-              Manajemen Pengguna & Penugasan Peran
-            </h1>
-            <p className="text-sm text-brand-100/90 max-w-2xl leading-relaxed">
-              Kelola seluruh akun pengguna sistem LPMQ. Super Admin dapat menambahkan akun baru,
-              mengedit identitas, menonaktifkan pengguna, serta memberikan multi-role.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Button
-              onClick={openCreateModal}
-              className="bg-white text-brand-900 hover:bg-brand-50 shadow-md font-semibold text-xs px-4 py-2.5 inline-flex items-center gap-1.5"
-            >
-              <UserPlus className="w-4 h-4 text-brand-700" />
-              Tambah Pengguna Baru
-            </Button>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Manajemen Pengguna & Penugasan Peran"
+        subtitle="Kelola seluruh akun pengguna sistem LPMQ. Super Admin dapat menambahkan akun baru, mengedit identitas, menonaktifkan pengguna, serta memberikan multi-role."
+        actions={<Button onClick={openCreateModal} icon={UserPlus}>Tambah Pengguna Baru</Button>}
+      />
 
       {/* Alert Notices */}
       {successMessage && (

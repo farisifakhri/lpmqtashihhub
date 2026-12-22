@@ -118,7 +118,7 @@ export const ForgotPasswordModal = ({ isOpen, onClose, initialToken = '' }) => {
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{success}</span>
             </div>
-            <p className="text-[11px] text-ink-muted leading-relaxed">
+            <p className="text-2xs text-ink-muted leading-relaxed">
               {method === 'email' ? 'Periksa kotak masuk (inbox) atau folder spam email Anda. ' : 'Periksa WhatsApp pada nomor yang tersimpan di akun Anda. '}
               Jika dalam 10 menit belum menerima petunjuk, silakan{' '}
               <a

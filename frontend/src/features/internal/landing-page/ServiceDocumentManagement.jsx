@@ -301,7 +301,7 @@ export const ServiceDocumentManagement = () => {
                   <td className="px-4 py-3 font-semibold text-ink">{document.title}</td>
                   <td className="px-4 py-3">{document.category}</td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                    <span className={`inline-flex rounded-lg border px-2 py-1 text-2xs font-semibold ${
                       document.is_published
                         ? 'border-civic-successLine bg-civic-successSoft text-civic-success'
                         : 'border-line bg-surface-subtle text-ink-muted'
@@ -384,7 +384,7 @@ export const ServiceDocumentManagement = () => {
                 </label>
                 <div className="rounded-xl border-2 border-dashed border-line bg-surface-subtle p-4">
                   <input id="service-document-file" type="file" accept=".pdf,application/pdf" onChange={handleFileChange} className="block w-full text-xs text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700" />
-                  <p className="mt-2 text-[11px] text-ink-muted">
+                  <p className="mt-2 text-2xs text-ink-muted">
                     {form.file?.name || (editTarget ? `Berkas tersimpan: ${editTarget.file_name}. Pilih file baru jika ingin menggantinya.` : 'Format PDF, ukuran maksimal 15 MB.')}
                   </p>
                 </div>
@@ -407,7 +407,7 @@ export const ServiceDocumentManagement = () => {
                   <input type="checkbox" checked={form.is_published} onChange={(event) => setForm((current) => ({ ...current, is_published: event.target.checked }))} className="mt-0.5 h-4 w-4 rounded border-line text-brand-700 focus:ring-brand-600" />
                   <span>Publikasikan dokumen ke halaman landing page</span>
                 </label>
-                <p className="pl-6 pt-1 text-[11px] text-ink-muted">Jika tidak dicentang, dokumen tersimpan sebagai draf dan tidak terlihat oleh publik.</p>
+                <p className="pl-6 pt-1 text-2xs text-ink-muted">Jika tidak dicentang, dokumen tersimpan sebagai draf dan tidak terlihat oleh publik.</p>
               </div>
               {formError && <div role="alert" className="flex items-center gap-2 rounded-xl border border-civic-dangerLine bg-civic-dangerSoft p-3 text-xs font-medium text-civic-danger"><AlertCircle className="h-4 w-4 shrink-0" />{formError}</div>}
               <div className="flex justify-end gap-2 border-t border-line pt-4">

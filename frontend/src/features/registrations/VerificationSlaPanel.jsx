@@ -32,7 +32,7 @@ export function VerificationSlaPanel({ sla, compact = false }) {
   return (
     <section aria-label="SLA Verifikasi" className="space-y-2 rounded-xl border border-line bg-surface-subtle p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi</span>
+        <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi</span>
         {sla.started_at && sla.target_minutes ? (
           <SlaPercentBadge
             data-testid="verification-sla-badge"
@@ -76,7 +76,7 @@ export function VerificationSlaPanel({ sla, compact = false }) {
             </span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
-          <ol className="mt-2 space-y-0 text-[11px]" aria-label="Progres pasca-verifikasi">
+          <ol className="mt-2 space-y-0 text-2xs" aria-label="Progres pasca-verifikasi">
             {steps.map((step, index) => {
               const s = STEP_STYLE[step.state] || STEP_STYLE.PENDING;
               const Icon = s.icon;

@@ -242,7 +242,7 @@ export const SttWorkflowPanel = ({
                     <CheckCircle2 className="w-4 h-4 text-civic-success shrink-0 mt-0.5" />
                     <div>
                       <div className="font-bold text-ink">1. Pentashihan Selesai</div>
-                      <div className="text-ink-muted text-[11px]">Rekomendasi lolos telah disetujui</div>
+                      <div className="text-ink-muted text-2xs">Rekomendasi lolos telah disetujui</div>
                     </div>
                   </div>
 
@@ -255,7 +255,7 @@ export const SttWorkflowPanel = ({
                     )}
                     <div>
                       <div className="font-bold text-ink">2. Draf STT oleh Distributor</div>
-                      <div className="text-ink-muted text-[11px]">
+                      <div className="text-ink-muted text-2xs">
                         {sttDoc ? 'Draf STT per volume tersusun' : 'Belum disusun'}
                       </div>
                     </div>
@@ -272,7 +272,7 @@ export const SttWorkflowPanel = ({
                     )}
                     <div>
                       <div className="font-bold text-ink">3. Penyerahan ke Pemaraf</div>
-                      <div className="text-ink-muted text-[11px]">
+                      <div className="text-ink-muted text-2xs">
                         {isSubmittedToTu ? (paraf.complete ? 'Paraf lengkap, menunggu TTD Kepala' : `Menunggu paraf Pemaraf (${paraf.done}/${paraf.required})`) : sttDoc ? 'Draf siap dikirim ke Pemaraf' : 'Menunggu draf STT'}
                       </div>
                     </div>
@@ -287,7 +287,7 @@ export const SttWorkflowPanel = ({
                     )}
                     <div>
                       <div className="font-bold text-ink">4. Tanda Tangan Kepala</div>
-                      <div className="text-ink-muted text-[11px]">
+                      <div className="text-ink-muted text-2xs">
                         {isIssued ? 'Resmi Diterbitkan' : 'Menunggu TTD Kepala'}
                       </div>
                     </div>

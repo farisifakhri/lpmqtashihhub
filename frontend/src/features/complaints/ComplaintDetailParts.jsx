@@ -15,7 +15,7 @@ export const textareaClass = 'w-full rounded-lg border border-line bg-surface px
 
 export const Detail = ({ label, children, wide = false }) => (
   <div className={wide ? 'sm:col-span-2' : ''}>
-    <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{label}</dt>
+    <dt className="text-2xs font-semibold uppercase tracking-wide text-ink-muted">{label}</dt>
     <dd className="mt-0.5 whitespace-pre-line break-words text-sm text-ink">{children || '-'}</dd>
   </div>
 );

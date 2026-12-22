@@ -97,7 +97,7 @@ export const InspectionChecklist = ({
                       {def.title}
                     </span>
                     {isItemRejected && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-civic-danger text-white uppercase tracking-wider shrink-0 shadow-2xs">
+                      <span className="text-2xs font-bold px-1.5 py-0.5 rounded bg-civic-danger text-white uppercase tracking-wider shrink-0 shadow-2xs">
                         Tidak Sesuai
                       </span>
                     )}
@@ -172,7 +172,7 @@ export const InspectionChecklist = ({
                   {isItemRejected && (
                     <div className="p-2 bg-white rounded-lg border border-civic-dangerLine/60 text-xs text-civic-danger flex items-start gap-1.5 animate-fadeIn">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <span className="text-[11px] leading-relaxed">
+                      <span className="text-2xs leading-relaxed">
                         Butir ini dinyatakan <strong>Tidak Sesuai</strong>. Tuliskan rincian kekurangan secara spesifik:
                       </span>
                     </div>

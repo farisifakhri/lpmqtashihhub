@@ -209,7 +209,7 @@ export const Step3Berkas = ({
                 <span className="text-xs font-bold text-ink">
                   Format Baku Surat Permohonan Tanda Tashih
                 </span>
-                <span className="text-[10px] font-semibold text-brand-800 bg-brand-100 px-1.5 py-0.5 rounded border border-brand-200">
+                <span className="text-2xs font-semibold text-brand-800 bg-brand-100 px-1.5 py-0.5 rounded border border-brand-200">
                   Resmi Kemenag
                 </span>
               </div>
@@ -233,7 +233,7 @@ export const Step3Berkas = ({
                 </button>
               </div>
             </div>
-            <p className="text-[11px] text-ink-muted leading-relaxed">
+            <p className="text-2xs text-ink-muted leading-relaxed">
               Cetak format surat ini di atas <strong>kop resmi penerbit</strong>, bubuhkan <strong>tanda tangan pimpinan</strong> dan <strong>stempel basah</strong>, lalu scan PDF (maksimal 2 MB) untuk diunggah di bawah ini. Naskah master fisik mushaf dikirimkan ke Kantor LPMQ bersama bukti registrasi.
             </p>
           </div>

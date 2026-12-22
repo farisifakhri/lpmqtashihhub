@@ -136,10 +136,10 @@ export const ReviewForm = ({
                       <AlertTriangle className="w-4 h-4 text-civic-warning shrink-0" />
                       <span>Catatan Sidang Iterasi Sebelumnya ({previousRevLetters[0].content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'})</span>
                     </div>
-                    <span className="text-[11px] text-civic-warning font-semibold">Bahan Komparasi Sidang</span>
+                    <span className="text-2xs text-civic-warning font-semibold">Bahan Komparasi Sidang</span>
                   </div>
                   <div className="bg-white p-3 rounded-lg border border-civic-warningLine text-ink leading-relaxed space-y-2">
-                    <p className="font-semibold text-ink-muted text-[11px]">
+                    <p className="font-semibold text-ink-muted text-2xs">
                       Iterasi #{previousRevLetters[0].content_snapshot?.revision_round || previousRevLetters[0].version || 1} • Oleh: {previousRevLetters[0].content_snapshot?.distributor_name || 'Distributor'}
                     </p>
                     <p className="whitespace-pre-line text-xs font-mono bg-canvas p-2 rounded border border-line">
@@ -152,7 +152,7 @@ export const ReviewForm = ({
                       if (pubRecap?.recap_file_id) {
                         return (
                           <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[11px] text-ink-muted font-semibold">Tindak Lanjut Butir Perbaikan Penerbit:</span>
+                            <span className="text-2xs text-ink-muted font-semibold">Tindak Lanjut Butir Perbaikan Penerbit:</span>
                             <button
                               type="button"
                               onClick={() => fileApi.downloadPrivateFile(pubRecap.recap_file_id, storedFileName(pubRecap.recap_file, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}`))
@@ -233,7 +233,7 @@ export const ReviewForm = ({
                     <label className="block text-xs font-bold text-ink uppercase tracking-wider">
                       Cakupan Rekapitulasi Sidang
                     </label>
-                    <span className="text-[11px] font-semibold text-brand-800">
+                    <span className="text-2xs font-semibold text-brand-800">
                       Tim: {selectedAssignment.team?.name || 'Kelompok Aktif'}
                     </span>
                   </div>
@@ -256,7 +256,7 @@ export const ReviewForm = ({
                       />
                       <div>
                         <div className="font-bold text-xs text-ink">Rekapan Keseluruhan (Kelompok)</div>
-                        <div className="text-[11px] text-ink-muted mt-0.5 leading-snug">
+                        <div className="text-2xs text-ink-muted mt-0.5 leading-snug">
                           Mewakili seluruh anggota kelompok. Proses anggota lain digugurkan dan hasil kelompok mengikuti rekapan ini.
                         </div>
                       </div>
@@ -280,7 +280,7 @@ export const ReviewForm = ({
                       />
                       <div>
                         <div className="font-bold text-xs text-ink">Hanya Rekapan Saya</div>
-                        <div className="text-[11px] text-ink-muted mt-0.5 leading-snug">
+                        <div className="text-2xs text-ink-muted mt-0.5 leading-snug">
                           Hanya bagian juz saya. Anggota kelompok lain tetap mengirim hasil telaah masing-masing.
                         </div>
                       </div>
@@ -301,7 +301,7 @@ export const ReviewForm = ({
                     <label className="block text-xs font-bold text-ink uppercase tracking-wider">
                       Berkas Rekapan Hasil Telaah Internal
                     </label>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-subtle text-ink-muted border border-line">
+                    <span className="px-2 py-0.5 rounded-full text-2xs font-bold bg-surface-subtle text-ink-muted border border-line">
                       Opsional
                     </span>
                   </div>
@@ -448,7 +448,7 @@ export const ReviewForm = ({
                         </label>
                         <span className="text-xs text-ink-muted">Opsional</span>
                       </div>
-                      <p className="text-[11px] text-ink-muted mt-0.5">
+                      <p className="text-2xs text-ink-muted mt-0.5">
                         Tentukan status dan catatan spesifik untuk masing-masing juz yang ditugaskan.
                       </p>
                     </div>
@@ -483,7 +483,7 @@ export const ReviewForm = ({
                               type="button"
                               onClick={() => handleUpdateJuzItem(index, { result: 'PASSED' })}
                               className={clsx(
-                                'px-2 py-0.5 rounded text-[11px] font-semibold border transition-colors cursor-pointer',
+                                'px-2 py-0.5 rounded text-2xs font-semibold border transition-colors cursor-pointer',
                                 item.result === 'PASSED'
                                   ? 'bg-brand-100 text-brand-800 border-brand-200'
                                   : 'bg-canvas text-ink-muted border-line hover:text-ink'
@@ -495,7 +495,7 @@ export const ReviewForm = ({
                               type="button"
                               onClick={() => handleUpdateJuzItem(index, { result: 'REVISION_REQUIRED' })}
                               className={clsx(
-                                'px-2 py-0.5 rounded text-[11px] font-semibold border transition-colors cursor-pointer',
+                                'px-2 py-0.5 rounded text-2xs font-semibold border transition-colors cursor-pointer',
                                 item.result === 'REVISION_REQUIRED'
                                   ? 'bg-civic-warningSoft text-civic-warning border-civic-warningLine'
                                   : 'bg-canvas text-ink-muted border-line hover:text-ink'

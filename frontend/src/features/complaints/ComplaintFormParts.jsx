@@ -25,7 +25,7 @@ export const Field = ({ id, label, error, hint, className = '', required = true,
         {label} {required && <span aria-hidden="true" className="text-civic-danger">*</span>}
       </LabelTag>
       {children}
-      {hint && !error && <p className="mt-1.5 text-[11px] text-ink-muted">{hint}</p>}
+      {hint && !error && <p className="mt-1.5 text-2xs text-ink-muted">{hint}</p>}
       {error && <p id={`${id}-error`} className="mt-1.5 text-xs font-medium text-civic-danger">{error}</p>}
     </Wrapper>
   );

@@ -229,7 +229,7 @@ export const CommandSearchDialog = ({ isOpen, onClose }) => {
             <>
               {hasCommands && (
                 <section aria-label="Menu dan Tab" className="space-y-1">
-                  <div className="px-2.5 pt-1 text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
+                  <div className="px-2.5 pt-1 text-2xs font-extrabold uppercase tracking-wider text-ink-muted">
                     Menu &amp; Tab
                   </div>
                   {filteredCommands.map((cmd, idx) => {
@@ -266,7 +266,7 @@ export const CommandSearchDialog = ({ isOpen, onClose }) => {
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-xs font-bold truncate">{cmd.label}</span>
-                              <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-surface-subtle text-ink-muted border border-line/60">
+                              <span className="text-2xs uppercase font-semibold px-1.5 py-0.5 rounded bg-surface-subtle text-ink-muted border border-line/60">
                                 {cmd.category}
                               </span>
                             </div>
@@ -287,7 +287,7 @@ export const CommandSearchDialog = ({ isOpen, onClose }) => {
 
               {showRegSection && (
                 <section aria-label="Nomor Registrasi" className="space-y-1">
-                  <div className="px-2.5 pt-1 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-ink-muted">
+                  <div className="px-2.5 pt-1 flex items-center justify-between text-2xs font-extrabold uppercase tracking-wider text-ink-muted">
                     <span>Nomor Registrasi</span>
                     {regLoading && (
                       <span className="inline-flex items-center gap-1 font-semibold normal-case text-brand-fg">
@@ -347,7 +347,7 @@ export const CommandSearchDialog = ({ isOpen, onClose }) => {
                                 {reg.title || 'Naskah Mushaf'}
                               </p>
                               {reg.publisher_name && (
-                                <p className="text-[11px] text-ink-muted truncate">
+                                <p className="text-2xs text-ink-muted truncate">
                                   {reg.publisher_name}
                                 </p>
                               )}

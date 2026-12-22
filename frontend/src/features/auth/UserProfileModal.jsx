@@ -206,7 +206,7 @@ export function UserProfileModal({
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-sm font-bold text-ink">{profile.label}</div>
                       {isActive && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-semibold text-white">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-700 px-2 py-0.5 text-2xs font-semibold text-white">
                           <BadgeCheck className="h-3 w-3" /> Aktif
                         </span>
                       )}

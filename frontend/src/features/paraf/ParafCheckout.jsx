@@ -123,7 +123,7 @@ export const ParafCheckout = ({ selectedItems, onClear, onFinished, mode = 'para
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-base font-black ring-1 ring-white/25">{selectedItems.length}</span>
             <div className="min-w-0">
               <p className="text-sm font-bold">{text.ready}</p>
-              <p className="text-[11px] text-white/75">{summary}</p>
+              <p className="text-2xs text-white/75">{summary}</p>
             </div>
             <button type="button" onClick={onClear} aria-label="Kosongkan pilihan"
               className="ml-auto rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white">
