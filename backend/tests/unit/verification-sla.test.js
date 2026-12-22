@@ -60,6 +60,14 @@ test('SLA verifikasi terkunci saat TTD Kepala LPMQ: tetap Tepat Waktu walau lama
   assert.equal(later.working_days_used, 2);
 });
 
+test('SLA verifikasi dihitung dari penugasan (acuan due_at), bukan dari klik Mulai Pemeriksaan', async () => {
+  // Ditugaskan Senin 09:00, baru mulai Selasa 09:00 WIB; "sekarang" Selasa 10:00 WIB.
+  const assignment = { ...baseAssignment, started_at: new Date('2026-09-15T02:00:00Z') };
+  const sla = await computeVerificationSla({ workingDay }, { assignment, now: new Date('2026-09-15T03:00:00Z') });
+  assert.equal(sla.started_at, assignedAt.toISOString());
+  assert.equal(sla.used_minutes, 510, 'Senin 09.00–16.00 (360) + Selasa 07.30–10.00 (150)');
+});
+
 test('SLA verifikasi terkunci walau sla_working_days_used belum tersimpan (hitung sampai TTD, bukan sekarang)', async () => {
   const signedAt = new Date('2026-09-15T08:00:00Z');
   const sla = await computeVerificationSla({ workingDay }, {

@@ -223,8 +223,9 @@ export async function computeRegistrationSla(db, item, now = new Date()) {
     try {
       dueAt = await calculateDueAt(db, startDate, targetWorkingDays);
     } catch {
-      // Kalender belum lengkap: estimasi dengan aturan Senin–Jumat.
-      dueAt = addWorkMinutes(startDate, targetWorkingDays * MINUTES_PER_WORKDAY);
+      // Kalender belum lengkap: estimasi tetap memakai libur yang sudah tercatat, sisanya Senin–Jumat.
+      const span = await workingCalendar(db, startDate, new Date(startDate.getTime() + 366 * 86400000));
+      dueAt = addWorkMinutes(startDate, targetWorkingDays * MINUTES_PER_WORKDAY, span.isWorkingDay);
     }
   }
 

@@ -90,12 +90,12 @@ export const getVerificationPerformanceReport = async (filters = {}, user) => {
 
   // 2. Durasi rata-rata verifikasi (jam)
   const completedAssignments = assignments.filter(
-    (a) => SLA_COMPLETED_ASSIGNMENT_STATUSES.includes(a.status) && a.started_at && a.completed_at
+    (a) => SLA_COMPLETED_ASSIGNMENT_STATUSES.includes(a.status) && a.assigned_at && a.completed_at
   );
 
   let totalDurationMs = 0;
   completedAssignments.forEach((a) => {
-    totalDurationMs += new Date(a.completed_at).getTime() - new Date(a.started_at).getTime();
+    totalDurationMs += new Date(a.completed_at).getTime() - new Date(a.assigned_at).getTime();
   });
 
   const avgDurationHours =
