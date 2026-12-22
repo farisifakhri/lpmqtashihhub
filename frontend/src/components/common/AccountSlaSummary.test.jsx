@@ -14,11 +14,13 @@ describe('AccountSlaSummary', () => {
     }} />);
     expect(screen.getByText('Pemeriksaan putaran ke-3')).toBeInTheDocument();
     expect(screen.getByText(/^Lebih Cepat 1 HK kerja/)).toBeInTheDocument();
+    expect(screen.getByText('Tepat Waktu 100%')).toBeInTheDocument();
     expect(screen.getByText(/Total 3 putaran: Target 6 HK · Berjalan 2 HK 4 jam · Tepat Waktu 100%/)).toBeInTheDocument();
   });
 
   it('jeda saat berkas di tangan penerbit', () => {
     render(<AccountSlaSummary sla={{ round: 1, paused: true, due_at: wib('2026-12-10T09:00'), total: { rounds: 1 } }} />);
     expect(screen.getByText('Jeda SLA · Menunggu Penerbit')).toBeInTheDocument();
+    expect(screen.queryByText(/Tepat Waktu|Terlambat/)).not.toBeInTheDocument();
   });
 });

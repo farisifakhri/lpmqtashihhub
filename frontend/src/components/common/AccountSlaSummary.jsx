@@ -1,5 +1,6 @@
 import React from 'react';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
+import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import { formatWorkMinutes, slaPercent } from '@/lib/work-minutes';
 
 /**
@@ -25,6 +26,16 @@ export function AccountSlaSummary({ sla, className, showProgress = true }) {
         isPaused={sla.paused}
         showProgress={showProgress}
       />
+      {!sla.paused && (
+        <SlaPercentBadge
+          className="mt-1.5 font-bold"
+          startAt={sla.started_at}
+          endAt={sla.completed_at}
+          targetMinutes={sla.target_minutes}
+          holidays={sla.holidays}
+          workdays={sla.workdays}
+        />
+      )}
       {total?.rounds > 1 && (
         <p className="mt-1 text-[11px] text-ink-muted">
           Total {total.rounds} putaran: Target {formatWorkMinutes(total.target_minutes)} · Berjalan {formatWorkMinutes(total.used_minutes)} ·{' '}
