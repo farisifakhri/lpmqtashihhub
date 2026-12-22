@@ -664,7 +664,7 @@ export function InformationGuideEditor({ content = '', guideId, onChange, readOn
             multiple
             onChange={handleImageSelected}
           />
-          <span className="basis-full text-[11px] text-ink-muted">
+          <span className="basis-full text-2xs text-ink-muted">
             {guideId
               ? 'Pilih format PNG, JPEG, atau WebP (maks. 5 MB). Klik gambar untuk mengubah ukurannya secara bebas atau masukkan angka lebar/tinggi.'
               : 'Simpan draf editor terlebih dahulu untuk mengunggah gambar.'}

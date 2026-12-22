@@ -88,7 +88,7 @@ export const SttDraftDialog = ({ registration, saving, onClose, onSubmit }) => {
                   </td>
                   <td className="p-2 border border-line">
                     <input aria-label={`Tanggal Hijriah Pegon volume ${index + 1}`} dir="rtl" lang="ar" className={PEGON_INPUT} value={row.hijri_pegon} onChange={(e) => update(index, { hijri_pegon: e.target.value })} />
-                    <p className="mt-1 text-[10px] text-ink-muted">Otomatis dari tanggal Masehi; sesuaikan bila ketetapan Kemenag berbeda.</p>
+                    <p className="mt-1 text-2xs text-ink-muted">Otomatis dari tanggal Masehi; sesuaikan bila ketetapan Kemenag berbeda.</p>
                   </td>
                   <td className="p-2 border border-line">
                     <button type="button" disabled={rows.length === 1} onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))} aria-label={`Hapus volume ${index + 1}`} className="p-1.5 rounded-lg text-ink-muted hover:text-civic-danger disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed">

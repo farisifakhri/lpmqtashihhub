@@ -118,7 +118,7 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
             <>
               {/* Daftar Dokumen Resmi */}
               <div className="space-y-2">
-                <h5 className="font-bold text-ink uppercase tracking-wider text-[11px]">
+                <h5 className="font-bold text-ink uppercase tracking-wider text-2xs">
                   Dokumen Resmi (STT & Berita Acara)
                 </h5>
                 {officialDocs.length > 0 ? (
@@ -129,7 +129,7 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
                           <FileText className="w-4 h-4 text-brand-fg shrink-0" />
                           <div className="min-w-0">
                             <div className="font-bold text-ink truncate">{doc.document_no || `DOC-${doc.id.slice(0, 6)}`}</div>
-                            <div className="text-[11px] text-ink-muted">
+                            <div className="text-2xs text-ink-muted">
                               {formatDocumentType(doc.document_type, doc.content_snapshot)} · Versi {doc.version} · {formatDocumentStatus(doc.status)}
                             </div>
                           </div>
@@ -138,7 +138,7 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
                           <button
                             type="button"
                             onClick={() => fileApi.viewOfficialDocument(doc.id).catch((err) => showToast(err.message || 'Gagal membuka PDF.', 'error'))}
-                            className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded border border-line text-brand-800 font-semibold hover:bg-brand-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 text-2xs px-2.5 py-1 rounded border border-line text-brand-800 font-semibold hover:bg-brand-50 cursor-pointer"
                           >
                             <ExternalLink className="w-3 h-3" />
                             Lihat PDF
@@ -166,7 +166,7 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
               {/* Daftar Dokumen Verifikasi */}
               {verificationDocs.length > 0 && (
                 <div className="space-y-2">
-                  <h5 className="font-bold text-ink uppercase tracking-wider text-[11px]">
+                  <h5 className="font-bold text-ink uppercase tracking-wider text-2xs">
                     Dokumen Verifikasi
                   </h5>
                   <div className="divide-y divide-line border border-line rounded-lg overflow-hidden">
@@ -176,7 +176,7 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
                           <FileText className="w-4 h-4 text-civic-info shrink-0" />
                           <div className="min-w-0">
                             <div className="font-bold text-ink truncate">{doc.document_no || formatDocumentType(doc.document_type, doc.content_snapshot)}</div>
-                            <div className="text-[11px] text-ink-muted">
+                            <div className="text-2xs text-ink-muted">
                               {formatDocumentType(doc.document_type, doc.content_snapshot)} · Versi {doc.version} · {formatDocumentStatus(doc.status)}
                             </div>
                           </div>
@@ -184,7 +184,7 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
                         <button
                           type="button"
                           onClick={() => fileApi.viewVerificationDocument(doc.id).catch((err) => showToast(err.message || 'Gagal membuka PDF.', 'error'))}
-                          className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded border border-line text-brand-800 font-semibold hover:bg-brand-50 shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-2xs px-2.5 py-1 rounded border border-line text-brand-800 font-semibold hover:bg-brand-50 shrink-0 cursor-pointer"
                         >
                           <ExternalLink className="w-3 h-3" />
                           Lihat PDF
@@ -197,7 +197,7 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
 
               {/* Linimasa Tahapan & Catatan Dokumentasi */}
               <div className="space-y-2">
-                <h5 className="font-bold text-ink uppercase tracking-wider text-[11px]">
+                <h5 className="font-bold text-ink uppercase tracking-wider text-2xs">
                   Linimasa Tahapan & Pengesahan
                 </h5>
                 {timelineEntries.length > 0 ? (
@@ -206,7 +206,7 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
                       <li key={item.id} className="relative space-y-0.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-brand-fg bg-surface rounded-full absolute -left-[23px] top-0.5" />
                         <div className="font-semibold text-ink">{item.title}</div>
-                        <div className="text-[11px] text-ink-muted">
+                        <div className="text-2xs text-ink-muted">
                           {formatDateTimeWib(item.at)} · {item.actor}
                         </div>
                         {item.notes && (

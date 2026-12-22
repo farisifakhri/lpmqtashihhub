@@ -105,7 +105,7 @@ function UnsurTable({ report }) {
               </td>
               <td className="px-3 py-2.5">{u.sum}</td>
               <td className="px-3 py-2.5">{u.respondents}</td>
-              <td className="px-3 py-2.5">{fmt(u.average)}{u.scale > 4 && <span className="block text-[11px] text-ink-muted">skala 1–{u.scale}</span>}</td>
+              <td className="px-3 py-2.5">{fmt(u.average)}{u.scale > 4 && <span className="block text-2xs text-ink-muted">skala 1–{u.scale}</span>}</td>
               <td className="px-3 py-2.5">{u.converted == null ? '-' : fmt((u.converted / 25) * weight)}</td>
               <td className="px-3 py-2.5">{fmt(u.converted)}</td>
               <td className="px-3 py-2.5 font-bold">{u.mutu?.grade || '-'}</td>

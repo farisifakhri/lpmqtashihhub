@@ -346,7 +346,7 @@ function ComplaintDetailModal({ api, assigned, complaintId, initialMode, onClose
                 <li key={history.id} className="flex flex-col gap-1 border-l-2 border-line pl-3 sm:flex-row sm:items-start sm:gap-3">
                   <div className="shrink-0 sm:w-44">
                     <ComplaintStatusPill status={history.status} />
-                    <p className="mt-1 text-[11px] text-ink-muted">{formatDateTime(history.created_at)}</p>
+                    <p className="mt-1 text-2xs text-ink-muted">{formatDateTime(history.created_at)}</p>
                   </div>
                   <div className="text-xs">
                     <p className="whitespace-pre-line text-ink">{history.note || '-'}</p>
@@ -453,7 +453,7 @@ export function ComplaintManagement({ type, assigned = false }) {
                   active ? 'border-lpmq-green bg-lpmq-green text-white' : 'border-line text-ink-muted hover:text-ink'
                 }`}>
                 {id === 'SEMUA' ? 'Semua' : COMPLAINT_STATUS_META[id].label}
-                <span className={`rounded-full px-1.5 text-[10px] ${active ? 'bg-white/20' : 'bg-surface-subtle'}`}>{count}</span>
+                <span className={`rounded-full px-1.5 text-2xs ${active ? 'bg-white/20' : 'bg-surface-subtle'}`}>{count}</span>
               </button>
             );
           })}
@@ -482,7 +482,7 @@ export function ComplaintManagement({ type, assigned = false }) {
 
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full min-w-[980px] text-left text-xs">
-          <thead className="border-b border-line bg-surface-subtle text-[11px] uppercase tracking-wide text-ink-muted">
+          <thead className="border-b border-line bg-surface-subtle text-2xs uppercase tracking-wide text-ink-muted">
             <tr>
               <th scope="col" className="px-4 py-3 font-bold">No</th>
               <th scope="col" className="px-4 py-3 font-bold">Kode Pengaduan</th>
@@ -538,7 +538,7 @@ export function ComplaintManagement({ type, assigned = false }) {
                   <td className="px-4 py-3">
                     <ComplaintStatusPill status={row.status} />
                     {row.assignees?.length > 0 && (
-                      <p className="mt-1 max-w-[180px] text-[11px] text-ink-muted" title={row.assignees.map((user) => user.name).join(', ')}>
+                      <p className="mt-1 max-w-[180px] text-2xs text-ink-muted" title={row.assignees.map((user) => user.name).join(', ')}>
                         {row.assignees.slice(0, 2).map((user) => user.name).join(', ')}{row.assignees.length > 2 ? ` +${row.assignees.length - 2} lainnya` : ''}
                       </p>
                     )}

@@ -302,7 +302,7 @@ export const PublicCertificateVerification = () => {
                 <div className="space-y-1 text-center sm:text-left min-w-0">
                   <p className="font-semibold text-ink">Pindai untuk memverifikasi keaslian</p>
                   <p className="text-ink-muted">Alamat URL Verifikasi QR:</p>
-                  <p className="font-mono text-brand-fg font-semibold break-all text-[11px]">
+                  <p className="font-mono text-brand-fg font-semibold break-all text-2xs">
                     {verifyUrl(result.data?.nomor_induk_penerbit || formattedNomor)}
                   </p>
                 </div>
@@ -382,7 +382,7 @@ export const PublicCertificateVerification = () => {
             {/* Tautan URL Verifikasi QR */}
             <div className="p-3 rounded-lg bg-surface-subtle border border-line text-xs flex flex-col sm:flex-row items-center justify-between gap-2">
               <span className="text-ink-muted">Alamat URL Verifikasi QR:</span>
-              <span className="font-mono text-civic-warning font-semibold break-all text-[11px]">
+              <span className="font-mono text-civic-warning font-semibold break-all text-2xs">
                 {verifyUrl(formattedNomor)}
               </span>
             </div>
@@ -432,7 +432,7 @@ export const PublicCertificateVerification = () => {
 
             <div className="p-3 rounded-lg bg-surface-subtle border border-line text-xs flex flex-col sm:flex-row items-center justify-between gap-2">
               <span className="text-ink-muted">Alamat URL Verifikasi QR:</span>
-              <span className="font-mono text-civic-danger font-semibold break-all text-[11px]">
+              <span className="font-mono text-civic-danger font-semibold break-all text-2xs">
                 {verifyUrl(formattedNomor)}
               </span>
             </div>
@@ -499,7 +499,7 @@ export const PublicCertificateVerification = () => {
             {/* Tautan URL Verifikasi QR */}
             <div className="p-3 rounded-lg bg-surface-subtle border border-line text-xs flex flex-col sm:flex-row items-center justify-between gap-2">
               <span className="text-ink-muted">Alamat URL Verifikasi QR:</span>
-              <span className="font-mono text-civic-danger font-semibold break-all text-[11px]">
+              <span className="font-mono text-civic-danger font-semibold break-all text-2xs">
                 {verifyUrl(formattedNomor)}
               </span>
             </div>

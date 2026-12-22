@@ -449,7 +449,7 @@ export const RegisterPublisherPage = () => {
                                 <span className="text-xs font-bold text-ink leading-tight">
                                     Lajnah Pentashihan Mushaf Al-Qur'an
                                 </span>
-                                <span className="text-[11px] text-ink-muted leading-tight">
+                                <span className="text-2xs text-ink-muted leading-tight">
                                     Kementerian Agama Republik Indonesia
                                 </span>
                             </div>
@@ -663,7 +663,7 @@ export const RegisterPublisherPage = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => handleJenisChange(guideTab)}
-                                                className="text-[11px] font-bold text-brand-fg hover:underline cursor-pointer"
+                                                className="text-2xs font-bold text-brand-fg hover:underline cursor-pointer"
                                             >
                                                 Pilih di Formulir
                                             </button>
@@ -697,7 +697,7 @@ export const RegisterPublisherPage = () => {
                                                         </a>
                                                     ) : null}
                                                     {item.catatan && (
-                                                        <span className="block text-[11px] text-brand-900 font-medium mt-0.5">
+                                                        <span className="block text-2xs text-brand-900 font-medium mt-0.5">
                                                             {item.catatan}
                                                         </span>
                                                     )}
@@ -716,14 +716,14 @@ export const RegisterPublisherPage = () => {
                                     <button
                                         type="button"
                                         onClick={() => setShowTemplateModal(true)}
-                                        className="text-[11px] font-bold text-brand-fg hover:underline inline-flex items-center gap-1 cursor-pointer"
+                                        className="text-2xs font-bold text-brand-fg hover:underline inline-flex items-center gap-1 cursor-pointer"
                                     >
                                         <span>Lihat & Unduh Format</span>
                                     </button>
                                 </div>
 
                                 {/* Keamanan & Ketentuan Hukum */}
-                                <div className="pt-2 border-t border-line space-y-2 text-[11px] text-ink-muted">
+                                <div className="pt-2 border-t border-line space-y-2 text-2xs text-ink-muted">
                                     <div className="flex items-start gap-2">
                                         <Shield className="w-4 h-4 text-brand-700 shrink-0 mt-0.5" />
                                         <p>
@@ -783,7 +783,7 @@ export const RegisterPublisherPage = () => {
                                                             {opt.label}
                                                         </span>
                                                     </div>
-                                                    <span className="text-[11px] text-ink-muted leading-tight">
+                                                    <span className="text-2xs text-ink-muted leading-tight">
                                                         {opt.desc}
                                                     </span>
                                                 </button>
@@ -837,7 +837,7 @@ export const RegisterPublisherPage = () => {
                                             className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink placeholder:text-ink-muted resize-none"
                                             required
                                         />
-                                        <p className="text-[11px] text-ink-muted mt-1">
+                                        <p className="text-2xs text-ink-muted mt-1">
                                             Alamat ini akan digunakan sebagai alamat tujuan pengiriman fisik naskah master dan surat dinas LPMQ.
                                         </p>
                                     </div>
@@ -875,12 +875,12 @@ export const RegisterPublisherPage = () => {
                                                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink placeholder:text-ink-muted"
                                                     required
                                                 />
-                                                <p className="text-[11px] text-ink-muted mt-1">
+                                                <p className="text-2xs text-ink-muted mt-1">
                                                     Jika memiliki NIB, maka SIUP dan TDP boleh tidak dilampirkan.
                                                 </p>
                                             </div>
                                         ) : (
-                                            <div className="flex flex-col justify-center text-[11px] text-ink-muted bg-surface-subtle p-3 rounded-xl border border-line/60">
+                                            <div className="flex flex-col justify-center text-2xs text-ink-muted bg-surface-subtle p-3 rounded-xl border border-line/60">
                                                 <span>NIB tidak dipersyaratkan untuk jenis {jenisPenerbit === "YAYASAN" ? "Yayasan" : "Lembaga Pemerintah"}.</span>
                                             </div>
                                         )}
@@ -979,7 +979,7 @@ export const RegisterPublisherPage = () => {
                                         <button
                                             type="button"
                                             onClick={() => setShowTemplateModal(true)}
-                                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-fg hover:underline cursor-pointer"
+                                            className="inline-flex items-center gap-1 text-2xs font-semibold text-brand-fg hover:underline cursor-pointer"
                                         >
                                             <FileText className="w-3.5 h-3.5" />
                                             <span>Lihat Format Surat Pendaftaran</span>
@@ -995,12 +995,12 @@ export const RegisterPublisherPage = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => setShowTemplateModal(true)}
-                                                className="text-[11px] text-brand-fg hover:underline inline-flex items-center gap-0.5 font-semibold cursor-pointer"
+                                                className="text-2xs text-brand-fg hover:underline inline-flex items-center gap-0.5 font-semibold cursor-pointer"
                                             >
                                                 [Format resmi surat dapat dilihat di sini]
                                             </button>
                                         </div>
-                                        <p className="text-[11px] text-ink-muted leading-relaxed">
+                                        <p className="text-2xs text-ink-muted leading-relaxed">
                                             Format berkas wajib <strong>PDF</strong>. Batas ukuran maksimal dokumen adalah <strong>500 KB</strong> (kecuali Akta Notaris maksimal <strong>2 MB</strong>).
                                         </p>
                                     </div>
@@ -1013,11 +1013,11 @@ export const RegisterPublisherPage = () => {
                                                     <span className="text-xs font-bold text-ink">
                                                         Surat Permohonan <span className="text-civic-danger">*</span>
                                                     </span>
-                                                    <span className="text-[10px] text-ink-muted font-mono">
+                                                    <span className="text-2xs text-ink-muted font-mono">
                                                         Maks 500 KB
                                                     </span>
                                                 </div>
-                                                <p className="text-[11px] text-ink-muted mt-0.5">
+                                                <p className="text-2xs text-ink-muted mt-0.5">
                                                     Bertanda tangan pimpinan & berstempel resmi.
                                                 </p>
                                             </div>
@@ -1031,7 +1031,7 @@ export const RegisterPublisherPage = () => {
                                                 className="text-xs text-ink file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-surface file:text-ink hover:file:bg-line cursor-pointer"
                                             />
                                             {files.dokumen_surat_pendaftaran && (
-                                                <div className="flex items-center justify-between text-[11px] text-brand-800 bg-brand-50 px-2 py-1 rounded">
+                                                <div className="flex items-center justify-between text-2xs text-brand-800 bg-brand-50 px-2 py-1 rounded">
                                                     <span className="truncate">{files.dokumen_surat_pendaftaran.name}</span>
                                                     <button
                                                         type="button"
@@ -1043,7 +1043,7 @@ export const RegisterPublisherPage = () => {
                                                 </div>
                                             )}
                                             {fileErrors.dokumen_surat_pendaftaran && (
-                                                <p className="text-[11px] text-civic-danger">
+                                                <p className="text-2xs text-civic-danger">
                                                     {fileErrors.dokumen_surat_pendaftaran}
                                                 </p>
                                             )}
@@ -1057,11 +1057,11 @@ export const RegisterPublisherPage = () => {
                                                         <span className="text-xs font-bold text-ink">
                                                             Akta Notaris & SK Kemenkumham <span className="text-civic-danger">*</span>
                                                         </span>
-                                                        <span className="text-[10px] text-ink-muted font-mono">
+                                                        <span className="text-2xs text-ink-muted font-mono">
                                                             Maks 2 MB
                                                         </span>
                                                     </div>
-                                                    <p className="text-[11px] text-ink-muted mt-0.5">
+                                                    <p className="text-2xs text-ink-muted mt-0.5">
                                                         Akta pendirian / perubahan terakhir badan hukum.
                                                     </p>
                                                 </div>
@@ -1075,7 +1075,7 @@ export const RegisterPublisherPage = () => {
                                                     className="text-xs text-ink file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-surface file:text-ink hover:file:bg-line cursor-pointer"
                                                 />
                                                 {files.dokumen_akta_notaris && (
-                                                    <div className="flex items-center justify-between text-[11px] text-brand-800 bg-brand-50 px-2 py-1 rounded">
+                                                    <div className="flex items-center justify-between text-2xs text-brand-800 bg-brand-50 px-2 py-1 rounded">
                                                         <span className="truncate">{files.dokumen_akta_notaris.name}</span>
                                                         <button
                                                             type="button"
@@ -1087,7 +1087,7 @@ export const RegisterPublisherPage = () => {
                                                     </div>
                                                 )}
                                                 {fileErrors.dokumen_akta_notaris && (
-                                                    <p className="text-[11px] text-civic-danger">
+                                                    <p className="text-2xs text-civic-danger">
                                                         {fileErrors.dokumen_akta_notaris}
                                                     </p>
                                                 )}
@@ -1101,11 +1101,11 @@ export const RegisterPublisherPage = () => {
                                                     <span className="text-xs font-bold text-ink">
                                                         Profil Lembaga / Instansi <span className="text-civic-danger">*</span>
                                                     </span>
-                                                    <span className="text-[10px] text-ink-muted font-mono">
+                                                    <span className="text-2xs text-ink-muted font-mono">
                                                         Maks 500 KB
                                                     </span>
                                                 </div>
-                                                <p className="text-[11px] text-ink-muted mt-0.5">
+                                                <p className="text-2xs text-ink-muted mt-0.5">
                                                     Company profile atau profil resmi lembaga.
                                                 </p>
                                             </div>
@@ -1119,7 +1119,7 @@ export const RegisterPublisherPage = () => {
                                                 className="text-xs text-ink file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-surface file:text-ink hover:file:bg-line cursor-pointer"
                                             />
                                             {files.dokumen_profil && (
-                                                <div className="flex items-center justify-between text-[11px] text-brand-800 bg-brand-50 px-2 py-1 rounded">
+                                                <div className="flex items-center justify-between text-2xs text-brand-800 bg-brand-50 px-2 py-1 rounded">
                                                     <span className="truncate">{files.dokumen_profil.name}</span>
                                                     <button
                                                         type="button"
@@ -1131,7 +1131,7 @@ export const RegisterPublisherPage = () => {
                                                 </div>
                                             )}
                                             {fileErrors.dokumen_profil && (
-                                                <p className="text-[11px] text-civic-danger">
+                                                <p className="text-2xs text-civic-danger">
                                                     {fileErrors.dokumen_profil}
                                                 </p>
                                             )}
@@ -1144,11 +1144,11 @@ export const RegisterPublisherPage = () => {
                                                     <span className="text-xs font-bold text-ink">
                                                         Salinan NPWP <span className="text-civic-danger">*</span>
                                                     </span>
-                                                    <span className="text-[10px] text-ink-muted font-mono">
+                                                    <span className="text-2xs text-ink-muted font-mono">
                                                         Maks 500 KB
                                                     </span>
                                                 </div>
-                                                <p className="text-[11px] text-ink-muted mt-0.5">
+                                                <p className="text-2xs text-ink-muted mt-0.5">
                                                     Pindaian kartu / SKT NPWP badan usaha.
                                                 </p>
                                             </div>
@@ -1162,7 +1162,7 @@ export const RegisterPublisherPage = () => {
                                                 className="text-xs text-ink file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-surface file:text-ink hover:file:bg-line cursor-pointer"
                                             />
                                             {files.dokumen_npwp && (
-                                                <div className="flex items-center justify-between text-[11px] text-brand-800 bg-brand-50 px-2 py-1 rounded">
+                                                <div className="flex items-center justify-between text-2xs text-brand-800 bg-brand-50 px-2 py-1 rounded">
                                                     <span className="truncate">{files.dokumen_npwp.name}</span>
                                                     <button
                                                         type="button"
@@ -1174,7 +1174,7 @@ export const RegisterPublisherPage = () => {
                                                 </div>
                                             )}
                                             {fileErrors.dokumen_npwp && (
-                                                <p className="text-[11px] text-civic-danger">
+                                                <p className="text-2xs text-civic-danger">
                                                     {fileErrors.dokumen_npwp}
                                                 </p>
                                             )}
@@ -1188,11 +1188,11 @@ export const RegisterPublisherPage = () => {
                                                         <span className="text-xs font-bold text-ink">
                                                             Salinan NIB (OSS) <span className="text-civic-danger">*</span>
                                                         </span>
-                                                        <span className="text-[10px] text-ink-muted font-mono">
+                                                        <span className="text-2xs text-ink-muted font-mono">
                                                             Maks 500 KB
                                                         </span>
                                                     </div>
-                                                    <p className="text-[11px] text-ink-muted mt-0.5">
+                                                    <p className="text-2xs text-ink-muted mt-0.5">
                                                         Nomor Induk Berusaha resmi dari OSS.
                                                     </p>
                                                 </div>
@@ -1206,7 +1206,7 @@ export const RegisterPublisherPage = () => {
                                                     className="text-xs text-ink file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-surface file:text-ink hover:file:bg-line cursor-pointer"
                                                 />
                                                 {files.dokumen_nib && (
-                                                    <div className="flex items-center justify-between text-[11px] text-brand-800 bg-brand-50 px-2 py-1 rounded">
+                                                    <div className="flex items-center justify-between text-2xs text-brand-800 bg-brand-50 px-2 py-1 rounded">
                                                         <span className="truncate">{files.dokumen_nib.name}</span>
                                                         <button
                                                             type="button"
@@ -1218,7 +1218,7 @@ export const RegisterPublisherPage = () => {
                                                     </div>
                                                 )}
                                                 {fileErrors.dokumen_nib && (
-                                                    <p className="text-[11px] text-civic-danger">
+                                                    <p className="text-2xs text-civic-danger">
                                                         {fileErrors.dokumen_nib}
                                                     </p>
                                                 )}
@@ -1232,11 +1232,11 @@ export const RegisterPublisherPage = () => {
                                                     <span className="text-xs font-bold text-ink">
                                                         KTP Pimpinan / Penanggung Jawab <span className="text-civic-danger">*</span>
                                                     </span>
-                                                    <span className="text-[10px] text-ink-muted font-mono">
+                                                    <span className="text-2xs text-ink-muted font-mono">
                                                         Maks 500 KB
                                                     </span>
                                                 </div>
-                                                <p className="text-[11px] text-ink-muted mt-0.5">
+                                                <p className="text-2xs text-ink-muted mt-0.5">
                                                     Pindaian KTP jelas pimpinan yang tercatat.
                                                 </p>
                                             </div>
@@ -1250,7 +1250,7 @@ export const RegisterPublisherPage = () => {
                                                 className="text-xs text-ink file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-surface file:text-ink hover:file:bg-line cursor-pointer"
                                             />
                                             {files.dokumen_ktp && (
-                                                <div className="flex items-center justify-between text-[11px] text-brand-800 bg-brand-50 px-2 py-1 rounded">
+                                                <div className="flex items-center justify-between text-2xs text-brand-800 bg-brand-50 px-2 py-1 rounded">
                                                     <span className="truncate">{files.dokumen_ktp.name}</span>
                                                     <button
                                                         type="button"
@@ -1262,7 +1262,7 @@ export const RegisterPublisherPage = () => {
                                                 </div>
                                             )}
                                             {fileErrors.dokumen_ktp && (
-                                                <p className="text-[11px] text-civic-danger">
+                                                <p className="text-2xs text-civic-danger">
                                                     {fileErrors.dokumen_ktp}
                                                 </p>
                                             )}
@@ -1329,7 +1329,7 @@ export const RegisterPublisherPage = () => {
                                         </div>
                                     )}
 
-                                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-ink-muted text-center">
+                                    <div className="flex items-center justify-center gap-1.5 text-2xs text-ink-muted text-center">
                                         <Shield className="w-3.5 h-3.5 text-brand-700" />
                                         <span>Data dan berkas legalitas dienkripsi dan diproses secara aman oleh Sekretariat LPMQ.</span>
                                     </div>
@@ -1346,7 +1346,7 @@ export const RegisterPublisherPage = () => {
                     <p>
                         &copy; 2026 Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ) - Kementerian Agama Republik Indonesia.
                     </p>
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                         <Link to="/cek-status" className="hover:text-ink transition-colors">
                             Cek Status
                         </Link>

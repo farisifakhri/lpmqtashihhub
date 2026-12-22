@@ -20,7 +20,7 @@ export function PentashihanSlaPanel({ sla }) {
   return (
     <section aria-label="SLA Pentashihan" className="space-y-2 rounded-xl border border-line bg-surface-subtle p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+        <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted">
           SLA Pentashihan · {STAGE_LABELS[sla.stage] || 'Sidang'}
         </span>
         {paused ? (
@@ -56,7 +56,7 @@ export function PentashihanSlaPanel({ sla }) {
             </span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
-          <ol className="mt-2 space-y-1 text-[11px]">
+          <ol className="mt-2 space-y-1 text-2xs">
             {stages.map((st) => (
               <li key={st.iteration} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-2 py-1.5">
                 <span className="inline-flex items-center gap-1 font-semibold text-ink">

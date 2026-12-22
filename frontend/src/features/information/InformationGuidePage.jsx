@@ -218,7 +218,7 @@ export function InformationGuidePage({
             {!loading && guide && (
               <article className="rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-8">
                 <header className="border-b border-line pb-5">
-                  <span className="inline-flex rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-800">{itemName}</span>
+                  <span className="inline-flex rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-2xs font-semibold text-brand-800">{itemName}</span>
                   <h1 id="guide-detail-title" className="mt-3 text-xl font-extrabold leading-tight text-ink sm:text-2xl">{guide.title}</h1>
                   <p className="mt-2 text-xs text-ink-muted">
                     Diperbarui {new Date(guide.updated_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
@@ -255,7 +255,7 @@ export function InformationGuidePage({
           <section aria-labelledby="guide-list-title">
             {!tableLayout && (
               <div className="mb-6">
-                <span className="inline-flex rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-800">Informasi</span>
+                <span className="inline-flex rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-2xs font-bold text-brand-800">Informasi</span>
                 <h1 id="guide-list-title" className="mt-3 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{title}</h1>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-muted">{description}</p>
               </div>

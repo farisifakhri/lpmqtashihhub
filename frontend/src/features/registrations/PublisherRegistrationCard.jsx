@@ -276,7 +276,7 @@ export function PublisherRegistrationCard({ registration }) {
 
         {showVerificationSla && (
           <div className="space-y-1">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi</span>
+            <span className="block text-2xs font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi</span>
             <SlaIndicator
               dueAt={verificationDueAt}
               targetDuration="2 hari kerja"

@@ -495,7 +495,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                             <Truck className="w-3.5 h-3.5 text-brand-800" />
                             <span>Pencatatan Resi Keluar ke Penerbit (Opsional)</span>
                           </div>
-                          <p className="text-[11px] text-ink-muted">
+                          <p className="text-2xs text-ink-muted">
                             Catat kurir dan nomor resi pengiriman naskah fisik kembali ke penerbit.
                           </p>
                           <div
@@ -505,7 +505,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                           >
                               <label
                                 htmlFor="label-alamat-penerbit"
-                                className="block text-[11px] font-bold text-ink"
+                                className="block text-2xs font-bold text-ink"
                               >
                                 Alamat Tujuan Penerbit
                                 <span className="font-normal text-ink-muted">
@@ -522,7 +522,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                                 placeholder="Contoh: Jl. Menara No. 25, Kauman, Kudus, Jawa Tengah 59315"
                                 className="w-full rounded-lg border border-line p-2 text-xs bg-white"
                               />
-                              <p className="text-[11px] text-ink-muted">
+                              <p className="text-2xs text-ink-muted">
                                 Perubahan alamat di sini hanya dipakai untuk label yang diunduh sekarang dan tidak mengubah profil penerbit.
                               </p>
                           </div>
@@ -538,13 +538,13 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                             >
                               {labelLoading ? 'Menyiapkan...' : 'Buat & Unduh Label Pengiriman'}
                             </Button>
-                            <span className="text-[11px] text-ink-muted">
+                            <span className="text-2xs text-ink-muted">
                               Berisi nama mushaf, nomor registrasi, dan jenis permintaan. Tempel pada paket naskah.
                             </span>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                             <div>
-                              <label className="block text-[11px] font-semibold text-ink mb-1">Kurir / Ekspedisi</label>
+                              <label className="block text-2xs font-semibold text-ink mb-1">Kurir / Ekspedisi</label>
                               <input
                                 type="text"
                                 value={outgoingCourier}
@@ -554,7 +554,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                               />
                             </div>
                             <div>
-                              <label className="block text-[11px] font-semibold text-ink mb-1">Nomor Resi Keluar</label>
+                              <label className="block text-2xs font-semibold text-ink mb-1">Nomor Resi Keluar</label>
                               <input
                                 type="text"
                                 value={outgoingTrackingNo}
@@ -662,7 +662,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                             <span className="font-bold text-ink">
                               {a.assignee?.name || 'Pentashih'}
                             </span>
-                            <span className="px-2 py-0.5 rounded-full bg-surface-subtle border border-line text-[11px] font-semibold text-ink-muted">
+                            <span className="px-2 py-0.5 rounded-full bg-surface-subtle border border-line text-2xs font-semibold text-ink-muted">
                               {assignmentPeriodInfo(a).label}
                             </span>
                           </div>
@@ -698,7 +698,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                           <>
                             {cleanNote ? (
                               <div className="space-y-1">
-                                <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block">
+                                <span className="text-2xs font-bold text-ink-muted uppercase tracking-wider block">
                                   Catatan Umum Pentashih:
                                 </span>
                                 <div className="p-2.5 rounded-lg bg-white border border-line/80 text-xs text-ink font-mono whitespace-pre-line leading-relaxed">
@@ -745,7 +745,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
 
                             {a.juz_items?.length > 0 && (
                               <div className="space-y-1.5 pt-2 border-t border-line">
-                                <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block">
+                                <span className="text-2xs font-bold text-ink-muted uppercase tracking-wider block">
                                   Rincian per Juz:
                                 </span>
                                 <div className="space-y-1">
@@ -769,7 +769,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                                           {statusLabel}
                                         </span>
                                         {group.note && (
-                                          <span className="text-ink font-mono text-[11px] break-words">
+                                          <span className="text-ink font-mono text-2xs break-words">
                                             — {group.note}
                                           </span>
                                         )}
@@ -805,7 +805,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                       <AlertTriangle className="w-3.5 h-3.5 text-civic-warning" />
                       Komparasi Catatan Sidang & Rekapitulasi Perbaikan Penerbit
                     </span>
-                    <span className="text-[11px] text-civic-warning font-medium">Bahan Verifikasi Komparatif</span>
+                    <span className="text-2xs text-civic-warning font-medium">Bahan Verifikasi Komparatif</span>
                   </div>
                   <div className="space-y-3">
                     {previousRevLetters.map((doc) => {
@@ -832,28 +832,28 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                         <div key={doc.id} className="p-3 bg-white rounded-lg border border-civic-warningLine text-xs space-y-2">
                           <div className="flex items-center justify-between font-semibold text-ink border-b border-line pb-1.5">
                             <span>Iterasi #{roundNum} • {doc.content_snapshot?.revision_kind === 'NASKAH_DUMI' ? 'Naskah Dumi' : 'Naskah Perbaikan'}</span>
-                            <span className="text-[11px] text-ink-muted">{doc.content_snapshot?.distributor_name || 'Distributor'}</span>
+                            <span className="text-2xs text-ink-muted">{doc.content_snapshot?.distributor_name || 'Distributor'}</span>
                           </div>
                           <div className="space-y-1.5">
-                            <span className="text-[11px] text-ink-muted block font-semibold">1. Temuan Sidang Pentashih (Iterasi #{roundNum}):</span>
+                            <span className="text-2xs text-ink-muted block font-semibold">1. Temuan Sidang Pentashih (Iterasi #{roundNum}):</span>
                             {findings.length === 0 ? (
-                              <p className="text-[11px] text-ink-muted italic">Tidak ada temuan perbaikan yang tercatat pada sidang iterasi ini.</p>
+                              <p className="text-2xs text-ink-muted italic">Tidak ada temuan perbaikan yang tercatat pada sidang iterasi ini.</p>
                             ) : (
                               <ul className="space-y-1.5">
                                 {findings.map((f) => (
                                   <li key={f.id} className="p-2 rounded border border-line bg-canvas space-y-1">
                                     <div className="flex flex-wrap items-center justify-between gap-1">
                                       <span className="font-semibold text-ink">{f.name}</span>
-                                      <span className="text-[11px] text-ink-muted">{f.period}</span>
+                                      <span className="text-2xs text-ink-muted">{f.period}</span>
                                     </div>
                                     {f.juz.map((j) => (
-                                      <div key={j.id || j.juz_number} className="text-[11px]">
+                                      <div key={j.id || j.juz_number} className="text-2xs">
                                         <span className="font-semibold text-civic-warning">Juz {j.juz_number}:</span>{' '}
                                         <span className="text-ink">{j.notes?.trim() || 'Perlu perbaikan (tanpa catatan)'}</span>
                                       </div>
                                     ))}
                                     {f.note && (
-                                      <p className="text-[11px] text-ink whitespace-pre-line">Catatan umum: {f.note}</p>
+                                      <p className="text-2xs text-ink whitespace-pre-line">Catatan umum: {f.note}</p>
                                     )}
                                   </li>
                                 ))}
@@ -861,13 +861,13 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                             )}
                             {distributorNotes && (
                               <div>
-                                <span className="text-[11px] text-ink-muted block mb-1 font-semibold">Arahan Koreksi Distributor:</span>
-                                <p className="text-ink text-[11px] bg-canvas p-2 rounded border border-line whitespace-pre-line">{distributorNotes}</p>
+                                <span className="text-2xs text-ink-muted block mb-1 font-semibold">Arahan Koreksi Distributor:</span>
+                                <p className="text-ink text-2xs bg-canvas p-2 rounded border border-line whitespace-pre-line">{distributorNotes}</p>
                               </div>
                             )}
                           </div>
                           <div className="pt-1.5 space-y-1.5 border-t border-line/60">
-                            <span className="text-[11px] text-ink-muted font-semibold block">2. Dokumen Rekap Perbaikan Penerbit:</span>
+                            <span className="text-2xs text-ink-muted font-semibold block">2. Dokumen Rekap Perbaikan Penerbit:</span>
                             {pubRecap?.recap_file_id ? (() => {
                               const name = storedFileName(pubRecap.recap_file, `Rekap-Revisi-Penerbit-Iterasi-${roundNum}`);
                               const meta = [
@@ -883,7 +883,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                                     </div>
                                     <div className="min-w-0">
                                       <p className="truncate font-semibold text-ink" title={name}>{name}</p>
-                                      {meta && <p className="text-[11px] text-ink-muted">{meta}</p>}
+                                      {meta && <p className="text-2xs text-ink-muted">{meta}</p>}
                                     </div>
                                   </div>
                                   <button

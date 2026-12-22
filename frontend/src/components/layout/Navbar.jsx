@@ -341,7 +341,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-brand-700 shrink-0" />
                     <span className="hidden sm:inline truncate max-w-[130px]">{roleConfig.label}</span>
-                    <span className="sm:hidden text-[11px] font-extrabold">{currentUser.roles.length} Peran</span>
+                    <span className="sm:hidden text-2xs font-extrabold">{currentUser.roles.length} Peran</span>
                     <ChevronDown
                       className={`w-3.5 h-3.5 text-brand-700 transition-transform duration-200 ${
                         roleDropdownOpen ? 'rotate-180' : ''
@@ -351,7 +351,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
 
                   {roleDropdownOpen && (
                     <div className="absolute right-0 mt-2 w-64 bg-surface rounded-xl shadow-xl border border-line py-1.5 z-50 animate-slideUp">
-                      <div className="px-3.5 py-2 border-b border-line text-[10px] font-extrabold uppercase tracking-wider text-ink-muted">
+                      <div className="px-3.5 py-2 border-b border-line text-2xs font-extrabold uppercase tracking-wider text-ink-muted">
                         Pilih Peran Aktif ({currentUser.roles.length} Peran)
                       </div>
                       <div className="p-1.5 space-y-1">
@@ -421,7 +421,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                       <div className="text-xs font-bold text-ink truncate max-w-[130px]">
                         {currentUser.name}
                       </div>
-                      <div className="text-[10px] text-ink-muted truncate max-w-[130px] font-medium">
+                      <div className="text-2xs text-ink-muted truncate max-w-[130px] font-medium">
                         {roleConfig.label}
                       </div>
                     </div>
@@ -439,7 +439,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                     <div className="absolute right-0 mt-2 w-72 bg-surface rounded-xl shadow-xl border border-line py-1.5 z-50 animate-slideUp">
                       {/* Active Session Info */}
                       <div className="px-4 py-3 border-b border-line bg-surface-subtle/40">
-                        <p className="text-[10px] text-ink-muted font-bold uppercase tracking-wider mb-2">Sesi Aktif</p>
+                        <p className="text-2xs text-ink-muted font-bold uppercase tracking-wider mb-2">Sesi Aktif</p>
                         <div className="flex items-center gap-3">
                           <UserAvatar
                             avatarId={avatarId}
@@ -451,11 +451,11 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                           />
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-bold text-ink truncate">{currentUser.name}</p>
-                            <p className="text-[11px] text-ink-muted truncate">
+                            <p className="text-2xs text-ink-muted truncate">
                               {currentUser.publisherName || currentUser.email}
                             </p>
                             <div className="mt-1">
-                              <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded border ${roleConfig.color}`}>
+                              <span className={`inline-flex items-center gap-1 text-2xs font-semibold px-2 py-0.5 rounded border ${roleConfig.color}`}>
                                 <ShieldCheck className="w-3 h-3" />
                                 <span>{roleConfig.label}</span>
                               </span>
@@ -465,7 +465,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                       </div>
 
                       {/* SOP Notice */}
-                      <div className="px-3.5 py-1.5 bg-surface-subtle/30 border-b border-line/60 text-[11px] text-ink-muted flex items-center gap-1.5">
+                      <div className="px-3.5 py-1.5 bg-surface-subtle/30 border-b border-line/60 text-2xs text-ink-muted flex items-center gap-1.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-brand-700 shrink-0" />
                         <span>SOP Pentashihan Mushaf Al-Qur'an LPMQ</span>
                       </div>
@@ -473,7 +473,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                       {/* Ganti Peran Aktif jika memiliki peran ganda */}
                       {currentUser?.roles && currentUser.roles.length > 1 && (
                         <div className="p-2.5 mx-2 my-1.5 bg-brand-50/70 rounded-xl border border-brand-200/80 space-y-1.5">
-                          <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-brand-900">
+                          <div className="flex items-center justify-between text-2xs font-extrabold uppercase tracking-wider text-brand-900">
                             <span>Ganti Peran ({currentUser.roles.length} Peran Tersedia)</span>
                           </div>
                           <div className="space-y-1">

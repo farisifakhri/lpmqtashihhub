@@ -280,13 +280,13 @@ export function SlaReportDashboardPage() {
                   <div className="mt-3 border-t border-line pt-3">
                     <div className="grid grid-cols-2 gap-2">
                       <div className="rounded-lg bg-surface-subtle px-2.5 py-2">
-                        <p className="text-[11px] text-ink-muted">Memenuhi SLA</p>
+                        <p className="text-2xs text-ink-muted">Memenuhi SLA</p>
                         <p className="mt-0.5 text-sm font-bold tabular-nums text-ink">
                           {loading ? '…' : formatPercent(metric?.meets_sla_percent ?? metric?.compliance_percent)}
                         </p>
                       </div>
                       <div className="rounded-lg bg-surface-subtle px-2.5 py-2">
-                        <p className="text-[11px] text-ink-muted">Melebihi SLA</p>
+                        <p className="text-2xs text-ink-muted">Melebihi SLA</p>
                         <p className="mt-0.5 text-sm font-bold tabular-nums text-ink">
                           {loading ? '…' : formatPercent(metric?.exceeds_sla_percent)}
                         </p>

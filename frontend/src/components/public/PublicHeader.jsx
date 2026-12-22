@@ -104,7 +104,7 @@ export const PublicHeader = ({
                   >
                     <span>{item.label}</span>
                     <span
-                      className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded text-[11px] font-bold transition-transform duration-200 ${
+                      className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded text-2xs font-bold transition-transform duration-200 ${
                         isOpen ? 'text-lpmq-green rotate-180' : 'text-lpmq-nav'
                       }`}
                       aria-hidden="true"

@@ -82,7 +82,7 @@ const MasterItemsList = ({ detail, canLetter }) => {
         </p>
       )}
       {inLetter && (
-        <p className="mt-2 text-[11px] text-ink-muted">
+        <p className="mt-2 text-2xs text-ink-muted">
           Nama dan tautan di atas tercantum pada surat.
           {detail.status === 'MENUNGGU_TTE' && ' Bila tautan di Kelola Master diubah, simpan perbaikan surat agar surat memakai tautan terbaru.'}
         </p>
@@ -314,7 +314,7 @@ function MasterRequestDetailModal({ requestId, onClose, onChanged }) {
                     </label>
                     <textarea id="letter-body" rows={4} maxLength={5000} value={isi} onChange={(e) => { setIsi(e.target.value); setActionError(null); }}
                       className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-lpmq-green" />
-                    <p className="mt-1 text-[11px] text-ink-muted">Salam pembuka, pernyataan persetujuan, daftar master beserta tautan unduhnya, ketentuan larangan jual-beli dan kewajiban tanda tashih ditambahkan otomatis.</p>
+                    <p className="mt-1 text-2xs text-ink-muted">Salam pembuka, pernyataan persetujuan, daftar master beserta tautan unduhnya, ketentuan larangan jual-beli dan kewajiban tanda tashih ditambahkan otomatis.</p>
                   </div>
                 </div>
               )}
@@ -458,7 +458,7 @@ const MasterRequestInbox = () => {
                   active ? 'border-lpmq-green bg-lpmq-green text-white' : 'border-line text-ink-muted hover:text-ink'
                 }`}>
                 {id === 'SEMUA' ? 'Semua' : MASTER_STATUS_META[id].label}
-                <span className={`rounded-full px-1.5 text-[10px] ${active ? 'bg-white/20' : 'bg-surface-subtle'}`}>{count}</span>
+                <span className={`rounded-full px-1.5 text-2xs ${active ? 'bg-white/20' : 'bg-surface-subtle'}`}>{count}</span>
               </button>
             );
           })}
@@ -491,7 +491,7 @@ const MasterRequestInbox = () => {
 
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full min-w-[820px] text-left text-xs">
-          <thead className="border-b border-line bg-surface-subtle text-[11px] uppercase tracking-wide text-ink-muted">
+          <thead className="border-b border-line bg-surface-subtle text-2xs uppercase tracking-wide text-ink-muted">
             <tr>
               <th scope="col" className="px-4 py-3 font-bold">Kode</th>
               <th scope="col" className="px-4 py-3 font-bold">Penerbit / Pemohon</th>
@@ -515,7 +515,7 @@ const MasterRequestInbox = () => {
               <tr key={row.id} className="align-top hover:bg-surface-subtle/60">
                 <td className="px-4 py-3">
                   <p className="font-mono font-semibold text-ink">{row.request_code}</p>
-                  {row.letter_number && <p className="font-mono text-[10px] text-ink-muted">{row.letter_number}</p>}
+                  {row.letter_number && <p className="font-mono text-2xs text-ink-muted">{row.letter_number}</p>}
                 </td>
                 <td className="px-4 py-3">
                   <p className="font-semibold text-ink">{row.publisher?.legal_name || row.institution}</p>

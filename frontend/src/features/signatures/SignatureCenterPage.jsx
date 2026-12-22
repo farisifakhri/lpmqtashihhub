@@ -855,15 +855,15 @@ export const SignatureCenterPage = () => {
                       {/* STT Prerequisite Indicators */}
                       {doc.document_type === 'SURAT_TANDA_TASHIH' && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-civic-successSoft text-civic-success border border-civic-successLine">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-2xs font-bold bg-civic-successSoft text-civic-success border border-civic-successLine">
                             <CheckCircle2 className="w-3 h-3 text-civic-success" />
                             PNBP Lunas
                           </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-civic-successSoft text-civic-success border border-civic-successLine">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-2xs font-bold bg-civic-successSoft text-civic-success border border-civic-successLine">
                             <CheckCircle2 className="w-3 h-3 text-civic-success" />
                             Sidang Dumi Lolos
                           </span>
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-2xs font-bold border ${
                             doc.hasParaf
                               ? 'bg-civic-successSoft text-civic-success border-civic-successLine'
                               : 'bg-civic-warningSoft text-civic-warning border-civic-warningLine'

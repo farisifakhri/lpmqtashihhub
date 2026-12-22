@@ -281,15 +281,15 @@ export function PublisherPhysicalMasterTab({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-3.5 rounded-lg border border-civic-infoLine/70 text-xs">
             <div>
-              <span className="text-ink-muted block text-[11px]">Kurir / Ekspedisi:</span>
+              <span className="text-ink-muted block text-2xs">Kurir / Ekspedisi:</span>
               <strong className="text-ink font-semibold">{data.outgoing_courier || 'Ekspedisi LPMQ'}</strong>
             </div>
             <div>
-              <span className="text-ink-muted block text-[11px]">Nomor Resi:</span>
+              <span className="text-ink-muted block text-2xs">Nomor Resi:</span>
               <strong className="text-brand-800 font-mono font-bold">{data.outgoing_tracking_no}</strong>
             </div>
             <div>
-              <span className="text-ink-muted block text-[11px]">Tanggal Kirim:</span>
+              <span className="text-ink-muted block text-2xs">Tanggal Kirim:</span>
               <span className="text-ink font-medium">
                 {data.outgoing_dispatch_date
                   ? new Date(data.outgoing_dispatch_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -341,7 +341,7 @@ export function PublisherPhysicalMasterTab({
                   <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-700" />
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-ink" title={recapName}>{recapName}</p>
-                    <p className="text-[11px] text-ink-muted">
+                    <p className="text-2xs text-ink-muted">
                       Perbaikan Ke-{recapRound}{currentRecap?.created_at ? ` · diunggah ${new Date(currentRecap.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
                     </p>
                   </div>
@@ -375,7 +375,7 @@ export function PublisherPhysicalMasterTab({
                 <span className="text-xs font-semibold text-ink">
                   {uploadingRecap ? 'Mengunggah & menyimpan…' : 'Tarik berkas ke sini atau klik untuk memilih'}
                 </span>
-                <span className="text-[11px] text-ink-muted">PDF atau Word · bisa diunggah sebelum maupun sesudah master fisik diterima LPMQ</span>
+                <span className="text-2xs text-ink-muted">PDF atau Word · bisa diunggah sebelum maupun sesudah master fisik diterima LPMQ</span>
                 <input type="file" onChange={handleRecapUpload} disabled={busy || uploadingRecap} accept=".pdf,.doc,.docx" className="sr-only" />
               </label>
             )}

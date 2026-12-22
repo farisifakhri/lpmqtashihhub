@@ -76,7 +76,7 @@ export const AVATAR_OPTIONS = [
 ];
 
 const sizeMap = {
-  xs: { box: 'w-6 h-6', text: 'text-[9px]', badge: 'w-2.5 h-2.5 -bottom-0.5 -right-0.5 p-0.5', iconSize: 8 },
+  xs: { box: 'w-6 h-6', text: 'text-2xs', badge: 'w-2.5 h-2.5 -bottom-0.5 -right-0.5 p-0.5', iconSize: 8 },
   sm: { box: 'w-8 h-8', text: 'text-xs', badge: 'w-3.5 h-3.5 -bottom-0.5 -right-0.5 p-0.5', iconSize: 10 },
   md: { box: 'w-10 h-10', text: 'text-sm', badge: 'w-4 h-4 -bottom-0.5 -right-0.5 p-0.5', iconSize: 11 },
   lg: { box: 'w-12 h-12', text: 'text-base', badge: 'w-5 h-5 -bottom-1 -right-1 p-0.5', iconSize: 13 },

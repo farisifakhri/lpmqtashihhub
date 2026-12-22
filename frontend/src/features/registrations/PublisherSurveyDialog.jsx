@@ -230,7 +230,7 @@ function SurveyForm({ survey, onSubmit, saving, respondent, withClosing = true }
             <div key={q.id} className="space-y-2.5 border-t border-line pt-3">
               <p className="flex items-start gap-2.5 text-sm text-ink">
                 {/* Nomor berubah jadi centang setelah dijawab: penerbit melihat kemajuannya per pertanyaan. */}
-                <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-2xs font-bold ${
                   done ? 'bg-civic-success text-white' : 'bg-surface-subtle text-ink-muted'}`}>
                   {done ? <Check className="h-3 w-3" /> : questionNo.get(q.id)}
                 </span>
@@ -447,7 +447,7 @@ export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompl
                         current ? 'border-brand-700 bg-brand-700 text-white'
                           : s.answered ? 'border-civic-successLine bg-civic-successSoft text-civic-success'
                             : 'border-line bg-white text-ink-muted'}`}>
-                      <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${
+                      <span className={`flex h-5 w-5 items-center justify-center rounded-full text-2xs ${
                         current ? 'bg-white text-brand-800' : s.answered ? 'bg-civic-success text-white' : 'bg-surface-subtle'}`}>
                         {s.answered ? <Check className="h-3 w-3" /> : locked ? <Lock className="h-3 w-3" /> : i + 1}
                       </span>

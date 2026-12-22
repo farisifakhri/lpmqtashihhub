@@ -275,7 +275,7 @@ export const NotificationCenter = () => {
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 ? (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-surface bg-civicGold-500 px-1 text-[10px] font-bold leading-none text-ink">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-surface bg-civicGold-500 px-1 text-2xs font-bold leading-none text-ink">
             <span aria-hidden="true" className="absolute -inset-1 rounded-full bg-civicGold-500 opacity-60 animate-ping" />
             <span className="relative">{unreadBadgeText}</span>
           </span>

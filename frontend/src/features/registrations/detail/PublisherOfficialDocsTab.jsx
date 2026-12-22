@@ -330,7 +330,7 @@ export function SttIssuedBanner({ data, handleTabChange }) {
                 <strong className="text-ink font-bold block">
                   Kewajiban Pengiriman 5 Eksemplar Fisik (Batas Waktu: 30 Hari Kalender)
                 </strong>
-                <span className="text-ink-muted text-[11px] block mt-0.5">
+                <span className="text-ink-muted text-2xs block mt-0.5">
                   Penerbit wajib mengirimkan 5 eksemplar cetak fisik hasil penerbitan dan mengisi pelaporan realisasi oplah ke LPMQ dalam waktu 30 hari kalender sejak Surat Tanda Tashih terbit.
                 </span>
               </div>

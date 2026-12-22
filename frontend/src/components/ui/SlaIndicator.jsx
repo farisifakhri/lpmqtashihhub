@@ -115,7 +115,7 @@ export const SlaIndicator = ({
           <span>{label}</span>
         </span>
         {running && (
-          <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+          <span className="inline-flex items-center gap-1 text-2xs text-ink-muted">
             <span
               className={clsx('w-2 h-2 rounded-full', ticking ? 'bg-civic-success animate-pulse motion-reduce:animate-none' : 'bg-line-strong')}
               aria-hidden="true"

@@ -13,7 +13,7 @@ export function AccountSlaSummary({ sla, className, showProgress = true }) {
   return (
     <div className={className} data-testid="account-sla-summary">
       {sla.round > 1 && (
-        <p className="mb-1 text-[11px] font-semibold text-ink-muted">Pemeriksaan putaran ke-{sla.round}</p>
+        <p className="mb-1 text-2xs font-semibold text-ink-muted">Pemeriksaan putaran ke-{sla.round}</p>
       )}
       <SlaIndicator
         dueAt={sla.due_at}
@@ -37,7 +37,7 @@ export function AccountSlaSummary({ sla, className, showProgress = true }) {
         />
       )}
       {total?.rounds > 1 && (
-        <p className="mt-1 text-[11px] text-ink-muted">
+        <p className="mt-1 text-2xs text-ink-muted">
           Total {total.rounds} putaran: Target {formatWorkMinutes(total.target_minutes)} · Berjalan {formatWorkMinutes(total.used_minutes)} ·{' '}
           {slaPercent(total.used_minutes, total.target_minutes).label}
         </p>

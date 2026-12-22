@@ -200,7 +200,7 @@ export const DownloadDocumentsPage = () => {
                     </td>
                     <td className="px-4 py-4 font-semibold leading-relaxed text-ink">{document.title}</td>
                     <td className="px-4 py-4">
-                      <span className="inline-flex whitespace-normal rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-800">
+                      <span className="inline-flex whitespace-normal rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-2xs font-semibold text-brand-800">
                         {document.category}
                       </span>
                     </td>

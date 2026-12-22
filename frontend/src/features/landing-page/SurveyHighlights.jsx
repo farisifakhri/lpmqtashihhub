@@ -47,9 +47,9 @@ function SurveyCard({ report, from, to }) {
         </Link>
       </div>
       <div className="grid grid-cols-3 gap-2 rounded-xl bg-lpmq-green p-4 text-center text-white">
-        <div><p className="text-[11px] text-white/80">Mutu</p><p className="text-lg font-extrabold">{report.mutu?.label || '-'}</p></div>
-        <div><p className="text-[11px] text-white/80">Nilai Terkonversi</p><p className="text-lg font-extrabold">{fmt(report.index)}</p></div>
-        <div><p className="text-[11px] text-white/80">Responden</p><p className="text-lg font-extrabold">{report.respondents}</p></div>
+        <div><p className="text-2xs text-white/80">Mutu</p><p className="text-lg font-extrabold">{report.mutu?.label || '-'}</p></div>
+        <div><p className="text-2xs text-white/80">Nilai Terkonversi</p><p className="text-lg font-extrabold">{fmt(report.index)}</p></div>
+        <div><p className="text-2xs text-white/80">Responden</p><p className="text-lg font-extrabold">{report.respondents}</p></div>
       </div>
       <UnsurChart report={report} />
       <div className="grid gap-3 sm:grid-cols-2">

@@ -471,7 +471,7 @@ export const LandingPageManagementPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-800">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-2xs font-bold text-brand-800">
               <PanelsTopLeft className="h-3.5 w-3.5" />
               <span>Tata Kelola Sistem</span>
             </span>
@@ -564,7 +564,7 @@ export const LandingPageManagementPage = () => {
           <div className="inline-flex p-3 rounded-full bg-surface-subtle text-ink-muted">
             <Sparkles className="h-6 w-6" />
           </div>
-          <span className="inline-flex rounded-md border border-line bg-surface-subtle px-2 py-1 text-[10px] font-semibold text-ink-muted">
+          <span className="inline-flex rounded-md border border-line bg-surface-subtle px-2 py-1 text-2xs font-semibold text-ink-muted">
             Segera Hadir
           </span>
           <h2 className="text-base font-bold text-ink">
@@ -603,7 +603,7 @@ export const LandingPageManagementPage = () => {
                 <h3 className="text-2xl font-black text-ink mt-1">
                   {summaryLoading ? '...' : summary.totalAll}
                 </h3>
-                <p className="text-[11px] text-ink-muted mt-0.5">Semua dokumen terdaftar</p>
+                <p className="text-2xs text-ink-muted mt-0.5">Semua dokumen terdaftar</p>
               </div>
               <div className="p-3 rounded-2xl bg-brand-50 text-brand-700 border border-brand-200">
                 <FileText className="h-6 w-6" />
@@ -617,7 +617,7 @@ export const LandingPageManagementPage = () => {
                 <h3 className="text-2xl font-black text-brand-700 mt-1">
                   {summaryLoading ? '...' : summary.totalPublished}
                 </h3>
-                <p className="text-[11px] text-brand-800 mt-0.5">Tampil di portal publik</p>
+                <p className="text-2xs text-brand-800 mt-0.5">Tampil di portal publik</p>
               </div>
               <div className="p-3 rounded-2xl bg-civic-successSoft text-civic-success border border-civic-successLine">
                 <FileCheck className="h-6 w-6" />
@@ -631,7 +631,7 @@ export const LandingPageManagementPage = () => {
                 <h3 className="text-2xl font-black text-ink-muted mt-1">
                   {summaryLoading ? '...' : summary.totalUnpublished}
                 </h3>
-                <p className="text-[11px] text-ink-muted mt-0.5">Belum ditampilkan publik</p>
+                <p className="text-2xs text-ink-muted mt-0.5">Belum ditampilkan publik</p>
               </div>
               <div className="p-3 rounded-2xl bg-surface-subtle text-ink-muted border border-line">
                 <Clock className="h-6 w-6" />
@@ -643,7 +643,7 @@ export const LandingPageManagementPage = () => {
               <div>
                 <p className="text-xs font-semibold text-ink-muted">Kategori Resmi</p>
                 <h3 className="text-2xl font-black text-ink mt-1">7 Kategori</h3>
-                <p className="text-[11px] text-ink-muted mt-0.5">Ketetapan standar LPMQ</p>
+                <p className="text-2xs text-ink-muted mt-0.5">Ketetapan standar LPMQ</p>
               </div>
               <div className="p-3 rounded-2xl bg-surface-subtle text-brand-700 border border-line">
                 <Layers className="h-6 w-6" />
@@ -833,23 +833,23 @@ export const LandingPageManagementPage = () => {
                             <div className="font-semibold text-ink leading-relaxed">{doc.title}</div>
                           </td>
                           <td className="py-3.5 px-4">
-                            <span className="inline-flex rounded-lg border border-brand-200 bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-800">
+                            <span className="inline-flex rounded-lg border border-brand-200 bg-brand-50 px-2 py-0.5 text-2xs font-semibold text-brand-800">
                               {doc.category}
                             </span>
                           </td>
                           <td className="py-3.5 px-4">
-                            <span className="inline-flex max-w-full whitespace-normal break-words rounded-lg border border-brand-200 bg-brand-50 px-2 py-0.5 font-mono text-[11px] font-semibold leading-relaxed text-brand-800">
+                            <span className="inline-flex max-w-full whitespace-normal break-words rounded-lg border border-brand-200 bg-brand-50 px-2 py-0.5 font-mono text-2xs font-semibold leading-relaxed text-brand-800">
                               {doc.document_number}
                             </span>
                           </td>
                           <td className="py-3.5 px-4 text-center">
                             {isPublished ? (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-civic-successLine bg-civic-successSoft px-2.5 py-0.5 text-[11px] font-semibold text-civic-success">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-civic-successLine bg-civic-successSoft px-2.5 py-0.5 text-2xs font-semibold text-civic-success">
                                 <span className="w-1.5 h-1.5 rounded-full bg-civic-success" />
                                 <span>Publik</span>
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink-muted">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-subtle px-2.5 py-0.5 text-2xs font-semibold text-ink-muted">
                                 <span className="w-1.5 h-1.5 rounded-full bg-ink-muted" />
                                 <span>Draf</span>
                               </span>
@@ -998,7 +998,7 @@ export const LandingPageManagementPage = () => {
                     {createForm.file ? (
                       <div>
                         <p className="font-bold text-ink truncate max-w-xs mx-auto">{createForm.file.name}</p>
-                        <p className="text-[11px] text-ink-muted">
+                        <p className="text-2xs text-ink-muted">
                           {(createForm.file.size / 1024).toFixed(0)} KB - Klik untuk ganti berkas
                         </p>
                       </div>
@@ -1007,7 +1007,7 @@ export const LandingPageManagementPage = () => {
                         <p className="font-semibold text-brand-700 hover:underline">
                           Pilih berkas dari komputer
                         </p>
-                        <p className="text-[11px] text-ink-muted mt-0.5">Semua jenis berkas, maksimal 2 MB</p>
+                        <p className="text-2xs text-ink-muted mt-0.5">Semua jenis berkas, maksimal 2 MB</p>
                       </div>
                     )}
                   </label>
@@ -1079,7 +1079,7 @@ export const LandingPageManagementPage = () => {
                   />
                   <span className="font-semibold text-ink">Publikasikan langsung ke halaman landing page</span>
                 </label>
-                <p className="text-[11px] text-ink-muted pl-6">
+                <p className="text-2xs text-ink-muted pl-6">
                   Jika tidak dicentang, dokumen disimpan sebagai Draf dan tidak terlihat oleh publik.
                 </p>
               </div>
@@ -1205,7 +1205,7 @@ export const LandingPageManagementPage = () => {
                   Ganti Berkas (Opsional)
                 </label>
                 <div className="rounded-xl border border-line bg-surface-subtle p-3">
-                  <div className="text-[11px] text-ink-muted mb-2 font-mono">
+                  <div className="text-2xs text-ink-muted mb-2 font-mono">
                     Berkas saat ini: <span className="font-semibold text-ink">{editTarget.file_name}</span>
                   </div>
                   <input
@@ -1233,7 +1233,7 @@ export const LandingPageManagementPage = () => {
                     <Upload className="h-3.5 w-3.5" />
                     <span>{editForm.file ? `Dipilih: ${editForm.file.name}` : 'Pilih Berkas Baru'}</span>
                   </label>
-                  <p className="mt-2 text-[11px] text-ink-muted">Semua jenis berkas, maksimal 2 MB.</p>
+                  <p className="mt-2 text-2xs text-ink-muted">Semua jenis berkas, maksimal 2 MB.</p>
                 </div>
               </div>
 
@@ -1306,7 +1306,7 @@ export const LandingPageManagementPage = () => {
 
             <div className="rounded-xl border border-line bg-surface-subtle p-3 text-left text-xs">
               <p className="font-semibold text-ink">{deleteTarget.title}</p>
-              <p className="text-[11px] text-ink-muted font-mono mt-0.5">{deleteTarget.document_number}</p>
+              <p className="text-2xs text-ink-muted font-mono mt-0.5">{deleteTarget.document_number}</p>
             </div>
 
             <div className="flex items-center justify-center gap-2 pt-2">
@@ -1347,7 +1347,7 @@ export const LandingPageManagementPage = () => {
           <div className="relative flex flex-col w-full max-w-4xl h-[90vh] rounded-2xl border border-line bg-surface shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between border-b border-line px-5 py-4 bg-surface">
               <div className="min-w-0 pr-4">
-                <span className="inline-flex items-center rounded-md border border-brand-200 bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-800 uppercase tracking-wide mb-1">
+                <span className="inline-flex items-center rounded-md border border-brand-200 bg-brand-50 px-2 py-0.5 text-2xs font-bold text-brand-800 uppercase tracking-wide mb-1">
                   {previewDoc.category}
                 </span>
                 <h3 className="text-sm sm:text-base font-bold text-ink truncate">

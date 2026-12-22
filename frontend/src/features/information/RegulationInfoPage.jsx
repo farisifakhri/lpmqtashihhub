@@ -487,14 +487,14 @@ export const RegulationInfoPage = () => {
 
                         {/* Kategori */}
                         <td className="py-4 px-4">
-                          <span className="inline-flex items-center rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-800">
+                          <span className="inline-flex items-center rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-2xs font-semibold text-brand-800">
                             {doc.category}
                           </span>
                         </td>
 
                         {/* Nomor Regulasi */}
                         <td className="py-4 px-4">
-                          <span className="inline-flex max-w-full whitespace-normal break-words rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 font-mono text-[11px] font-semibold leading-relaxed text-brand-800">
+                          <span className="inline-flex max-w-full whitespace-normal break-words rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 font-mono text-2xs font-semibold leading-relaxed text-brand-800">
                             {doc.document_number}
                           </span>
                         </td>
@@ -614,7 +614,7 @@ export const RegulationInfoPage = () => {
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-line px-5 py-4 bg-surface">
               <div className="min-w-0 pr-4">
-                <span className="inline-flex items-center rounded-md border border-brand-200 bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-800 uppercase tracking-wide mb-1">
+                <span className="inline-flex items-center rounded-md border border-brand-200 bg-brand-50 px-2 py-0.5 text-2xs font-bold text-brand-800 uppercase tracking-wide mb-1">
                   {previewDoc.category}
                 </span>
                 <h3 id="modal-preview-title" className="text-sm sm:text-base font-bold text-ink truncate">

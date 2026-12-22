@@ -106,7 +106,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
               <FileCheck2 className="w-3.5 h-3.5 text-brand-fg" />
               Dokumen Resmi & Surat Tanda Tashih
             </h4>
-            <span className="text-[11px] text-ink-muted">{officialDocs.length} berkas</span>
+            <span className="text-2xs text-ink-muted">{officialDocs.length} berkas</span>
           </div>
 
           {officialDocs.length > 0 ? (
@@ -123,16 +123,16 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-semibold text-ink">{formatDocumentType(doc.document_type, doc.content_snapshot)}</span>
-                          <span className={clsx('px-2 py-0.5 rounded-full border text-[10px] font-semibold', DOC_STATUS_CLASS[doc.status] || DOC_STATUS_CLASS.DRAFT)}>
+                          <span className={clsx('px-2 py-0.5 rounded-full border text-2xs font-semibold', DOC_STATUS_CLASS[doc.status] || DOC_STATUS_CLASS.DRAFT)}>
                             {formatDocumentStatus(doc.status)}
                           </span>
                           {isStt && doc.status !== 'ISSUED' && tuWorkflow?.submitted_at && (
-                            <span className="px-2 py-0.5 rounded-full border bg-civic-warningSoft text-civic-warning border-civic-warningLine text-[10px] font-semibold">
+                            <span className="px-2 py-0.5 rounded-full border bg-civic-warningSoft text-civic-warning border-civic-warningLine text-2xs font-semibold">
                               {paraf?.complete ? 'Siap TTD Kepala' : `Paraf ${paraf?.done ?? 0}/${paraf?.required ?? 1}`}
                             </span>
                           )}
                         </div>
-                        <div className="text-ink-muted font-mono text-[11px] truncate">
+                        <div className="text-ink-muted font-mono text-2xs truncate">
                           {doc.document_no} · Versi {doc.version}
                           {doc.issued_at ? ` · Terbit ${new Date(doc.issued_at).toLocaleDateString('id-ID')}` : ''}
                         </div>
@@ -175,7 +175,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
             <h4 className="text-xs font-semibold text-ink uppercase tracking-wider">
               Dokumen Verifikasi Berkas
             </h4>
-            <span className="text-[11px] text-ink-muted">{verificationDocs.length} berkas</span>
+            <span className="text-2xs text-ink-muted">{verificationDocs.length} berkas</span>
           </div>
 
           {verificationDocs.length > 0 ? (
@@ -187,11 +187,11 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold text-ink">{formatDocumentType(doc.document_type, doc.content_snapshot)}</span>
-                        <span className={clsx('px-2 py-0.5 rounded-full border text-[10px] font-semibold', DOC_STATUS_CLASS[doc.status] || DOC_STATUS_CLASS.DRAFT)}>
+                        <span className={clsx('px-2 py-0.5 rounded-full border text-2xs font-semibold', DOC_STATUS_CLASS[doc.status] || DOC_STATUS_CLASS.DRAFT)}>
                           {formatDocumentStatus(doc.status)}
                         </span>
                       </div>
-                      <div className="text-ink-muted font-mono text-[11px] truncate">
+                      <div className="text-ink-muted font-mono text-2xs truncate">
                         {doc.document_no || 'Belum bernomor'} · Versi {doc.version}
                         {doc.created_by?.name ? ` · ${doc.created_by.name}` : ''}
                       </div>
@@ -233,7 +233,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
             <h4 className="text-xs font-semibold text-ink uppercase tracking-wider">
               Berkas Naskah Digital Pemohon
             </h4>
-            <span className="text-[11px] text-ink-muted">{manuscriptFiles.length} berkas terbaru</span>
+            <span className="text-2xs text-ink-muted">{manuscriptFiles.length} berkas terbaru</span>
           </div>
 
           {manuscriptFiles.length > 0 ? (
@@ -250,7 +250,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                       <div className="font-medium text-ink truncate" title={friendlyName}>
                         {friendlyName}
                       </div>
-                      <div className="text-ink-muted text-[11px] truncate">
+                      <div className="text-ink-muted text-2xs truncate">
                         Versi {file.version || 1} · {file.file_size ? `${Math.round(file.file_size / 1024)} KB` : 'Berkas Digital'}
                       </div>
                     </div>
@@ -294,17 +294,17 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                 Laporan Cetak & Pengiriman 5 Eksemplar Penerbit
               </h4>
               {printingSummary?.exemplar_received_by_lpmq ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-civic-successSoft text-civic-success border-civic-successLine text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-civic-successSoft text-civic-success border-civic-successLine text-2xs font-semibold">
                   <CheckCircle2 className="w-3 h-3" />
                   5 Eksemplar Diterima LPMQ
                 </span>
               ) : printingSummary?.has_delivered_exemplars ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-civic-infoSoft text-civic-info border-civic-infoLine text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-civic-infoSoft text-civic-info border-civic-infoLine text-2xs font-semibold">
                   <Truck className="w-3 h-3" />
                   Dikirim Penerbit (Menunggu Verifikasi)
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-surface-subtle text-ink-muted border-line text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-surface-subtle text-ink-muted border-line text-2xs font-semibold">
                   <Clock className="w-3 h-3" />
                   Belum Ada Pengiriman
                 </span>
@@ -319,11 +319,11 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                       <span className="font-semibold text-ink">
                         Cetak Kloter #{report.batch_no} · {Number(report.oplah_printed || 0).toLocaleString('id-ID')} Eksemplar
                       </span>
-                      <span className="text-[11px] text-ink-muted">
+                      <span className="text-2xs text-ink-muted">
                         {report.print_date ? new Date(report.print_date).toLocaleDateString('id-ID') : '-'}
                       </span>
                     </div>
-                    <div className="text-ink-muted flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]">
+                    <div className="text-ink-muted flex flex-wrap gap-x-3 gap-y-0.5 text-2xs">
                       <span>Percetakan: <strong className="text-ink">{report.printer_name}</strong> ({report.printer_location})</span>
                       {report.exemplar_sent && (
                         <span className="text-civic-info font-semibold">

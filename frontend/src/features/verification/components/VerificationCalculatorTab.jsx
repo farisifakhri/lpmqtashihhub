@@ -614,7 +614,7 @@ export const VerificationCalculatorTab = ({
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="block text-xs font-bold text-ink">{label}</span>
-        {hint && <span className="text-[11px] text-ink-muted">{hint}</span>}
+        {hint && <span className="text-2xs text-ink-muted">{hint}</span>}
       </div>
       <div role="group" aria-label={label} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         {options.map((option) => (
@@ -637,7 +637,7 @@ export const VerificationCalculatorTab = ({
               )}
             </div>
             {!isMedia && (
-              <div className="text-[11px] text-ink-muted mt-1">
+              <div className="text-2xs text-ink-muted mt-1">
                 {formatRupiah(option.fee)} • {option.sla_initial} HK
               </div>
             )}
@@ -785,7 +785,7 @@ export const VerificationCalculatorTab = ({
             {summary.totalVariantCount} Tanda Tashih (per ukuran naskah)
           </p>
           {summary.totalVariantCount > 1 && (
-            <p data-testid="summary-fee-multiplier-detail" className="text-[11px] font-mono text-ink-muted">
+            <p data-testid="summary-fee-multiplier-detail" className="text-2xs font-mono text-ink-muted">
               {manuscriptResults.length === 1
                 ? `${summary.totalVariantCount} ukuran × ${formatRupiah(manuscriptResults[0].calc.unitFee)}`
                 : `${summary.totalVariantCount} total ukuran • Tarif/ukuran ${formatRupiah(summary.unitFeeTotal)}`}
@@ -809,7 +809,7 @@ export const VerificationCalculatorTab = ({
             {!isExtension && (
               <span
                 data-testid="active-sla-badge-initial"
-                className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-900 border border-brand-200 shrink-0"
+                className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-bold bg-brand-100 text-brand-900 border border-brand-200 shrink-0"
               >
                 Acuan Aktif
               </span>
@@ -859,7 +859,7 @@ export const VerificationCalculatorTab = ({
             {isExtension && (
               <span
                 data-testid="active-sla-badge-dummy"
-                className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-900 border border-brand-200 shrink-0"
+                className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-bold bg-brand-100 text-brand-900 border border-brand-200 shrink-0"
               >
                 Acuan Aktif
               </span>
@@ -886,7 +886,7 @@ export const VerificationCalculatorTab = ({
             </div>
             <span
               data-testid="registered-variants-totals"
-              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-100 text-brand-900 border border-brand-200"
+              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-2xs font-bold bg-brand-100 text-brand-900 border border-brand-200"
             >
               {allRegisteredVariants.length} Ukuran &bull; Oplah: {registeredOplahPerUkuran} eks
             </span>
@@ -991,7 +991,7 @@ export const VerificationCalculatorTab = ({
                     2. Fitur / Konten Tambahan Naskah:
                   </label>
                   {hasAbsorbedTerjemah && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-900 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-md">
+                    <span className="inline-flex items-center gap-1 text-2xs font-bold text-brand-900 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-md">
                       <Sparkles className="w-3 h-3 text-brand-700" />
                       Terjemah diserap (Rp 0 & 0 HK) oleh Perkata/Tafsir
                     </span>
@@ -1025,12 +1025,12 @@ export const VerificationCalculatorTab = ({
                           <div className="flex items-center gap-1">
                             <span className="truncate">{tamb.name}</span>
                             {isCoveredByOther && (
-                              <span className="text-[10px] bg-civic-warningSoft text-civic-warning px-1 rounded font-normal">
+                              <span className="text-2xs bg-civic-warningSoft text-civic-warning px-1 rounded font-normal">
                                 Absorpsi
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-ink-muted">
+                          <div className="text-2xs text-ink-muted">
                             +{formatRupiah(isCoveredByOther ? 0 : tamb.fee)} • +{isCoveredByOther ? 0 : tamb.delta_initial} HK
                           </div>
                         </div>
@@ -1062,7 +1062,7 @@ export const VerificationCalculatorTab = ({
                     >
                       4. Pengali Ukuran (cm) &amp; Oplah:
                     </label>
-                    <p className="text-[11px] text-ink-muted">
+                    <p className="text-2xs text-ink-muted">
                       {m.variants?.length > 0
                         ? `${m.variants.length} varian ukuran terdaftar (Oplah: ${formatOplahPerUkuran(m.variants)} eks)`
                         : 'Belum ada rincian ukuran & oplah dari pendaftaran (pengali bawaan: 1 ukuran).'}
@@ -1106,7 +1106,7 @@ export const VerificationCalculatorTab = ({
                       <button
                         type="button"
                         onClick={() => handleUpdateVariantCount(idx, m.variants.length)}
-                        className="text-[11px] font-semibold text-brand-800 hover:text-brand-900 underline cursor-pointer"
+                        className="text-2xs font-semibold text-brand-800 hover:text-brand-900 underline cursor-pointer"
                       >
                         Sesuai data ({m.variants.length})
                       </button>

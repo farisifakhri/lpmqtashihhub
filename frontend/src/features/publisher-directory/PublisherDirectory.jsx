@@ -116,7 +116,7 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
                   >
                     {item}
                     {count > 0 && (
-                      <span className={`absolute -right-1.5 -top-1.5 min-w-5 rounded-full px-1.5 text-[10px] font-bold leading-5 ${active ? 'bg-white text-brand-800 shadow' : 'bg-brand-100 text-brand-800'}`}>{count}</span>
+                      <span className={`absolute -right-1.5 -top-1.5 min-w-5 rounded-full px-1.5 text-2xs font-bold leading-5 ${active ? 'bg-white text-brand-800 shadow' : 'bg-brand-100 text-brand-800'}`}>{count}</span>
                     )}
                   </button>
                 );

@@ -845,7 +845,7 @@ export const UnifiedDashboard = () => {
                       <td className="py-4 px-6 text-xs">
                         <div className="space-y-1.5">
                           <div className="flex items-center gap-1.5" title="Verifikator Berkas">
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-50 text-brand-900 border border-brand-200 shrink-0">
+                            <span className="text-2xs font-bold px-1.5 py-0.5 rounded bg-brand-50 text-brand-900 border border-brand-200 shrink-0">
                               Verifikator
                             </span>
                             <span className="font-semibold text-ink truncate max-w-[130px]">
@@ -855,7 +855,7 @@ export const UnifiedDashboard = () => {
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5" title="Distributor Sidang">
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-civic-infoSoft text-civic-info border border-civic-infoLine shrink-0">
+                            <span className="text-2xs font-bold px-1.5 py-0.5 rounded bg-civic-infoSoft text-civic-info border border-civic-infoLine shrink-0">
                               Distributor
                             </span>
                             <span className="font-semibold text-ink truncate max-w-[130px]">

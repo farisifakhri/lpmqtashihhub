@@ -138,7 +138,7 @@ const renderMemberRow = (a, reg, onRevokePentashih, canRevokeThis) => {
             }}
             title={`Cabut penugasan ${a.assignee?.name || 'pentashih'}`}
             aria-label={`Cabut penugasan ${a.assignee?.name || 'pentashih'}`}
-            className="inline-flex items-center gap-0.5 rounded-full border border-civic-dangerLine bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-civic-danger hover:bg-civic-dangerSoft focus:outline-none focus-visible:ring-2 focus-visible:ring-civic-danger transition-colors"
+            className="inline-flex items-center gap-0.5 rounded-full border border-civic-dangerLine bg-surface px-1.5 py-0.5 text-2xs font-semibold text-civic-danger hover:bg-civic-dangerSoft focus:outline-none focus-visible:ring-2 focus-visible:ring-civic-danger transition-colors"
           >
             <UserX className="w-3 h-3" aria-hidden="true" />
             Cabut
@@ -323,7 +323,7 @@ const renderCardFooter = (reg) => {
             </span>
           </div>
           {sla.total && (
-            <p className="mt-1 text-[11px] text-ink-muted" data-testid="sla-total-pentashihan">
+            <p className="mt-1 text-2xs text-ink-muted" data-testid="sla-total-pentashihan">
               SLA total pentashihan ({sla.total.stages.length} tahap): Target {formatWorkMinutes(sla.total.target_minutes)} · Berjalan {formatWorkMinutes(sla.total.used_minutes)} · {slaPercent(sla.total.used_minutes, sla.total.target_minutes).label}
             </p>
           )}

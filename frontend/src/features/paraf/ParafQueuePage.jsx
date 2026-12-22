@@ -248,7 +248,7 @@ export const ParafQueuePage = () => {
                         <div className="space-y-1.5">
                           {(item.people || []).map((person) => (
                             <div key={person.role} className="flex items-center gap-1.5">
-                              <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-bold ${PEOPLE_BADGE[person.role] || 'border-line-strong bg-surface-subtle text-ink'}`}>
+                              <span className={`shrink-0 rounded border px-1.5 py-0.5 text-2xs font-bold ${PEOPLE_BADGE[person.role] || 'border-line-strong bg-surface-subtle text-ink'}`}>
                                 {person.role}
                               </span>
                               <span className="max-w-[130px] truncate font-semibold text-ink">

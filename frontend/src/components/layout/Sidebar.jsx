@@ -983,7 +983,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                                                                 item,
                                                                 isActive,
                                                             ) && (
-                                                                <span className="hidden group-hover:block text-[11px] lpmq-sidebar-muted truncate mt-0.5 animate-fadeIn">
+                                                                <span className="hidden group-hover:block text-2xs lpmq-sidebar-muted truncate mt-0.5 animate-fadeIn">
                                                                     {
                                                                         item.description
                                                                     }
@@ -993,7 +993,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                                                     {pendingCount > 0 ? (
                                                         <span
                                                             data-testid="sidebar-pending-badge"
-                                                            className="shrink-0 font-extrabold shadow-2xs flex items-center justify-center transition-all bg-civic-danger text-white rounded-full min-w-[20px] h-5 px-1.5 text-[11px] tabular-nums"
+                                                            className="shrink-0 font-extrabold shadow-2xs flex items-center justify-center transition-all bg-civic-danger text-white rounded-full min-w-[20px] h-5 px-1.5 text-2xs tabular-nums"
                                                         >
                                                             {formatBadgeCount(pendingCount)}
                                                             <span className="sr-only"> menunggu tindakan</span>
@@ -1003,8 +1003,8 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                                                             className={clsx(
                                                                 "shrink-0 font-extrabold shadow-2xs flex items-center justify-center transition-all",
                                                                 item.badgeVariant === "danger" || !isNaN(Number(item.badge))
-                                                                    ? "bg-civic-danger text-white rounded-full min-w-[20px] h-5 px-1.5 text-[11px]"
-                                                                    : "px-2 py-0.5 text-[10px] uppercase rounded-full bg-brand-700 text-white"
+                                                                    ? "bg-civic-danger text-white rounded-full min-w-[20px] h-5 px-1.5 text-2xs"
+                                                                    : "px-2 py-0.5 text-2xs uppercase rounded-full bg-brand-700 text-white"
                                                             )}
                                                         >
                                                             {item.badge}
@@ -1048,13 +1048,13 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                                     >
                                         {currentUser?.name || "Pengguna"}
                                     </button>
-                                    <div className="text-[10px] lpmq-sidebar-muted truncate leading-tight flex items-center gap-1.5 mt-0.5">
+                                    <div className="text-2xs lpmq-sidebar-muted truncate leading-tight flex items-center gap-1.5 mt-0.5">
                                         <span>{roleBadge.label}</span>
                                         {currentUser?.roles && currentUser.roles.length > 1 && (
                                             <button
                                                 type="button"
                                                 onClick={handleCycleRole}
-                                                className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-brand-100 dark:bg-brand-900/60 text-brand-900 dark:text-brand-200 border border-brand-200 dark:border-brand-800 hover:bg-brand-200 cursor-pointer flex items-center gap-0.5"
+                                                className="px-1.5 py-0.5 rounded-full text-2xs font-extrabold bg-brand-100 dark:bg-brand-900/60 text-brand-900 dark:text-brand-200 border border-brand-200 dark:border-brand-800 hover:bg-brand-200 cursor-pointer flex items-center gap-0.5"
                                                 title="Klik untuk beralih ke peran berikutnya"
                                             >
                                                 <span>Ganti ({currentUser.roles.length})</span>

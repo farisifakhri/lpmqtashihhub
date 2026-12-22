@@ -60,8 +60,8 @@ export function QueueItemMeta({ item }) {
         >
           <Clock className="w-3 h-3 shrink-0" />
           <span>Menunggu {waitingDays} hari</span>
-          {severity === 'danger' && <span className="text-[10px] uppercase font-extrabold text-civic-danger">(Terlambat)</span>}
-          {severity === 'warning' && <span className="text-[10px] uppercase font-extrabold text-civic-warning">(Perlu Pengingat)</span>}
+          {severity === 'danger' && <span className="text-2xs uppercase font-extrabold text-civic-danger">(Terlambat)</span>}
+          {severity === 'warning' && <span className="text-2xs uppercase font-extrabold text-civic-warning">(Perlu Pengingat)</span>}
         </span>
       )}
     </span>

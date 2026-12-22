@@ -111,11 +111,11 @@ export function LetterDiffReport({ original, uploaded, autoFocus = true }) {
                     <style.Icon className="h-3.5 w-3.5" aria-hidden="true" /> {style.label}
                   </span>
                   <div className="min-w-0">
-                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Surat asli</span>
+                    <span className="block text-2xs font-semibold uppercase tracking-wide text-ink-muted">Surat asli</span>
                     <span className="break-words">{change.before ?? <em className="text-ink-muted">tidak ada</em>}</span>
                   </div>
                   <div className="min-w-0">
-                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Berkas Anda</span>
+                    <span className="block text-2xs font-semibold uppercase tracking-wide text-ink-muted">Berkas Anda</span>
                     <span className={`break-words ${change.after ? 'font-semibold text-civic-danger' : ''}`}>
                       {change.after ?? <em className="text-ink-muted">dihapus</em>}
                     </span>

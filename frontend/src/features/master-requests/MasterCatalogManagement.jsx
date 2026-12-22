@@ -149,7 +149,7 @@ function CatalogFormModal({ item, onClose, onSaved }) {
             aria-invalid={Boolean(errors.download_url)}
             aria-describedby={`catalog-url-hint${errors.download_url ? ' catalog-url-error' : ''}`}
             className={inputClass(errors.download_url)} />
-          <p id="catalog-url-hint" className="mt-1 text-[11px] text-ink-muted">
+          <p id="catalog-url-hint" className="mt-1 text-2xs text-ink-muted">
             Pastikan tautan dapat dibuka penerbit. Bila dikosongkan, surat menuliskan bahwa tautan akan disampaikan terpisah.
           </p>
           <FieldError id="catalog-url-error" message={errors.download_url} />
@@ -341,7 +341,7 @@ export const MasterCatalogManagement = () => {
 
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full min-w-[860px] text-left text-xs">
-          <thead className="border-b border-line bg-surface-subtle text-[11px] uppercase tracking-wide text-ink-muted">
+          <thead className="border-b border-line bg-surface-subtle text-2xs uppercase tracking-wide text-ink-muted">
             <tr>
               <th scope="col" className="w-16 px-4 py-3 font-bold">Urutan</th>
               <th scope="col" className="px-4 py-3 font-bold">Nama Master</th>
@@ -366,7 +366,7 @@ export const MasterCatalogManagement = () => {
                 <td className="px-4 py-3 font-mono text-ink-muted">{item.display_order}</td>
                 <td className="px-4 py-3">
                   <p className={`font-semibold ${item.is_active ? 'text-ink' : 'text-ink-muted'}`}>{item.name}</p>
-                  <p className="font-mono text-[10px] text-ink-muted">{item.code}</p>
+                  <p className="font-mono text-2xs text-ink-muted">{item.code}</p>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3">{masterCategoryLabel(item.category)}</td>
                 <td className="max-w-[280px] px-4 py-3">
@@ -377,13 +377,13 @@ export const MasterCatalogManagement = () => {
                       <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                     </a>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-civic-warningLine bg-civic-warningSoft px-2 py-0.5 text-[11px] font-bold text-civic-warning">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-civic-warningLine bg-civic-warningSoft px-2 py-0.5 text-2xs font-bold text-civic-warning">
                       <AlertTriangle className="h-3 w-3" aria-hidden="true" /> Belum diisi
                     </span>
                   )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3">
-                  <span className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-bold ${
+                  <span className={`inline-flex rounded-md border px-2 py-0.5 text-2xs font-bold ${
                     item.is_active
                       ? 'border-civic-successLine bg-civic-successSoft text-civic-success'
                       : 'border-line bg-surface-subtle text-ink-muted'

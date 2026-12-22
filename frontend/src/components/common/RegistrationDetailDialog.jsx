@@ -107,14 +107,14 @@ export function RegistrationDetailDialog({ id, onClose }) {
                     Penanggung Jawab Operasional (PIC)
                   </h4>
                   {data.core_team?.teamNumber && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-brand-50 text-brand-900 border border-brand-200">
+                    <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-brand-50 text-brand-900 border border-brand-200">
                       Tim Inti #{data.core_team.teamNumber}
                     </span>
                   )}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                   <div className="p-2.5 rounded-lg bg-surface border border-line/60 space-y-0.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                    <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                       Verifikator Berkas
                     </span>
                     <p className="font-bold text-ink truncate flex items-center gap-1.5">
@@ -127,7 +127,7 @@ export function RegistrationDetailDialog({ id, onClose }) {
                     </p>
                   </div>
                   <div className="p-2.5 rounded-lg bg-surface border border-line/60 space-y-0.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                    <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
                       Distributor Sidang
                     </span>
                     <p className="font-bold text-ink truncate flex items-center gap-1.5">

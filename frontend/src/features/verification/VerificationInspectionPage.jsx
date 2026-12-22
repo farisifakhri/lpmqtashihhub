@@ -1433,7 +1433,7 @@ export const VerificationInspectionPage = () => {
                 <CheckCircle2 className="w-4 h-4 text-civic-success shrink-0" />
                 <div>
                   <span className="font-bold">Surat Resmi & Tagihan PNBP Telah Terkirim Otomatis</span>
-                  <p className="text-[11px] text-ink-muted">
+                  <p className="text-2xs text-ink-muted">
                     Dokumen hasil telaah resmi telah dikirim ke portal penerbit{latestResultDoc.sent_at ? ` pada ${new Date(latestResultDoc.sent_at).toLocaleString('id-ID')}` : ''}.
                   </p>
                 </div>

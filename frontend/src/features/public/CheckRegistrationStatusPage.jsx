@@ -221,7 +221,7 @@ export const CheckRegistrationStatusPage = () => {
                             />
                             <Search className="w-4 h-4 text-ink-muted absolute right-4 pointer-events-none" />
                         </div>
-                        <p className="text-[11px] text-ink-muted mt-1">
+                        <p className="text-2xs text-ink-muted mt-1">
                             Masukkan kode pendaftaran resmi (diawali REG-PUB-) atau alamat email aktif yang digunakan saat pendaftaran.
                         </p>
                     </div>
@@ -286,7 +286,7 @@ export const CheckRegistrationStatusPage = () => {
                                 <p className="text-xs text-ink-muted leading-relaxed">
                                     {statusResult.message}
                                 </p>
-                                <div className="p-3 bg-white rounded-lg border border-brand-200 text-[11px] text-ink-muted space-y-1">
+                                <div className="p-3 bg-white rounded-lg border border-brand-200 text-2xs text-ink-muted space-y-1">
                                     <p className="font-semibold text-brand-900">Petunjuk Akses:</p>
                                     <p>
                                         Buka kotak masuk email Anda, lalu salin <strong>Kode Pendaftaran</strong> (diawali <code>REG-PUB-</code>) yang tertera pada pesan email dan masukkan pada kolom pencarian di atas untuk melihat linimasa lengkap.
@@ -297,7 +297,7 @@ export const CheckRegistrationStatusPage = () => {
                             <>
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-line">
                                     <div>
-                                        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                                        <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted">
                                             Kode Pendaftaran
                                         </span>
                                         <p className="font-mono text-base font-extrabold text-ink">
@@ -305,7 +305,7 @@ export const CheckRegistrationStatusPage = () => {
                                         </p>
                                     </div>
                                     <div className="text-left sm:text-right">
-                                        <span className="text-[11px] text-ink-muted block">
+                                        <span className="text-2xs text-ink-muted block">
                                             Diajukan pada
                                         </span>
                                         <span className="text-xs font-semibold text-ink">
@@ -324,7 +324,7 @@ export const CheckRegistrationStatusPage = () => {
                                 <p className="text-xs text-ink-muted leading-relaxed">
                                     Berkas dan dokumen persyaratan Anda telah diterima secara lengkap dan saat ini berada dalam antrean peninjauan oleh petugas verifikator / sekretariat LPMQ.
                                 </p>
-                                <p className="text-[11px] text-brand-900/80 pt-1 border-t border-brand-100">
+                                <p className="text-2xs text-brand-900/80 pt-1 border-t border-brand-100">
                                     Harap periksa email Anda secara berkala untuk menerima pembaruan status verifikasi.
                                 </p>
                             </div>
@@ -364,7 +364,7 @@ export const CheckRegistrationStatusPage = () => {
 
                                     {/* Input Token Cepat */}
                                     <form onSubmit={handleGoToRevision} className="p-3 rounded-xl bg-surface border border-line space-y-2">
-                                        <label htmlFor="quick-token-input" className="block text-[11px] font-bold text-ink flex items-center gap-1.5">
+                                        <label htmlFor="quick-token-input" className="block text-2xs font-bold text-ink flex items-center gap-1.5">
                                             <KeyRound className="w-3.5 h-3.5 text-brand-fg" />
                                             <span>Atau Masukkan Token Perbaikan / Kode Pendaftaran:</span>
                                         </label>
@@ -511,12 +511,12 @@ export const CheckRegistrationStatusPage = () => {
                                                         {item.title}
                                                     </span>
                                                     {item.timestamp && (
-                                                        <span className="text-[10px] text-ink-muted font-mono">
+                                                        <span className="text-2xs text-ink-muted font-mono">
                                                             {formatDate(item.timestamp)}
                                                         </span>
                                                     )}
                                                 </div>
-                                                <p className="text-[11px] text-ink-muted leading-relaxed mt-0.5">
+                                                <p className="text-2xs text-ink-muted leading-relaxed mt-0.5">
                                                     {item.description}
                                                 </p>
                                             </div>
@@ -548,7 +548,7 @@ export const CheckRegistrationStatusPage = () => {
             </div>
 
             {/* Footer Hak Cipta */}
-            <div className="mt-6 text-center text-[11px] text-ink-muted">
+            <div className="mt-6 text-center text-2xs text-ink-muted">
                 Lajnah Pentashihan Mushaf Al-Qur'an &copy; 2026 Kementerian Agama RI
             </div>
         </div>

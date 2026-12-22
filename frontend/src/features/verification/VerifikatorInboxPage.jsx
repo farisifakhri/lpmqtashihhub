@@ -725,7 +725,7 @@ export const VerifikatorInboxPage = () => {
                                   {physicalMaster.volume_count ?? 30} jilid
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between text-ink-muted text-[11px] border-t border-line/50 pt-1.5">
+                              <div className="flex items-center justify-between text-ink-muted text-2xs border-t border-line/50 pt-1.5">
                                 <span>
                                   Diterima: {physicalMaster.received_at ? new Date(physicalMaster.received_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '-'}
                                 </span>
@@ -742,7 +742,7 @@ export const VerifikatorInboxPage = () => {
                                 <Sparkles className="w-3.5 h-3.5 text-brand-800" />
                                 Naskah Siap Ditugaskan ke Verifikator
                               </h4>
-                              <p className="text-[11px] text-ink-muted leading-relaxed">
+                              <p className="text-2xs text-ink-muted leading-relaxed">
                                 Master fisik telah diterima oleh petugas penerima. Terbitkan Disposisi dan tetapkan Verifikator untuk memulai pemeriksaan naskah (Langkah 4 SOP).
                               </p>
                             </div>
@@ -816,7 +816,7 @@ export const VerifikatorInboxPage = () => {
                                 {reg.registration_no || '-'}
                               </span>
                               <span className={clsx(
-                                'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border',
+                                'inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold border',
                                 status === 'ASSIGNED'
                                   ? 'bg-brand-50 text-brand-800 border-brand-200'
                                   : status === 'IN_PROGRESS'
@@ -840,7 +840,7 @@ export const VerifikatorInboxPage = () => {
 
                             {/* Verifier Card */}
                             <div className="bg-brand-50/40 dark:bg-surface-subtle p-3 rounded-xl border border-brand-100 text-xs space-y-1">
-                              <span className="text-[11px] text-ink-muted block">Petugas Verifikator Ditugaskan:</span>
+                              <span className="text-2xs text-ink-muted block">Petugas Verifikator Ditugaskan:</span>
                               <div className="flex items-center justify-between">
                                 <span className="font-bold text-ink flex items-center gap-1.5">
                                   <UserCheck className="w-3.5 h-3.5 text-brand-700" />
@@ -848,19 +848,19 @@ export const VerifikatorInboxPage = () => {
                                 </span>
                               </div>
                               {verifier.nip && (
-                                <span className="text-[11px] text-ink-muted font-mono block">NIP: {verifier.nip}</span>
+                                <span className="text-2xs text-ink-muted font-mono block">NIP: {verifier.nip}</span>
                               )}
                             </div>
 
                             {/* Disposisi & Tanggal */}
                             <div className="bg-canvas dark:bg-surface-subtle p-3 rounded-xl border border-line/60 text-xs space-y-1.5 text-ink-muted">
                               <div className="flex items-center justify-between">
-                                <span className="text-[11px] text-ink-muted">Disposisi:</span>
+                                <span className="text-2xs text-ink-muted">Disposisi:</span>
                                 <span className="font-mono font-bold text-ink">
                                   {notaDoc?.document_no || 'Tercatat'}
                                 </span>
                               </div>
-                              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] border-t border-line/50 pt-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-2xs border-t border-line/50 pt-1.5">
                                 <span>
                                   Ditugaskan: {formatJakartaDateTime(item.assigned_at, { month: 'short' }) || '-'}
                                 </span>
@@ -958,7 +958,7 @@ export const VerifikatorInboxPage = () => {
                       {item.due_at && (
                         <div className="rounded-xl border border-line/60 bg-canvas dark:bg-surface-subtle p-2.5 space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi · 2 HK</span>
+                            <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted">SLA Verifikasi · 2 HK</span>
                             {item.sla && (
                               <SlaPercentBadge
                                 className="shrink-0"
@@ -1019,7 +1019,7 @@ export const VerifikatorInboxPage = () => {
                             <AlertTriangle className="w-4 h-4 shrink-0" />
                             Draf Dikembalikan oleh Kepala LPMQ
                           </div>
-                          <p className="text-ink-muted text-[11px] italic">
+                          <p className="text-ink-muted text-2xs italic">
                             {item.return_reason || 'Perbaiki catatan checklist lembar 3.'}
                           </p>
                         </div>
@@ -1031,7 +1031,7 @@ export const VerifikatorInboxPage = () => {
                             <Clock className="w-3.5 h-3.5 text-brand-800" />
                             {approvalStageText(item.paraf, currentUser).title}
                           </div>
-                          <p className="text-[11px] text-ink-muted">
+                          <p className="text-2xs text-ink-muted">
                             {approvalStageText(item.paraf, currentUser).body}
                           </p>
                         </div>
@@ -1043,7 +1043,7 @@ export const VerifikatorInboxPage = () => {
                             <CheckCircle2 className="w-4 h-4 text-brand-700" />
                             Dokumen Siap Dikirim kepada Penerbit
                           </div>
-                          <p className="text-[11px] text-brand-800">
+                          <p className="text-2xs text-brand-800">
                             Seluruh konfirmasi internal lengkap. Surat hasil telaah siap dikirimkan kepada pemohon penerbit.
                           </p>
                         </div>

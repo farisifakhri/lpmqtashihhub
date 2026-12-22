@@ -66,7 +66,7 @@ export const MasterStatusPill = ({ status, audience = 'admin' }) => {
   const meta = MASTER_STATUS_META[status];
   const label = meta ? (audience === 'publisher' ? meta.publisherLabel : meta.label) : status;
   return (
-    <span className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-bold ${meta?.className || 'border-line bg-surface-subtle text-ink-muted'}`}>
+    <span className={`inline-flex rounded-md border px-2 py-0.5 text-2xs font-bold ${meta?.className || 'border-line bg-surface-subtle text-ink-muted'}`}>
       {label}
     </span>
   );

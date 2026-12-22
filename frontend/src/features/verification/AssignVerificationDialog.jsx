@@ -221,7 +221,7 @@ export const AssignVerificationDialog = ({ registration, onClose, onSuccess, onC
                 <p className="font-bold text-xs">
                   {registration?.core_team_number ? 'Rekomendasi' : 'Urutan rotasi:'} Tim Inti {suggestedTeamNumber}
                 </p>
-                <p className="text-[11px] text-brand-800">
+                <p className="text-2xs text-brand-800">
                   {selectedVerifier?.name ? `Petugas terpilih otomatis: ${selectedVerifier.name}. ` : ''}
                   Bila petugas berhalangan (cuti/libur), pilih verifikator lain. Distributor dan dokumentator
                   mengikuti tim verifikator terpilih. Rotasi tim tetap berurutan, tidak melompat.
@@ -236,7 +236,7 @@ export const AssignVerificationDialog = ({ registration, onClose, onSuccess, onC
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">Pengalihan Verifikator Tim Inti</p>
-                <p className="text-[11px] mt-0.5 text-civic-warning">
+                <p className="text-2xs mt-0.5 text-civic-warning">
                   Giliran naskah ini Tim Inti {suggestedTeamNumber}, tetapi Anda memilih <strong>{selectedVerifier?.name || 'petugas terpilih'}</strong>
                   {selectedVerifier?.core_team_number ? <> dari <strong>Tim {selectedVerifier.core_team_number}</strong></> : ' (di luar roster tim inti)'}.
                   Naskah ini pindah ke tim tersebut; urutan rotasi untuk naskah berikutnya tidak berubah.

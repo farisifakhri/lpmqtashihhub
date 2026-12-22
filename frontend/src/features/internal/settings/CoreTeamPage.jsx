@@ -218,8 +218,8 @@ export function CoreTeamPage() {
       </div>
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="text-left p-2">Tim</th>{fields.map(([, , label]) => <th key={label} className="text-left p-2">{label}</th>)}</tr></thead>
         <tbody>{teams.map((team, index) => <tr key={team.team_number} className={`border-t ${team.team_number === assignTeam ? 'bg-brand-50' : ''}`}><td className="p-2">{team.team_number}
-          {team.team_number === assignTeam && <span className="block text-[10px] font-semibold text-brand-800">Berikutnya ditugaskan ({config.pending_assignment[0].registration_no})</span>}
-          {team.team_number === config?.next_team_number && <span className="block text-[10px] text-ink-muted">Giliran penugasan berikutnya</span>}</td>{fields.map(([field, role, label]) =>
+          {team.team_number === assignTeam && <span className="block text-2xs font-semibold text-brand-800">Berikutnya ditugaskan ({config.pending_assignment[0].registration_no})</span>}
+          {team.team_number === config?.next_team_number && <span className="block text-2xs text-ink-muted">Giliran penugasan berikutnya</span>}</td>{fields.map(([field, role, label]) =>
           <td key={field} className="p-2 align-top"><select aria-label={`${label} tim ${team.team_number}`} value={team[field]} onChange={event => updateTeam(index, field, event.target.value)} className="border rounded p-2 w-full min-w-44"><option value="">Pilih akun aktif</option>{(users[role] || [])
             .filter(account => account.id === team[field] || !takenIds.has(account.id))
             .map(account => <option key={account.id} value={account.id}>{account.name}</option>)}

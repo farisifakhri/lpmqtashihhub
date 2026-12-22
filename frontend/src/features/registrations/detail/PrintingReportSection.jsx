@@ -245,7 +245,7 @@ export function PrintingReportSection({ registrationId, registrationNo, isPublis
             {Number(summary.total_oplah_allowed || 0).toLocaleString('id-ID')}
             <span className="text-xs font-normal text-ink-muted ml-1">Eks</span>
           </p>
-          <span className="text-[11px] text-ink-muted">Sesuai penetapan STT</span>
+          <span className="text-2xs text-ink-muted">Sesuai penetapan STT</span>
         </div>
 
         <div className="p-3 bg-canvas rounded-xl border border-line">
@@ -257,7 +257,7 @@ export function PrintingReportSection({ registrationId, registrationNo, isPublis
             {Number(summary.total_oplah_printed || 0).toLocaleString('id-ID')}
             <span className="text-xs font-normal text-ink-muted ml-1">Eks</span>
           </p>
-          <span className="text-[11px] text-civic-info font-medium">{summary.percentage_printed || 0}% kuota</span>
+          <span className="text-2xs text-civic-info font-medium">{summary.percentage_printed || 0}% kuota</span>
         </div>
 
         <div className="p-3 bg-canvas rounded-xl border border-line">
@@ -269,7 +269,7 @@ export function PrintingReportSection({ registrationId, registrationNo, isPublis
             {Number(summary.remaining_oplah || 0).toLocaleString('id-ID')}
             <span className="text-xs font-normal text-ink-muted ml-1">Eks</span>
           </p>
-          <span className="text-[11px] text-ink-muted">
+          <span className="text-2xs text-ink-muted">
             {summary.is_quota_exceeded ? 'Melebihi izin STT' : 'Dapat dicetak'}
           </span>
         </div>
@@ -288,7 +288,7 @@ export function PrintingReportSection({ registrationId, registrationNo, isPublis
               <span className="text-civic-warning">Belum Terpenuhi</span>
             )}
           </p>
-          <span className="text-[11px] text-ink-muted">Target: 5 Eksemplar</span>
+          <span className="text-2xs text-ink-muted">Target: 5 Eksemplar</span>
         </div>
       </div>
 
@@ -335,27 +335,27 @@ export function PrintingReportSection({ registrationId, registrationNo, isPublis
                     </td>
                     <td className="py-2.5 px-3 text-ink">
                       <p className="font-semibold text-ink">{rep.printer_name}</p>
-                      <p className="text-[11px] text-ink-muted">{rep.printer_location}</p>
+                      <p className="text-2xs text-ink-muted">{rep.printer_location}</p>
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       {rep.exemplar_sent ? (
                         <div className="space-y-0.5">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-civic-infoSoft text-civic-info">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-semibold bg-civic-infoSoft text-civic-info">
                             <Truck className="w-2.5 h-2.5" />
                             Diserahkan / Dikirim
                           </span>
                           {rep.exemplar_courier && (
-                            <p className="text-[10px] text-ink-muted">{courierLabel(rep.exemplar_courier)}</p>
+                            <p className="text-2xs text-ink-muted">{courierLabel(rep.exemplar_courier)}</p>
                           )}
                           {rep.exemplar_tracking_no && rep.exemplar_tracking_no !== '-' && (
-                            <p className="font-mono text-[10px] text-ink-muted">Resi: {rep.exemplar_tracking_no}</p>
+                            <p className="font-mono text-2xs text-ink-muted">Resi: {rep.exemplar_tracking_no}</p>
                           )}
                           {rep.exemplar_dispatch_date && (
-                            <p className="text-[10px] text-ink-muted">Dikirim: {formatDate(rep.exemplar_dispatch_date)}</p>
+                            <p className="text-2xs text-ink-muted">Dikirim: {formatDate(rep.exemplar_dispatch_date)}</p>
                           )}
                         </div>
                       ) : (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-medium bg-canvas text-ink-muted border border-line">
+                        <span className="inline-block px-2 py-0.5 rounded-full text-2xs font-medium bg-canvas text-ink-muted border border-line">
                           Belum dikirim
                         </span>
                       )}
@@ -437,7 +437,7 @@ export function PrintingReportSection({ registrationId, registrationNo, isPublis
                   onChange={(e) => setForm({ ...form, oplah_printed: e.target.value })}
                   className="w-full px-3 py-2 border border-line rounded-lg bg-canvas text-ink focus:border-brand-700 focus:bg-white text-xs"
                 />
-                <span className="text-[11px] text-ink-muted mt-0.5 block">
+                <span className="text-2xs text-ink-muted mt-0.5 block">
                   Sisa kuota izin STT saat ini: {Number(summary.remaining_oplah || 0).toLocaleString('id-ID')} eksemplar.
                 </span>
               </div>
@@ -484,7 +484,7 @@ export function PrintingReportSection({ registrationId, registrationNo, isPublis
                     <span className="font-semibold text-brand-900 block">
                       5 (Lima) eksemplar cetakan fisik pertama telah disiapkan / dikirimkan ke LPMQ
                     </span>
-                    <span className="text-ink-muted text-[11px]">
+                    <span className="text-ink-muted text-2xs">
                       Centang jika pada batch cetak ini penerbit telah menyerahkan/mengirim 5 eksemplar fisik ke Bayt Al-Qur'an & Museum Istiqlal TMII Jakarta Timur.
                     </span>
                   </div>

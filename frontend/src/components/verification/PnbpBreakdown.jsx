@@ -72,7 +72,7 @@ export const PnbpBreakdown = ({
               Rincian Perhitungan Tarif PNBP & Acuan SLA
             </span>
           </div>
-          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-brand-100/70 text-brand-800 border border-brand-200">
+          <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-brand-100/70 text-brand-800 border border-brand-200">
             PP No. 59 Tahun 2020
           </span>
         </div>
@@ -81,7 +81,7 @@ export const PnbpBreakdown = ({
       {/* Tabel Rincian per Naskah */}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-canvas border-b border-line text-ink-muted font-semibold uppercase tracking-wider text-[10px]">
+          <thead className="bg-canvas border-b border-line text-ink-muted font-semibold uppercase tracking-wider text-2xs">
             <tr>
               <th className="py-2.5 px-3">No</th>
               <th className="py-2.5 px-3">Naskah / Ukuran</th>
@@ -117,13 +117,13 @@ export const PnbpBreakdown = ({
                         {isMulti ? (m.title || `Naskah ${idx + 1}`) : `Naskah: ${m.title || `Naskah ${idx + 1}`}`}
                       </div>
                       {variantText && (
-                        <div className="text-[11px] text-ink-muted font-mono">
+                        <div className="text-2xs text-ink-muted font-mono">
                           Ukuran: {variantText}
                         </div>
                       )}
                     </td>
                     <td className="py-2.5 px-3">
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-brand-50 text-brand-900 border border-brand-200 text-[11px] font-medium">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-brand-50 text-brand-900 border border-brand-200 text-2xs font-medium">
                         {itemDasar.name || itemDasar.code || m.dasar || "Al-Qur'an 30 Juz"}
                       </span>
                     </td>
@@ -133,20 +133,20 @@ export const PnbpBreakdown = ({
                           {itemsTambahan.map((it, i) => (
                             <span
                               key={i}
-                              className="inline-flex items-center px-1.5 py-0.2 rounded bg-canvas text-ink text-[10px] border border-line"
+                              className="inline-flex items-center px-1.5 py-0.2 rounded bg-canvas text-ink text-2xs border border-line"
                             >
                               {it.name || it.code}
                             </span>
                           ))}
                         </div>
                       ) : (
-                        <span className="text-ink-muted text-[11px]">-</span>
+                        <span className="text-ink-muted text-2xs">-</span>
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono font-semibold text-ink">
                       <div>{formatRupiah(m.fee)}</div>
                       {volumeCount > 1 && unitFee > 0 && (
-                        <div className="text-[10px] font-normal text-ink-muted">
+                        <div className="text-2xs font-normal text-ink-muted">
                           {volumeCount} ukuran &times; {formatRupiah(unitFee)}
                         </div>
                       )}
@@ -170,17 +170,17 @@ export const PnbpBreakdown = ({
                   <div className="font-bold text-ink">
                     {snapshot.service_name || "Mushaf Al-Qur'an"}
                   </div>
-                  <div className="text-[11px] text-ink-muted">
+                  <div className="text-2xs text-ink-muted">
                     Layanan: {snapshot.layanan_display || snapshot.service_name || "Mushaf Cetak"}
                   </div>
                 </td>
                 <td className="py-2.5 px-3">
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-brand-50 text-brand-900 border border-brand-200 text-[11px] font-medium">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-brand-50 text-brand-900 border border-brand-200 text-2xs font-medium">
                     {snapshot.base_service_code || "Al-Qur'an 30 Juz"}
                   </span>
                 </td>
                 <td className="py-2.5 px-3">
-                  <span className="text-ink-muted text-[11px]">
+                  <span className="text-ink-muted text-2xs">
                     {addonsFee > 0 ? `Add-on (${formatRupiah(addonsFee)})` : '-'}
                   </span>
                 </td>
@@ -210,10 +210,10 @@ export const PnbpBreakdown = ({
               <CheckCircle2 className="w-3.5 h-3.5 text-civic-success" />
               <span>Total Kewajiban Pembayaran PNBP (Simponi)</span>
             </div>
-            <p className="text-[11px] text-ink-muted">
+            <p className="text-2xs text-ink-muted">
               Tarif PNBP dikalikan dengan jumlah ukuran naskah sesuai PP No. 59 Tahun 2020.
             </p>
-            <p className="text-[11px] text-ink-muted">
+            <p className="text-2xs text-ink-muted">
               Acuan waktu layanan mengikuti mode{' '}
               <strong className="text-ink">
                 {isExtension ? 'Perpanjangan / Tambah Oplah (SLA Dumi)' : 'Perdana'}
@@ -231,7 +231,7 @@ export const PnbpBreakdown = ({
             >
               {formatRupiah(totalFee)}
             </div>
-            <div className="text-[11px] text-ink-muted font-medium flex items-center justify-end gap-1">
+            <div className="text-2xs text-ink-muted font-medium flex items-center justify-end gap-1">
               <Clock className="w-3 h-3 text-brand-700" />
               <span>Estimasi SLA Layanan: <strong>{totalSlaDays} Hari Kerja</strong></span>
             </div>

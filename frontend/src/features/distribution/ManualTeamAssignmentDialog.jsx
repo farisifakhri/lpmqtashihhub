@@ -568,7 +568,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                   Tenggat Waktu Pentashihan (Ditentukan Distributor)
                 </label>
                 {slaInfo && (
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-brand-100 text-brand-900 border border-brand-300">
+                  <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-brand-100 text-brand-900 border border-brand-300">
                     Batas Maksimal: {slaInfo.sla_days} Hari Kerja
                   </span>
                 )}
@@ -598,14 +598,14 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                         <p>
                           Batas Maksimal SLA: <strong className="text-ink">{new Date(slaInfo.max_due_at).toLocaleDateString('id-ID', { dateStyle: 'full' })}</strong>
                         </p>
-                        <p className="text-[11px]">
+                        <p className="text-2xs">
                           {isSuperAdmin
                             ? 'Super Admin dapat menetapkan tanggal melampaui batas maksimal dengan alasan perpanjangan.'
                             : 'Distributor dapat menentukan tanggal lebih awal atau maksimal hingga batas SLA di atas.'}
                         </p>
                       </>
                     ) : (
-                      <p className="text-[11px] italic">
+                      <p className="text-2xs italic">
                         Tenggat waktu maksimal dihitung berdasarkan kalender hari kerja resmi Kemenag RI.
                       </p>
                     )}
@@ -627,7 +627,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                       placeholder="Tuliskan justifikasi perpanjangan tenggat waktu (minimal 10 karakter)..."
                       className="w-full p-2.5 text-xs bg-white border border-line-strong rounded-lg outline-none focus:ring-2 focus:ring-brand-700/20"
                     />
-                    <div className="flex justify-between text-[11px] text-ink-muted">
+                    <div className="flex justify-between text-2xs text-ink-muted">
                       <span>Tenggat waktu melampaui standar SLA resmi. Alasan akan dicatat dalam audit trail.</span>
                       <span>{dueOverrideReason.length}/500 karakter (min. 10)</span>
                     </div>
@@ -724,7 +724,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
 
                 {/* Preset Rentang Cepat Kelompok */}
                 <div>
-                  <span className="block text-[11px] font-semibold text-ink-muted mb-1.5">
+                  <span className="block text-2xs font-semibold text-ink-muted mb-1.5">
                     Preset Rentang Kelompok:
                   </span>
                   <div data-testid="group-presets-container" className="flex flex-wrap gap-1.5">
@@ -862,7 +862,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                         {missingJuz.length} Juz Belum Teralokasi
                       </span>
                     </div>
-                    <p className="text-[11px] text-civic-warning">
+                    <p className="text-2xs text-civic-warning">
                       Juz yang belum dipilih: <strong>{missingJuz.join(', ')}</strong>
                     </p>
                   </div>
@@ -912,10 +912,10 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                           <div>
                             <span className="text-ink font-semibold">{member.name}</span>
                             {member.nip && (
-                              <span className="block text-[11px] text-ink-muted">NIP: {member.nip}</span>
+                              <span className="block text-2xs text-ink-muted">NIP: {member.nip}</span>
                             )}
                             {busyText && (
-                              <span className="block text-[11px] font-semibold text-civic-warning">{busyText}</span>
+                              <span className="block text-2xs font-semibold text-civic-warning">{busyText}</span>
                             )}
                           </div>
                         </label>
@@ -1070,7 +1070,7 @@ export function ManualTeamAssignmentDialog({ id, stage: chosenStage, initialReas
                 placeholder="Tuliskan analisis perbandingan antara catatan koreksi iterasi sebelumnya dengan perbaikan naskah yang baru diserahkan oleh penerbit..."
                 className="w-full p-3 text-xs bg-white border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 transition-all font-mono leading-relaxed"
               />
-              <div className="flex items-center justify-between text-[11px] text-ink-muted mt-1">
+              <div className="flex items-center justify-between text-2xs text-ink-muted mt-1">
                 <span>Catatan ini disimpan ke arsip internal distributor dan tidak dipublikasikan ke penerbit.</span>
                 <span>{comparisonNotes.length}/5000 karakter</span>
               </div>

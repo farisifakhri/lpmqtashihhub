@@ -82,6 +82,11 @@ export default {
           successLine: 'rgb(var(--success-line-rgb) / <alpha-value>)',
         },
       },
+      // Batas bawah teks 12px: 2xs untuk label/badge, xs untuk teks pendukung (bawaan Tailwind 12px terlalu kecil).
+      fontSize: {
+        '2xs': ['0.75rem', { lineHeight: '1rem' }],
+        xs: ['0.8125rem', { lineHeight: '1.125rem' }],
+      },
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
         serif: ['"Amiri"', '"Traditional Arabic"', 'Georgia', 'serif'],

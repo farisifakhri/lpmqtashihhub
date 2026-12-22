@@ -100,7 +100,7 @@ export const LoginPage = () => {
             {/* Caption Bawah - Glassmorphism Elegan & Bersih */}
             <div className="relative z-10 p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-8">
               <div className="bg-black/40 backdrop-blur-md p-3.5 rounded-xl border border-white/15 text-white shadow-2xs">
-                <p className="text-[11px] font-bold text-brand-fg mb-0.5">
+                <p className="text-2xs font-bold text-brand-fg mb-0.5">
                   {BRAND.SYSTEM_NAME}
                 </p>
                 <h3 className="text-xs font-semibold text-white/90 leading-snug">
@@ -288,7 +288,7 @@ export const LoginPage = () => {
             </div>
 
             {/* Footer Bawah */}
-            <div className="pt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px] text-ink-muted">
+            <div className="pt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-2xs text-ink-muted">
               <span>Lajnah Pentashihan Mushaf Al-Qur'an &copy; 2026 Kementerian Agama RI</span>
               <span aria-hidden="true">&bull;</span>
               <Link
