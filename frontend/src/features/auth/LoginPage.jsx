@@ -239,7 +239,14 @@ export const LoginPage = () => {
                   >
                     Lupa kata sandi?
                   </button>
-                  <span className="text-xs text-ink-muted">Bantuan layanan</span>
+                  <a
+                    href={CONTACT.getWhatsAppHelpLink('Halo LPMQ, saya membutuhkan bantuan terkait login Sistem Pentashihan.')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-semibold text-brand-fg hover:text-brand-fill-hover hover:underline transition-colors"
+                  >
+                    Bantuan layanan
+                  </a>
                 </div>
 
                 {(error || authError) && (
