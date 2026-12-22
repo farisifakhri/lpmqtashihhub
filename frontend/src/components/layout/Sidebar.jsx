@@ -85,6 +85,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
     const { avatarId, setAvatarId } = useAvatar();
     const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false);
     const [openGroups, setOpenGroups] = React.useState({});
+    const [closedSections, setClosedSections] = React.useState({});
     // Angka menu = item yang menunggu tindakan peran aktif, hanya di menu tempat aksinya; satu item memakai countKey ATAU badgeKey, tidak keduanya.
     const badgeCounts = useSidebarBadges(currentUser);
 
@@ -811,6 +812,10 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
 
     const navSections = getNavSections();
 
+    // Satu menu = satu badge: jumlah tugas dari badge notifikasi (badgeKey) dan antrean (countKey)
+    // digabung, mis. Verifikasi Berkas = berkas diverifikasi + berkas menunggu ditugaskan.
+    const pendingOf = (item) => getBadgeCount(badgeCounts, item.badgeKey) + (item.countKey && Number.isInteger(counts[item.countKey]) ? counts[item.countKey] : 0);
+
     const isCurrentItem = (item, isActive) => {
         const [itemBase, itemQuery] = item.path.split("?");
 
@@ -967,21 +972,37 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
 
                     {/* Navigation Sections */}
                     <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
-                        {navSections.map((section, idx) => (
+                        {navSections.map((section, idx) => {
+                            const open = !closedSections[section.title];
+                            const sectionPending = open ? 0 : section.items.reduce((total, item) => total + pendingOf(item), 0);
+                            return (
                             <div
                                 key={idx}
                                 className="space-y-1 pt-3 border-t lpmq-sidebar-section-border first:border-t-0 first:pt-0"
                             >
-                                <div className="px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider lpmq-sidebar-section-title">
-                                    {section.title}
-                                </div>
-                                <nav className="space-y-0.5">
+                                <button
+                                    type="button"
+                                    aria-expanded={open}
+                                    aria-controls={`sidebar-section-${idx}`}
+                                    onClick={() => setClosedSections((prev) => ({ ...prev, [section.title]: open }))}
+                                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs font-extrabold uppercase lpmq-sidebar-section-title lpmq-sidebar-nav-inactive"
+                                >
+                                    <span className="flex-1 min-w-0 leading-tight">{section.title}</span>
+                                    {sectionPending > 0 && (
+                                        <span
+                                            data-testid="sidebar-section-badge"
+                                            className="shrink-0 font-extrabold shadow-2xs flex items-center justify-center bg-civic-danger text-white rounded-full min-w-[20px] h-5 px-1.5 text-2xs tabular-nums"
+                                        >
+                                            {formatBadgeCount(sectionPending)}
+                                            <span className="sr-only"> menunggu tindakan</span>
+                                        </span>
+                                    )}
+                                    <ChevronRight aria-hidden="true" className={clsx("w-3.5 h-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none", open && "rotate-90")} />
+                                </button>
+                                <nav id={`sidebar-section-${idx}`} hidden={!open} aria-label={section.title} className="space-y-0.5">
                                     {section.items.map((item) => {
                                         if (item.children) return renderGroup(item);
-                                        // Satu menu = satu badge: jumlah tugas dari badge notifikasi (badgeKey) dan antrean (countKey)
-                                        // digabung, mis. Verifikasi Berkas = berkas diverifikasi + berkas menunggu ditugaskan.
-                                        const queueCount = item.countKey && Number.isInteger(counts[item.countKey]) ? counts[item.countKey] : 0;
-                                        const pendingCount = getBadgeCount(badgeCounts, item.badgeKey) + queueCount;
+                                        const pendingCount = pendingOf(item);
                                         return (
                                         <NavLink
                                             key={item.path + item.label}
@@ -1067,7 +1088,8 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                                     })}
                                 </nav>
                             </div>
-                        ))}
+                            );
+                        })}
                     </div>
 
                     {/* User Profile Card */}
