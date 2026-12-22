@@ -978,6 +978,7 @@ export const VerifikatorInboxPage = () => {
                             holidays={item.sla?.holidays}
                             workdays={item.sla?.workdays}
                             targetDuration="2 hari"
+                            showProgress={false}
                           />
                         </div>
                       )}
