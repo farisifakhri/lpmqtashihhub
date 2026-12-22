@@ -107,7 +107,7 @@ describe('PublisherRegistrationCard SLA verifikasi dari server (terkunci saat TT
     });
     expect(screen.getByTestId('verification-sla-badge')).toHaveTextContent('Tepat Waktu');
     expect(screen.getByText('Selesai dalam 2/2 hari kerja (Tepat Waktu).')).toBeInTheDocument();
-    expect(screen.getByText(/Terkunci saat disahkan Kepala LPMQ/)).toBeInTheDocument();
+    expect(screen.queryByText(/Terkunci saat disahkan Kepala LPMQ/)).not.toBeInTheDocument();
     expect(screen.getByText('Menunggu konfirmasi distributor')).toBeInTheDocument();
     expect(screen.getByText('Serah Terima ke Distributor')).toBeInTheDocument();
     expect(screen.getByText('Pembayaran PNBP')).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe('PublisherRegistrationCard SLA verifikasi dari server (terkunci saat TT
       },
     });
     expect(screen.getByTestId('verification-sla-badge')).toHaveTextContent('Mendekati Batas Waktu');
-    expect(screen.getByText(/Hitungan berhenti saat disahkan Kepala LPMQ/)).toBeInTheDocument();
+    expect(screen.queryByText(/Hitungan berhenti|menit kerja/)).not.toBeInTheDocument();
   });
 
   it('menampilkan Terlambat beserta jumlah hari kerja keterlambatan', () => {

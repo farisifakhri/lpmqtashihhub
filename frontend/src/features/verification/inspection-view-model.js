@@ -49,7 +49,10 @@ export function getInspectionViewModel(detail, currentUser, selectedFileId, chec
     !priorBaPending
   );
 
-  const isEmailFailed = latestResultDoc?.status === 'EMAIL_FAILED' || latestResultDoc?.email_delivery_status === 'EMAIL_FAILED';
+  // Hasil sudah tampil di portal (SENT) tetapi email pemberitahuan gagal: tetap tawarkan kirim ulang email.
+  const isEmailFailed = latestResultDoc?.status === 'EMAIL_FAILED'
+    || latestResultDoc?.email_delivery_status === 'EMAIL_FAILED'
+    || (latestResultDoc?.status === 'SENT' && Boolean(latestResultDoc?.dispatch_error));
   const isRevoked = assignment.status === 'REVOKED';
   const isAssigned = assignment.status === 'ASSIGNED';
   const isInProgress = assignment.status === 'IN_PROGRESS';
