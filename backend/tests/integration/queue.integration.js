@@ -35,10 +35,14 @@ try {
   assert.equal(page.items[0].queue_position, 1);
   assert.equal((await listRegistrations({ user: admin, search: 'FIFO probe', page: 2, limit: 1 })).items[0].id, a.id);
   assert.equal((await listRegistrations({ user: { roles: ['PENERBIT'], publisherId: 'other' }, search: 'FIFO probe' })).pagination.total, 0);
-  const va = await prisma.verificationAssignment.create({ data: { registration_id: a.id, verifier_id: verifier.id, assigned_at: old } });
+  const va = await prisma.verificationAssignment.create({ data: { registration_id: a.id, verifier_id: verifier.id, assigned_at: old, due_at: newer } });
   const vb = await prisma.verificationAssignment.create({ data: { registration_id: b.id, verifier_id: verifier.id, assigned_at: newer } });
   assert.equal((await listVerificationAssignments({ registration_status: 'WAITING_VERIFICATION_APPROVAL', page: 1, limit: 20 }, admin)).items[0].id, vb.id);
-  assert.equal((await listVerificationAssignments({ status: 'ASSIGNED', page: 1, limit: 20 }, { id: verifier.id, roles: ['VERIFIKATOR'] })).items[0].id, va.id);
+  const verifierInbox = await listVerificationAssignments({ status: 'ASSIGNED', page: 1, limit: 20 }, { id: verifier.id, roles: ['VERIFIKATOR'] });
+  assert.equal(verifierInbox.items[0].id, va.id);
+  // Kartu inbox butuh kalender libur & target agar sisa SLA tidak menghitung hari libur.
+  assert.equal(verifierInbox.items[0].sla?.target_minutes, 900);
+  assert.ok(Array.isArray(verifierInbox.items[0].sla.holidays));
   for (const [reg, created] of [[a, newer], [b, old]]) {
     await prisma.physicalManuscriptHandover.create({ data: { registration_id: reg.id, from_user_id: verifier.id, to_user_id: distributor.id, created_at: created } });
     await prisma.paymentRecord.create({ data: { registration_id: reg.id, billing_no: `FIFO-${reg.id}`, amount: 100, status: 'PAID', created_at: reg.created_at } });
