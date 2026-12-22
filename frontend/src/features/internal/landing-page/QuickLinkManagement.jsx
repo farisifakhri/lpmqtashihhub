@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { confirmAction } from '@/components/ui/confirm';
 import { landingPageQuickLinkApi } from '@/api/landing-page-quick-link.api';
 import { QUICK_LINK_ICONS, quickLinkIcon } from '@/features/landing-page/quick-link-icons';
 
@@ -126,7 +127,12 @@ export const QuickLinkManagement = () => {
   };
 
   const handleDelete = async (item) => {
-    if (!window.confirm(`Hapus pintasan "${item.title}" dari beranda? Tindakan ini tidak dapat dibatalkan.`)) return;
+    if (!(await confirmAction({
+      title: `Hapus pintasan "${item.title}" dari beranda?`,
+      message: 'Tindakan ini tidak dapat dibatalkan.',
+      confirmLabel: 'Hapus',
+      variant: 'danger',
+    }))) return;
     setBusyId(item.id);
     setMessage(null);
     try {

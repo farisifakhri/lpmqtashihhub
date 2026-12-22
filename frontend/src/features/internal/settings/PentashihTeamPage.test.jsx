@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import * as confirmModule from '@/components/ui/confirm';
 import { PentashihTeamPage } from './PentashihTeamPage';
 import apiClient from '@/api/client';
 
@@ -19,7 +20,7 @@ describe('PentashihTeamPage (hapus kelompok)', () => {
   });
 
   it('tombol Hapus hanya untuk kelompok Nonaktif dan memanggil DELETE setelah konfirmasi', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(confirmModule, 'confirmAction').mockReturnValue(true);
     render(<PentashihTeamPage />);
     const buttons = await screen.findAllByRole('button', { name: 'Hapus' });
     expect(buttons).toHaveLength(1);

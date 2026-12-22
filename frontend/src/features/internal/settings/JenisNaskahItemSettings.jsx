@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { confirmAction } from '@/components/ui/confirm';
 import { masterApi } from '@/api/master.api';
 import {
   AlertTriangle,
@@ -160,7 +161,12 @@ export const JenisNaskahItemSettings = () => {
   };
 
   const handleDeactivate = async (item) => {
-    if (!window.confirm(`Nonaktifkan item "${item.name}"? Transaksi lama tidak akan berubah.`)) return;
+    if (!(await confirmAction({
+      title: `Nonaktifkan item "${item.name}"?`,
+      message: 'Transaksi lama tidak akan berubah.',
+      confirmLabel: 'Nonaktifkan',
+      variant: 'danger',
+    }))) return;
     setSavingId(item.id);
     setMessage(null);
     try {
@@ -175,7 +181,12 @@ export const JenisNaskahItemSettings = () => {
   };
 
   const handleRemove = async (item) => {
-    if (!window.confirm(`Hapus permanen item "${item.name}"? Item yang sudah dipakai pengajuan tidak dapat dihapus (gunakan Nonaktifkan).`)) return;
+    if (!(await confirmAction({
+      title: `Hapus permanen item "${item.name}"?`,
+      message: 'Item yang sudah dipakai pengajuan tidak dapat dihapus (gunakan Nonaktifkan).',
+      confirmLabel: 'Hapus',
+      variant: 'danger',
+    }))) return;
     setSavingId(item.id);
     setMessage(null);
     try {

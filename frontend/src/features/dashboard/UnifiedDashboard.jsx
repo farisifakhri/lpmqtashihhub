@@ -3,6 +3,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { accessRoles } from '@/lib/roles';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { confirmAction } from '@/components/ui/confirm';
 import {
   CheckSquare,
   Users,
@@ -92,9 +93,11 @@ export const UnifiedDashboard = () => {
   const changeStatusFilter = value => { setStatusFilter(value); setPage(1); };
 
   const handleRemindPublisher = async (item) => {
-    if (!window.confirm(`Kirim notifikasi pengingat perbaikan naskah ke ${item.publisher?.legal_name || 'penerbit'}?`)) {
-      return;
-    }
+    if (!(await confirmAction({
+      title: 'Kirim pengingat perbaikan?',
+      message: `Notifikasi pengingat perbaikan naskah dikirim ke ${item.publisher?.legal_name || 'penerbit'}.`,
+      confirmLabel: 'Kirim Pengingat',
+    }))) return;
     setRemindingId(item.id);
     setReminderMessage('');
     try {

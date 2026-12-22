@@ -7,6 +7,7 @@ import { FormField } from '@/components/ui/FormField';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { showToast } from '@/components/ui/toast';
+import { confirmAction } from '@/components/ui/confirm';
 import { inputClass, STATUS_BADGE } from './survey-constants';
 import { useRowDrag, moveItem } from './useRowDrag';
 
@@ -93,8 +94,11 @@ export function UnsurTab() {
           </label>
           <Button size="sm" variant="outline"
             title="Membuat ulang unsur baku yang terhapus dan mengembalikan urutan 1–9"
-            onClick={() => window.confirm('Pulihkan 9 unsur baku dan urutannya? Unsur baku yang terhapus akan dibuat ulang; unsur bernama sama dijadikan unsur baku.')
-              && run(() => surveyApi.restoreStandardUnsur(), 'Unsur baku dipulihkan sesuai urutannya.')}>
+            onClick={async () => (await confirmAction({
+              title: 'Pulihkan 9 unsur baku dan urutannya?',
+              message: 'Unsur baku yang terhapus akan dibuat ulang; unsur bernama sama dijadikan unsur baku.',
+              confirmLabel: 'Pulihkan',
+            })) && run(() => surveyApi.restoreStandardUnsur(), 'Unsur baku dipulihkan sesuai urutannya.')}>
             <RotateCcw className="w-4 h-4" /> Pulihkan Unsur Baku
           </Button>
           <Button size="sm" onClick={() => setForm({ ...EMPTY })}><Plus className="w-4 h-4" /> Tambah Unsur</Button>

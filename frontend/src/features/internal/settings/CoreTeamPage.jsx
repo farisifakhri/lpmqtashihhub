@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import apiClient from '@/api/client';
 import { userApi } from '@/api/user.api';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { confirmAction } from '@/components/ui/confirm';
 
 const fields = [
   ['verifier_id', 'VERIFIKATOR', 'Verifikator'],
@@ -119,11 +120,11 @@ export function CoreTeamPage() {
   // Status akun anggota yang tersimpan di roster tahun terpilih (untuk tombol cuti).
   const savedStatus = new Map(savedRosters.flatMap(row => [row.verifier, row.distributor, row.documenter])
     .filter(Boolean).map(account => [account.id, account.status]));
-  const toggleLeave = (account, onLeave) => {
+  const toggleLeave = async (account, onLeave) => {
     const question = onLeave
-      ? `Cutikan ${account.name}? Akunnya dinonaktifkan dan tugas baru posisinya dilanjutkan petugas posisi yang sama dari tim berikutnya.`
-      : `Aktifkan kembali ${account.name} dari cuti?`;
-    if (!window.confirm(question)) return;
+      ? { title: `Cutikan ${account.name}?`, message: 'Akunnya dinonaktifkan dan tugas baru posisinya dilanjutkan petugas posisi yang sama dari tim berikutnya.', confirmLabel: 'Cutikan' }
+      : { title: `Aktifkan kembali ${account.name}?`, message: 'Akun kembali aktif dari cuti.', confirmLabel: 'Aktifkan' };
+    if (!(await confirmAction(question))) return;
     save(`/core-teams/members/${account.id}/leave`, { on_leave: onLeave }, {
       success: onLeave ? `${account.name} dicutikan. Tugas baru posisinya dilanjutkan tim berikutnya.` : `${account.name} aktif kembali.`,
       refreshUsers: true,
@@ -197,8 +198,8 @@ export function CoreTeamPage() {
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy || period.year === selectedYear} onClick={() => openYear(period.year)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">{period.year === selectedYear ? 'Sedang dikelola' : 'Kelola'}</button>
             {period.is_active
-              ? <button type="button" disabled={busy} onClick={() => window.confirm(`Nonaktifkan Tim Inti ${period.year}? Naskah baru tidak mendapat tim otomatis sampai ada tim inti yang diaktifkan.`) && save(`/core-teams/periods/${period.year}/deactivate`, undefined, { method: 'POST', success: `Tim Inti ${period.year} dinonaktifkan.` })} className="rounded border border-civic-danger px-3 py-1.5 text-sm text-civic-danger disabled:opacity-50">Nonaktifkan</button>
-              : <button type="button" disabled={busy} onClick={() => window.confirm(`Aktifkan Tim Inti ${period.year}? Naskah baru berikutnya memakai tim inti ini, dan naskah yang belum ditugaskan verifikator dari tim inti tahun lain ikut dirotasi ulang.`) && activate(period.year)} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
+              ? <button type="button" disabled={busy} onClick={async () => (await confirmAction({ title: `Nonaktifkan Tim Inti ${period.year}?`, message: 'Naskah baru tidak mendapat tim otomatis sampai ada tim inti yang diaktifkan.', confirmLabel: 'Nonaktifkan', variant: 'danger' })) && save(`/core-teams/periods/${period.year}/deactivate`, undefined, { method: 'POST', success: `Tim Inti ${period.year} dinonaktifkan.` })} className="rounded border border-civic-danger px-3 py-1.5 text-sm text-civic-danger disabled:opacity-50">Nonaktifkan</button>
+              : <button type="button" disabled={busy} onClick={async () => (await confirmAction({ title: `Aktifkan Tim Inti ${period.year}?`, message: 'Naskah baru berikutnya memakai tim inti ini, dan naskah yang belum ditugaskan verifikator dari tim inti tahun lain ikut dirotasi ulang.', confirmLabel: 'Aktifkan' })) && activate(period.year)} className="rounded bg-brand-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">Aktifkan</button>}
           </div>
         </div>)}
         <div className={`rounded-xl border border-dashed p-4 space-y-2 flex flex-col justify-between ${draftYear ? 'border-brand-700 ring-1 ring-brand-700' : ''}`}>

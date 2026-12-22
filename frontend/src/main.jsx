@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from '@/app/App';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { ToastProvider } from '@/components/ui/ToastProvider';
+import { ConfirmHost } from '@/components/ui/confirm';
 import './index.css';
 
 // Chunk JS gagal diunduh (jaringan putus / versi lama setelah deploy): muat ulang sekali.
@@ -24,7 +25,7 @@ if (!rootElement) {
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <ToastProvider><App /></ToastProvider>
+      <ToastProvider><App /><ConfirmHost /></ToastProvider>
     </ErrorBoundary>
   </React.StrictMode>
 );

@@ -27,6 +27,7 @@ import {
   Underline as UnderlineIcon,
 } from 'lucide-react';
 import { informationGuideApi } from '@/api/information-guide.api';
+import { Button } from '@/components/ui/Button';
 
 const IMAGE_PATH = /\/information-guides\/images\/([0-9a-f-]{36})/i;
 
@@ -442,6 +443,7 @@ function sanitizeHexColor(value) {
 
 export function InformationGuideEditor({ content = '', guideId, onChange, readOnly = false, section }) {
   const [imageError, setImageError] = useState('');
+  const [linkDraft, setLinkDraft] = useState(null);
   const [imageUploading, setImageUploading] = useState(false);
   const fileInputRef = useRef(null);
   const loadedContentRef = useRef(null);
@@ -530,12 +532,10 @@ export function InformationGuideEditor({ content = '', guideId, onChange, readOn
     }
   };
 
-  const handleLink = () => {
-    if (!editor) return;
-    const existing = editor.getAttributes('link')?.href || '';
-    const value = window.prompt('Masukkan alamat tautan (https://, http://, atau mailto:)', existing);
-    if (value === null) return;
-    const normalized = value.trim();
+  const applyLink = () => {
+    const normalized = linkDraft.trim();
+    setLinkDraft(null);
+    setImageError('');
     if (!normalized) {
       editor.chain().focus().extendMarkRange('link').unsetLink().run();
       return;
@@ -612,7 +612,7 @@ export function InformationGuideEditor({ content = '', guideId, onChange, readOn
           <ToolbarButton label="Rata tengah" active={editor.isActive({ textAlign: 'center' })} onClick={() => editor.chain().focus().setTextAlign('center').run()}>
             <AlignCenter className="h-4 w-4" />
           </ToolbarButton>
-          <ToolbarButton label="Sisipkan tautan" active={editor.isActive('link')} onClick={handleLink}>
+          <ToolbarButton label="Sisipkan tautan" active={editor.isActive('link')} onClick={() => setLinkDraft(editor.getAttributes('link')?.href || '')}>
             <Link2 className="h-4 w-4" />
           </ToolbarButton>
           <ToolbarButton label="Warna teks" active={Boolean(editor.getAttributes('textStyle').color)} onClick={() => handleTextColor('#2563eb')}>
@@ -669,6 +669,26 @@ export function InformationGuideEditor({ content = '', guideId, onChange, readOn
               ? 'Pilih format PNG, JPEG, atau WebP (maks. 5 MB). Klik gambar untuk mengubah ukurannya secara bebas atau masukkan angka lebar/tinggi.'
               : 'Simpan draf editor terlebih dahulu untuk mengunggah gambar.'}
           </span>
+        </div>
+      )}
+      {linkDraft !== null && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2">
+          <input
+            autoFocus
+            type="text"
+            aria-label="Alamat tautan"
+            placeholder="https://, http://, atau mailto: (kosongkan untuk menghapus tautan)"
+            value={linkDraft}
+            onChange={(event) => setLinkDraft(event.target.value)}
+            onKeyDown={(event) => {
+              // Editor berada di dalam formulir panduan: Enter tidak boleh ikut mengirim formulir itu.
+              if (event.key === 'Enter') { event.preventDefault(); applyLink(); }
+              if (event.key === 'Escape') { event.stopPropagation(); setLinkDraft(null); }
+            }}
+            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink"
+          />
+          <Button size="sm" type="button" onClick={applyLink}>Terapkan</Button>
+          <Button size="sm" type="button" variant="outline" onClick={() => setLinkDraft(null)}>Batal</Button>
         </div>
       )}
       {imageError && (

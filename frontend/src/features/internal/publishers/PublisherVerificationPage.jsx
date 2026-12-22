@@ -30,6 +30,7 @@ import { AccountSlaSummary } from "@/components/common/AccountSlaSummary";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { showToast } from "@/components/ui/toast";
 import { PrivateFileViewer } from "@/components/common/PrivateFileViewer";
 import { ConfirmationSummaryDialog } from "@/components/common/ConfirmationSummaryDialog";
 import { invalidateQueueCounts } from "@/api/queue.api";
@@ -402,7 +403,7 @@ export const PublisherVerificationPage = () => {
                 openDetailModal(detailData.id);
             }
         } catch (err) {
-            alert(err.message || "Gagal menerbitkan ulang token perbaikan.");
+            showToast(err.message || "Gagal menerbitkan ulang token perbaikan.");
         } finally {
             setIsResendingToken(false);
         }
@@ -417,7 +418,7 @@ export const PublisherVerificationPage = () => {
                 doc.nama_asli || `${doc.tipe}.pdf`
             );
         } catch (err) {
-            alert(err.message || "Gagal mengunduh dokumen.");
+            showToast(err.message || "Gagal mengunduh dokumen.");
         }
     };
 
@@ -429,7 +430,7 @@ export const PublisherVerificationPage = () => {
                 `sertifikat-${detailData.kode_pendaftaran}.pdf`
             );
         } catch (err) {
-            alert(err.message || "Gagal mengunduh sertifikat penerbit.");
+            showToast(err.message || "Gagal mengunduh sertifikat penerbit.");
         }
     };
 

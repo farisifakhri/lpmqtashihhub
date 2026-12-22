@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import * as confirmModule from '@/components/ui/confirm';
 import { MemoryRouter } from 'react-router-dom';
 import { UnifiedDashboard } from './UnifiedDashboard';
 import * as AuthContextModule from '@/features/auth/AuthContext';
@@ -198,7 +199,7 @@ describe('UnifiedDashboard Component (Role-Based & Harmonized Colors)', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       currentUser: { id: 'admin-remind', roles: ['ADMIN_INTERNAL'], role: 'ADMIN_INTERNAL' },
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(confirmModule, 'confirmAction').mockReturnValue(true);
     const remindSpy = vi.spyOn(RegistrationApiModule.registrationApi, 'remindPublisher').mockResolvedValue({
       message: 'Pengingat berhasil dikirim kepada PT Penerbit Al-Huda.',
     });
@@ -225,6 +226,6 @@ describe('UnifiedDashboard Component (Role-Based & Harmonized Colors)', () => {
     const remindBtn = screen.getByRole('button', { name: /Kirim Pengingat/i });
     expect(remindBtn).toBeInTheDocument();
     fireEvent.click(remindBtn);
-    expect(remindSpy).toHaveBeenCalledWith('reg-rev-test');
+    await waitFor(() => expect(remindSpy).toHaveBeenCalledWith('reg-rev-test'));
   });
 });

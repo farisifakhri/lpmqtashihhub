@@ -3,6 +3,7 @@ import apiClient from '@/api/client';
 import { masterApi } from '@/api/master.api';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { confirmAction } from '@/components/ui/confirm';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const emptyForm = () => ({
@@ -69,7 +70,12 @@ export function PentashihTeamPage() {
   };
 
   const remove = async (team) => {
-    if (!window.confirm(`Hapus "${team.name}" secara permanen? Penugasan lama tetap tersimpan tanpa kelompok.`)) return;
+    if (!(await confirmAction({
+      title: `Hapus "${team.name}" secara permanen?`,
+      message: 'Penugasan lama tetap tersimpan tanpa kelompok.',
+      confirmLabel: 'Hapus',
+      variant: 'danger',
+    }))) return;
     setBusy(true);
     setError('');
     setMessage('');

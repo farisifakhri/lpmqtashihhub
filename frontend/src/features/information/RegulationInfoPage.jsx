@@ -18,6 +18,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { regulationApi } from '@/api/regulation.api';
+import { showToast } from '@/components/ui/toast';
 
 const CATEGORIES = [
   'Semua Kategori',
@@ -164,7 +165,7 @@ export const RegulationInfoPage = () => {
       await regulationApi.downloadRegulation(doc.id, fileName);
     } catch (err) {
       console.error('Gagal mengunduh dokumen:', err);
-      alert('Gagal mengunduh dokumen regulasi. Silakan coba kembali.');
+      showToast('Gagal mengunduh dokumen regulasi. Silakan coba kembali.');
     } finally {
       setDownloadingId(null);
     }
