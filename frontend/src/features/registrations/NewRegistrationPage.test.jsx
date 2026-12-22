@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { NewRegistrationPage } from './NewRegistrationPage';
+import { NewRegistrationPage, resolveMatchedServiceAndAddons } from './NewRegistrationPage';
 import * as Auth from '@/features/auth/AuthContext';
 import { masterApi } from '@/api/master.api';
 import { registrationApi } from '@/api/registration.api';
@@ -324,6 +324,54 @@ describe('Publisher new registration handoff', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut: Langkah 3 (Berkas Persyaratan)' }));
     expect(screen.getByText("Pilih satu jenis naskah pada bagian 1. Mushaf Al-Qur'an dan Bacaan Lainnya.")).toBeInTheDocument();
     expect(document.querySelector('[aria-current="step"]')).toHaveTextContent('Langkah 2');
+  });
+
+  it.each([
+    ["1. Mushaf Al-Qur'an Audio", '2. Audio'],
+    ["1. Mushaf Al-Qur'an Audio"],
+    ["1. Al-Qur'an 30 Juz", '2. Audio'],
+  ])('jenis naskah audio dari Data Induk mewajibkan tautan di Langkah 3 (%s)', async (...jenisNaskah) => {
+    vi.spyOn(Auth, 'useAuth').mockReturnValue({ currentUser: { id: 'publisher', roles: ['PENERBIT'] } });
+    vi.spyOn(masterApi, 'getCategories').mockResolvedValue({ data: [] });
+    vi.spyOn(masterApi, 'getServiceTypes').mockResolvedValue({ data: [] });
+    vi.spyOn(masterApi, 'getAddons').mockResolvedValue({ data: [] });
+    masterApi.getJenisNaskahItems.mockResolvedValue({ data: [
+      { id: 'u-juz', code: 'JUZ30', name: "Al-Qur'an 30 Juz", group_number: 1, role: 'DASAR', status: 'ACTIVE' },
+      { id: 'u-audio', code: 'MUSHAF_AUDIO', name: "Mushaf Al-Qur'an Audio", group_number: 1, role: 'DASAR', status: 'ACTIVE' },
+      { id: 'u-media', code: 'AUDIO', name: 'Audio', group_number: 2, role: 'DASAR', status: 'ACTIVE' },
+    ] });
+    render(<MemoryRouter><NewRegistrationPage /></MemoryRouter>);
+
+    fireEvent.change(await screen.findByPlaceholderText(/Contoh: Mushaf Al-Qur/), { target: { value: 'Mushaf Audio' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis nama penanggung jawab Produk/Mushaf'), { target: { value: 'Penanggung Jawab' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis ukuran (cth: 29,7 x 20)'), { target: { value: '29 x 20' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis oplah'), { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut: Langkah 2 (Jenis & Materi)' }));
+    for (const label of jenisNaskah) {
+      const box = await screen.findByRole('checkbox', { name: label.slice(3) });
+      if (!box.checked) fireEvent.click(box);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut: Langkah 3 (Berkas Persyaratan)' }));
+    expect(screen.getByLabelText('Tautan Naskah (HTTPS)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut: Langkah 4 (Tinjau & Kirim)' }));
+    expect(document.querySelector('[aria-current="step"]')).toHaveTextContent('Langkah 3');
+    expect(screen.getByText('Tautan naskah audio/visual wajib disediakan.')).toBeInTheDocument();
+  });
+
+  it.each([
+    [["1. Al-Qur'an 30 Juz", '2. Audio'], 'svc-av'],
+    [["1. Mushaf Al-Qur'an Audio"], 'svc-av'],
+    [["1. Al-Qur'an 30 Juz", '2. Audio/Visual'], 'svc-av'],
+    [["1. Al-Qur'an 30 Juz", '2. Cetak'], 'svc-30'],
+  ])('jenis layanan untuk %s adalah %s', (selectedJenisNaskah, expected) => {
+    const { matchedService } = resolveMatchedServiceAndAddons({
+      selectedJenisNaskah,
+      serviceTypes: [
+        { id: 'svc-30', name: "Mushaf Al-Qur'an 30 Juz", status: 'ACTIVE' },
+        { id: 'svc-av', name: "Al-Qur'an Audio/Visual", status: 'ACTIVE' },
+      ],
+    });
+    expect(matchedService.id).toBe(expected);
   });
 
   it('blocks submission navigation when required files are missing and focuses the first file', async () => {

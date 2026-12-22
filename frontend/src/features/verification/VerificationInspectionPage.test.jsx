@@ -162,6 +162,17 @@ describe('VerificationInspectionPage Component', { timeout: 15000 }, () => {
     expect(screen.queryByText('Surat-Permohonan-Tashih.pdf')).not.toBeInTheDocument();
   });
 
+  it('Studio Berkas menampilkan tautan naskah audio sebagai tab yang bisa dipratinjau', async () => {
+    const base = await VerificationApiModule.verificationApi.getAssignmentDetail();
+    base.data.registration.apk_url = 'https://drive.google.com/file/d/audio1/view?usp=sharing';
+    vi.spyOn(VerificationApiModule.verificationApi, 'getAssignmentDetail').mockResolvedValue(base);
+    render(<MemoryRouter initialEntries={['/internal/verifications/assign-1']}><Routes><Route path="/internal/verifications/:id" element={<VerificationInspectionPage />} /></Routes></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Tautan Naskah' }));
+    expect(screen.getByTitle('Pratinjau tautan naskah')).toHaveAttribute('src', 'https://drive.google.com/file/d/audio1/preview');
+    expect(screen.getByRole('link', { name: 'Tab Baru' })).toHaveAttribute('href', base.data.registration.apk_url);
+  });
+
   it('konten mushaf Kurang membuat keputusan Ditolak seperti checklist Tidak Sesuai', async () => {
     Element.prototype.scrollIntoView = vi.fn();
     render(<MemoryRouter initialEntries={['/internal/verifications/assign-1']}><Routes><Route path="/internal/verifications/:id" element={<VerificationInspectionPage />} /></Routes></MemoryRouter>);
