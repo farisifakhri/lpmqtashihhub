@@ -146,6 +146,31 @@ describe('VerifikatorInboxPage Component', () => {
     });
   });
 
+  it('SLA kartu berhenti saat Kepala LPMQ mengesahkan (completed_at), tidak terus berjalan', async () => {
+    const wib = (s) => new Date(`${s}+07:00`).toISOString();
+    vi.spyOn(VerificationApiModule.verificationApi, 'listAssignments').mockResolvedValue({
+      success: true,
+      data: {
+        items: [{
+          id: 'assign-sla',
+          status: 'READY_TO_SEND',
+          assigned_at: wib('2026-12-07T08:00'),
+          due_at: wib('2026-12-09T08:00'),
+          completed_at: wib('2026-12-07T11:00'),
+          sla: { started_at: wib('2026-12-07T08:00'), due_at: wib('2026-12-09T08:00'), completed_at: wib('2026-12-07T11:00'), target_minutes: 900, holidays: [], workdays: [] },
+          registration: { id: 'reg-sla', registration_no: 'REG-SLA-1', title: 'Mushaf SLA', status: 'VERIFICATION_APPROVED', publisher: { legal_name: 'PT SLA' } },
+        }],
+        pagination: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      },
+    });
+
+    render(<MemoryRouter><VerifikatorInboxPage /></MemoryRouter>);
+
+    expect(await screen.findByText(/^Lebih Cepat/)).toBeInTheDocument();
+    expect(screen.getByText('Tepat Waktu 100%')).toBeInTheDocument();
+    expect(screen.queryByText(/jam SLA berjalan|di luar jam kerja/)).not.toBeInTheDocument();
+  });
+
   it('merender kartu tugas "Draf Dikembalikan oleh Kepala LPMQ" saat status IN_PROGRESS dengan return_reason', async () => {
     vi.spyOn(VerificationApiModule.verificationApi, 'listAssignments').mockResolvedValue({
       success: true,
