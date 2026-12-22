@@ -72,6 +72,9 @@ test('B-03 / U-04: formatOfficialDocumentNumber memformat surat hasil dengan kod
 
   const noNota = formatOfficialDocumentNumber('NOTA_DINAS_VERIFIKASI', 7, fixedDate);
   assert.equal(noNota, 'ND-0007/LPMQ.01/TL.01/X/2026');
+
+  const noTandaTerima = formatOfficialDocumentNumber('TANDA_TERIMA_MASTER_FISIK', 3, fixedDate);
+  assert.equal(noTandaTerima, 'TT-0003/LPMQ.01/TL.01/X/2026');
 });
 
 test('B-03 / U-04: formatOfficialDocumentNumber memformat Sertifikat Penerbit dengan kode 31.74.YY.MM.DD.SEQ', () => {

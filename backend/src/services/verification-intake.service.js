@@ -9,7 +9,7 @@ import {
 } from './queue-filters.js';
 import { calculateDueAt, workingCalendar } from './sla.service.js';
 import { VERIFICATION_SLA_TARGET_MINUTES } from './verification-sla.service.js';
-import { getNextDispositionNumber, getNextDispositionNumberPreview } from './document-number.service.js';
+import { getNextDispositionNumber, getNextDispositionNumberPreview, getNextDocumentNumber } from './document-number.service.js';
 import { allocateCoreTeam, consumeRotationTurn, teamSnapshotForVerifier } from './core-team.service.js';
 import { getNipSearchVariants, normalizeSearch } from '../utils/search.js';
 
@@ -80,7 +80,8 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
           received_by_id: user.id,
           received_at: data.decision === 'RECEIVED' ? new Date() : null,
           condition: data.condition,
-          receipt_no: data.decision === 'RECEIVED' ? data.receipt_no : null,
+          // Nomor urut dinas diterbitkan server (bukan isian petugas) agar berurutan dan tidak bentrok.
+          receipt_no: data.decision === 'RECEIVED' ? await getNextDocumentNumber(tx, 'TANDA_TERIMA_MASTER_FISIK') : null,
           volume_count: data.volume_count || previous.volume_count,
           notes: data.notes || null,
         },
@@ -374,13 +375,14 @@ export const getPhysicalMasterReceipt = async (id, user) => {
     where: { id },
     select: {
       id: true, registration_no: true, publisher_id: true, title: true,
+      dispatch_courier: true, dispatch_tracking_no: true,
       publisher: { select: { legal_name: true } },
       service_type: { select: { name: true } },
       physical_master_intake: {
         select: {
           status: true, receipt_no: true, received_at: true, condition: true,
-          volume_count: true, format: true, binding_method: true, notes: true,
-          received_by: { select: { name: true } },
+          volume_count: true, format: true, binding_method: true, notes: true, delivery_method: true,
+          received_by: { select: { name: true, nip: true } },
         },
       },
     },
