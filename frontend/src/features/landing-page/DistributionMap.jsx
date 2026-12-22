@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Icon } from 'leaflet';
+import { Browser, Icon } from 'leaflet';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png';
@@ -67,7 +67,9 @@ export const DistributionMap = ({ publishers: providedPublishers }) => {
           center={[-2.5, 118]}
           zoom={4}
           minZoom={3}
-          scrollWheelZoom
+          // Halaman tetap bisa digulir di atas peta; perbesar lewat tombol +/− atau cubit, geser dua jari di HP.
+          scrollWheelZoom={false}
+          dragging={!Browser.mobile}
           className="relative z-0 h-full w-full"
           aria-label="Peta persebaran penerbit mushaf Al-Qur’an terverifikasi di Indonesia"
         >
