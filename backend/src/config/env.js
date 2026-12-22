@@ -1,6 +1,9 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+// `node --test` menandai prosesnya dengan NODE_TEST_CONTEXT; tes tidak boleh mengirim email/WhatsApp asli walau .env memakai driver sungguhan.
+if (process.env.NODE_TEST_CONTEXT) Object.assign(process.env, { MAIL_DRIVER: 'internal', WHATSAPP_DRIVER: 'mock' });
+
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isDevOrTest = ['development', 'test'].includes(nodeEnv);
 const isProduction = nodeEnv === 'production';
