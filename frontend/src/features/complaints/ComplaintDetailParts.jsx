@@ -9,6 +9,7 @@ const ATTACHMENT_LABELS = {
   COVER_MUSHAF: 'Gambar Cover Mushaf',
   HALAMAN_SALAH: 'Gambar Halaman Salah',
   TINDAK_LANJUT: 'Berkas Tindak Lanjut',
+  BUKTI_TAMBAHAN: 'Bukti Tambahan',
 };
 
 export const textareaClass = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-lpmq-green focus:ring-4 focus:ring-lpmq-green/10';

@@ -3,6 +3,7 @@ import React from 'react';
 // Selaras dengan backend (validators/complaint.validator.js)
 export const COMPLAINT_MAX_FILE_BYTES = 2 * 1024 * 1024;
 export const COMPLAINT_MAX_ERROR_ITEMS = 20;
+export const COMPLAINT_MAX_EVIDENCE = 5;
 export const COMPLAINT_ACCEPT = '.jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf';
 
 export const COMPLAINT_TYPE_LABELS = {
@@ -49,6 +50,7 @@ export const COMPLAINT_STATUS_META = {
   DITOLAK: { label: 'Ditolak', className: 'border-civic-dangerLine bg-civic-dangerSoft text-civic-danger' },
   DALAM_PROSES: { label: 'Dalam Proses', className: 'border-civic-warningLine bg-civic-warningSoft text-civic-warning' },
   MENUNGGU_TINDAK_LANJUT: { label: 'Tindak Lanjut', className: 'border-civic-warningLine bg-civic-warningSoft text-civic-warning' },
+  BUTUH_BUKTI: { label: 'Butuh Bukti', className: 'border-civic-warningLine bg-civic-warningSoft text-civic-warning' },
   SELESAI: { label: 'Selesai', className: 'border-civic-successLine bg-civic-successSoft text-civic-success' },
 };
 

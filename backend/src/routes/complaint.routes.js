@@ -11,6 +11,7 @@ import {
 } from '../middlewares/rateLimiter.middleware.js';
 import {
   COMPLAINT_MAX_ERROR_ITEMS,
+  COMPLAINT_MAX_EVIDENCE,
   COMPLAINT_MAX_FILE_BYTES,
   acceptComplaintSchema,
   assignComplaintSchema,
@@ -22,6 +23,8 @@ import {
   listComplaintCategoriesSchema,
   listComplaintsSchema,
   rejectComplaintSchema,
+  requestEvidenceSchema,
+  submitEvidenceSchema,
   trackComplaintSchema,
   updateComplaintCategorySchema,
   updateComplaintStatusSchema,
@@ -59,8 +62,15 @@ router.post(
   validate(createServiceComplaintSchema),
   controller.createService
 );
-// POST agar kode pengaduan tidak tercatat pada URL/log akses
+// POST agar kode dan kontak pengadu tidak tercatat pada URL/log akses
 router.post('/complaints/track', complaintTrackRateLimiter, validate(trackComplaintSchema), controller.track);
+router.post(
+  '/complaints/evidence',
+  complaintSubmitRateLimiter,
+  upload.array('bukti', COMPLAINT_MAX_EVIDENCE),
+  validate(submitEvidenceSchema),
+  controller.submitEvidence
+);
 
 // ---------------------------------------------------------------------------
 // Admin: Helper Admin (ADMIN_INTERNAL) & SUPERADMIN — menu Kelola Landing Page > Pengaduan
@@ -72,6 +82,7 @@ const managementRoutes = (base, auth, handlers) => {
   router.get(`${base}/:id`, ...auth, handlers.detail);
   router.get(`${base}/:id/attachments/:attachmentId`, ...auth, handlers.attachment);
   router.post(`${base}/:id/follow-ups`, ...auth, upload.single('berkas'), validate(createFollowUpSchema), handlers.followUp);
+  router.post(`${base}/:id/request-evidence`, ...auth, validate(requestEvidenceSchema), handlers.requestEvidence);
   router.post(`${base}/:id/complete`, ...auth, validate(completeComplaintSchema), handlers.complete);
 };
 

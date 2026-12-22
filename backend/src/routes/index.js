@@ -25,6 +25,7 @@ import faqRoutes from './faq.routes.js';
 import landingPageSlideRoutes from './landing-page-slide.routes.js';
 import landingPageQuickLinkRoutes from './landing-page-quick-link.routes.js';
 import landingPageServiceContentRoutes from './landing-page-service-content.routes.js';
+import supervisionRoutes from './supervision.routes.js';
 import { getHealth } from '../controllers/system.controller.js';
 
 const router = Router();
@@ -137,6 +138,7 @@ router.use(workflowRoutes);
 router.use(verificationRoutes);
 router.use(handoverRoutes);
 router.use(reportRoutes);
+router.use(supervisionRoutes);
 router.use('/master', masterRoutes);
 router.use('/publishers', publisherRoutes);
 router.use('/registrations', registrationRoutes);

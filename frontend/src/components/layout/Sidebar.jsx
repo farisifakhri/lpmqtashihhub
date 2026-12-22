@@ -50,6 +50,33 @@ import { showToast } from "@/components/ui/toast";
 import kemenagLogo from "@/assets/kemenag.png";
 import lpmqLogo from "@/assets/lpmq.png";
 
+const MATERIALS_MENU = { label: "Bank Materi", path: "/internal/materi-pembinaan", icon: <FolderCheck className="w-4 h-4 shrink-0" />, description: "Materi pembinaan yang berlaku" };
+
+// Pentashih hanya melihat menu kerjanya; data acuan dan analisis dikelola admin dan dipantau pimpinan. Hak ubah data tetap diperiksa backend.
+const supervisionSections = (role) => [
+    {
+        title: "PEMBINAAN & PENGAWASAN",
+        items: [
+            ...(role === "KEPALA_LPMQ" ? [{ label: "Persetujuan Kegiatan", path: "/internal/persetujuan-pengawasan", icon: <CheckSquare className="w-4 h-4 shrink-0" />, description: "Rencana, laporan, sanksi & instrumen", badgeKey: "supervision_approvals" }] : []),
+            { label: "Pembinaan Pentashihan", path: "/internal/pembinaan", icon: <Users className="w-4 h-4 shrink-0" />, description: "Rencana, peserta, materi & laporan" },
+            { label: "Pengawasan Mushaf", path: "/internal/pengawasan", icon: <ShieldCheck className="w-4 h-4 shrink-0" />, description: "Penugasan & pemeriksaan lapangan" },
+            { label: "Temuan Pengawasan", path: "/internal/temuan", icon: <FileSearch className="w-4 h-4 shrink-0" />, description: "Verifikasi & tindak lanjut temuan", badgeKey: "supervision_findings" },
+            ...(role === "PENTASHIH" ? [MATERIALS_MENU] : []),
+        ],
+    },
+    ...(role === "PENTASHIH" ? [] : [{
+        title: "DATA ACUAN & ANALISIS",
+        items: [
+            MATERIALS_MENU,
+            { label: "Instrumen Pengawasan", path: "/internal/instrumen-pengawasan", icon: <ClipboardList className="w-4 h-4 shrink-0" />, description: "Daftar periksa lapangan" },
+            { label: "Inventaris Mushaf", path: "/internal/inventaris-mushaf", icon: <BookOpen className="w-4 h-4 shrink-0" />, description: "Mushaf beredar yang tercatat" },
+            { label: "Kepatuhan Penerbit", path: "/internal/kepatuhan-penerbit", icon: <Award className="w-4 h-4 shrink-0" />, description: "STT, temuan, sanksi & pembinaan" },
+            { label: "Riwayat Binaan", path: "/internal/riwayat-binaan", icon: <Clock className="w-4 h-4 shrink-0" />, description: "Pembinaan per penerbit & pentashih" },
+            { label: "Peta Pengawasan", path: "/internal/peta-pengawasan", icon: <PanelsTopLeft className="w-4 h-4 shrink-0" />, description: "Sebaran pemeriksaan & penerbit" },
+        ],
+    }]),
+];
+
 export const Sidebar = ({ isOpen = true, onClose }) => {
     const { currentUser, logout, switchActiveRole, updateProfileImage } = useAuth();
     const { counts } = useQueueCounts();
@@ -225,6 +252,19 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                             icon: <Award className="w-4 h-4 shrink-0" />,
                             description: "Surat hasil tashih & STT resmi",
                         },
+                        {
+                            label: "Undangan Pembinaan",
+                            path: "/publisher/pembinaan",
+                            icon: <Calendar className="w-4 h-4 shrink-0" />,
+                            description: "Konfirmasi hadir & materi pembinaan",
+                        },
+                        {
+                            label: "Temuan Pengawasan",
+                            path: "/publisher/temuan",
+                            icon: <FileSearch className="w-4 h-4 shrink-0" />,
+                            description: "Temuan LPMQ yang perlu ditanggapi",
+                            countKey: "publisher_finding_pending",
+                        },
                     ],
                 },
             ];
@@ -346,8 +386,15 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                             description: "Aduan cetak mushaf yang ditugaskan kepada Anda",
                             badgeKey: "assigned_complaints",
                         },
+                        {
+                            label: "Rekap Pelaporan",
+                            path: "/internal/rekap-pelaporan",
+                            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
+                            description: "Rekap penugasan & kegiatan Anda",
+                        },
                     ],
                 },
+                ...supervisionSections("PENTASHIH"),
             ];
         }
 
@@ -451,6 +498,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                         },
                     ],
                 },
+                ...supervisionSections(role),
                 {
                     title: "LAPORAN",
                     items: [
@@ -575,6 +623,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                         },
                     ],
                 },
+                ...supervisionSections(role),
                 {
                     title: "LAPORAN",
                     items: [
@@ -737,6 +786,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                     },
                 ],
             },
+            ...supervisionSections(role),
             {
                 title: "LAPORAN",
                 items: [

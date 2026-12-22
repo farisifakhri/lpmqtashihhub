@@ -76,6 +76,24 @@ const TrackComplaintPage = withSuspense(lazy(() => import('@/features/complaints
 const SurveyManagementPage = withSuspense(lazy(() => import('@/features/internal/survey/SurveyManagementPage').then(m => ({ default: m.SurveyManagementPage }))));
 const ReportDashboardPage = withSuspense(lazy(() => import('@/features/internal/reports/ReportDashboardPage').then(m => ({ default: m.ReportDashboardPage }))));
 const SlaReportDashboardPage = withSuspense(lazy(() => import('@/features/internal/reports/SlaReportDashboardPage').then(m => ({ default: m.SlaReportDashboardPage }))));
+const TashihRecapPage = withSuspense(lazy(() => import('@/features/tashih/TashihRecapPage').then(m => ({ default: m.TashihRecapPage }))));
+const ActivityHomePage = withSuspense(lazy(() => import('@/features/supervision/ActivityHomePage').then(m => ({ default: m.ActivityHomePage }))));
+const ActivityDetailPage = withSuspense(lazy(() => import('@/features/supervision/ActivityDetailPage').then(m => ({ default: m.ActivityDetailPage }))));
+const InspectionPage = withSuspense(lazy(() => import('@/features/supervision/InspectionPage').then(m => ({ default: m.InspectionPage }))));
+const FindingsPage = withSuspense(lazy(() => import('@/features/supervision/FindingsPage').then(m => ({ default: m.FindingsPage }))));
+const FindingDetailPage = withSuspense(lazy(() => import('@/features/supervision/FindingDetailPage').then(m => ({ default: m.FindingDetailPage }))));
+const MaterialsPage = withSuspense(lazy(() => import('@/features/supervision/ReferencePages').then(m => ({ default: m.MaterialsPage }))));
+const InstrumentsPage = withSuspense(lazy(() => import('@/features/supervision/ReferencePages').then(m => ({ default: m.InstrumentsPage }))));
+const InventoryPage = withSuspense(lazy(() => import('@/features/supervision/ReferencePages').then(m => ({ default: m.InventoryPage }))));
+const SupervisionMapPage = withSuspense(lazy(() => import('@/features/supervision/SupervisionMapPage').then(m => ({ default: m.SupervisionMapPage }))));
+const CompliancePage = withSuspense(lazy(() => import('@/features/supervision/CompliancePages').then(m => ({ default: m.CompliancePage }))));
+const ComplianceDetailPage = withSuspense(lazy(() => import('@/features/supervision/CompliancePages').then(m => ({ default: m.ComplianceDetailPage }))));
+const CoachingHistoryPage = withSuspense(lazy(() => import('@/features/supervision/CompliancePages').then(m => ({ default: m.CoachingHistoryPage }))));
+const ApprovalsPage = withSuspense(lazy(() => import('@/features/supervision/ApprovalsPage').then(m => ({ default: m.ApprovalsPage }))));
+const PublisherCoachingPage = withSuspense(lazy(() => import('@/features/supervision/PublisherPages').then(m => ({ default: m.PublisherCoachingPage }))));
+const PublisherFindingsPage = withSuspense(lazy(() => import('@/features/supervision/PublisherPages').then(m => ({ default: m.PublisherFindingsPage }))));
+const SUPERVISION_ROLES = ['PENTASHIH', 'KEPALA_LPMQ', 'ADMIN_INTERNAL', 'SUPERADMIN'];
+const supervisionRoute = (path, element, allowedRoles = SUPERVISION_ROLES) => ({ path, element: <ProtectedRoute portalType="internal" allowedRoles={allowedRoles}>{element}</ProtectedRoute> });
 
 // Rute induk tanpa path: satu errorElement untuk semua halaman (mis. chunk gagal diunduh).
 const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children: [
@@ -263,6 +281,14 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
           </ProtectedRoute>
         ),
       },
+      {
+        path: 'publisher/pembinaan',
+        element: <ProtectedRoute portalType="publisher"><PublisherCoachingPage /></ProtectedRoute>,
+      },
+      {
+        path: 'publisher/temuan',
+        element: <ProtectedRoute portalType="publisher"><PublisherFindingsPage /></ProtectedRoute>,
+      },
 
       // Rute Aplikasi Internal LPMQ
       {
@@ -383,6 +409,22 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
           </ProtectedRoute>
         ),
       },
+      supervisionRoute('internal/rekap-pelaporan', <TashihRecapPage />, ['PENTASHIH']),
+      supervisionRoute('internal/pembinaan', <ActivityHomePage key="pembinaan" kind="PEMBINAAN" />),
+      supervisionRoute('internal/pembinaan/:id', <ActivityDetailPage key="pembinaan" kind="PEMBINAAN" />),
+      supervisionRoute('internal/materi-pembinaan', <MaterialsPage />),
+      supervisionRoute('internal/pengawasan', <ActivityHomePage key="pengawasan" kind="PENGAWASAN" />),
+      supervisionRoute('internal/pengawasan/:id', <ActivityDetailPage key="pengawasan" kind="PENGAWASAN" />),
+      supervisionRoute('internal/pengawasan/:id/periksa', <InspectionPage />, ['PENTASHIH']),
+      supervisionRoute('internal/instrumen-pengawasan', <InstrumentsPage />),
+      supervisionRoute('internal/inventaris-mushaf', <InventoryPage />),
+      supervisionRoute('internal/peta-pengawasan', <SupervisionMapPage />),
+      supervisionRoute('internal/kepatuhan-penerbit', <CompliancePage />),
+      supervisionRoute('internal/kepatuhan-penerbit/:id', <ComplianceDetailPage />),
+      supervisionRoute('internal/riwayat-binaan', <CoachingHistoryPage />),
+      supervisionRoute('internal/temuan', <FindingsPage />),
+      supervisionRoute('internal/temuan/:id', <FindingDetailPage />),
+      supervisionRoute('internal/persetujuan-pengawasan', <ApprovalsPage />, ['KEPALA_LPMQ']),
       {
         path: 'internal/complaints',
         element: (

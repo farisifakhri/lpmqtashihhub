@@ -150,6 +150,12 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     if (pathname.startsWith('/publisher/documents')) {
       return { parent: 'Dokumen', name: 'Surat Tanda Tashih (STT)' };
     }
+    if (pathname.startsWith('/publisher/pembinaan')) {
+      return { parent: 'Layanan', name: 'Undangan Pembinaan' };
+    }
+    if (pathname.startsWith('/publisher/temuan')) {
+      return { parent: 'Layanan', name: 'Temuan Pengawasan' };
+    }
     if (pathname === '/internal' || pathname === '/internal/') {
       return { parent: null, name: 'Pusat Kendali Operasional' };
     }
@@ -188,6 +194,51 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     }
     if (pathname.startsWith('/internal/tashih')) {
       return { parent: 'Pentashihan', name: 'Sidang & Telaah Tashih' };
+    }
+    if (pathname.startsWith('/internal/rekap-pelaporan')) {
+      return { parent: 'Pentashihan', name: 'Rekap Pelaporan' };
+    }
+    if (pathname.startsWith('/internal/pembinaan/')) {
+      return { parent: 'Pembinaan Pentashihan', parentPath: '/internal/pembinaan', name: 'Rincian Kegiatan' };
+    }
+    if (pathname.startsWith('/internal/pembinaan')) {
+      return { parent: null, name: 'Pembinaan Pentashihan' };
+    }
+    if (pathname.startsWith('/internal/materi-pembinaan')) {
+      return { parent: 'Pembinaan', name: 'Bank Materi' };
+    }
+    if (pathname.startsWith('/internal/pengawasan/')) {
+      return { parent: 'Pengawasan Mushaf', parentPath: '/internal/pengawasan', name: pathname.endsWith('/periksa') ? 'Pemeriksaan Lapangan' : 'Rincian Kegiatan' };
+    }
+    if (pathname.startsWith('/internal/pengawasan')) {
+      return { parent: null, name: 'Pengawasan Mushaf' };
+    }
+    if (pathname.startsWith('/internal/temuan/')) {
+      return { parent: 'Temuan Pengawasan', parentPath: '/internal/temuan', name: 'Rincian Temuan' };
+    }
+    if (pathname.startsWith('/internal/temuan')) {
+      return { parent: null, name: 'Temuan Pengawasan' };
+    }
+    if (pathname.startsWith('/internal/kepatuhan-penerbit/')) {
+      return { parent: 'Kepatuhan Penerbit', parentPath: '/internal/kepatuhan-penerbit', name: 'Profil' };
+    }
+    if (pathname.startsWith('/internal/kepatuhan-penerbit')) {
+      return { parent: 'Pengawasan', name: 'Kepatuhan Penerbit' };
+    }
+    if (pathname.startsWith('/internal/riwayat-binaan')) {
+      return { parent: 'Pembinaan', name: 'Riwayat Binaan' };
+    }
+    if (pathname.startsWith('/internal/instrumen-pengawasan')) {
+      return { parent: 'Pengawasan', name: 'Instrumen' };
+    }
+    if (pathname.startsWith('/internal/inventaris-mushaf')) {
+      return { parent: 'Pengawasan', name: 'Inventaris Mushaf' };
+    }
+    if (pathname.startsWith('/internal/peta-pengawasan')) {
+      return { parent: 'Pengawasan', name: 'Peta' };
+    }
+    if (pathname.startsWith('/internal/persetujuan-pengawasan')) {
+      return { parent: 'Pengesahan', name: 'Pembinaan dan Pengawasan' };
     }
     if (pathname.startsWith('/internal/complaints')) {
       return { parent: null, name: 'Pengaduan' };

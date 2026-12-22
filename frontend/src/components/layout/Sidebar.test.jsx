@@ -24,6 +24,17 @@ const show = (role, path = '/') => {
   vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ currentUser: { name: 'Petugas', role, roles: [role] } });
   render(<MemoryRouter initialEntries={[path]}><Sidebar /></MemoryRouter>);
 };
+describe('menu pembinaan dan pengawasan', () => {
+  const reference = ['/internal/instrumen-pengawasan', '/internal/inventaris-mushaf', '/internal/kepatuhan-penerbit', '/internal/riwayat-binaan', '/internal/peta-pengawasan'];
+  const work = ['/internal/pembinaan', '/internal/pengawasan', '/internal/temuan', '/internal/materi-pembinaan'];
+  const count = path => document.querySelectorAll(`a[href="${path}"]`).length;
+  it.each(['ADMIN_INTERNAL', 'SUPERADMIN', 'KEPALA_LPMQ', 'PENTASHIH'])('%s: data acuan dan analisis hanya di luar menu pentashih', role => {
+    show(role);
+    expect(work.map(count)).toEqual([1, 1, 1, 1]);
+    expect(reference.map(count)).toEqual(reference.map(() => (role === 'PENTASHIH' ? 0 : 1)));
+  });
+});
+
 describe('Helper Admin navigation', () => {
   it('labels ADMIN_INTERNAL correctly with operational workflow and hides publisher & superadmin system links', () => {
     show('ADMIN_INTERNAL');

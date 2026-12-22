@@ -25,6 +25,10 @@ if (!rawJwtSecret) {
   console.warn('⚠️  SECURITY WARNING: Using fallback JWT_SECRET in development. Define JWT_SECRET in your .env file before production deployment.');
 }
 
+if (isProduction && !process.env.COMPLAINT_IDENTITY_KEY) {
+  console.warn('⚠️  COMPLAINT_IDENTITY_KEY belum diisi. Identitas pengadu dienkripsi dengan JWT_SECRET dan tidak dapat dibaca lagi bila JWT_SECRET diganti.');
+}
+
 const rawAllowedOrigins = process.env.ALLOWED_ORIGINS;
 const defaultOrigins = [
   'http://localhost:5173',
@@ -41,6 +45,7 @@ export const ENV = {
   DATABASE_URL: process.env.DATABASE_URL,
   JWT_SECRET: rawJwtSecret || 'default_secret_fallback_do_not_use_in_prod',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+  COMPLAINT_IDENTITY_KEY: process.env.COMPLAINT_IDENTITY_KEY || null,
   UPLOAD_DIR: process.env.UPLOAD_DIR || './storage/uploads',
   ALLOWED_ORIGINS: rawAllowedOrigins
     ? rawAllowedOrigins.split(',').map((origin) => origin.trim()).filter(Boolean)

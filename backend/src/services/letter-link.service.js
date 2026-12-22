@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import QRCode from 'qrcode';
 import { ENV } from '../config/env.js';
 
-export const LETTER_KINDS = ['bukti-daftar', 'tanda-terima-fisik', 'bast', 'surat-master', 'sertifikat-penerbit', 'hasil-dumi', 'hasil-sidang'];
+export const LETTER_KINDS = ['bukti-daftar', 'tanda-terima-fisik', 'bast', 'surat-master', 'sertifikat-penerbit', 'hasil-dumi', 'hasil-sidang', 'surat-tugas', 'laporan-kegiatan'];
 
 // shortcut: kunci HMAC memakai JWT_SECRET, jadi mengganti JWT_SECRET membatalkan QR surat lama; pisahkan ke secret sendiri bila rotasi JWT dibutuhkan.
 const sign = (kind, id) => createHmac('sha256', ENV.JWT_SECRET).update(`surat:${kind}:${id}`).digest('base64url').slice(0, 22);

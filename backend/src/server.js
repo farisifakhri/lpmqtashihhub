@@ -5,6 +5,7 @@ import { markOverdue } from './services/sla.service.js';
 import { autoSyncGoogleHolidays } from './services/calendar.service.js';
 import { retryFailedVerificationEmails } from './services/verification-review.service.js';
 import { dispatchPendingWhatsAppNotifications } from './services/notification.service.js';
+import { runSupervisionReminders } from './services/supervision-reminder.service.js';
 
 const startServer = async () => {
   app.listen(ENV.PORT, '0.0.0.0', () => {
@@ -55,6 +56,12 @@ const startServer = async () => {
     .then(result => { if (result.checked) console.log('📧 Kirim ulang email hasil verifikasi:', JSON.stringify(result)); })
     .catch(error => console.error('Kirim ulang email hasil verifikasi gagal:', error.message));
   setInterval(retryResultEmails, 15 * 60_000).unref();
+
+  // Tenggat temuan, laporan tertunda, dan masa berlaku STT: tiap jam, masing-masing hanya sekali per hari/ambang.
+  const superviseDeadlines = () => runSupervisionReminders()
+    .catch(error => console.error('Pengingat pembinaan & pengawasan gagal:', error.message));
+  void superviseDeadlines();
+  setInterval(superviseDeadlines, 3600_000).unref();
 };
 
 startServer();

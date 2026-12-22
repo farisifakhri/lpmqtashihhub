@@ -55,6 +55,22 @@ const makeQuery = (statuses = []) => ({
   ),
 });
 
+const myRecapFields = {
+  from: dateOnly,
+  to: dateOnly,
+  search: z.string().trim().max(191).optional(),
+  status: z.enum(['ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'OVERDUE', 'REVOKED']).optional(),
+  stage: z.enum(['INITIAL', 'REVISION', 'DUMMY']).optional(),
+};
+const periodRule = [
+  ({ from, to }) => (!from && !to) || (Boolean(from && to) && from <= to),
+  { message: 'Tanggal awal dan akhir harus diisi berurutan.', path: ['to'] },
+];
+export const myRecapQuerySchema = { query: z.object({
+  ...myRecapFields, page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(20),
+}).refine(...periodRule) };
+export const myRecapExportSchema = { query: z.object({ ...myRecapFields, format: z.enum(['xlsx', 'pdf']) }).refine(...periodRule) };
+
 export const dashboardSummaryQuerySchema = makeQuery();
 
 const slaSummaryQueryBase = z.object({

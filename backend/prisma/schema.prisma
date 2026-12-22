@@ -80,6 +80,19 @@ model User {
   landing_page_quick_links_created LandingPageQuickLink[]           @relation("LandingPageQuickLinkCreatedBy")
   landing_page_quick_links_updated LandingPageQuickLink[]           @relation("LandingPageQuickLinkUpdatedBy")
   landing_page_service_content_updates LandingPageServiceContent[]   @relation("LandingPageServiceContentUpdatedBy")
+  supervision_created                  SupervisionActivity[]           @relation("SupervisionCreatedBy")
+  supervision_approved                 SupervisionActivity[]           @relation("SupervisionApprovedBy")
+  supervision_ratified                 SupervisionActivity[]           @relation("SupervisionRatifiedBy")
+  supervision_teams                    SupervisionMember[]
+  supervision_attended                 SupervisionParticipant[]
+  coaching_materials                   CoachingMaterial[]
+  inspection_instruments               InspectionInstrument[]
+  inspections                          Inspection[]
+  findings_recorded                    Finding[]                       @relation("FindingRecordedBy")
+  findings_verifier                    Finding[]                       @relation("FindingVerifier")
+  finding_responses                    FindingResponse[]
+  sanctions_proposed                   SanctionRecommendation[]        @relation("SanctionProposedBy")
+  sanctions_decided                    SanctionRecommendation[]        @relation("SanctionDecidedBy")
 
   @@map("users")
 }
@@ -183,6 +196,9 @@ model Publisher {
   registrations           Registration[]
   registration_submission PublisherRegistration?
   master_requests         MasterMushafRequest[]
+  supervision_participations SupervisionParticipant[]
+  mushaf_inventory           MushafInventory[]
+  findings                   Finding[]
 
   @@map("publishers")
 }
@@ -420,6 +436,7 @@ enum ComplaintStatus {
   DALAM_PROSES
   MENUNGGU_TINDAK_LANJUT
   SELESAI
+  BUTUH_BUKTI // menunggu pengadu melengkapi bukti lewat Lacak Pengaduan
 }
 
 enum ComplaintGender {
@@ -447,6 +464,7 @@ enum ComplaintAttachmentType {
   COVER_MUSHAF
   HALAMAN_SALAH
   TINDAK_LANJUT
+  BUKTI_TAMBAHAN
 }
 
 model Complaint {
@@ -455,21 +473,23 @@ model Complaint {
   type           ComplaintType
   status         ComplaintStatus @default(MENUNGGU_VERIFIKASI)
 
-  // Identitas pengadu
-  reporter_name       String          @db.VarChar(255)
-  reporter_gender     ComplaintGender
-  reporter_age        Int
-  reporter_occupation String          @db.VarChar(120)
-  address             String          @db.Text
+  // Identitas pengadu disimpan terenkripsi di ComplaintReporter; kolom ini hanya terisi pada data lama
+  // sebelum scripts/encrypt-complaint-reporters.js dijalankan. Wilayah tetap terbaca untuk pencarian.
+  reporter            ComplaintReporter?
+  reporter_name       String?          @db.VarChar(255)
+  reporter_gender     ComplaintGender?
+  reporter_age        Int?
+  reporter_occupation String?          @db.VarChar(120)
+  address             String?          @db.Text
   province_code       String          @db.VarChar(16)
   province_name       String          @db.VarChar(120)
   regency_code        String          @db.VarChar(16)
   regency_name        String          @db.VarChar(120)
   district_code       String          @db.VarChar(16)
   district_name       String          @db.VarChar(120)
-  postal_code         String          @db.VarChar(10)
-  phone               String          @db.VarChar(30)
-  email               String          @db.VarChar(255)
+  postal_code         String?          @db.VarChar(10)
+  phone               String?          @db.VarChar(30)
+  email               String?          @db.VarChar(255)
 
   // Pengaduan kesalahan cetak mushaf
   publisher_name String? @db.VarChar(255)
@@ -504,10 +524,20 @@ model Complaint {
   histories   ComplaintStatusHistory[]
   follow_ups  ComplaintFollowUp[]
   assignees   ComplaintAssignee[]
+  finding_link FindingComplaint?
 
   @@index([type, status, created_at], map: "complaints_type_status_created_idx")
   @@index([email], map: "complaints_email_idx")
   @@map("complaints")
+}
+
+// Identitas pengadu, AES-256-GCM (lihat complaint-identity.service.js).
+model ComplaintReporter {
+  complaint_id String    @id
+  complaint    Complaint @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
+  data         String    @db.Text
+
+  @@map("complaint_reporters")
 }
 
 model ComplaintErrorItem {
@@ -1216,6 +1246,7 @@ model OfficialDocument {
   // Relations
   registration Registration        @relation(fields: [registration_id], references: [id], onDelete: Cascade)
   signatories  DocumentSignatory[]
+  mushaf_inventory MushafInventory[]
 
   @@map("official_documents")
 }
@@ -1276,6 +1307,7 @@ model AuditLog {
   // Relations
   actor User? @relation(fields: [actor_id], references: [id], onDelete: SetNull)
 
+  @@index([subject_type, subject_id])
   @@map("audit_logs")
 }
 
@@ -1308,6 +1340,8 @@ model StoredFile {
   created_at DateTime @default(now())
 
   publisher_revision_recaps PublisherRevisionRecap[]
+  supervision_files         SupervisionFile[]
+  coaching_materials        CoachingMaterial[]
 
   @@index([owner_id])
   @@map("stored_files")
@@ -1870,4 +1904,348 @@ model SurveyAnswer {
   @@index([question_id])
   @@index([option_id])
   @@map("survey_answers")
+}
+
+// ---------------------------------------------------------------------------
+// Pembinaan pentashihan & pengawasan mushaf (kegiatan, pemeriksaan, temuan)
+// ---------------------------------------------------------------------------
+enum SupervisionKind {
+  PEMBINAAN
+  PENGAWASAN
+}
+
+enum SupervisionStatus {
+  DRAF
+  DIAJUKAN
+  DIKEMBALIKAN
+  DISETUJUI
+  BERLANGSUNG
+  MENUNGGU_LAPORAN
+  SELESAI
+  DIBATALKAN
+}
+
+enum FindingSeverity {
+  KRITIS
+  MAYOR
+  MINOR
+}
+
+enum FindingStatus {
+  BARU
+  TERVERIFIKASI
+  MENUNGGU_PENERBIT
+  DIPERIKSA_ULANG
+  DITUTUP
+}
+
+enum ReferenceStatus {
+  USULAN
+  BERLAKU
+  DITARIK
+}
+
+model SupervisionActivity {
+  id                   String            @id @default(uuid())
+  activity_no          String            @unique @db.VarChar(60)
+  kind                 SupervisionKind
+  title                String            @db.VarChar(255)
+  scale                String            @db.VarChar(20) // WILAYAH, REGIONAL, NASIONAL
+  province             String?           @db.VarChar(120)
+  location             String?           @db.VarChar(255)
+  starts_on            DateTime          @db.Date
+  ends_on              DateTime          @db.Date
+  objective            String?           @db.Text
+  status               SupervisionStatus @default(DRAF)
+  // Khusus pembinaan
+  coaching_type        String?           @db.VarChar(40)
+  method               String?           @db.VarChar(20) // LURING, DARING, HIBRIDA
+  // Khusus pengawasan
+  object_type          String?           @db.VarChar(40)
+  instrument_id        String?
+  assignment_letter_no String?           @unique @db.VarChar(80)
+  letter_snapshot      Json? // isi surat tugas dibekukan saat disetujui
+  decision_note        String?           @db.Text // catatan pengembalian / alasan pembatalan terakhir
+  report_summary       String?           @db.Text
+  recommendation       String?           @db.Text
+  report_snapshot      Json? // isi laporan dibekukan saat disahkan
+  reminded_on          DateTime?         @db.Date
+  created_by_id        String
+  approved_by_id       String?
+  approved_at          DateTime?
+  ratified_by_id       String?
+  ratified_at          DateTime?
+  created_at           DateTime          @default(now())
+  updated_at           DateTime          @updatedAt
+
+  created_by   User                     @relation("SupervisionCreatedBy", fields: [created_by_id], references: [id])
+  approved_by  User?                    @relation("SupervisionApprovedBy", fields: [approved_by_id], references: [id])
+  ratified_by  User?                    @relation("SupervisionRatifiedBy", fields: [ratified_by_id], references: [id])
+  instrument   InspectionInstrument?    @relation(fields: [instrument_id], references: [id])
+  members      SupervisionMember[]
+  participants SupervisionParticipant[]
+  materials    SupervisionMaterial[]
+  inspections  Inspection[]
+  files        SupervisionFile[]
+  findings     FindingCoaching[]
+
+  @@index([kind, status, starts_on])
+  @@map("supervision_activities")
+}
+
+model SupervisionMember {
+  id          String              @id @default(uuid())
+  activity_id String
+  user_id     String
+  role        String              @db.VarChar(10) // KETUA, ANGGOTA
+  activity    SupervisionActivity @relation(fields: [activity_id], references: [id], onDelete: Cascade)
+  user        User                @relation(fields: [user_id], references: [id])
+
+  @@unique([activity_id, user_id])
+  @@map("supervision_members")
+}
+
+model SupervisionParticipant {
+  id           String              @id @default(uuid())
+  activity_id  String
+  publisher_id String?
+  user_id      String?
+  name         String              @db.VarChar(255)
+  attendance   String              @default("DIUNDANG") @db.VarChar(20) // DIUNDANG, KONFIRMASI, BERHALANGAN, HADIR, TIDAK_HADIR
+  confirmed_at DateTime?
+  pre_score    Int?
+  post_score   Int?
+  feedback     String?             @db.Text
+  created_at   DateTime            @default(now())
+  activity     SupervisionActivity @relation(fields: [activity_id], references: [id], onDelete: Cascade)
+  publisher    Publisher?          @relation(fields: [publisher_id], references: [id])
+  user         User?               @relation(fields: [user_id], references: [id])
+
+  @@unique([activity_id, publisher_id])
+  @@unique([activity_id, user_id])
+  @@map("supervision_participants")
+}
+
+model CoachingMaterial {
+  id            String                @id @default(uuid())
+  title         String                @db.VarChar(255)
+  version       Int                   @default(1)
+  file_id       String
+  valid_from    DateTime              @db.Date
+  valid_until   DateTime?             @db.Date
+  status        ReferenceStatus       @default(BERLAKU)
+  created_by_id String
+  created_at    DateTime              @default(now())
+  file          StoredFile            @relation(fields: [file_id], references: [id])
+  created_by    User                  @relation(fields: [created_by_id], references: [id])
+  activities    SupervisionMaterial[]
+
+  @@unique([title, version])
+  @@map("coaching_materials")
+}
+
+model SupervisionMaterial {
+  activity_id String
+  material_id String
+  activity    SupervisionActivity @relation(fields: [activity_id], references: [id], onDelete: Cascade)
+  material    CoachingMaterial    @relation(fields: [material_id], references: [id])
+
+  @@id([activity_id, material_id])
+  @@map("supervision_materials")
+}
+
+// Butir tidak pernah diubah; perbaikan dibuat sebagai versi baru agar jawaban lama tetap terbaca.
+model InspectionInstrument {
+  id            String                     @id @default(uuid())
+  name          String                     @db.VarChar(255)
+  version       Int                        @default(1)
+  status        ReferenceStatus            @default(USULAN)
+  created_by_id String
+  created_at    DateTime                   @default(now())
+  created_by    User                       @relation(fields: [created_by_id], references: [id])
+  items         InspectionInstrumentItem[]
+  activities    SupervisionActivity[]
+
+  @@unique([name, version])
+  @@map("inspection_instruments")
+}
+
+model InspectionInstrumentItem {
+  id            String               @id @default(uuid())
+  instrument_id String
+  position      Int
+  question      String               @db.VarChar(500)
+  answer_type   String               @db.VarChar(20) // YA_TIDAK, TEKS
+  required      Boolean              @default(true)
+  instrument    InspectionInstrument @relation(fields: [instrument_id], references: [id], onDelete: Cascade)
+  answers       InspectionAnswer[]
+
+  @@unique([instrument_id, position])
+  @@map("inspection_instrument_items")
+}
+
+model MushafInventory {
+  id              String            @id @default(uuid())
+  title           String            @db.VarChar(255)
+  publisher_id    String?
+  publisher_name  String            @db.VarChar(255)
+  stt_document_id String?
+  stt_number      String?           @db.VarChar(191) // nomor yang tertera pada mushaf, walau tidak cocok dengan data STT
+  origin          String            @db.VarChar(20) // DALAM_NEGERI, LUAR_NEGERI, DIGITAL
+  format          String?           @db.VarChar(120)
+  print_year      Int?
+  created_at      DateTime          @default(now())
+  publisher       Publisher?        @relation(fields: [publisher_id], references: [id])
+  stt_document    OfficialDocument? @relation(fields: [stt_document_id], references: [id], onDelete: SetNull)
+  inspections     Inspection[]
+  findings        Finding[]
+
+  @@index([title])
+  @@map("mushaf_inventory")
+}
+
+model Inspection {
+  id           String              @id @default(uuid())
+  activity_id  String
+  mushaf_id    String
+  inspector_id String
+  client_key   String              @unique @db.VarChar(64) // kunci dari perangkat: kiriman luring yang diulang tidak tercatat dua kali
+  inspected_at DateTime
+  place        String              @db.VarChar(255)
+  province     String?             @db.VarChar(120)
+  latitude     Float?
+  longitude    Float?
+  notes        String?             @db.Text
+  created_at   DateTime            @default(now())
+  activity     SupervisionActivity @relation(fields: [activity_id], references: [id])
+  mushaf       MushafInventory     @relation(fields: [mushaf_id], references: [id])
+  inspector    User                @relation(fields: [inspector_id], references: [id])
+  answers      InspectionAnswer[]
+  files        SupervisionFile[]
+  findings     Finding[]
+
+  @@map("inspections")
+}
+
+model InspectionAnswer {
+  id            String                   @id @default(uuid())
+  inspection_id String
+  item_id       String
+  answer        String                   @db.VarChar(1000)
+  note          String?                  @db.VarChar(1000)
+  inspection    Inspection               @relation(fields: [inspection_id], references: [id], onDelete: Cascade)
+  item          InspectionInstrumentItem @relation(fields: [item_id], references: [id])
+
+  @@unique([inspection_id, item_id])
+  @@map("inspection_answers")
+}
+
+model Finding {
+  id             String                   @id @default(uuid())
+  finding_no     String                   @unique @db.VarChar(60)
+  inspection_id  String?
+  mushaf_id      String
+  publisher_id   String?
+  error_type     String                   @db.VarChar(120)
+  severity       FindingSeverity
+  surah          Int?
+  ayah           Int?
+  page           String?                  @db.VarChar(60)
+  description    String                   @db.Text
+  status         FindingStatus            @default(BARU)
+  due_on         DateTime?                @db.Date
+  no_response    Boolean                  @default(false) // tenggat lewat tanpa tanggapan penerbit
+  sent_at        DateTime? // sejak saat ini temuan terlihat oleh penerbit
+  reminded_on    DateTime?                @db.Date
+  verified_at    DateTime? // terbukti; temuan yang ditolak sejak awal tidak pernah terisi
+  closing_note   String?                  @db.Text
+  closed_at      DateTime?
+  verifier_id    String? // verifikator pengganti; bila kosong dipakai ketua tim kegiatan
+  recorded_by_id String
+  created_at     DateTime                 @default(now())
+  updated_at     DateTime                 @updatedAt
+  inspection     Inspection?              @relation(fields: [inspection_id], references: [id])
+  mushaf         MushafInventory          @relation(fields: [mushaf_id], references: [id])
+  publisher      Publisher?               @relation(fields: [publisher_id], references: [id])
+  verifier       User?                    @relation("FindingVerifier", fields: [verifier_id], references: [id])
+  recorded_by    User                     @relation("FindingRecordedBy", fields: [recorded_by_id], references: [id])
+  complaints     FindingComplaint[]
+  responses      FindingResponse[]
+  coachings      FindingCoaching[]
+  sanctions      SanctionRecommendation[]
+  files          SupervisionFile[]
+
+  @@index([status, due_on])
+  @@index([publisher_id, status])
+  @@map("findings")
+}
+
+// Beberapa aduan serupa boleh digabung ke satu temuan; satu aduan hanya milik satu temuan.
+model FindingComplaint {
+  complaint_id String    @id
+  finding_id   String
+  complaint    Complaint @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
+  finding      Finding   @relation(fields: [finding_id], references: [id], onDelete: Cascade)
+
+  @@map("finding_complaints")
+}
+
+model FindingResponse {
+  id             String            @id @default(uuid())
+  finding_id     String
+  content        String            @db.Text
+  sent_by_id     String
+  sent_at        DateTime          @default(now())
+  recheck_result String?           @db.Text
+  finding        Finding           @relation(fields: [finding_id], references: [id], onDelete: Cascade)
+  sent_by        User              @relation(fields: [sent_by_id], references: [id])
+  files          SupervisionFile[]
+
+  @@map("finding_responses")
+}
+
+model FindingCoaching {
+  finding_id  String
+  activity_id String
+  finding     Finding             @relation(fields: [finding_id], references: [id], onDelete: Cascade)
+  activity    SupervisionActivity @relation(fields: [activity_id], references: [id], onDelete: Cascade)
+
+  @@id([finding_id, activity_id])
+  @@map("finding_coachings")
+}
+
+model SanctionRecommendation {
+  id             String    @id @default(uuid())
+  finding_id     String
+  form           String    @db.VarChar(40) // TEGURAN, PERINGATAN, PENARIKAN_LARANGAN_EDAR, PENCABUTAN_IZIN
+  reason         String    @db.Text
+  decision       String    @default("MENUNGGU") @db.VarChar(20) // MENUNGGU, DISETUJUI, DITOLAK
+  decision_note  String?   @db.Text
+  proposed_by_id String
+  decided_by_id  String?
+  decided_at     DateTime?
+  created_at     DateTime  @default(now())
+  finding        Finding   @relation(fields: [finding_id], references: [id], onDelete: Cascade)
+  proposed_by    User      @relation("SanctionProposedBy", fields: [proposed_by_id], references: [id])
+  decided_by     User?     @relation("SanctionDecidedBy", fields: [decided_by_id], references: [id])
+
+  @@map("sanction_recommendations")
+}
+
+// Lampiran bersama: tepat satu induk terisi (dokumentasi kegiatan, foto pemeriksaan, bukti temuan, atau bukti perbaikan).
+model SupervisionFile {
+  id            String               @id @default(uuid())
+  file_id       String
+  activity_id   String?
+  inspection_id String?
+  finding_id    String?
+  response_id   String?
+  created_at    DateTime             @default(now())
+  file          StoredFile           @relation(fields: [file_id], references: [id])
+  activity      SupervisionActivity? @relation(fields: [activity_id], references: [id], onDelete: Cascade)
+  inspection    Inspection?          @relation(fields: [inspection_id], references: [id], onDelete: Cascade)
+  finding       Finding?             @relation(fields: [finding_id], references: [id], onDelete: Cascade)
+  response      FindingResponse?     @relation(fields: [response_id], references: [id], onDelete: Cascade)
+
+  @@map("supervision_files")
 }

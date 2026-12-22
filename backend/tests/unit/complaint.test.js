@@ -32,9 +32,12 @@ import {
   listComplaints,
   maskName,
   rejectComplaint,
+  requestComplaintEvidence,
+  submitComplaintEvidence,
   trackComplaint,
   updateComplaintStatus,
 } from '../../src/services/complaint.service.js';
+import { encryptLegacyReporters, openIdentity, sealIdentity } from '../../src/services/complaint-identity.service.js';
 import {
   assignComplaintSchema,
   createFollowUpSchema,
@@ -215,7 +218,8 @@ test('validasi formulir pelayanan, pelacakan, dan keputusan', () => {
   assert.equal(createServiceComplaintSchema.body.parse(body).jenis_pengaduan, 'Kesalahan penetapan biaya PNBP layanan tashih');
   assert.throws(() => createServiceComplaintSchema.body.parse({ ...body, jenis_pengaduan: ' ' }), /Kategori pengaduan wajib dipilih/);
   assert.throws(() => createServiceComplaintSchema.body.parse({ ...body, usia: '5' }), /minimal 10 tahun/);
-  assert.equal(trackComplaintSchema.body.parse({ kode: ' adu-pl-1 ' }).kode, 'ADU-PL-1');
+  assert.equal(trackComplaintSchema.body.parse({ kode: ' adu-pl-1 ', kontak: '081234567890' }).kode, 'ADU-PL-1');
+  assert.throws(() => trackComplaintSchema.body.parse({ kode: 'ADU-PL-1' }), /Email atau nomor telepon wajib diisi/);
   assert.throws(() => rejectComplaintSchema.body.parse({ alasan: 'pendek' }), /minimal 10 karakter/);
   assert.throws(() => updateComplaintStatusSchema.body.parse({ status: 'SELESAI', keterangan: 'langsung selesai' }), /Status tujuan tidak valid/);
 });
@@ -249,7 +253,10 @@ test('pengaduan pelayanan tersimpan dengan kode unik, status awal, dan riwayat p
   }
   assert.equal(saved.type, 'PELAYANAN');
   assert.equal(saved.regency_name, 'Kota Bandung');
-  assert.equal(saved.email, 'ahmad@example.com');
+  // Identitas hanya tersimpan dalam bentuk terenkripsi
+  for (const secret of ['Ahmad Fauzi', 'ahmad@example.com', '081234567890', 'Jl. Merdeka']) assert.ok(!JSON.stringify(saved).includes(secret), secret);
+  const identity = openIdentity(saved.reporter.create.data);
+  assert.deepEqual([identity.reporter_name, identity.email, identity.phone], ['Ahmad Fauzi', 'ahmad@example.com', '081234567890']);
   assert.equal(saved.histories.create.status, 'MENUNGGU_VERIFIKASI');
   assert.equal(sent[0].to, 'ahmad@example.com');
   assert.match(sent[0].payload.message, new RegExp(saved.complaint_code));
@@ -340,7 +347,7 @@ test('pelacakan tidak membocorkan data pribadi dan hanya menampilkan hasil sesua
     complaint_code: 'ADU-KC-20261111-ABCD2345',
     type: 'KESALAHAN_CETAK',
     status: 'DITOLAK',
-    reporter_name: 'Ahmad Fauzi',
+    reporter: { data: sealIdentity({ reporter_name: 'Ahmad Fauzi', email: 'ahmad@example.com', phone: '081234567890' }) },
     created_at: new Date('2026-11-11T03:00:00Z'),
     rejection_reason: 'Mushaf bukan terbitan penerbit terdaftar.',
     final_result: null,
@@ -349,7 +356,7 @@ test('pelacakan tidak membocorkan data pribadi dan hanya menampilkan hasil sesua
     histories: [{ status: 'MENUNGGU_VERIFIKASI', note: 'Dikirim', created_at: new Date('2026-11-11T03:00:00Z') }],
   };
   await withDelegates({ complaint: { findUnique: async (args) => { query = args; return row; } } }, async () => {
-    const result = await trackComplaint('adu-kc-20261111-abcd2345');
+    const result = await trackComplaint('adu-kc-20261111-abcd2345', ' Ahmad@Example.com ');
     assert.equal(query.where.complaint_code, 'ADU-KC-20261111-ABCD2345');
     assert.equal(result.nama_pengadu, 'Ah*** Fa***');
     assert.equal(result.alasan_penolakan, row.rejection_reason);
@@ -357,12 +364,19 @@ test('pelacakan tidak membocorkan data pribadi dan hanya menampilkan hasil sesua
     const json = JSON.stringify(result);
     for (const secret of ['Ahmad Fauzi', 'email', 'phone', 'address', 'changed_by']) assert.ok(!json.includes(secret), secret);
   });
-  // Kolom pribadi tidak pernah diambil dari database
-  for (const field of ['email', 'phone', 'address', 'attachments', 'decided_by']) assert.equal(query.select[field], undefined);
+  for (const field of ['attachments', 'decided_by', 'assignees']) assert.equal(query.select[field], undefined);
   assert.deepEqual(Object.keys(query.select.histories.select), ['status', 'note', 'created_at']);
 
-  await withDelegates({ complaint: { findUnique: async () => null } }, () =>
-    assert.rejects(trackComplaint('ADU-XX'), (err) => err.statusCode === 404 && err.message === 'Kode pengaduan tidak ditemukan. Silakan periksa kembali kode yang Anda masukkan.'));
+  // Kontak salah dan kode salah memberi jawaban yang sama persis
+  const messages = [];
+  const attempt = (found, contact) => withDelegates({ complaint: { findUnique: async () => found } }, () =>
+    assert.rejects(trackComplaint(row.complaint_code, contact), (err) => { messages.push(err.message); return err.statusCode === 404; }));
+  await attempt(null, 'ahmad@example.com');
+  for (const contact of ['orang@lain.com', '081299999999', '', undefined]) await attempt(row, contact);
+  assert.equal(new Set(messages).size, 1);
+  for (const contact of ['+62 812-3456-7890', '0812 3456 7890']) {
+    await withDelegates({ complaint: { findUnique: async () => row } }, () => trackComplaint(row.complaint_code, contact));
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -377,6 +391,12 @@ test('aksi mengikuti status, peran, dan adanya tindak lanjut', () => {
   assert.deepEqual(complaintActionsFor('MENUNGGU_TINDAK_LANJUT', { assigned: true, followUpCount: 2 }), ['TINDAK_LANJUT', 'SELESAIKAN']);
   assert.deepEqual(complaintActionsFor('MENUNGGU_VERIFIKASI', { assigned: true }), []);
   for (const status of ['DITOLAK', 'SELESAI']) assert.deepEqual(complaintActionsFor(status), []);
+  const print = { type: 'KESALAHAN_CETAK' };
+  assert.deepEqual(complaintActionsFor('MENUNGGU_VERIFIKASI', print), ['TERIMA', 'TOLAK', 'MINTA_BUKTI']);
+  assert.deepEqual(complaintActionsFor('DALAM_PROSES', { ...print, assigned: true }), ['TINDAK_LANJUT', 'MINTA_BUKTI']);
+  assert.deepEqual(complaintActionsFor('BUTUH_BUKTI', print), ['TERIMA', 'TOLAK']);
+  assert.deepEqual(complaintActionsFor('BUTUH_BUKTI', { ...print, accepted: true }), ['MENUNGGU_TINDAK_LANJUT']);
+  assert.deepEqual(complaintActionsFor('BUTUH_BUKTI', { ...print, accepted: true, assigned: true }), []);
 });
 
 /** Delegate Prisma tiruan untuk satu pengaduan yang statusnya bisa berubah. */
@@ -404,7 +424,11 @@ function fakeStore(initial) {
     complaint,
     complaintFollowUp,
     complaintStatusHistory: { create: async ({ data }) => state.histories.push(data) },
-    complaintAttachment: { create: async ({ data }) => { state.attachments.push(data); return data; } },
+    complaintAttachment: {
+      create: async ({ data }) => { state.attachments.push(data); return data; },
+      createMany: async ({ data }) => { state.attachments.push(...data); },
+    },
+    notification: { createMany: async ({ data }) => { state.notified = data.map((item) => item.user_id); } },
     complaintAssignee: {
       deleteMany: async ({ where }) => { state.assignees = state.assignees.filter((id) => where.user_id.notIn.includes(id)); },
       createMany: async ({ data }) => { state.assignees = [...new Set([...state.assignees, ...data.map((item) => item.user_id)])]; },
@@ -422,6 +446,8 @@ const pending = {
   status: 'MENUNGGU_VERIFIKASI',
   reporter_name: 'Ahmad',
   email: 'ahmad@example.com',
+  phone: '081234567890',
+  decided_at: null,
   created_at: new Date('2026-11-01T03:00:00Z'),
 };
 
@@ -500,9 +526,12 @@ test('daftar admin difilter per jenis dan menghitung jumlah per status', async (
         assert.equal(where.type, 'KESALAHAN_CETAK');
         assert.equal(where.status, 'DITERIMA');
         assert.ok(where.OR.some((clause) => clause.mushaf_name));
+        assert.deepEqual(where.OR.find((clause) => clause.id).id.in, ['c-9']);
         return 1;
       },
-      findMany: async ({ skip, take }) => {
+      findMany: async ({ skip, take, select }) => {
+        // Pencarian pada identitas terenkripsi: dibaca tanpa halaman, lalu dicocokkan
+        if (!select.complaint_code) return [{ id: 'c-9', reporter: { data: sealIdentity({ reporter_name: 'Siti Mushaf' }) } }, { id: 'c-8', reporter_name: 'Budi' }];
         assert.equal(skip, 25);
         assert.equal(take, 25);
         return [{ id: 'c-1', status: 'DITERIMA' }];
@@ -563,6 +592,68 @@ test('lampiran tindak lanjut: hanya PDF, hanya kesalahan cetak, dibersihkan bila
   } finally {
     delete process.env.COMPLAINT_FILES_DIR;
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('minta bukti: pengadu melengkapi, aduan kembali ke tahap semula, dan penindaklanjut diberi tahu', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'lpmq-evidence-'));
+  process.env.COMPLAINT_FILES_DIR = dir;
+  const ask = { catatan: 'Kirim foto halaman 12.' };
+  const send = (files, kontak = '081234567890') => submitComplaintEvidence({ kode: printOpen.complaint_code, kontak, keterangan: 'Foto ulang.' }, files);
+  try {
+    const { state, delegates, tx } = fakeStore({ ...printOpen, decided_at: new Date() });
+    state.assignees = ['tashih-1'];
+    delegates.complaint.findUnique = async () => ({ ...state.row, histories: state.histories, assignees: [{ user_id: 'tashih-1' }] });
+    await withDelegates(delegates, async () => {
+      await assert.rejects(send([file(PNG, 'a.png')]), (err) => err.statusCode === 409);
+      const asked = await requestComplaintEvidence('c-1', ask, pentashih, undefined, pentashih);
+      assert.equal(asked.status, 'BUTUH_BUKTI');
+      assert.deepEqual(asked.allowed_actions, []);
+      await assert.rejects(send([file(PNG, 'a.png')], 'orang@lain.com'), (err) => err.statusCode === 404);
+      await assert.rejects(send([]), /wajib diunggah/);
+      await assert.rejects(send([file(Buffer.from('bukan gambar sama sekali'), 'a.png')]), /format berkas/);
+      const createMany = tx.complaintAttachment.createMany;
+      tx.complaintAttachment.createMany = async () => { throw new Error('DB down'); };
+      await assert.rejects(send([file(PNG, 'a.png')]), /DB down/);
+      assert.deepEqual(await readdir(dir), []);
+      tx.complaintAttachment.createMany = createMany;
+      state.row.status = 'BUTUH_BUKTI'; // tiruan transaksi tidak membatalkan perubahan
+      const tracked = await send([file(PNG, 'a.png'), file(JPG, 'b.jpg')]);
+      assert.equal(tracked.status, 'MENUNGGU_TINDAK_LANJUT');
+    });
+    assert.deepEqual(state.attachments.map((item) => item.attachment_type), ['BUKTI_TAMBAHAN', 'BUKTI_TAMBAHAN']);
+    assert.deepEqual(state.notified, ['tashih-1']);
+    assert.match(state.histories.at(-1).note, /2 bukti tambahan.*Foto ulang/);
+
+    // Diminta sebelum diterima: kembali menunggu verifikasi
+    const early = fakeStore({ ...printOpen, status: 'MENUNGGU_VERIFIKASI' });
+    await withDelegates(early.delegates, async () => {
+      await requestComplaintEvidence('c-1', ask, admin);
+      assert.equal((await send([file(PNG, 'a.png')])).status, 'MENUNGGU_VERIFIKASI');
+    });
+    const service = fakeStore(pending);
+    await withDelegates(service.delegates, () => assert.rejects(requestComplaintEvidence('c-1', ask, admin), (err) => err.statusCode === 400));
+  } finally {
+    delete process.env.COMPLAINT_FILES_DIR;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('identitas pengadu: tetap terbaca setelah kunci khusus dipasang, tidak terbaca dengan kunci lain', async () => {
+  const { ENV } = globalThis.__complaintEnv;
+  const original = { jwt: ENV.JWT_SECRET, key: ENV.COMPLAINT_IDENTITY_KEY };
+  try {
+    ENV.COMPLAINT_IDENTITY_KEY = null;
+    await assert.rejects(encryptLegacyReporters(), /COMPLAINT_IDENTITY_KEY/);
+    const old = sealIdentity({ reporter_name: 'Ahmad' });
+    ENV.COMPLAINT_IDENTITY_KEY = 'kunci-khusus-identitas-pengadu-uji';
+    const fresh = sealIdentity({ reporter_name: 'Siti' });
+    assert.equal(openIdentity(old).reporter_name, 'Ahmad');
+    ENV.JWT_SECRET = 'jwt-secret-sudah-diganti';
+    assert.equal(openIdentity(fresh).reporter_name, 'Siti');
+    assert.deepEqual(openIdentity(old), {});
+  } finally {
+    Object.assign(ENV, { JWT_SECRET: original.jwt, COMPLAINT_IDENTITY_KEY: original.key });
   }
 });
 

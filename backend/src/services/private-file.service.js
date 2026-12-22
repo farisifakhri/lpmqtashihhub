@@ -2,6 +2,7 @@ import { prisma } from '../config/database.js';
 import { fail } from './workflow-utils.js';
 import { assertManuscriptAccess } from './file-access.service.js';
 import { readStoredFile } from './storage.service.js';
+import { canReadSupervisionFile } from './supervision-finding.service.js';
 
 export async function readPrivateFile(id, user) {
   let file = await prisma.storedFile.findUnique({ where: { id } });
@@ -73,7 +74,8 @@ export async function readPrivateFile(id, user) {
             })
           : null;
 
-        if (!isOwnerPublisher && !isVDocPublisher && file.owner_id !== user.id && !isSupervisory && !isAssignedVerifier) {
+        if (!isOwnerPublisher && !isVDocPublisher && file.owner_id !== user.id && !isSupervisory && !isAssignedVerifier
+          && !(await canReadSupervisionFile(file.id, user))) {
           fail(403, 'Akses berkas ditolak.');
         }
       }

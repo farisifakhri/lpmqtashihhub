@@ -192,6 +192,7 @@ test('publisher queues scope revisions and unpaid bills to the authenticated pub
     [
       ['publisher_revision_pending', 'Perlu Tindakan (revisi, koreksi, penolakan)'],
       ['publisher_billing_unpaid', 'Menunggu Bayar (UNPAID)'],
+      ['publisher_finding_pending', 'Menunggu Tanggapan'],
     ],
   );
   assert.equal(revisionQueue.model, 'registration');

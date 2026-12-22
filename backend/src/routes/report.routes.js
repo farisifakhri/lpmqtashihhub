@@ -3,13 +3,16 @@ import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import * as dashboardReportService from '../services/dashboard-report.service.js';
-import { exportDashboardReport, exportSlaDashboardReport } from '../services/dashboard-report-export.service.js';
+import { exportDashboardReport, exportMyTashihRecap, exportSlaDashboardReport } from '../services/dashboard-report-export.service.js';
+import { getMyTashihRecap, listMyActivityRows } from '../services/tashih-recap.service.js';
 import * as reportService from '../services/verification-report.service.js';
 import {
   assignmentReportQuerySchema,
   dashboardReportExportSchema,
   dashboardSummaryQuerySchema,
   exemplarReportQuerySchema,
+  myRecapExportSchema,
+  myRecapQuerySchema,
   officialDocumentReportQuerySchema,
   sttRecapReportQuerySchema,
   paymentReportQuerySchema,
@@ -53,6 +56,19 @@ router.get(
   authorize('SUPERADMIN', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'VERIFIKATOR'),
   action((req) => reportService.getVerificationPerformanceReport(req.query, req.user))
 );
+
+// Rekap pelaporan milik pentashih sendiri
+router.get('/my-tashih-recap', authenticate, authorize('PENTASHIH'), validate(myRecapQuerySchema), action((req) => getMyTashihRecap(req.query, req.user)));
+router.get('/my-tashih-recap/activities', authenticate, authorize('PENTASHIH'), validate(myRecapQuerySchema), action((req) => listMyActivityRows(req.query, req.user)));
+router.get('/my-tashih-recap/export', authenticate, authorize('PENTASHIH'), validate(myRecapExportSchema), async (req, res, next) => {
+  try {
+    await exportMyTashihRecap(req.query, req.user, res);
+  } catch (error) {
+    if (!res.headersSent) return next(error);
+    console.error('[Rekap pentashih export stream failed]:', error);
+    res.destroy(error);
+  }
+});
 
 router.get('/reports/dashboard-summary', authenticate, reportAccess, validate(dashboardSummaryQuerySchema),
   action((req) => dashboardReportService.getDashboardSummary(req.query, req.user)));

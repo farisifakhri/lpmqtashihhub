@@ -57,6 +57,18 @@ const KEPALA_AND_PEMARAF_REPORTS = [
   { label: 'Dashboard Laporan SLA', desc: 'Capaian dan persentase kepatuhan SLA tiap proses', path: '/internal/reports/sla', icon: BarChart3, category: 'Laporan', keywords: ['sla', 'kepatuhan', 'memenuhi', 'melebihi'] },
 ];
 
+const SUPERVISION_ITEMS = [
+  { label: 'Pembinaan Pentashihan', desc: 'Rencana, peserta, materi, dan laporan pembinaan', path: '/internal/pembinaan', icon: Users, category: 'Pembinaan & Pengawasan', keywords: ['pembinaan', 'bimbingan', 'undangan'] },
+  { label: 'Riwayat Binaan', desc: 'Pembinaan per penerbit dan pentashih', path: '/internal/riwayat-binaan', icon: Clock, category: 'Pembinaan & Pengawasan', keywords: ['riwayat', 'binaan', 'pembinaan'] },
+  { label: 'Kepatuhan Penerbit', desc: 'STT, temuan, sanksi, dan pembinaan penerbit', path: '/internal/kepatuhan-penerbit', icon: ShieldCheck, category: 'Pembinaan & Pengawasan', keywords: ['kepatuhan', 'profil', 'penerbit'] },
+  { label: 'Bank Materi', desc: 'Materi pembinaan yang berlaku', path: '/internal/materi-pembinaan', icon: Library, category: 'Pembinaan & Pengawasan', keywords: ['materi', 'pembinaan'] },
+  { label: 'Pengawasan Mushaf', desc: 'Penugasan dan pemeriksaan lapangan', path: '/internal/pengawasan', icon: ShieldCheck, category: 'Pembinaan & Pengawasan', keywords: ['pengawasan', 'pemeriksaan', 'lapangan', 'surat tugas'] },
+  { label: 'Temuan Pengawasan', desc: 'Verifikasi dan tindak lanjut temuan', path: '/internal/temuan', icon: AlertTriangle, category: 'Pembinaan & Pengawasan', keywords: ['temuan', 'sanksi', 'pelanggaran'] },
+  { label: 'Instrumen Pengawasan', desc: 'Daftar periksa lapangan', path: '/internal/instrumen-pengawasan', icon: ClipboardList, category: 'Pembinaan & Pengawasan', keywords: ['instrumen', 'daftar periksa'] },
+  { label: 'Inventaris Mushaf', desc: 'Mushaf beredar yang tercatat', path: '/internal/inventaris-mushaf', icon: BookOpen, category: 'Pembinaan & Pengawasan', keywords: ['inventaris', 'mushaf beredar'] },
+  { label: 'Peta Pengawasan', desc: 'Sebaran pemeriksaan dan penerbit', path: '/internal/peta-pengawasan', icon: PanelsTopLeft, category: 'Pembinaan & Pengawasan', keywords: ['peta', 'sebaran'] },
+];
+
 const PUBLISHER_ITEMS = [
   { label: 'Beranda', desc: 'Kembali ke ringkasan tugas & proses aktif penerbit', path: '/publisher', icon: LayoutDashboard, category: 'Portal Penerbit', keywords: ['dashboard', 'home', 'beranda', 'ringkasan'] },
   { label: 'Permohonan Saya', desc: 'Portofolio naskah & permohonan yang perlu tindakan', path: '/publisher/registrations?view=actions', icon: FileText, category: 'Portal Penerbit', keywords: ['permohonan', 'naskah', 'status', 'riwayat', 'tindakan'] },
@@ -71,6 +83,8 @@ const PUBLISHER_ITEMS = [
   { label: 'Tagihan · Menunggu Verifikasi', desc: 'Bukti bayar yang sudah diunggah dan menunggu validasi LPMQ', path: '/publisher/billing?tab=PAID', icon: CreditCard, category: 'Tab · Keuangan', keywords: ['paid', 'menunggu verifikasi', 'bukti bayar'], isTab: true },
   { label: 'Tagihan · Lunas & Sah', desc: 'Daftar pembayaran PNBP yang sudah diverifikasi sah', path: '/publisher/billing?tab=VERIFIED', icon: CreditCard, category: 'Tab · Keuangan', keywords: ['lunas', 'sah', 'verified', 'billing'], isTab: true },
   { label: 'Arsip Dokumen', desc: 'Unduh surat hasil tashih & Surat Tanda Tashih (STT) resmi', path: '/publisher/documents', icon: Award, category: 'Dokumen', keywords: ['stt', 'arsip', 'dokumen', 'unduh', 'sertifikat'] },
+  { label: 'Undangan Pembinaan', desc: 'Konfirmasi hadir dan materi pembinaan', path: '/publisher/pembinaan', icon: Users, category: 'Portal Penerbit', keywords: ['pembinaan', 'undangan', 'materi'] },
+  { label: 'Temuan Pengawasan', desc: 'Temuan LPMQ yang perlu ditanggapi', path: '/publisher/temuan', icon: AlertTriangle, category: 'Portal Penerbit', keywords: ['temuan', 'pengawasan', 'tanggapan'] },
 ];
 
 const VERIFIKATOR_ITEMS = [
@@ -111,6 +125,8 @@ const PENTASHIH_ITEMS = [
   { label: 'Sidang Pentashihan · Riwayat Selesai', desc: 'Daftar penugasan sidang pentashihan yang telah selesai', path: '/internal/tashih?tab=COMPLETED', icon: History, category: 'Tab · Pentashihan', keywords: ['riwayat', 'selesai'], isTab: true },
   { label: 'Pengaduan Kesalahan Cetak', desc: 'Aduan cetak mushaf yang ditugaskan kepada Anda', path: '/internal/complaints', icon: AlertTriangle, category: 'Sidang Pentashihan', keywords: ['pengaduan', 'aduan', 'kesalahan cetak', 'mushaf'] },
   { label: 'Arsip Dokumen', desc: 'Telusuri arsip dokumen dan riwayat berkas pendaftaran', path: '/internal/archive', icon: FolderCheck, category: 'Dokumen', keywords: ['arsip', 'berkas', 'dokumen'] },
+  { label: 'Rekap Pelaporan', desc: 'Rekap penugasan sidang dan kegiatan Anda', path: '/internal/rekap-pelaporan', icon: BarChart3, category: 'Sidang Pentashihan', keywords: ['rekap', 'laporan', 'kinerja', 'ekspor'] },
+  ...SUPERVISION_ITEMS,
 ];
 
 const DOKUMENTATOR_ITEMS = [
@@ -140,6 +156,8 @@ const buildHeadOrPemarafItems = (isPemaraf) => [
   { label: 'Tanda Tangan · Sudah Ditandatangani', desc: 'Riwayat dokumen yang telah ditandatangani', path: '/internal/signatures?tab=SIGNED', icon: PenTool, category: 'Tab · TTE', keywords: ['sudah', 'selesai', 'riwayat tte'], isTab: true },
   { label: 'Penetapan STT', desc: 'Pengesahan Surat Tanda Tashih dan dokumentasi', path: '/internal/documents', icon: Award, category: isPemaraf ? 'Pemaraf' : 'Kepala LPMQ', keywords: ['stt', 'penetapan', 'berita acara'] },
   { label: 'Arsip Dokumen', desc: 'Semua versi dokumen resmi untuk Posdok-Q', path: '/internal/archive', icon: FolderCheck, category: 'Dokumen', keywords: ['arsip', 'posdok', 'berkas'] },
+  ...(isPemaraf ? [] : [{ label: 'Persetujuan Kegiatan', desc: 'Rencana, laporan, sanksi, dan instrumen', path: '/internal/persetujuan-pengawasan', icon: CheckSquare, category: 'Pembinaan & Pengawasan', keywords: ['persetujuan', 'sanksi', 'pembinaan', 'pengawasan'] }]),
+  ...SUPERVISION_ITEMS,
   ...KEPALA_AND_PEMARAF_REPORTS,
 ];
 
@@ -168,6 +186,7 @@ const ADMIN_INTERNAL_ITEMS = [
   { label: 'Permohonan Master · Kelola Master', desc: 'Atur nama master di formulir permohonan dan tautan unduhnya', path: '/internal/master-requests?tab=kelola', icon: Library, category: 'Tab · Master', keywords: ['katalog', 'tautan', 'unduh', 'link', 'master'], isTab: true },
   { label: 'Dashboard Laporan', desc: 'Rekap aktivitas pelayanan LPMQ', path: '/internal/reports', icon: BarChart3, category: 'Laporan', keywords: ['laporan', 'statistik', 'ekspor', 'kinerja'] },
   { label: 'Dashboard Laporan SLA', desc: 'Capaian dan persentase kepatuhan SLA tiap proses', path: '/internal/reports/sla', icon: BarChart3, category: 'Laporan', keywords: ['sla', 'kepatuhan', 'memenuhi', 'melebihi'] },
+  ...SUPERVISION_ITEMS,
 ];
 
 const SUPERADMIN_ITEMS = [
@@ -217,6 +236,7 @@ const SUPERADMIN_ITEMS = [
   { label: 'Survei · Responden Survei', desc: 'Daftar responden pengisi survei', path: '/internal/surveys?tab=responden', icon: ClipboardList, category: 'Tab · Survei', keywords: ['responden', 'survei'], isTab: true },
   { label: 'Survei · Laporan Survei', desc: 'Rekapitulasi nilai dan laporan IKM/IPAK', path: '/internal/surveys?tab=laporan', icon: ClipboardList, category: 'Tab · Survei', keywords: ['laporan survei', 'ikm', 'ipak'], isTab: true },
   ...KEPALA_AND_PEMARAF_REPORTS,
+  ...SUPERVISION_ITEMS,
 ];
 
 const COMMANDS_BY_ROLE = {

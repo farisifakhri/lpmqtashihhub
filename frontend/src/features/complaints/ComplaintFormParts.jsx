@@ -374,14 +374,14 @@ export const ComplaintSuccessDialog = ({ result, onClose }) => {
         </dl>
         <p className="rounded-xl bg-civic-warningSoft px-4 py-3 text-xs leading-relaxed text-civic-warning">
           Simpan kode ini. Kode pengaduan diperlukan untuk memantau perkembangan laporan melalui menu
-          <strong> Pengaduan &gt; Lacak Pengaduan</strong>. Salinan kode juga dikirim ke email {result.email}.
+          <strong> Pengaduan &gt; Lacak Pengaduan</strong>, bersama email atau nomor telepon yang Anda isi. Salinan kode juga dikirim ke email {result.email}.
         </p>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={onClose}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-subtle">
             <X className="h-4 w-4" aria-hidden="true" /> Tutup
           </button>
-          <button type="button" onClick={() => navigate(COMPLAINT_ROUTES.LACAK, { state: { kode: result.kode_pengaduan } })}
+          <button type="button" onClick={() => navigate(COMPLAINT_ROUTES.LACAK, { state: { kode: result.kode_pengaduan, kontak: result.email } })}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-lpmq-green px-4 py-2 text-sm font-bold text-white hover:bg-lpmq-dark">
             <Search className="h-4 w-4" aria-hidden="true" /> Lacak Pengaduan
           </button>

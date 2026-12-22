@@ -172,6 +172,24 @@ describe('ComplaintManagement', () => {
       expect(await screen.findByText('Ustaz B')).toBeInTheDocument();
     });
 
+    it('petugas meminta bukti dengan penjelasan yang cukup', async () => {
+      const row = open({ allowed_actions: ['TINDAK_LANJUT', 'MINTA_BUKTI'] });
+      vi.spyOn(assignedComplaintApi, 'list');
+      showRow(assignedComplaintApi, row);
+      vi.spyOn(assignedComplaintApi, 'getDetail').mockResolvedValue({ data: row });
+      const request = vi.spyOn(assignedComplaintApi, 'requestEvidence').mockResolvedValue({ data: open({ status: 'BUTUH_BUKTI', allowed_actions: [] }) });
+      render(<ComplaintManagement type="KESALAHAN_CETAK" assigned />);
+      fireEvent.click(await screen.findByRole('button', { name: /^Lihat pengaduan ADU/ }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Minta Bukti' }));
+      const form = screen.getByRole('form', { name: 'Form minta bukti' });
+      const submit = within(form).getByRole('button', { name: 'Kirim Permintaan' });
+      expect(submit).toBeDisabled();
+      fireEvent.change(within(form).getByLabelText(/^Bukti yang dibutuhkan/), { target: { value: 'Foto halaman 12.' } });
+      fireEvent.click(submit);
+      await waitFor(() => expect(request).toHaveBeenCalledWith('c-1', 'Foto halaman 12.'));
+      expect(await screen.findByText('Menunggu pengadu melengkapi bukti.')).toBeInTheDocument();
+    });
+
     it('penindaklanjut kesalahan cetak mengirim teks dengan PDF opsional, lalu menyelesaikan aduan', async () => {
       const row = open({ allowed_actions: ['TINDAK_LANJUT'] });
       vi.spyOn(assignedComplaintApi, 'list');
