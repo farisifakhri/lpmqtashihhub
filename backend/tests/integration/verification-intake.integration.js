@@ -101,14 +101,16 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
     await expect(`/registrations/${reg.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${reg.registration_no}`, condition: 'Baik', volume_count: 29 }, 409);
     const received = await expect(`/registrations/${reg.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${reg.registration_no}`, condition: 'Baik', volume_count: 30 });
     assert.equal(received.status, 'RECEIVED');
-    assert.equal((await expect(`/registrations/${reg.id}/receipt`, publisherToken)).physical_master.receipt_no, `TR-${reg.registration_no}`);
+    // Nomor urut dinas dari server; isian klien diabaikan.
+    assert.match(received.receipt_no, /^TT-\d{4}\/LPMQ\.01\/TL\.01\/[IVX]+\/\d{4}$/);
+    assert.equal((await expect(`/registrations/${reg.id}/receipt`, publisherToken)).physical_master.receipt_no, received.receipt_no);
 
     // P0-01: Verifikasi antrean kandidat penugasan Helper Admin
     const candidates = await expect('/verification-assignment-candidates', adminToken);
     assert.ok(candidates.items.some(item => item.id === reg.id));
     const candidateItem = candidates.items.find(item => item.id === reg.id);
     assert.equal(candidateItem.operational_state, 'READY_FOR_ASSIGNMENT');
-    assert.equal(candidateItem.physical_master.receipt_no, `TR-${reg.registration_no}`);
+    assert.equal(candidateItem.physical_master.receipt_no, received.receipt_no);
 
     // P0-02: Verifikasi direktori verifikator aktif
     const verifiersList = await expect('/verification-verifiers?status=ACTIVE', adminToken);
@@ -123,7 +125,7 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
       where: { registration_id: reg.id, user_id: adminUser.id, type: 'VERIFICATION_ASSIGNMENT_REQUIRED' },
     });
     assert.ok(adminNotif);
-    assert.equal(adminNotif.payload.receipt_no, `TR-${reg.registration_no}`);
+    assert.equal(adminNotif.payload.receipt_no, received.receipt_no);
 
     await expect(assignPath, adminToken, 'POST', { verifier_id: otherRole.id, nota_no: notaNo }, 400);
 
@@ -195,9 +197,10 @@ export async function runVerificationIntakeTests({ test, prisma, base, loginAs, 
     await expect(path, adminToken, 'POST', { verifier_id: verifier.id, nota_no: notaNo }, 409);
     const reset = await expect(`/registrations/${another.id}/physical-master`, publisherToken, 'PUT', declaration);
     assert.equal(reset.status, 'PENDING');
-    await expect(`/registrations/${another.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${reg.registration_no}`, condition: 'Baik', volume_count: 30 }, 409);
-    assert.equal((await prisma.physicalMasterIntake.findUnique({ where: { registration_id: another.id } })).status, 'PENDING');
-    await expect(`/registrations/${another.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${another.registration_no}`, condition: 'Baik', volume_count: 30 });
+    // Nomor lama milik naskah lain tidak bisa dipaksakan: server menerbitkan nomor urut berikutnya.
+    const reReceived = await expect(`/registrations/${another.id}/physical-master/receive`, adminToken, 'POST', { decision: 'RECEIVED', receipt_no: `TR-${reg.registration_no}`, condition: 'Baik', volume_count: 30 });
+    assert.notEqual(reReceived.receipt_no, `TR-${reg.registration_no}`);
+    assert.notEqual(reReceived.receipt_no, (await prisma.physicalMasterIntake.findUnique({ where: { registration_id: reg.id } })).receipt_no);
     const reassignment = await expect(path, adminToken, 'POST', { verifier_id: verifier.id, nota_no: createdNotaNo }, 201);
     assert.equal(reassignment.assignment.status, 'ASSIGNED');
     assert.notEqual(reassignment.nota_dinas.document_no, createdNotaNo);

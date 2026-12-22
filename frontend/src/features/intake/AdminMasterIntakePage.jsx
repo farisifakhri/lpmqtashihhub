@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Printer,
-  RefreshCw,
   Building2,
   ArrowRight,
   ArrowLeft,
@@ -41,9 +40,6 @@ const conditionLabel = (id) => CONDITIONS.find((item) => item.id === id)?.label 
 
 const inputClass =
   'w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-sm text-ink focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20 disabled:bg-canvas disabled:text-ink-muted';
-
-// Format resmi nomor tanda terima: TT-LPMQ-YYYY-XXXX
-const generateReceiptNo = () => `TT-LPMQ-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
 const Alert = ({ tone, icon: Icon, children, onClose }) => (
   <div
@@ -104,7 +100,6 @@ export const AdminMasterIntakePage = () => {
 
   const [condition, setCondition] = useState('BAIK');
   const [actualVolumeCount, setActualVolumeCount] = useState(30);
-  const [receiptNo, setReceiptNo] = useState('');
   const [notes, setNotes] = useState('');
 
   const [confirmReceiveOpen, setConfirmReceiveOpen] = useState(false);
@@ -161,8 +156,8 @@ export const AdminMasterIntakePage = () => {
     const declaration = data.physical_master_intake || {};
     setActualVolumeCount(declaration.volume_count || 30);
     setCondition(declaration.condition || 'BAIK');
-    setReceiptNo(declaration.receipt_no || generateReceiptNo());
-    setNotes(declaration.notes || '');
+    // Catatan ini milik petugas; jangan diisi catatan kiriman penerbit (mis. "No. Resi: -").
+    setNotes('');
   };
 
   const loadRegistrationById = async (id) => {
@@ -248,25 +243,19 @@ export const AdminMasterIntakePage = () => {
 
   const handleConfirmReceive = async () => {
     if (!selectedReg?.id) return;
-    if (!receiptNo.trim()) {
-      setReceiveError('Nomor tanda terima fisik wajib diisi.');
-      return;
-    }
-
     setActionLoading(true);
     setReceiveError(null);
     setError(null);
     setSuccessMessage(null);
     try {
-      await verificationApi.receivePhysicalMaster(selectedReg.id, {
+      const res = await verificationApi.receivePhysicalMaster(selectedReg.id, {
         decision: 'RECEIVED',
         volume_count: Number(actualVolumeCount),
         condition: condition.trim(),
-        receipt_no: receiptNo.trim(),
         notes: notes.trim() || undefined,
       });
       invalidateQueueCounts();
-      setSuccessMessage(`Master fisik mushaf berhasil diterima. Nomor Tanda Terima ${receiptNo} telah diterbitkan.`);
+      setSuccessMessage(`Master fisik mushaf berhasil diterima. Nomor Tanda Terima ${res?.data?.receipt_no || ''} telah diterbitkan.`);
       setConfirmReceiveOpen(false);
       await refreshSelected();
     } catch (err) {
@@ -597,24 +586,11 @@ export const AdminMasterIntakePage = () => {
                     </div>
 
                     <div>
-                      <label htmlFor="receipt-number-input" className="mb-1.5 block text-xs font-bold text-ink">
-                        Nomor tanda terima LPMQ <span className="text-civic-danger" aria-hidden="true">*</span>
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          id="receipt-number-input"
-                          type="text"
-                          required
-                          value={receiptNo}
-                          onChange={(e) => setReceiptNo(e.target.value)}
-                          placeholder="TT-LPMQ-YYYY-XXXX"
-                          className={clsx(inputClass, 'font-mono font-bold')}
-                        />
-                        <Button type="button" variant="outline" size="sm" onClick={() => setReceiptNo(generateReceiptNo())} aria-label="Buat nomor tanda terima baru" className="shrink-0">
-                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Button>
-                      </div>
-                      <p className="mt-1 text-xs text-ink-muted">Format: TT-LPMQ-TAHUN-NOMOR</p>
+                      <p className="mb-1.5 block text-xs font-bold text-ink">Nomor tanda terima LPMQ</p>
+                      <p className="rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm text-ink-muted">
+                        Diterbitkan otomatis saat penerimaan disimpan
+                      </p>
+                      <p className="mt-1 text-xs text-ink-muted">Nomor urut dinas, contoh: TT-0001/LPMQ.01/TL.01/XII/2026</p>
                     </div>
                   </div>
 
@@ -764,7 +740,7 @@ export const AdminMasterIntakePage = () => {
             { label: 'Penerbit', value: selectedReg.publisher?.legal_name || '-' },
             { label: 'Jumlah Jilid', value: `${actualVolumeCount} Jilid A4` },
             { label: 'Kondisi', value: conditionLabel(condition) },
-            { label: 'Nomor Tanda Terima', value: receiptNo },
+            { label: 'Nomor Tanda Terima', value: 'Diterbitkan otomatis (nomor urut dinas)' },
           ]}
           impactMessage={selectedReg.status === 'REVISION_REQUIRED' ? 'Tanda terima resmi (TT-LPMQ) diterbitkan dan naskah fisik diteruskan kepada Distributor untuk sidang pentashihan.' : 'Tanda terima resmi (TT-LPMQ) akan diterbitkan ke akun penerbit dan naskah siap ditugaskan kepada Verifikator oleh Helper Admin.'}
           confirmLabel="Terbitkan Tanda Terima"

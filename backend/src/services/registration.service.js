@@ -1569,7 +1569,8 @@ export const dispatchPhysical = async (id, data, user, req) => {
 
     const dispatchDate = data.dispatch_date ? new Date(data.dispatch_date) : new Date();
     const courier = data.courier || 'LOKET_LPMQ';
-    const trackingNo = data.tracking_no || null;
+    // Antar langsung tanpa resi diisi "-" oleh validator; jangan dicatat sebagai resi.
+    const trackingNo = data.tracking_no?.trim() && !(courier === 'LOKET_LPMQ' && data.tracking_no.trim() === '-') ? data.tracking_no.trim() : null;
     const notes = data.notes || (trackingNo ? `No. Resi: ${trackingNo}` : null);
 
     const updatedRegistration = await tx.registration.update({

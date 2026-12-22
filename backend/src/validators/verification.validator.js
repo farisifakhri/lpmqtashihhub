@@ -20,14 +20,12 @@ export const receivePhysicalMasterSchema = {
   params: idParams,
   body: z.object({
     decision: z.enum(['RECEIVED', 'RETURNED']),
-    receipt_no: z.string().trim().min(3).max(191).optional(),
+    // Diabaikan: nomor tanda terima diterbitkan server. Tetap diterima agar klien lama tidak ditolak.
+    receipt_no: z.string().trim().max(191).optional(),
     condition: z.string().trim().min(2).max(191),
     volume_count: z.number().int().min(1).max(100),
     notes: z.string().trim().max(191).optional(),
   }).strict().superRefine((data, ctx) => {
-    if (data.decision === 'RECEIVED' && !data.receipt_no) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['receipt_no'], message: 'Nomor tanda terima wajib diisi saat master diterima.' });
-    }
     if (data.decision === 'RETURNED' && !data.notes) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['notes'], message: 'Alasan pengembalian master wajib diisi.' });
     }

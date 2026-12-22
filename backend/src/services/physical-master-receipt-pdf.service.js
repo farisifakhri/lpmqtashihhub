@@ -14,6 +14,31 @@ const printable = value =>
     .replace(/\u2026/g, '...')
     .replace(/[^\x20-\x7E]/g, ' ');
 
+// Label baca manusia untuk kode yang tersimpan (sama dengan pilihan di halaman penerimaan & glosarium frontend).
+const BINDING_LABELS = { PER_JUZ: 'Per Juz' };
+const CONDITION_LABELS = { BAIK: 'Baik & lengkap', LENGKAP_CATATAN: 'Ada catatan', CACAT: 'Cacat / buram' };
+const COURIER_LABELS = {
+  LOKET_LPMQ: 'Serah langsung ke Kantor LPMQ',
+  POS_INDONESIA: 'Pos Indonesia',
+  JNE: 'JNE Express',
+  TIKI: 'TIKI',
+  SICEPAT: 'SiCepat Ekspres',
+  JNT: 'J&T Express',
+  ANTERAJA: 'Anteraja',
+  LAINNYA: 'Kurir / ekspedisi lainnya',
+  OTHER: 'Kurir / ekspedisi lainnya',
+};
+const hasValue = value => Boolean(value && String(value).trim() && String(value).trim() !== '-');
+
+export function deliveryText(reg) {
+  const courier = reg.physical_master_intake?.delivery_method || reg.dispatch_courier || 'LOKET_LPMQ';
+  const label = COURIER_LABELS[courier] || courier;
+  return courier !== 'LOKET_LPMQ' && hasValue(reg.dispatch_tracking_no) ? `${label} (No. Resi ${reg.dispatch_tracking_no.trim()})` : label;
+}
+
+// Catatan lama berisi resi otomatis ("No. Resi: ...") sudah tampil di baris Cara Penyerahan.
+const officerNote = notes => (hasValue(notes) && !/^No\. Resi:/i.test(notes.trim()) ? notes.trim() : null);
+
 export async function renderPhysicalMasterReceiptPdf(reg) {
   const intake = reg.physical_master_intake;
   if (intake?.status !== 'RECEIVED' || !intake.receipt_no) {
@@ -126,21 +151,20 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
   }
 
   // 4. Data Rincian Penerimaan Fisik
+  const note = officerNote(intake.notes);
   const rows = [
-    ['1', 'Nomor Registrasi Permohonan', reg.registration_no || '-'],
-    ['2', 'Tanggal & Waktu Penerimaan', dateFormatted],
-    ['3', 'Nama Pemohon / Penerbit', reg.publisher?.legal_name || 'Penerbit Terdaftar'],
-    ['4', 'Nama Produk / Judul Naskah', reg.title || '-'],
-    ['5', 'Jenis Layanan Pentashihan', reg.fee_sla_snapshot?.layanan_display || reg.service_type?.name || 'Pentashihan Mushaf'],
-    ['6', 'Jumlah Master Fisik', `${intake.volume_count ?? '-'} jilid`],
-    ['7', 'Format & Penjilidan', `${intake.format || 'A4'} / ${intake.binding_method || 'Per Juz'}`],
-    ['8', 'Kondisi Naskah saat Diterima', intake.condition || 'Baik dan Lengkap'],
-    ['9', 'Petugas Penerima Naskah', intake.received_by?.name || '-'],
-  ];
-
-  if (intake.notes) {
-    rows.push(['10', 'Catatan Pemeriksaan Naskah', intake.notes]);
-  }
+    ['Nomor Registrasi Permohonan', reg.registration_no || '-'],
+    ['Tanggal & Waktu Penerimaan', dateFormatted],
+    ['Nama Pemohon / Penerbit', reg.publisher?.legal_name || 'Penerbit Terdaftar'],
+    ['Nama Produk / Judul Naskah', reg.title || '-'],
+    ['Jenis Layanan Pentashihan', reg.fee_sla_snapshot?.layanan_display || reg.service_type?.name || 'Pentashihan Mushaf'],
+    ['Jumlah Master Fisik', `${intake.volume_count ?? '-'} jilid`],
+    ['Format & Penjilidan', `${intake.format || 'A4'} / ${BINDING_LABELS[intake.binding_method] || intake.binding_method || 'Per Juz'}`],
+    ['Cara Penyerahan', deliveryText(reg)],
+    ['Kondisi Naskah saat Diterima', CONDITION_LABELS[intake.condition] || intake.condition || CONDITION_LABELS.BAIK],
+    ['Petugas Penerima Naskah', intake.received_by?.name || '-'],
+    ...(note ? [['Catatan Pemeriksaan Naskah', note]] : []),
+  ].map((row, i) => [String(i + 1), ...row]);
 
   const colNoW = 24;
   const colLabelW = 165;
@@ -327,7 +351,8 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
     font: italic,
     color: darkGray,
   });
-  page.drawText('NIP. .................................................', {
+  const officerNip = intake.received_by?.nip;
+  page.drawText(hasValue(officerNip) ? `NIP. ${printable(officerNip)}` : 'NIP. .................................................', {
     x: colRightX,
     y,
     size: 7.5,
