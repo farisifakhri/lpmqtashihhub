@@ -20,12 +20,10 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
-    "concurrently": "^9.2.1",
-    "prisma": "7.10.1"
+    "concurrently": "^9.2.1"
   },
   "license": "UNLICENSED",
   "dependencies": {
-    "@prisma/client": "^7.10.0",
     "@tailwindcss/vite": "^4.3.3",
     "tailwindcss": "^4.3.3"
   }
