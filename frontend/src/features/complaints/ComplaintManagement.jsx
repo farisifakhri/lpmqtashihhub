@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   Eye,
   FilePenLine,
+  ImagePlus,
   Inbox,
   Loader2,
   PlayCircle,
@@ -28,7 +29,8 @@ import {
   serviceCategoryLabel,
 } from './complaint.constants';
 import { Block, Detail, FollowUpsBlock, PrintErrorBlocks, textareaClass } from './ComplaintDetailParts';
-import { AssignForm, CompleteForm, FollowUpForm } from './ComplaintFollowUpForms';
+import { ComplaintFinding } from '@/features/supervision/ComplaintFinding';
+import { AssignForm, CompleteForm, FollowUpForm, RequestEvidenceForm } from './ComplaintFollowUpForms';
 
 const LIMIT_OPTIONS = [10, 25, 50];
 const FILTERS = ['SEMUA', ...COMPLAINT_STATUS_ORDER];
@@ -43,7 +45,7 @@ const GENDER_LABELS = { LAKI_LAKI: 'Laki-laki', PEREMPUAN: 'Perempuan' };
 
 /**
  * Panel aksi di dalam detail (admin atau penindaklanjut). Setiap keputusan membutuhkan langkah konfirmasi eksplisit.
- * mode: null | 'accept' | 'reject' | 'status' | 'assign' | 'followup' | 'complete'
+ * mode: null | 'accept' | 'reject' | 'status' | 'assign' | 'followup' | 'evidence' | 'complete'
  */
 function ActionPanel({ complaint, api, mode, setMode, onDone }) {
   const [note, setNote] = useState('');
@@ -65,7 +67,7 @@ function ActionPanel({ complaint, api, mode, setMode, onDone }) {
   if (actions.length === 0) {
     return (
       <p className="rounded-lg bg-surface-subtle px-4 py-3 text-xs text-ink-muted">
-        {complaint.status === 'SELESAI' ? 'Pengaduan telah selesai ditangani.' : 'Tidak ada tindakan yang tersedia untuk pengaduan ini.'}
+        {complaint.status === 'SELESAI' ? 'Pengaduan telah selesai ditangani.' : complaint.status === 'BUTUH_BUKTI' ? 'Menunggu pengadu melengkapi bukti.' : 'Tidak ada tindakan yang tersedia untuk pengaduan ini.'}
       </p>
     );
   }
@@ -180,6 +182,7 @@ function ActionPanel({ complaint, api, mode, setMode, onDone }) {
   const formProps = { complaint, api, run, busy, error, onCancel: () => setMode(null) };
   if (mode === 'assign') return <AssignForm {...formProps} />;
   if (mode === 'followup') return <FollowUpForm {...formProps} />;
+  if (mode === 'evidence') return <RequestEvidenceForm {...formProps} />;
   if (mode === 'complete') return <CompleteForm {...formProps} />;
 
   return (
@@ -206,6 +209,12 @@ function ActionPanel({ complaint, api, mode, setMode, onDone }) {
         <button type="button" onClick={() => setMode('followup')}
           className="inline-flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-xs font-bold text-ink hover:bg-surface-subtle">
           <FilePenLine className="h-4 w-4" aria-hidden="true" /> Input Tindak Lanjut
+        </button>
+      )}
+      {actions.includes('MINTA_BUKTI') && (
+        <button type="button" onClick={() => setMode('evidence')}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-xs font-bold text-ink hover:bg-surface-subtle">
+          <ImagePlus className="h-4 w-4" aria-hidden="true" /> Minta Bukti
         </button>
       )}
       {statusOptions.length > 0 && (
@@ -282,6 +291,10 @@ function ComplaintDetailModal({ api, assigned, complaintId, initialMode, onClose
           <Block title={assigned ? 'Tindakan' : 'Tindakan Admin'}>
             <ActionPanel complaint={c} api={api} mode={mode} setMode={setMode} onDone={handleDone} />
           </Block>
+
+          {assigned && c.type === 'KESALAHAN_CETAK' && (
+            <Block title="Temuan Pengawasan"><ComplaintFinding complaint={c} onChanged={onChanged} /></Block>
+          )}
 
           <Block title="Identitas Pengadu">
             <dl className="grid gap-3 sm:grid-cols-2">

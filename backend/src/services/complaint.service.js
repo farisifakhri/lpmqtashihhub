@@ -5,7 +5,8 @@
 //   3. Admin memilih penindaklanjut (pelayanan: verifikator/distributor/dokumentator; kesalahan cetak: pentashih);
 //      penindaklanjut atau admin mengisi tindak lanjut (teks; kesalahan cetak boleh dilampiri PDF)
 //   4. Setelah ada tindak lanjut, aduan dapat diselesaikan -> SELESAI
-//   5. Pengadu memantau perkembangan melalui kode pengaduan (tanpa data pribadi).
+//   5. Pengadu memantau perkembangan melalui kode pengaduan dan kontaknya (tanpa data pribadi).
+//   Kesalahan cetak: bila bukti kurang, petugas meminta bukti (BUTUH_BUKTI) dan pengadu melengkapinya lewat Lacak Pengaduan.
 // Setiap perubahan status dicatat pada complaint_status_histories dan audit log.
 import crypto from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
@@ -15,6 +16,8 @@ import { fail, audit } from './workflow-utils.js';
 import { emailProvider } from './email-provider.service.js';
 import { getPhoneSearchVariants, normalizeSearch } from '../utils/search.js';
 import { resolveRegion } from './region.service.js';
+import { IDENTITY_SELECT, sealIdentity, withIdentity } from './complaint-identity.service.js';
+import { notify } from './supervision-shared.js';
 import { verifyCaptcha } from './captcha.service.js';
 import { executeAntivirusScan } from './clamav.service.js';
 import { scanPdfSecurity, readSecurePublisherDocument } from './secure-document.service.js';
@@ -141,7 +144,7 @@ async function emailReporter(complaint, event, extra = '') {
     ? `[LPMQ] Pengaduan Anda Diterima Sistem - ${complaint.complaint_code}`
     : `[LPMQ] Status Pengaduan ${complaint.complaint_code}: ${statusLabel}`;
   const message = event === 'SUBMITTED'
-    ? `Terima kasih, ${typeLabel.toLowerCase()} Anda telah kami terima dengan kode ${complaint.complaint_code}. Simpan kode ini untuk memantau perkembangan pengaduan melalui menu Pengaduan > Lacak Pengaduan di portal Layanan Pentashihan LPMQ.`
+    ? `Terima kasih, ${typeLabel.toLowerCase()} Anda telah kami terima dengan kode ${complaint.complaint_code}. Simpan kode ini untuk memantau perkembangan pengaduan melalui menu Pengaduan > Lacak Pengaduan di portal Layanan Pentashihan LPMQ. Pelacakan memerlukan kode ini serta email atau nomor telepon yang Anda isi pada formulir.`
     : `Status pengaduan Anda dengan kode ${complaint.complaint_code} kini: ${statusLabel}.${extra ? ` ${extra}` : ''} Detail dapat dipantau melalui menu Pengaduan > Lacak Pengaduan.`;
   try {
     await emailProvider.sendEmail({
@@ -228,22 +231,26 @@ export async function deleteComplaintCategory(id, user, req) {
 
 function reporterData(data) {
   const region = resolveRegion(data.provinsi_kode, data.kabupaten_kode, data.kecamatan_kode);
-  return {
+  const identity = {
     reporter_name: data.nama,
     reporter_gender: data.jenis_kelamin,
     reporter_age: data.usia,
     reporter_occupation: data.pekerjaan,
     address: data.alamat,
+    postal_code: data.kode_pos,
+    phone: data.telepon,
+    email: data.email,
+  };
+  const columns = {
     province_code: region.province.kode,
     province_name: region.province.nama,
     regency_code: region.regency.kode,
     regency_name: region.regency.nama,
     district_code: region.district.kode,
     district_name: region.district.nama,
-    postal_code: data.kode_pos,
-    phone: data.telepon,
-    email: data.email,
+    reporter: { create: { data: sealIdentity(identity) } },
   };
+  return { identity, columns };
 }
 
 const SUBMITTED_NOTE = 'Pengaduan berhasil dikirim dan menunggu verifikasi petugas LPMQ.';
@@ -314,7 +321,7 @@ export async function createPrintErrorComplaint(body, files = {}) {
         data: {
           complaint_code: code,
           type: 'KESALAHAN_CETAK',
-          ...reporter,
+          ...reporter.columns,
           publisher_name: data.nama_penerbit,
           mushaf_name: data.nama_mushaf,
           tashih_number: data.nomor_surat_tashih,
@@ -345,8 +352,9 @@ export async function createPrintErrorComplaint(body, files = {}) {
       return created;
     }));
 
-    await emailReporter(complaint, 'SUBMITTED');
-    return submissionResult(complaint);
+    const submitted = { ...complaint, ...reporter.identity };
+    await emailReporter(submitted, 'SUBMITTED');
+    return submissionResult(submitted);
   } catch (error) {
     // Jangan tinggalkan berkas yatim bila pengaduan gagal disimpan
     await Promise.all(stored.map((file) => unlink(file.absolute_path).catch(() => {})));
@@ -363,7 +371,7 @@ export async function createServiceComplaint(body) {
     data: {
       complaint_code: code,
       type: 'PELAYANAN',
-      ...reporter,
+      ...reporter.columns,
       registration_number: data.nomor_pendaftaran,
       registrant_publisher: data.penerbit_pendaftar,
       service_category: data.jenis_pengaduan,
@@ -371,31 +379,43 @@ export async function createServiceComplaint(body) {
       histories: { create: { status: 'MENUNGGU_VERIFIKASI', note: SUBMITTED_NOTE } },
     },
   }));
-  await emailReporter(complaint, 'SUBMITTED');
-  return submissionResult(complaint);
+  const submitted = { ...complaint, ...reporter.identity };
+  await emailReporter(submitted, 'SUBMITTED');
+  return submissionResult(submitted);
+}
+
+const TRACK_FAILED = 'Kode pengaduan dan kontak tidak cocok. Periksa kode, lalu isi email atau nomor telepon yang dipakai saat mengirim pengaduan.';
+
+/** Pesan yang sama untuk kode maupun kontak yang salah, agar kode yang ada tidak dapat ditebak. */
+async function findTracked(kode, kontak, select) {
+  const row = await prisma.complaint.findUnique({
+    where: { complaint_code: String(kode || '').trim().toUpperCase() },
+    select: { ...select, ...IDENTITY_SELECT },
+  });
+  const complaint = row && withIdentity(row);
+  const contact = normalizeSearch(kontak).toLowerCase();
+  const matches = contact && complaint
+    && (contact === complaint.email?.toLowerCase() || getPhoneSearchVariants(contact).includes(complaint.phone));
+  if (!matches) fail(404, TRACK_FAILED);
+  return complaint;
 }
 
 /**
- * Pelacakan publik berdasarkan kode. Hanya informasi yang diperlukan untuk memantau pengaduan:
+ * Pelacakan publik berdasarkan kode dan kontak pengadu. Hanya informasi yang diperlukan untuk memantau pengaduan:
  * tanpa email, telepon, alamat, lampiran, atau identitas petugas; nama pengadu disamarkan.
  */
-export async function trackComplaint(kode) {
-  const complaint = await prisma.complaint.findUnique({
-    where: { complaint_code: String(kode || '').trim().toUpperCase() },
-    select: {
-      complaint_code: true,
-      type: true,
-      status: true,
-      reporter_name: true,
-      created_at: true,
-      rejection_reason: true,
-      final_result: true,
-      final_explanation: true,
-      resolved_on: true,
-      histories: { select: { status: true, note: true, created_at: true }, orderBy: { created_at: 'asc' } },
-    },
+export async function trackComplaint(kode, kontak) {
+  const complaint = await findTracked(kode, kontak, {
+    complaint_code: true,
+    type: true,
+    status: true,
+    created_at: true,
+    rejection_reason: true,
+    final_result: true,
+    final_explanation: true,
+    resolved_on: true,
+    histories: { select: { status: true, note: true, created_at: true }, orderBy: { created_at: 'asc' } },
   });
-  if (!complaint) fail(404, 'Kode pengaduan tidak ditemukan. Silakan periksa kembali kode yang Anda masukkan.');
   return {
     kode_pengaduan: complaint.complaint_code,
     jenis_pengaduan: complaint.type,
@@ -417,6 +437,37 @@ export async function trackComplaint(kode) {
   };
 }
 
+/** Bukti tambahan dari pengadu; pengaduan kembali ke tahap sebelum bukti diminta. */
+export async function submitComplaintEvidence({ kode, kontak, keterangan }, files = []) {
+  const complaint = await findTracked(kode, kontak, { id: true, status: true, complaint_code: true, decided_at: true, assignees: { select: { user_id: true } } });
+  if (complaint.status !== 'BUTUH_BUKTI') fail(409, 'Pengaduan ini tidak sedang menunggu bukti tambahan.');
+  if (!files.length) throw fileError('Bukti Tambahan', 'berkas wajib diunggah.', 'bukti');
+  const inspected = [];
+  for (const file of files) inspected.push(await inspectComplaintFile(file, 'Bukti Tambahan', 'bukti'));
+
+  const stored = [];
+  try {
+    for (let i = 0; i < files.length; i += 1) stored.push(await storeComplaintFile(inspected[i], files[i].originalname));
+    const status = complaint.decided_at ? 'MENUNGGU_TINDAK_LANJUT' : 'MENUNGGU_VERIFIKASI';
+    await prisma.$transaction(async (tx) => {
+      const result = await tx.complaint.updateMany({ where: { id: complaint.id, status: { in: ['BUTUH_BUKTI'] }, decided_at: complaint.decided_at }, data: { status } });
+      if (result.count !== 1) fail(409, 'Status pengaduan sudah berubah. Lacak ulang pengaduan Anda.');
+      await tx.complaintAttachment.createMany({
+        data: stored.map(({ absolute_path, ...file }) => ({ complaint_id: complaint.id, attachment_type: 'BUKTI_TAMBAHAN', ...file })),
+      });
+      await tx.complaintStatusHistory.create({
+        data: { complaint_id: complaint.id, status, note: `Pengadu mengirim ${stored.length} bukti tambahan.${keterangan ? ` Keterangan: ${keterangan}` : ''}` },
+      });
+      await notify(tx, complaint.assignees.map((item) => item.user_id), 'COMPLAINT_EVIDENCE_RECEIVED',
+        `Bukti tambahan diterima: ${complaint.complaint_code}`, '/internal/complaints', 'Pengadu sudah melengkapi bukti yang diminta.');
+    });
+  } catch (error) {
+    await Promise.all(stored.map((file) => unlink(file.absolute_path).catch(() => {})));
+    throw error;
+  }
+  return trackComplaint(kode, kontak);
+}
+
 // ---------------------------------------------------------------------------
 // Pengelolaan. `assignee` = null untuk admin (ADMIN_INTERNAL, SUPERADMIN); bila diisi user,
 // datanya dibatasi pada pengaduan yang ditugaskan kepada user tersebut.
@@ -426,19 +477,26 @@ const OPEN_STATUSES = ['MENUNGGU_TINDAK_LANJUT', 'DALAM_PROSES'];
 const assignedTo = (assignee) => (assignee ? { assignees: { some: { user_id: assignee.id } } } : {});
 
 /** Aksi yang tersedia. Menyelesaikan aduan mensyaratkan minimal satu tindak lanjut. */
-export function complaintActionsFor(status, { assigned = false, followUpCount = 0 } = {}) {
+export function complaintActionsFor(status, { assigned = false, followUpCount = 0, type, accepted = false } = {}) {
+  const evidence = type === 'KESALAHAN_CETAK' ? ['MINTA_BUKTI'] : [];
   if (OPEN_STATUSES.includes(status)) {
     return [
       ...(assigned ? [] : ['PILIH_PENINDAKLANJUT']),
       'TINDAK_LANJUT',
+      ...evidence,
       ...(followUpCount > 0 ? ['SELESAIKAN'] : []),
       ...(assigned ? [] : [status === 'DALAM_PROSES' ? 'MENUNGGU_TINDAK_LANJUT' : 'DALAM_PROSES']),
     ];
   }
   if (assigned) return [];
-  if (status === 'MENUNGGU_VERIFIKASI') return ['TERIMA', 'TOLAK'];
+  if (status === 'MENUNGGU_VERIFIKASI') return ['TERIMA', 'TOLAK', ...evidence];
+  // Pengadu tidak kunjung melengkapi bukti: admin tetap dapat memutuskan atau melanjutkan.
+  if (status === 'BUTUH_BUKTI') return accepted ? ['MENUNGGU_TINDAK_LANJUT'] : ['TERIMA', 'TOLAK'];
   return status === 'DITERIMA' ? ['MENUNGGU_TINDAK_LANJUT'] : [];
 }
+
+const actionsOf = (row, assignee, followUpCount) =>
+  complaintActionsFor(row.status, { assigned: Boolean(assignee), followUpCount, type: row.type, accepted: Boolean(row.decided_at) });
 
 const userBrief = { select: { id: true, name: true } };
 const assigneesInclude = { orderBy: { created_at: 'asc' }, select: { user: userBrief } };
@@ -449,8 +507,8 @@ const listSelect = {
   complaint_code: true,
   type: true,
   status: true,
-  reporter_name: true,
-  email: true,
+  decided_at: true,
+  ...IDENTITY_SELECT,
   publisher_name: true,
   mushaf_name: true,
   registration_number: true,
@@ -462,6 +520,16 @@ const listSelect = {
   _count: { select: { follow_ups: true } },
 };
 
+/** Identitas terenkripsi tidak dapat dicari di database, jadi dicocokkan setelah dibuka. */
+// shortcut: membuka identitas semua aduan sejenis saat mencari, tambahkan indeks hash bila aduan mencapai puluhan ribu.
+async function matchReporters(base, search) {
+  const term = search.toLowerCase();
+  const phones = getPhoneSearchVariants(search);
+  const rows = await prisma.complaint.findMany({ where: base, select: { id: true, ...IDENTITY_SELECT } });
+  return rows.map(withIdentity).filter((row) => row.reporter_name?.toLowerCase().includes(term) || row.email?.toLowerCase().includes(term)
+    || phones.some((phone) => row.phone?.includes(phone))).map((row) => row.id);
+}
+
 export async function listComplaints({ type, page = 1, limit = 10, status, search } = {}, assignee = null) {
   const cleanSearch = normalizeSearch(search);
   const base = { type, ...assignedTo(assignee) };
@@ -470,9 +538,7 @@ export async function listComplaints({ type, page = 1, limit = 10, status, searc
   if (cleanSearch) {
     where.OR = [
       { complaint_code: { contains: cleanSearch } },
-      { reporter_name: { contains: cleanSearch } },
-      { email: { contains: cleanSearch } },
-      ...getPhoneSearchVariants(cleanSearch).map((variant) => ({ phone: { contains: variant } })),
+      { id: { in: await matchReporters(base, cleanSearch) } },
       { province_name: { contains: cleanSearch } },
       { regency_name: { contains: cleanSearch } },
       { description: { contains: cleanSearch } },
@@ -492,11 +558,14 @@ export async function listComplaints({ type, page = 1, limit = 10, status, searc
   return {
     data: rows.map(({ _count, assignees, ...row }) => {
       const followUpCount = _count?.follow_ups || 0;
+      const { reporter_name, email } = withIdentity(row);
       return {
-        ...row,
+        ...Object.fromEntries(Object.entries(row).filter(([key]) => !(key in IDENTITY_SELECT))),
+        reporter_name,
+        email,
         assignees: flattenAssignees(assignees),
         follow_up_count: followUpCount,
-        allowed_actions: complaintActionsFor(row.status, { assigned: Boolean(assignee), followUpCount }),
+        allowed_actions: actionsOf(row, assignee, followUpCount),
       };
     }),
     counts,
@@ -517,6 +586,7 @@ export async function getComplaintDetail(id, assignee = null) {
   const complaint = await prisma.complaint.findFirst({
     where: { id, ...assignedTo(assignee) },
     include: {
+      reporter: IDENTITY_SELECT.reporter,
       decided_by: userBrief,
       final_report_by: userBrief,
       attachments: { select: attachmentSelect, orderBy: { created_at: 'asc' } },
@@ -528,9 +598,9 @@ export async function getComplaintDetail(id, assignee = null) {
   });
   if (!complaint) fail(404, 'Pengaduan tidak ditemukan.');
   return {
-    ...complaint,
+    ...withIdentity(complaint),
     assignees: flattenAssignees(complaint.assignees),
-    allowed_actions: complaintActionsFor(complaint.status, { assigned: Boolean(assignee), followUpCount: complaint.follow_ups?.length || 0 }),
+    allowed_actions: actionsOf(complaint, assignee, complaint.follow_ups?.length || 0),
   };
 }
 
@@ -557,13 +627,14 @@ export async function getComplaintAttachment(id, attachmentId, user, req, assign
  * Ubah status secara atomik: hanya berhasil bila status saat ini masih salah satu dari `from`
  * (mencegah dua petugas memproses pengaduan yang sama bersamaan), lalu catat riwayat & audit.
  * `forward` ({ status, note }) meneruskan ke status berikutnya dalam transaksi yang sama; keduanya masuk riwayat.
+ * `guard`: syarat tambahan pada baris pengaduan.
  */
-async function transition(id, from, to, data, note, user, req, action, forward = null) {
+async function transition(id, from, to, data, note, user, req, action, { forward = null, guard = {} } = {}) {
   const complaint = await prisma.complaint.findUnique({ where: { id } });
   if (!complaint) fail(404, 'Pengaduan tidak ditemukan.');
   const finalStatus = forward?.status || to;
   const updated = await prisma.$transaction(async (tx) => {
-    const result = await tx.complaint.updateMany({ where: { id, status: { in: [].concat(from) } }, data: { ...data, status: finalStatus } });
+    const result = await tx.complaint.updateMany({ where: { ...guard, id, status: { in: [].concat(from) } }, data: { ...data, status: finalStatus } });
     if (result.count !== 1) fail(409, 'Status pengaduan sudah berubah atau tindakan ini tidak tersedia. Muat ulang data sebelum mencoba lagi.');
     await tx.complaintStatusHistory.create({ data: { complaint_id: id, status: to, note, changed_by_id: user.id } });
     if (forward) {
@@ -573,40 +644,54 @@ async function transition(id, from, to, data, note, user, req, action, forward =
       });
     }
     await audit(tx, user, action, 'Complaint', id, { from: complaint.status, to: finalStatus, note }, req);
-    return tx.complaint.findUnique({ where: { id } });
+    return tx.complaint.findUnique({ where: { id }, include: { reporter: IDENTITY_SELECT.reporter } });
   });
-  return updated;
+  return withIdentity(updated);
 }
 
+// Belum diterima: menunggu verifikasi, atau diminta melengkapi bukti sebelum diputuskan.
+const UNDECIDED = ['MENUNGGU_VERIFIKASI', 'BUTUH_BUKTI'];
 const FORWARDED_NOTE = 'Pengaduan diteruskan kepada petugas LPMQ untuk ditindaklanjuti.';
 
 export async function acceptComplaint(id, { catatan } = {}, user, req) {
   const now = new Date();
   const note = catatan?.trim() || 'Pengaduan telah diverifikasi dan diterima untuk ditindaklanjuti oleh LPMQ.';
   const forward = { status: 'MENUNGGU_TINDAK_LANJUT', note: FORWARDED_NOTE };
-  const updated = await transition(id, 'MENUNGGU_VERIFIKASI', 'DITERIMA', { decided_at: now, decided_by_id: user.id }, note, user, req, 'COMPLAINT_ACCEPTED', forward);
+  const updated = await transition(id, UNDECIDED, 'DITERIMA', { decided_at: now, decided_by_id: user.id }, note, user, req, 'COMPLAINT_ACCEPTED', { forward, guard: { decided_at: null } });
   await emailReporter(updated, 'STATUS', `Pengaduan Anda telah diterima. ${FORWARDED_NOTE}`);
   return getComplaintDetail(id);
 }
 
 export async function rejectComplaint(id, { alasan }, user, req) {
   const now = new Date();
-  const updated = await transition(id, 'MENUNGGU_VERIFIKASI', 'DITOLAK', {
+  const updated = await transition(id, UNDECIDED, 'DITOLAK', {
     decided_at: now, decided_by_id: user.id, rejection_reason: alasan,
-  }, alasan, user, req, 'COMPLAINT_REJECTED');
+  }, alasan, user, req, 'COMPLAINT_REJECTED', { guard: { decided_at: null } });
   await emailReporter(updated, 'STATUS', `Alasan: ${alasan}`);
   return getComplaintDetail(id);
 }
 
+/** Minta pengadu melengkapi bukti. Catatan dikirim lewat email dan tampil di Lacak Pengaduan. */
+export async function requestComplaintEvidence(id, { catatan }, user, req, assignee = null) {
+  const { type } = await findScoped(id, assignee);
+  if (type !== 'KESALAHAN_CETAK') fail(400, 'Bukti tambahan hanya dapat diminta untuk pengaduan kesalahan cetak.');
+  const from = assignee ? OPEN_STATUSES : ['MENUNGGU_VERIFIKASI', ...OPEN_STATUSES];
+  const updated = await transition(id, from, 'BUTUH_BUKTI', {}, catatan, user, req, 'COMPLAINT_EVIDENCE_REQUESTED');
+  await emailReporter(updated, 'STATUS', `Bukti yang dibutuhkan: ${catatan} Unggah bukti melalui halaman Lacak Pengaduan.`);
+  return getComplaintDetail(id, assignee);
+}
+
 const STATUS_SOURCES = {
   DALAM_PROSES: ['MENUNGGU_TINDAK_LANJUT'],
-  MENUNGGU_TINDAK_LANJUT: ['DITERIMA', 'DALAM_PROSES'],
+  MENUNGGU_TINDAK_LANJUT: ['DITERIMA', 'DALAM_PROSES', 'BUTUH_BUKTI'],
 };
 
 export async function updateComplaintStatus(id, { status, keterangan }, user, req) {
   const from = STATUS_SOURCES[status];
   if (!from) fail(400, 'Status tujuan tidak valid.');
-  const updated = await transition(id, from, status, {}, keterangan, user, req, 'COMPLAINT_STATUS_CHANGED');
+  const updated = await transition(id, from, status, {}, keterangan, user, req, 'COMPLAINT_STATUS_CHANGED', {
+    guard: { NOT: { status: 'BUTUH_BUKTI', decided_at: null } }, // yang belum diterima harus lewat keputusan admin
+  });
   await emailReporter(updated, 'STATUS', keterangan);
   return getComplaintDetail(id);
 }

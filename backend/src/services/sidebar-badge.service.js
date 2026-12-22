@@ -1,4 +1,6 @@
 import { prisma } from '../config/database.js';
+import { countApprovals } from './supervision-activity.service.js';
+import { countFindingTasks } from './supervision-finding.service.js';
 import { buildVerificationAssignmentWhere } from './verification-intake.service.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
 import { buildPaymentWhere } from './payment.service.js';
@@ -98,6 +100,10 @@ export const SIDEBAR_BADGES = [
     roles: ['VERIFIKATOR', 'DISTRIBUTOR', 'DOKUMENTATOR', 'PENTASHIH'],
     count: countAssignedComplaints,
   },
+
+  // Pembinaan & pengawasan: temuan yang menunggu keputusan verifikator, kotak persetujuan Kepala
+  { key: 'supervision_findings', roles: ['PENTASHIH'], count: countFindingTasks },
+  { key: 'supervision_approvals', roles: ['KEPALA_LPMQ'], when: user => !user.isPemaraf, count: countApprovals },
 
   // Pengesahan STT & dokumentasi
   {

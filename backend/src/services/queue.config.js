@@ -110,6 +110,13 @@ const publisherQueues = [
       registration: { publisher_id: getPublisherId(user) },
     }),
   },
+  {
+    key: 'publisher_finding_pending',
+    model: 'finding',
+    sidebarItem: 'Temuan Pengawasan',
+    tab: 'Menunggu Tanggapan',
+    buildWhere: user => ({ publisher_id: getPublisherId(user), status: 'MENUNGGU_PENERBIT' }),
+  },
 ];
 
 const pentashihQueues = [

@@ -138,6 +138,26 @@ export function FollowUpForm({ complaint, api, run, busy, error, onCancel }) {
   );
 }
 
+/** Minta pengadu melengkapi bukti; pengadu mengunggahnya lewat Lacak Pengaduan. */
+export function RequestEvidenceForm({ complaint, api, run, busy, error, onCancel }) {
+  const [note, setNote] = useState('');
+  const invalid = note.trim().length < MIN_NOTE;
+  return (
+    <form className={formClass} aria-label="Form minta bukti"
+      onSubmit={(e) => { e.preventDefault(); if (!invalid) run(() => api.requestEvidence(complaint.id, note.trim())); }}>
+      <p className="text-sm font-bold text-ink">Minta bukti untuk {complaint.complaint_code}</p>
+      <p className="text-xs text-ink-muted">Status menjadi <strong>Butuh Bukti</strong> sampai pengadu mengunggah bukti. Permintaan dikirim ke email pengadu.</p>
+      <label htmlFor="bukti-dibutuhkan" className="block text-xs font-semibold text-ink">
+        Bukti yang dibutuhkan <span className="text-civic-danger" aria-hidden="true">*</span>
+      </label>
+      <textarea id="bukti-dibutuhkan" rows={3} maxLength={2000} required value={note} onChange={(e) => setNote(e.target.value)} className={textareaClass}
+        placeholder={`Contoh: Foto halaman 12 yang lebih jelas dan halaman keterangan penerbit (minimal ${MIN_NOTE} karakter).`} />
+      <ErrorBox>{error}</ErrorBox>
+      <FormButtons busy={busy} disabled={invalid} label="Kirim Permintaan" onCancel={onCancel} />
+    </form>
+  );
+}
+
 export function CompleteForm({ complaint, api, run, busy, error, onCancel }) {
   const [note, setNote] = useState('');
   return (

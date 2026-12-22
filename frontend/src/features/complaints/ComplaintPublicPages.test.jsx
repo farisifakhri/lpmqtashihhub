@@ -66,6 +66,8 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
+const fillContact = () => fireEvent.change(screen.getByLabelText('Email atau Nomor Telepon'), { target: { value: ' ahmad@example.com ' } });
+
 describe('navbar Pengaduan', () => {
   it('berisi tiga submenu pengaduan dengan halaman sendiri, plus WBS Kemenag di tab baru', () => {
     const pengaduan = PUBLIC_NAV_ITEMS.find((item) => item.label === 'Pengaduan');
@@ -251,9 +253,12 @@ describe('TrackComplaintPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Lacak Pengaduan' })).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText('Masukkan kode pengaduan Anda'), { target: { value: 'adu-kc-20261111-abcd2345' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lacak Pengaduan' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Masukkan email atau nomor telepon pengadu.');
+    fillContact();
+    fireEvent.click(screen.getByRole('button', { name: 'Lacak Pengaduan' }));
 
     expect(await screen.findByRole('heading', { name: 'Informasi Pengaduan' })).toBeInTheDocument();
-    expect(track).toHaveBeenCalledWith('ADU-KC-20261111-ABCD2345');
+    expect(track).toHaveBeenCalledExactlyOnceWith('ADU-KC-20261111-ABCD2345', 'ahmad@example.com');
     expect(screen.getByText('Ah*** Fa***')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Riwayat Status Pengaduan' })).toBeInTheDocument();
     expect(screen.getByText('Diterima.')).toBeInTheDocument();
@@ -272,16 +277,37 @@ describe('TrackComplaintPage', () => {
     });
     renderAt('/pengaduan/lacak', <TrackComplaintPage />);
     fireEvent.change(screen.getByPlaceholderText('Masukkan kode pengaduan Anda'), { target: { value: 'ADU-PL-1' } });
+    fillContact();
     fireEvent.click(screen.getByRole('button', { name: 'Lacak Pengaduan' }));
     const reason = await screen.findByRole('region', { name: 'Alasan Penolakan' });
     expect(reason).toHaveTextContent('Data pendaftaran tidak ditemukan.');
+  });
+
+  it('pengadu melengkapi bukti yang diminta', async () => {
+    const base = { kode_pengaduan: 'ADU-KC-1', jenis_pengaduan_label: 'Pengaduan', tanggal_pengaduan: '2026-11-11T03:00:00.000Z', nama_pengadu: 'Ah***' };
+    vi.spyOn(complaintApi, 'track').mockResolvedValue({ data: { ...base, status: 'BUTUH_BUKTI', riwayat: [{ status: 'BUTUH_BUKTI', keterangan: 'Kirim foto halaman 12.', tanggal: '2026-11-12T03:00:00.000Z' }] } });
+    const submit = vi.spyOn(complaintApi, 'submitEvidence').mockResolvedValue({ data: { ...base, status: 'MENUNGGU_TINDAK_LANJUT', riwayat: [] } });
+    renderAt('/pengaduan/lacak', <TrackComplaintPage />);
+    fireEvent.change(screen.getByPlaceholderText('Masukkan kode pengaduan Anda'), { target: { value: 'ADU-KC-1' } });
+    fillContact();
+    fireEvent.click(screen.getByRole('button', { name: 'Lacak Pengaduan' }));
+    expect(await screen.findByRole('region', { name: 'Lengkapi Bukti' })).toHaveTextContent('Kirim foto halaman 12.');
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Pilih minimal satu berkas bukti.');
+    fireEvent.change(screen.getByLabelText('Berkas bukti'), { target: { files: [new File(['x'], 'hal12.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim Bukti' }));
+    expect(await screen.findByText(/Bukti berhasil dikirim/)).toBeInTheDocument();
+    const sent = submit.mock.calls[0][0];
+    expect([sent.get('kode'), sent.get('kontak'), sent.getAll('bukti').length]).toEqual(['ADU-KC-1', 'ahmad@example.com', 1]);
+    expect(screen.queryByRole('region', { name: 'Lengkapi Bukti' })).not.toBeInTheDocument();
   });
 
   it('memberi pesan bila kode tidak ditemukan', async () => {
     vi.spyOn(complaintApi, 'track').mockRejectedValue(Object.assign(new Error('x'), { status: 404 }));
     renderAt('/pengaduan/lacak', <TrackComplaintPage />);
     fireEvent.change(screen.getByPlaceholderText('Masukkan kode pengaduan Anda'), { target: { value: 'ADU-XX' } });
+    fillContact();
     fireEvent.click(screen.getByRole('button', { name: 'Lacak Pengaduan' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Kode pengaduan tidak ditemukan. Silakan periksa kembali kode yang Anda masukkan.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kode pengaduan dan kontak tidak cocok.');
   });
 });

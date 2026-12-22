@@ -24,6 +24,43 @@ const show = (role, path = '/') => {
   vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ currentUser: { name: 'Petugas', role, roles: [role] } });
   render(<MemoryRouter initialEntries={[path]}><Sidebar /></MemoryRouter>);
 };
+describe('menu pembinaan dan pengawasan', () => {
+  const reference = ['/internal/instrumen-pengawasan', '/internal/inventaris-mushaf', '/internal/kepatuhan-penerbit', '/internal/riwayat-binaan', '/internal/peta-pengawasan'];
+  const work = ['/internal/pembinaan', '/internal/pengawasan', '/internal/temuan', '/internal/materi-pembinaan'];
+  const count = path => document.querySelectorAll(`a[href="${path}"]`).length;
+  it.each(['ADMIN_INTERNAL', 'SUPERADMIN', 'KEPALA_LPMQ', 'PENTASHIH'])('%s: data acuan dan analisis hanya di luar menu pentashih', role => {
+    show(role);
+    expect(work.map(count)).toEqual([1, 1, 1, 1]);
+    expect(reference.map(count)).toEqual(reference.map(() => (role === 'PENTASHIH' ? 0 : 1)));
+  });
+});
+
+describe('bagian menu yang bisa dilipat', () => {
+  const section = name => screen.getByRole('button', { name });
+  it('semua terbuka di awal, dan tiap bagian dibuka-tutup tanpa memengaruhi bagian lain', () => {
+    show('SUPERADMIN');
+    expect(document.querySelector('nav[hidden]')).toBeNull();
+
+    act(() => section(/ALUR PENTASHIHAN/).click());
+    expect(section(/ALUR PENTASHIHAN/)).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: /Pendaftaran Penerbit/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Identitas dan Akses/ })).toBeVisible();
+
+    act(() => section(/TATA KELOLA SISTEM/).click());
+    act(() => section(/ALUR PENTASHIHAN/).click());
+    expect(screen.getByRole('link', { name: /Pendaftaran Penerbit/ })).toBeVisible();
+    expect(section(/TATA KELOLA SISTEM/)).toHaveAttribute('aria-expanded', 'false');
+  });
+  it('bagian tertutup tetap menampilkan jumlah tugas di dalamnya', async () => {
+    mockBadges({ supervision_approvals: 2, supervision_findings: 1 });
+    show('KEPALA_LPMQ');
+    await screen.findAllByTestId('sidebar-pending-badge');
+    expect(screen.queryByTestId('sidebar-section-badge')).toBeNull();
+    act(() => section(/PEMBINAAN & PENGAWASAN/).click());
+    expect(screen.getByTestId('sidebar-section-badge')).toHaveTextContent('3');
+  });
+});
+
 describe('Helper Admin navigation', () => {
   it('labels ADMIN_INTERNAL correctly with operational workflow and hides publisher & superadmin system links', () => {
     show('ADMIN_INTERNAL');
@@ -58,7 +95,7 @@ describe('Helper Admin navigation', () => {
       },
       error: null,
     });
-    render(<MemoryRouter><Sidebar /></MemoryRouter>);
+    const { unmount } = render(<MemoryRouter><Sidebar /></MemoryRouter>);
 
     expect(screen.getByText('99+')).toBeInTheDocument();
     const publisherLink = screen.getByRole('link', { name: /Pendaftaran Penerbit/ });
@@ -69,6 +106,7 @@ describe('Helper Admin navigation', () => {
     expect(within(screen.getByRole('link', { name: /Intake Master Fisik/ })).queryByTestId('sidebar-pending-badge')).toBeNull();
     expect(document.querySelector('a[href="/internal/settings"]')).toBeNull();
     expect(screen.queryByText('Loket')).toBeNull();
+    unmount();
     countsSpy.mockRestore();
   });
 
@@ -85,13 +123,14 @@ describe('Helper Admin navigation', () => {
       counts: { publisher_registration_pending: 3, master_intake_pending: 2 },
       error: null,
     });
-    render(<MemoryRouter><Sidebar /></MemoryRouter>);
+    const { unmount } = render(<MemoryRouter><Sidebar /></MemoryRouter>);
 
     expect(screen.getByRole('link', { name: /Permohonan Saya/ })).toBeInTheDocument();
     expect(document.querySelector('a[href="/internal/reports"], a[href="/internal/reports/sla"]')).toBeNull();
     expect(screen.queryByText('2', { selector: 'span' })).toBeNull();
     expect(screen.queryByText('3', { selector: 'span' })).toBeNull();
     expect(document.querySelector('a[href="/internal/master-intake"]')).toBeNull();
+    unmount();
     countsSpy.mockRestore();
   });
 

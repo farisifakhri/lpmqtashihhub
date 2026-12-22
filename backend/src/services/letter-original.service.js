@@ -11,6 +11,7 @@ import { renderHandoverPdf } from './handover-pdf.service.js';
 import { getInternalLetterPdf } from './master-request.service.js';
 import { getPublisherCertificatePdf } from './publisher-registration.service.js';
 import { renderDraft } from './official-document.service.js';
+import { getAssignmentLetterPdf, getReportPdf } from './supervision-activity.service.js';
 
 // Token sah setara izin baca surat itu saja; loader lama mensyaratkan user, jadi pakai peran internal penuh.
 const SYSTEM = { id: null, roles: ['SUPERADMIN'], publisherId: null };
@@ -47,6 +48,9 @@ const loaders = {
     if (letter?.document_type !== 'REVISION_RETURN_LETTER') fail(404, 'Surat tidak ditemukan.');
     return { bytes: await renderDraft(letter), filename: `${letter.document_no}.pdf` };
   },
+  // Keduanya 404 sampai rencana disetujui / laporan disahkan.
+  'surat-tugas': getAssignmentLetterPdf,
+  'laporan-kegiatan': id => getReportPdf(id),
   'sertifikat-penerbit': async (id) => {
     const { content, filename } = await getPublisherCertificatePdf(id, null);
     return { bytes: content, filename };

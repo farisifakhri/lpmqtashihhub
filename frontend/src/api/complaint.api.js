@@ -21,11 +21,12 @@ const managementApi = (base) => ({
     if (berkas) formData.append('berkas', berkas);
     return apiClient(`${base}/${enc(id)}/follow-ups`, { method: 'POST', body: formData });
   },
+  requestEvidence: (id, catatan) => apiClient(`${base}/${enc(id)}/request-evidence`, { method: 'POST', body: { catatan } }),
   complete: (id, keterangan = '') => apiClient(`${base}/${enc(id)}/complete`, { method: 'POST', body: { keterangan } }),
   openAttachment: (complaintId, attachmentId) => openProtectedPdf(`${base}/${enc(complaintId)}/attachments/${enc(attachmentId)}`),
 });
 
-/** Sistem Pengaduan: formulir publik, pelacakan dengan kode, dan pengelolaan oleh admin. */
+/** Sistem Pengaduan: formulir publik, pelacakan dengan kode dan kontak, dan pengelolaan oleh admin. */
 export const complaintApi = {
   // ---- Publik ----
   getProvinces: masterRequestApi.getProvinces,
@@ -35,7 +36,8 @@ export const complaintApi = {
   getCaptcha: () => apiClient('/complaints/captcha', { silent: true }),
   submitPrintError: (formData) => apiClient('/complaints/print-errors', { method: 'POST', body: formData, silent: true }),
   submitService: (formData) => apiClient('/complaints/services', { method: 'POST', body: formData, silent: true }),
-  track: (kode) => apiClient('/complaints/track', { method: 'POST', body: { kode }, silent: true }),
+  track: (kode, kontak) => apiClient('/complaints/track', { method: 'POST', body: { kode, kontak }, silent: true }),
+  submitEvidence: (formData) => apiClient('/complaints/evidence', { method: 'POST', body: formData, silent: true }),
 
   // ---- Admin (Helper Admin & Super Admin) ----
   ...managementApi('/admin/complaints'),

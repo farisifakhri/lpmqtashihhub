@@ -17,6 +17,7 @@ import {
   listVerificationAssignments,
   getSlaDashboardFullReport,
 } from './dashboard-report.service.js';
+import { listMyActivityRows, listMyTashihRows } from './tashih-recap.service.js';
 import { fail, requireRole } from './workflow-utils.js';
 import { drawRtlWords, pegonFontPath, wrapRtlLines } from './stt-pegon-pdf.service.js';
 
@@ -82,6 +83,14 @@ const STATUS_LABELS = {
   REVISION: 'Naskah perbaikan',
   DUMMY: 'Naskah dumi',
   CORRECTION: 'Perbaikan naskah',
+  PEMBINAAN: 'Pembinaan',
+  PENGAWASAN: 'Pengawasan',
+  KETUA: 'Ketua',
+  ANGGOTA: 'Anggota',
+  DIKEMBALIKAN: 'Dikembalikan',
+  BERLANGSUNG: 'Berlangsung',
+  MENUNGGU_LAPORAN: 'Menunggu laporan',
+  SELESAI: 'Selesai',
 };
 
 const column = (key, label, type = 'text') => ({ key, label, type });
@@ -291,6 +300,37 @@ const reports = {
       column('status', 'Status penerimaan', 'status'),
     ] }],
   },
+};
+
+// Rekap milik pentashih sendiri; sengaja di luar `reports` agar tidak ikut daftar laporan pimpinan.
+const myRecapReport = {
+  title: 'Rekap Pelaporan Pentashih',
+  fileSlug: 'rekap-pelaporan-pentashih',
+  sections: [
+    { title: 'Penugasan Sidang Pentashihan', sheetName: 'Penugasan Sidang', loader: listMyTashihRows, columns: [
+      column('registration_no', 'Kode registrasi'),
+      column('title', 'Judul mushaf'),
+      column('publisher_name', 'Nama penerbit'),
+      column('stage', 'Tahap', 'status'),
+      column('iteration', 'Putaran', 'number'),
+      column('juz', 'Juz'),
+      column('assigned_at', 'Tanggal penugasan', 'date'),
+      column('due_at', 'Batas waktu', 'date'),
+      column('completed_at', 'Selesai telaah', 'date'),
+      column('timeliness', 'Ketepatan'),
+      column('status', 'Status', 'status'),
+      column('result', 'Hasil', 'status'),
+    ] },
+    { title: 'Kegiatan Pembinaan dan Pengawasan', sheetName: 'Pembinaan & Pengawasan', loader: listMyActivityRows, columns: [
+      column('activity_no', 'Nomor kegiatan'),
+      column('kind', 'Jenis', 'status'),
+      column('title', 'Judul kegiatan'),
+      column('role', 'Peran', 'status'),
+      column('starts_on', 'Mulai', 'date'),
+      column('ends_on', 'Selesai', 'date'),
+      column('status', 'Status', 'status'),
+    ] },
+  ],
 };
 
 const formatDate = (value) => {
@@ -760,6 +800,15 @@ export const exportDashboardReport = async (reportId, query, user, response) => 
     return;
   }
   await writePdf(response, report, sections, filters, generatedAt, user);
+};
+
+export const exportMyTashihRecap = async ({ format, ...filters }, user, response) => {
+  requireRole(user, ['PENTASHIH']);
+  const report = { ...myRecapReport, title: `${myRecapReport.title}: ${user.name}` };
+  const sections = await prepareSections(report, filters, user);
+  const generatedAt = new Date();
+  setDownloadHeaders(response, report, filters, format);
+  await (format === 'xlsx' ? writeExcel : writePdf)(response, report, sections, filters, generatedAt, user);
 };
 
 export const exportSlaDashboardReport = async (query, user, response) => {

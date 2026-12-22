@@ -14,6 +14,7 @@ export const COMPLAINT_STATUSES = [
   'DITOLAK',
   'DALAM_PROSES',
   'MENUNGGU_TINDAK_LANJUT',
+  'BUTUH_BUKTI',
   'SELESAI',
 ];
 
@@ -23,6 +24,7 @@ export const COMPLAINT_STATUS_LABELS = {
   DITOLAK: 'Ditolak',
   DALAM_PROSES: 'Dalam Proses',
   MENUNGGU_TINDAK_LANJUT: 'Tindak Lanjut',
+  BUTUH_BUKTI: 'Butuh Bukti',
   SELESAI: 'Selesai',
 };
 
@@ -33,6 +35,7 @@ const categoryField = (label) => z.string({ error: `${label} wajib dipilih.` }).
 
 export const COMPLAINT_MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 MB per berkas
 export const COMPLAINT_MAX_ERROR_ITEMS = 20;
+export const COMPLAINT_MAX_EVIDENCE = 5;
 
 const text = (label, min, max) => z
   .string({ error: `${label} wajib diisi.` })
@@ -105,11 +108,24 @@ export const createServiceComplaintSchema = {
   }),
 };
 
-export const trackComplaintSchema = {
+const trackFields = {
+  kode: z.string({ error: 'Kode pengaduan wajib diisi.' }).trim().toUpperCase()
+    .min(5, 'Kode pengaduan wajib diisi.').max(40, 'Kode pengaduan tidak valid.'),
+  kontak: text('Email atau nomor telepon', 5, 255),
+};
+
+export const trackComplaintSchema = { body: z.object(trackFields) };
+
+// Berkas dikirim pada kolom multipart `bukti`
+export const submitEvidenceSchema = {
   body: z.object({
-    kode: z.string({ error: 'Kode pengaduan wajib diisi.' }).trim().toUpperCase()
-      .min(5, 'Kode pengaduan wajib diisi.').max(40, 'Kode pengaduan tidak valid.'),
+    ...trackFields,
+    keterangan: z.string().trim().max(2000, 'Keterangan maksimal 2000 karakter.').optional().default(''),
   }),
+};
+
+export const requestEvidenceSchema = {
+  body: z.object({ catatan: text('Penjelasan bukti yang dibutuhkan', 10, 2000) }),
 };
 
 export const listComplaintsSchema = {

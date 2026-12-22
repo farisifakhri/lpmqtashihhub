@@ -31,7 +31,13 @@ export const createService = handle(async (req, res) => {
 
 export const track = handle(async (req, res) => {
   noStore(res);
-  return res.json({ success: true, data: await complaintService.trackComplaint(req.body.kode) });
+  return res.json({ success: true, data: await complaintService.trackComplaint(req.body.kode, req.body.kontak) });
+});
+
+export const submitEvidence = handle(async (req, res) => {
+  noStore(res);
+  const data = await complaintService.submitComplaintEvidence(req.body, req.files);
+  return res.status(201).json({ success: true, message: 'Bukti tambahan berhasil dikirim.', data });
 });
 
 // ---- Pengelolaan ----
@@ -57,6 +63,11 @@ const managementHandlers = (assigneeOf) => ({
     success: true,
     message: 'Tindak lanjut berhasil disimpan.',
     data: await complaintService.createComplaintFollowUp(req.params.id, req.body, req.file, req.user, req, assigneeOf(req)),
+  })),
+  requestEvidence: handle(async (req, res) => res.json({
+    success: true,
+    message: 'Permintaan bukti dikirim kepada pengadu.',
+    data: await complaintService.requestComplaintEvidence(req.params.id, req.body, req.user, req, assigneeOf(req)),
   })),
   complete: handle(async (req, res) => res.json({
     success: true,

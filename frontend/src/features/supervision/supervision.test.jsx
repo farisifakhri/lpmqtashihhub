@@ -1,0 +1,122 @@
+import React from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { supervisionApi } from '@/api/supervision.api';
+import { SURAHS, formatVerse } from '@/lib/surah';
+import { ActivityDetailPage } from './ActivityDetailPage';
+import { ComplianceDetailPage } from './CompliancePages';
+import { FindingForm } from './FindingForm';
+import { FindingsPage } from './FindingsPage';
+import { PublisherFindingsPage } from './PublisherPages';
+import { sendQueuedInspection } from './inspection-queue';
+
+vi.mock('@/api/supervision.api', () => ({ supervisionApi: { getActivity: vi.fn(), runActivity: vi.fn(), listPublisherFindings: vi.fn(), respondFinding: vi.fn(), listFindings: vi.fn(), provinces: vi.fn(), getCompliance: vi.fn(), coachingHistory: vi.fn() } }));
+
+const activity = {
+  id: 'k1', activity_no: 'PW-1', title: 'Pengawasan Pasar', kind: 'PENGAWASAN', status: 'DIAJUKAN', scale: 'WILAYAH', province: 'DKI Jakarta', location: 'Pasar', object_type: 'PEREDARAN',
+  starts_on: '2026-12-01T00:00:00.000Z', ends_on: '2026-12-02T00:00:00.000Z', created_by: { name: 'Tashih A' }, members: [{ user_id: 'u1', role: 'KETUA', user: { name: 'Tashih A' } }],
+  participants: [], materials: [], files: [], findings: [], inspections: [], timeline: [], report_complete: false, allowed_actions: [], permissions: {},
+};
+const renderDetail = () => render(<MemoryRouter initialEntries={['/k/k1']}><Routes><Route path="/k/:id" element={<ActivityDetailPage kind="PENGAWASAN" />} /></Routes></MemoryRouter>);
+
+beforeEach(() => vi.resetAllMocks());
+
+describe('daftar surah', () => {
+  it('memuat 114 surah dan 6236 ayat', () => {
+    expect(SURAHS).toHaveLength(114);
+    expect(SURAHS.reduce((sum, [, count]) => sum + count, 0)).toBe(6236);
+    expect(formatVerse(114, 6)).toBe('QS. An-Nās: 6');
+    expect(formatVerse(null, null)).toBeNull();
+  });
+});
+
+describe('antrean pemeriksaan luring', () => {
+  const item = { client_key: 'kunci', activity_id: 'k1', photos: ['foto-1', 'foto-2'], file_ids: [], data: { place: 'Pasar' } };
+  it('melanjutkan dari foto yang belum terunggah dan memakai kunci yang sama', async () => {
+    let stored = item;
+    const save = async next => { stored = next; };
+    const remove = vi.fn();
+    const api = { sendInspection: vi.fn() };
+    const files = { upload: vi.fn().mockResolvedValueOnce({ id: 'f1' }).mockRejectedValueOnce(new Error('sinyal hilang')) };
+    await expect(sendQueuedInspection(item, { files, api, save, remove })).rejects.toThrow('sinyal hilang');
+    expect(stored).toMatchObject({ photos: ['foto-2'], file_ids: ['f1'] });
+    expect(remove).not.toHaveBeenCalled();
+
+    files.upload.mockResolvedValueOnce({ id: 'f2' });
+    await sendQueuedInspection(stored, { files, api, save, remove });
+    expect(files.upload).toHaveBeenCalledTimes(3);
+    expect(api.sendInspection).toHaveBeenCalledExactlyOnceWith('k1', { place: 'Pasar', client_key: 'kunci', file_ids: ['f1', 'f2'] });
+    expect(remove).toHaveBeenCalledWith('kunci');
+  });
+  it('tetap di antrean bila server menolak', async () => {
+    const remove = vi.fn();
+    await expect(sendQueuedInspection({ ...item, photos: [] }, { api: { sendInspection: vi.fn().mockRejectedValue(new Error('409')) }, remove })).rejects.toThrow('409');
+    expect(remove).not.toHaveBeenCalled();
+  });
+});
+
+describe('rincian kegiatan', () => {
+  it('hanya menampilkan aksi yang diizinkan server dan mewajibkan catatan saat dikembalikan', async () => {
+    supervisionApi.getActivity.mockResolvedValue({ ...activity, allowed_actions: ['setujui', 'kembalikan'] });
+    supervisionApi.runActivity.mockResolvedValue({ ...activity, status: 'DIKEMBALIKAN', decision_note: 'Lengkapi lokasi' });
+    renderDetail();
+    fireEvent.click(await screen.findByRole('button', { name: 'Kembalikan' }));
+    expect(screen.queryByRole('button', { name: 'Mulai Kegiatan' })).toBeNull();
+    const note = screen.getByLabelText(/Catatan perbaikan/);
+    expect(note).toBeRequired();
+    fireEvent.change(note, { target: { value: 'Lengkapi lokasi' } });
+    fireEvent.submit(note.closest('form'));
+    await waitFor(() => expect(supervisionApi.runActivity).toHaveBeenCalledWith('k1', 'kembalikan', { note: 'Lengkapi lokasi' }));
+    expect(await screen.findByText('Lengkapi lokasi')).toBeInTheDocument();
+  });
+  it('menyembunyikan pengesahan saat laporan belum lengkap', async () => {
+    supervisionApi.getActivity.mockResolvedValue({ ...activity, status: 'MENUNGGU_LAPORAN', allowed_actions: ['sahkan'] });
+    renderDetail();
+    expect(await screen.findByText(/Laporan belum lengkap/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sahkan Laporan' })).toBeNull();
+  });
+});
+
+describe('formulir temuan', () => {
+  it('membatasi ayat sesuai surah', () => {
+    render(<FindingForm onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByLabelText(/^Ayat/)).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/^Surah/), { target: { value: '2' } });
+    expect(screen.getByLabelText(/^Ayat/)).toHaveAttribute('max', '286');
+  });
+});
+
+describe('analisis pengawasan', () => {
+  const empty = { items: [], pagination: { page: 1, totalPages: 0, total: 0 } };
+  it('menyaring temuan menurut provinsi', async () => {
+    supervisionApi.provinces.mockResolvedValue([{ kode: '31', nama: 'DKI Jakarta' }]);
+    supervisionApi.listFindings.mockResolvedValue(empty);
+    render(<MemoryRouter><FindingsPage /></MemoryRouter>);
+    await screen.findByRole('option', { name: 'DKI Jakarta' });
+    fireEvent.change(screen.getByLabelText('Provinsi'), { target: { value: 'DKI Jakarta' } });
+    await waitFor(() => expect(supervisionApi.listFindings).toHaveBeenLastCalledWith(expect.objectContaining({ province: 'DKI Jakarta', page: 1 })));
+    expect(screen.getByText(/Temuan dari aduan tidak punya lokasi/)).toBeInTheDocument();
+  });
+  it('menampilkan profil kepatuhan beserta sanksi dan riwayat binaan penerbit itu', async () => {
+    supervisionApi.coachingHistory.mockResolvedValue(empty);
+    supervisionApi.getCompliance.mockResolvedValue({
+      publisher: { id: 'p1', legal_name: 'PT Mushaf', entity_type: 'PT', verification_status: 'VERIFIED' }, summary: { stt_active: 1, findings: 1 }, stt: [],
+      findings: [{ id: 't1', finding_no: 'TM-1', error_type: 'Tanpa STT', severity: 'MAYOR', status: 'DITUTUP', mushaf: { title: 'Mushaf A' }, sanctions: [{ form: 'TEGURAN' }] }],
+    });
+    render(<MemoryRouter initialEntries={['/p/p1']}><Routes><Route path="/p/:id" element={<ComplianceDetailPage />} /></Routes></MemoryRouter>);
+    expect(await screen.findByText('Teguran')).toBeInTheDocument();
+    expect(await screen.findByText('Belum pernah mengikuti pembinaan.')).toBeInTheDocument();
+    expect(supervisionApi.coachingHistory).toHaveBeenCalledWith(expect.objectContaining({ publisher_id: 'p1' }));
+  });
+});
+
+describe('temuan penerbit', () => {
+  it('hanya meminta tanggapan saat menunggu penerbit dan memakai label Terlambat', async () => {
+    const finding = { error_type: 'Tanpa STT', severity: 'MAYOR', description: 'Uraian', mushaf: { title: 'Mushaf A' }, files: [], responses: [], due_on: '2020-01-01T00:00:00.000Z' };
+    supervisionApi.listPublisherFindings.mockResolvedValue({ items: [{ ...finding, id: 't1', finding_no: 'TM-1', status: 'MENUNGGU_PENERBIT' }, { ...finding, id: 't2', finding_no: 'TM-2', status: 'DITUTUP' }], pagination: { page: 1, totalPages: 1, total: 2 } });
+    render(<PublisherFindingsPage />);
+    expect(await screen.findAllByRole('button', { name: 'Kirim Tanggapan' })).toHaveLength(1);
+    expect(screen.getByText(/Terlambat, tenggat/)).toBeInTheDocument();
+  });
+});

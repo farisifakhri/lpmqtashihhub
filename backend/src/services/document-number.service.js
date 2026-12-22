@@ -17,6 +17,7 @@ export const OUTGOING_LETTER_TYPES = [
   'SURAT_PERSETUJUAN_MASTER',
   'SURAT_HASIL_SIDANG',
   'SURAT_PENERBITAN_STT',
+  'SURAT_TUGAS_PENGAWASAN',
 ];
 
 const DISPOSITION_SEQUENCE_TYPE = 'VERIFICATION_DISPOSITION_GLOBAL';
@@ -155,6 +156,7 @@ export function formatOfficialDocumentNumber(documentType, sequence, date = new 
     case 'SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI':
     case 'SURAT_HASIL_SIDANG':
     case 'SURAT_PENERBITAN_STT':
+    case 'SURAT_TUGAS_PENGAWASAN':
       return `B-${pad4}/LPMQ.01/TL.01/${romanMonth}/${year}`;
 
     case 'BERITA_ACARA_VERIFIKASI':
@@ -177,6 +179,15 @@ export function formatOfficialDocumentNumber(documentType, sequence, date = new 
       const pad3 = String(sequence).padStart(3, '0');
       return `31.74.${yy}.${mm}.${dd}.${pad3}`;
     }
+
+    case 'KEGIATAN_PEMBINAAN':
+      return `PB-${pad4}/LPMQ/${romanMonth}/${year}`;
+
+    case 'KEGIATAN_PENGAWASAN':
+      return `PW-${pad4}/LPMQ/${romanMonth}/${year}`;
+
+    case 'TEMUAN_PENGAWASAN':
+      return `TM-${pad4}/LPMQ/${romanMonth}/${year}`;
 
     default:
       return `DOC-${pad4}/LPMQ/${romanMonth}/${year}`;
