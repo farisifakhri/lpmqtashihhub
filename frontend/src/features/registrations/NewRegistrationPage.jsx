@@ -1440,6 +1440,9 @@ export const NewRegistrationPage = () => {
             isDigital={isDigital}
             isAudioVisual={isAudioVisual}
             fieldErrors={fieldErrors}
+            setFieldError={(fieldKey, fieldMessage) =>
+              setFieldErrors((prev) => ({ ...prev, [fieldKey]: fieldMessage }))
+            }
             clearFieldError={clearFieldError}
             namaMushaf={namaMushaf}
             penanggungJawabProduk={penanggungJawabProduk}
@@ -1594,24 +1597,62 @@ export const NewRegistrationPage = () => {
 
               <div className="pt-2 border-t border-line text-xs text-ink-muted space-y-1">
                 <p className="font-bold text-ink text-xs">Berkas Digital Terlampir:</p>
-                <p className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                  Surat Permohonan: <span className="font-medium text-ink">{suratPermohonanFile?.name || (suratPermohonanFileId ? 'Berkas tersimpan' : 'File dipilih')}</span>
-                </p>
-                <p className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                  Cover Mushaf: <span className="font-medium text-ink">{coverFile?.name || (coverFileId ? 'Berkas tersimpan' : 'File dipilih')}</span>
-                </p>
-                <p className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                  Contoh Halaman (1–3): <span className="font-medium text-ink">{contohHalamanFile?.name || (contohHalamanFileId ? 'Berkas tersimpan' : 'File dipilih')}</span>
-                </p>
-                {(isDigital || isAudioVisual) && (apkFile || apkUrl) && (
-                  <p className="flex items-center gap-1.5">
+                {[
+                  {
+                    key: 'suratPermohonan',
+                    label: 'Surat Permohonan',
+                    value: suratPermohonanFile?.name || storedFiles.SURAT_PERMOHONAN?.file_name || (suratPermohonanFileId ? 'Berkas tersimpan' : 'File dipilih'),
+                  },
+                  {
+                    key: 'cover',
+                    label: 'Cover Mushaf',
+                    value: coverFile?.name || storedFiles.COVER?.file_name || (coverFileId ? 'Berkas tersimpan' : 'File dipilih'),
+                  },
+                  {
+                    key: 'contohHalaman',
+                    label: 'Contoh Halaman (1–3)',
+                    value: contohHalamanFile?.name || storedFiles.SAMPLE_PAGE_1_5?.file_name || (contohHalamanFileId ? 'Berkas tersimpan' : 'File dipilih'),
+                  },
+                  ...(sudahTashihInternal && (buktiTashihInternalFile || buktiTashihInternalFileId)
+                    ? [{
+                        key: 'buktiTashihInternal',
+                        label: 'Bukti Pentashihan Internal',
+                        value: buktiTashihInternalFile?.name || storedFiles.INTERNAL_TASHIH_PROOF?.file_name || 'Berkas tersimpan',
+                      }]
+                    : []),
+                  ...(isPerpanjangan && (suratPernyataanFile || suratPernyataanFileId)
+                    ? [{
+                        key: 'suratPernyataan',
+                        label: 'Surat Pernyataan Perubahan',
+                        value: suratPernyataanFile?.name || storedFiles.SURAT_PERNYATAAN?.file_name || 'Berkas tersimpan',
+                      }]
+                    : []),
+                  ...(isLuarNegeri && (buktiTashihFile || buktiTashihFileId)
+                    ? [{
+                        key: 'buktiTashih',
+                        label: 'Bukti Tanda Tashih Asal',
+                        value: buktiTashihFile?.name || storedFiles.FOREIGN_TASHIH_CERTIFICATE?.file_name || 'Berkas tersimpan',
+                      }]
+                    : []),
+                  ...((isDigital || isAudioVisual) && (apkFile || apkFileId || apkUrl)
+                    ? [{
+                        key: 'apk',
+                        label: apkFile || apkFileId ? 'File APK' : 'Tautan naskah',
+                        value: apkFile?.name || storedFiles.APK?.file_name || apkUrl || 'Berkas tersimpan',
+                        breakAll: true,
+                      }]
+                    : []),
+                ].map((attachment) => (
+                  <p key={attachment.key} className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                    {apkFile ? 'File APK' : 'Tautan naskah'}: <span className="font-medium text-ink break-all">{apkFile?.name || apkUrl}</span>
+                    <span>
+                      {attachment.label}:{' '}
+                      <span className={`font-medium text-ink${attachment.breakAll ? ' break-all' : ''}`}>
+                        {attachment.value}
+                      </span>
+                    </span>
                   </p>
-                )}
+                ))}
               </div>
             </div>
 
