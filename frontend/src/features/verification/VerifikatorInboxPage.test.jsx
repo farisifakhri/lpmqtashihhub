@@ -260,6 +260,20 @@ describe('VerifikatorInboxPage Component', () => {
     });
   });
 
+  it('untuk peran SUPERADMIN: kartu ASSIGNED hanya membuka berkas, tidak memulai pemeriksaan', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      currentUser: { id: 'admin-1', name: 'Super Admin', role: 'SUPERADMIN', roles: ['SUPERADMIN'] },
+    });
+    const start = vi.spyOn(VerificationApiModule.verificationApi, 'startVerification').mockResolvedValue({ success: true });
+
+    render(<MemoryRouter initialEntries={['/internal/verifications?tab=ASSIGNED']}><VerifikatorInboxPage /></MemoryRouter>);
+
+    const viewButton = await screen.findByRole('button', { name: /Lihat Berkas/i });
+    expect(screen.queryByRole('button', { name: /Mulai Pemeriksaan/i })).not.toBeInTheDocument();
+    fireEvent.click(viewButton);
+    expect(start).not.toHaveBeenCalled();
+  });
+
   it('untuk peran SUPERADMIN: formatWaitingTime menampilkan menit, jam+menit, dan hari+jam+menit', async () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       currentUser: {

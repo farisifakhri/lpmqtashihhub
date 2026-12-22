@@ -801,7 +801,7 @@ export const VerificationInspectionPage = () => {
 
   const bannerDirectAction = (() => {
     if (workflowVm?.operationalState === 'READY_FOR_PHYSICAL_HANDOVER') return () => setHandoverModalOpen(true);
-    if (isAssigned) return handleStartVerification;
+    if (isAssigned && isAssignedVerifier) return handleStartVerification;
     if (canVerifierWork) return goToPendingWork;
     return undefined;
   })();
@@ -964,7 +964,8 @@ export const VerificationInspectionPage = () => {
       )}
 
       {/* SLA & Start Banner if ASSIGNED */}
-      {isAssigned && (
+      {/* Hanya verifikator penugasan yang boleh memulai; peran lain cukup melihat berkas. */}
+      {isAssigned && isAssignedVerifier && (
         <div className="p-5 rounded-xl border border-brand-800 bg-brand-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
           <div className="space-y-1">
             <h4 className="text-sm font-bold text-civicGold-100 flex items-center gap-2">

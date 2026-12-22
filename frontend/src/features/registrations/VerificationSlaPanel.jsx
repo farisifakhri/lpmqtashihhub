@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Lock, MinusCircle, Timer } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Clock, MinusCircle, Timer } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import { dateTimeLabel } from './publisher-status';
@@ -51,17 +51,7 @@ export function VerificationSlaPanel({ sla, compact = false }) {
 
       <p className="text-xs leading-5 text-ink">{sla.summary}</p>
 
-      {/* Teks dalam <p> blok (min-w-0) agar baris yang membungkus selalu menambah tinggi. */}
-      <div className="flex items-start gap-1.5 text-xs leading-5 text-ink-muted">
-        {sla.locked
-          ? <Lock className="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          : <Clock className="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        <p className="min-w-0 flex-1 break-words">
-          {sla.locked
-            ? `Terkunci saat disahkan Kepala LPMQ (${dateTimeLabel(sla.cutoff_at)}). Waktu tunggu pembayaran PNBP dan serah terima tidak dihitung.`
-            : `${sla.target_working_days} hari kerja (${sla.target_minutes ?? sla.target_working_days * 450} menit kerja), tanpa akhir pekan, libur nasional, dan cuti bersama. Hitungan berhenti saat disahkan Kepala LPMQ.`}
-        </p>
-      </div>
+      {/* Penjelasan aturan hitung tidak ditampilkan ke penerbit; cukup status, Mulai, dan Batas. */}
 
       <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs leading-5 sm:grid-cols-2">
         {sla.started_at && (

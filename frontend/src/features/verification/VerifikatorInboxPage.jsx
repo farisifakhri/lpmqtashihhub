@@ -927,8 +927,11 @@ export const VerifikatorInboxPage = () => {
                 const isWaitingApproval = status === 'WAITING_APPROVAL';
                 const isReadyToSend = status === 'READY_TO_SEND';
 
+                // Mulai pemeriksaan khusus verifikator; admin/Kepala hanya membuka berkas (backend menolak start).
+                const canStart = isAssigned && isVerifier;
+
                 const handleCardAction = () => {
-                  if (isAssigned) {
+                  if (canStart) {
                     handleStartVerification(item.id);
                   } else {
                     navigate(`/internal/verifications/${item.id}`);
@@ -1024,7 +1027,7 @@ export const VerifikatorInboxPage = () => {
 
                     {/* Footer Action Button */}
                     <div className="pt-2 border-t border-line">
-                      {isAssigned ? (
+                      {canStart ? (
                         <Button
                           variant="primary"
                           size="sm"
@@ -1037,6 +1040,19 @@ export const VerifikatorInboxPage = () => {
                         >
                           <Play className="w-3.5 h-3.5 fill-white mr-1.5" />
                           Mulai Pemeriksaan
+                        </Button>
+                      ) : isAssigned ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full justify-center text-xs font-bold"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/internal/verifications/${item.id}`);
+                          }}
+                        >
+                          <FileSearch className="w-3.5 h-3.5 mr-1.5" />
+                          Lihat Berkas
                         </Button>
                       ) : isReturned ? (
                         <Button
