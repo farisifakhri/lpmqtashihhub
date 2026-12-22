@@ -7,6 +7,7 @@ import { getAuthToken } from '@/api/client';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { formatRegistrationStatus, layananLabel } from '@/lib/glossary';
+import { PageHeader } from '@/components/ui/PageHeader';
 import {
   CreditCard,
   Search,
@@ -407,21 +408,6 @@ export const PublisherBillingPage = () => {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-24 animate-fadeIn">
-      {/* Top Breadcrumbs */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs text-ink-muted">
-          <Link to="/publisher" className="hover:text-brand-700 transition-colors">
-            Portal Penerbit
-          </Link>
-          <span>&bull;</span>
-          <span className="font-bold text-ink">Billing PNBP</span>
-        </div>
-
-        <span className="text-xs font-mono font-semibold px-2.5 py-1 bg-brand-50 text-brand-800 rounded-lg border border-brand-100">
-          SLA Pembayaran: 7 Hari Kalender
-        </span>
-      </div>
-
       {/* Alert Messages */}
       {successMessage && (
         <div className="p-4 bg-brand-50 border border-brand-100 rounded-xl flex items-center justify-between text-brand-800 text-sm shadow-xs animate-fadeIn">
@@ -453,64 +439,42 @@ export const PublisherBillingPage = () => {
         </div>
       )}
 
-      {/* Header Banner */}
-      <div className="bg-brand-900 text-white rounded-xl border border-brand-800 shadow-2xs p-6 sm:p-7 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <span className="text-xs font-mono uppercase tracking-widest text-civicGold-100 font-bold bg-white/10 px-2.5 py-0.5 rounded border border-white/20">
+      <PageHeader
+        breadcrumbs={[{ label: 'Portal Penerbit', path: '/publisher' }, { label: 'Billing PNBP' }]}
+        title="Billing & Konfirmasi Pembayaran"
+        subtitle="Kelola kode billing resmi Kementerian Agama, pantau masa berlaku tagihan 7 hari kalender, dan lakukan konfirmasi setoran NTPN secara aman."
+        badges={(
+          <>
+            <span className="rounded-md border border-civicGold-700/40 bg-civicGold-100 px-2.5 py-0.5 text-xs font-semibold text-civicGold-700">
               Penerimaan Negara Bukan Pajak (PNBP)
             </span>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-              Billing & Konfirmasi Pembayaran
-            </h1>
-            <p className="text-xs sm:text-sm text-brand-100/90 max-w-2xl leading-relaxed">
-              Kelola kode billing resmi Kementerian Agama, pantau masa berlaku tagihan 7 hari kalender, dan lakukan konfirmasi setoran NTPN secara aman.
-            </p>
-          </div>
-
-          <Button
-            onClick={fetchPayments}
-            disabled={loading}
-            variant="outline"
-            className="text-xs !bg-white/10 hover:!bg-white/20 !border-white/40 hover:!border-white/60 !text-white focus:!ring-white/70 focus:!ring-offset-brand-900 shrink-0 self-start sm:self-center"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+            <span className="rounded-md border border-brand-100 bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-800">
+              SLA Pembayaran: 7 Hari Kalender
+            </span>
+          </>
+        )}
+        actions={(
+          <Button onClick={fetchPayments} disabled={loading} variant="outline">
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Muat Ulang
           </Button>
-        </div>
+        )}
+      />
 
-        {/* Quick Metrics Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-          <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-civicGold-500">
-              <Clock className="w-5 h-5" />
-            </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {[
+          { label: 'Menunggu Bayar', count: metrics.unpaidCount, icon: Clock, tone: 'bg-civic-warningSoft text-civic-warning' },
+          { label: 'Dalam Verifikasi', count: metrics.paidCount, icon: Receipt, tone: 'bg-civic-infoSoft text-civic-info' },
+          { label: 'Lunas & Sah', count: metrics.verifiedCount, icon: ShieldCheck, tone: 'bg-civic-successSoft text-civic-success' },
+        ].map(({ label, count, icon: Icon, tone }) => (
+          <div key={label} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-4 shadow-2xs">
+            <div className={`rounded-lg p-2.5 ${tone}`}><Icon className="w-5 h-5" /></div>
             <div>
-              <p className="text-xs text-brand-100/80 font-medium">Menunggu Bayar</p>
-              <p className="text-lg font-extrabold text-white">{metrics.unpaidCount} Tagihan</p>
+              <p className="text-xs font-medium text-ink-muted">{label}</p>
+              <p className="text-lg font-bold text-ink">{count} Tagihan</p>
             </div>
           </div>
-
-          <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-white">
-              <Receipt className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-xs text-brand-100/80 font-medium">Dalam Verifikasi</p>
-              <p className="text-lg font-extrabold text-white">{metrics.paidCount} Tagihan</p>
-            </div>
-          </div>
-
-          <div className="bg-brand-950/40 rounded-xl p-3.5 border border-brand-800 flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-white/10 ring-1 ring-white/15 text-brand-200">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-xs text-brand-100/80 font-medium">Lunas & Sah</p>
-              <p className="text-lg font-extrabold text-white">{metrics.verifiedCount} Tagihan</p>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
 
       {/* Filter Tabs & Search Controls */}

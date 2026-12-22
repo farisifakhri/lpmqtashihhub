@@ -159,6 +159,9 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     if (pathname.startsWith('/internal/master-intake')) {
       return { parent: 'Penerimaan', name: 'Intake Master Fisik' };
     }
+    if (pathname.startsWith('/internal/verifications/')) {
+      return { parent: 'Antrean Verifikasi', parentPath: '/internal/verifications', name: 'Pemeriksaan Naskah' };
+    }
     if (pathname.startsWith('/internal/verifications')) {
       return { parent: 'Verifikasi', name: 'Verifikasi Berkas Naskah' };
     }
@@ -177,6 +180,9 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     if (pathname.startsWith('/internal/distributions/monitoring')) {
       return { parent: 'Distribusi', name: 'Monitoring Distribusi' };
     }
+    if (pathname.startsWith('/internal/distributions/archive')) {
+      return { parent: 'Distribusi', name: 'Riwayat Naskah Selesai' };
+    }
     if (pathname.startsWith('/internal/distributions')) {
       return { parent: 'Distribusi', name: 'Distribusi Sidang & SK Tim' };
     }
@@ -188,6 +194,18 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     }
     if (pathname.startsWith('/internal/documents')) {
       return { parent: 'Dokumen Resmi', name: 'Berita Acara & STT' };
+    }
+    if (pathname.startsWith('/internal/paraf')) {
+      return { parent: 'Pengesahan', name: 'Antrean Paraf & Pengesahan' };
+    }
+    if (pathname.startsWith('/internal/reports/sla')) {
+      return { parent: 'Dashboard Laporan', parentPath: '/internal/reports', name: 'Laporan SLA' };
+    }
+    if (pathname.startsWith('/internal/reports')) {
+      return { parent: 'Laporan', name: 'Dashboard Laporan' };
+    }
+    if (pathname.startsWith('/internal/landing-page')) {
+      return { parent: 'Tata Kelola Sistem', name: 'Kelola Landing Page' };
     }
     if (pathname.startsWith('/internal/signatures')) {
       return { parent: 'Pengesahan', name: 'Pusat Tanda Tangan' };
@@ -290,9 +308,15 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                   {breadcrumb.parent && (
                     <li className="flex items-center gap-1.5 text-ink-muted/80">
                       <ChevronRight className="w-3 h-3 text-ink-muted/40 shrink-0" />
-                      <span className="whitespace-nowrap font-medium text-xs">
-                        {breadcrumb.parent}
-                      </span>
+                      {breadcrumb.parentPath ? (
+                        <Link to={breadcrumb.parentPath} className="whitespace-nowrap font-medium text-xs hover:text-brand-fg hover:underline">
+                          {breadcrumb.parent}
+                        </Link>
+                      ) : (
+                        <span className="whitespace-nowrap font-medium text-xs">
+                          {breadcrumb.parent}
+                        </span>
+                      )}
                     </li>
                   )}
                   <li className="flex items-center gap-1.5 min-w-0">

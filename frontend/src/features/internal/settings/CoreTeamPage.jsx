@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import apiClient from '@/api/client';
 import { userApi } from '@/api/user.api';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const fields = [
   ['verifier_id', 'VERIFIKATOR', 'Verifikator'],
@@ -129,11 +130,11 @@ export function CoreTeamPage() {
     });
   };
 
-  return <main className="max-w-6xl mx-auto p-6 space-y-6">
-    <div>
-      <h1 className="text-2xl font-bold">Rotasi tim inti</h1>
-      <p className="text-sm text-ink-muted">Tim dipilih urut saat verifikator ditugaskan. Tim yang sudah melekat pada permohonan tetap sama.</p>
-    </div>
+  return <main className="max-w-7xl mx-auto space-y-6 pb-12">
+    <PageHeader
+      title="Rotasi tim inti"
+      subtitle="Tim dipilih urut saat verifikator ditugaskan. Tim yang sudah melekat pada permohonan tetap sama."
+    />
     {error && <p role="alert" className="text-civic-danger">{error}</p>}
     {message && <p role="status" className="text-brand-fg">{message}</p>}
     <section className="border rounded-xl p-4 space-y-3">

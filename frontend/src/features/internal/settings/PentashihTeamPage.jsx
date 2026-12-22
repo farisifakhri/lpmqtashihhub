@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import apiClient from '@/api/client';
 import { masterApi } from '@/api/master.api';
+import { Button } from '@/components/ui/Button';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const emptyForm = () => ({
@@ -85,14 +87,12 @@ export function PentashihTeamPage() {
   const q = search.trim().toLowerCase();
   const shownCandidates = candidates.filter(user => !q || [user.name, user.nip, user.email].some(value => value?.toLowerCase().includes(q)));
 
-  return <main className="max-w-6xl mx-auto p-6 space-y-6">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-bold">Kelompok tim pentashih</h1>
-        <p className="text-sm text-ink-muted">Kelompok aktif muncul sebagai pilihan saat distributor memulai penugasan pentashihan.</p>
-      </div>
-      <button type="button" disabled={busy} onClick={() => openForm(null)} className="rounded bg-brand-700 px-4 py-2 text-sm text-white disabled:opacity-50">Tambah kelompok</button>
-    </div>
+  return <main className="max-w-7xl mx-auto space-y-6 pb-12">
+    <PageHeader
+      title="Kelompok tim pentashih"
+      subtitle="Kelompok aktif muncul sebagai pilihan saat distributor memulai penugasan pentashihan."
+      actions={<Button type="button" disabled={busy} onClick={() => openForm(null)}>Tambah kelompok</Button>}
+    />
     {error && !form && <p role="alert" className="text-civic-danger">{error}</p>}
     {message && <p role="status" className="text-brand-fg">{message}</p>}
 

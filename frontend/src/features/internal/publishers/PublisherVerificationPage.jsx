@@ -29,6 +29,7 @@ import { publisherRegistrationApi } from "@/api/publisher-registration.api";
 import { AccountSlaSummary } from "@/components/common/AccountSlaSummary";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { PrivateFileViewer } from "@/components/common/PrivateFileViewer";
 import { ConfirmationSummaryDialog } from "@/components/common/ConfirmationSummaryDialog";
 import { invalidateQueueCounts } from "@/api/queue.api";
@@ -433,33 +434,17 @@ export const PublisherVerificationPage = () => {
     };
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 lg:p-8 animate-page-in">
-            {/* Header Halaman */}
-            <header className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-100 text-brand-800 text-xs font-bold uppercase tracking-wider mb-1">
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Tata Kelola Penerbit</span>
-                    </div>
-                    <h1 className="text-2xl font-bold text-ink">
-                        Verifikasi Pendaftaran Penerbit
-                    </h1>
-                    <p className="mt-1 max-w-2xl text-xs sm:text-sm text-ink-muted">
-                        Pemeriksaan berkas legalitas, peninjauan potensi risiko keamanan berkas, dan pengambilan keputusan persetujuan pendaftaran akun penerbit mushaf Al-Qur'an.
-                    </p>
-                </div>
-
-                <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isLoading}
-                    onClick={loadRegistrations}
-                    className="cursor-pointer"
-                >
-                    <RefreshCw className={`h-4 w-4 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
-                    <span>Muat Ulang</span>
-                </Button>
-            </header>
+        <div className="space-y-6 animate-page-in">
+            <PageHeader
+                title="Verifikasi Pendaftaran Penerbit"
+                subtitle="Pemeriksaan berkas legalitas, peninjauan potensi risiko keamanan berkas, dan pengambilan keputusan persetujuan pendaftaran akun penerbit mushaf Al-Qur'an."
+                actions={(
+                    <Button variant="outline" size="sm" disabled={isLoading} onClick={loadRegistrations}>
+                        <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+                        Muat Ulang
+                    </Button>
+                )}
+            />
 
             {/* Alert Notifikasi Sukses / Error */}
             {successMessage && (

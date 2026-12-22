@@ -32,6 +32,7 @@ import { DokumentatorHistoryModal } from './components/DokumentatorHistoryModal'
 import { SttDraftDialog } from './components/SttDraftDialog';
 import { ExemplarReceiptCard } from './components/ExemplarReceiptCard';
 import { layananLabel } from '@/lib/glossary';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const archiveHref = (id) => `/internal/archive?id=${encodeURIComponent(id)}`;
 
@@ -471,25 +472,10 @@ export const DokumentatorArchivePage = () => {
         objectName={sttSubmitTarget?.label}
         loading={saving}
       />
-      {/* Page Header */}
-      <div className="bg-surface border-b border-line -mt-6 -mx-6 px-6 py-5 sm:px-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="hidden sm:flex w-12 h-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 border border-brand-100 text-brand-700">
-              <FolderArchive className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="text-2xs font-semibold uppercase tracking-wider text-brand-fg">
-                Modul Pengarsipan & Verifikasi Fisik
-              </div>
-              <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight mt-0.5">
-                Dokumentator: Pengarsipan Naskah & Deposit Mushaf
-              </h1>
-              <p className="text-sm text-ink-muted mt-1 max-w-3xl">
-                Pencatatan berkas arsip naskah master, verifikasi tanda terima deposit 5 eksemplar, dan evaluasi mutu fisik sesuai standar Tashih.go.id.
-              </p>
-            </div>
-          </div>
+      <PageHeader
+        title="Dokumentator: Pengarsipan Naskah & Deposit Mushaf"
+        subtitle="Pencatatan berkas arsip naskah master, verifikasi tanda terima deposit 5 eksemplar, dan evaluasi mutu fisik sesuai standar Tashih.go.id."
+        actions={(
           <Button
             variant="outline"
             size="sm"
@@ -498,13 +484,12 @@ export const DokumentatorArchivePage = () => {
               if (selectedId) loadDetail(selectedId);
             }}
             disabled={loadingList}
-            className="self-start md:self-center"
           >
             <RefreshCw className={clsx('w-4 h-4', loadingList && 'animate-spin')} />
             Segarkan
           </Button>
-        </div>
-      </div>
+        )}
+      />
 
       {/* Main Grid: Master List (Left) and Workspace (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

@@ -16,7 +16,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  PanelsTopLeft,
   Layers,
   ChevronDown,
   FileCheck,
@@ -30,6 +29,7 @@ import { InformationGuideManagement } from './InformationGuideManagement';
 import { ServiceDocumentManagement } from './ServiceDocumentManagement';
 import { ComplaintManagement } from '@/features/complaints/ComplaintManagement';
 import { ComplaintCategoryManagement } from '@/features/complaints/ComplaintCategoryManagement';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { FaqManagement } from './FaqManagement';
 import { HeroSlideManagement } from './HeroSlideManagement';
 import { QuickLinkManagement } from './QuickLinkManagement';
@@ -467,23 +467,10 @@ export const LandingPageManagementPage = () => {
         </div>
       )}
 
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-2xs font-bold text-brand-800">
-              <PanelsTopLeft className="h-3.5 w-3.5" />
-              <span>Tata Kelola Sistem</span>
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-ink tracking-tight">
-            Kelola Landing Page
-          </h1>
-          <p className="text-xs sm:text-sm text-ink-muted mt-0.5">
-            Manajemen konten publikasi landing page dan dokumen regulasi resmi Layanan Pentashihan LPMQ
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Kelola Landing Page"
+        subtitle="Manajemen konten publikasi landing page dan dokumen regulasi resmi Layanan Pentashihan LPMQ"
+      />
 
       <nav aria-label="Navigasi menu landing page" className="border-b border-line">
         <div className="flex items-center gap-2 overflow-x-auto pb-px">

@@ -8,6 +8,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { checkIsPemaraf } from '@/lib/roles';
 import { PARAF_TYPES, ParafCheckout, ParafSelectBox, parafKey } from './ParafCheckout';
 import { Modal } from '@/components/ui/Modal';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { ReturnDistributionForm } from '@/features/distribution/ReturnDistributionForm';
 
 // Warna & ikon per alur; urutan = urutan chip segmentasi.
@@ -40,7 +41,6 @@ const ParafDots = ({ done, required }) => (
 const MODE_UI = {
   paraf: {
     roleLabel: 'Pemaraf', icon: Stamp, heading: 'Antrean Paraf', sectionTitle: 'Antrean Paraf Saya',
-    hero: 'from-brand-800 to-brand-950',
     lead: 'Centang dokumen yang sudah Anda telaah, lalu bubuhkan paraf sekaligus. Setelah seluruh Pemaraf memaraf, dokumen diteruskan ke Kepala LPMQ untuk disahkan.',
     waitingLabel: 'Menunggu paraf Anda', caption: 'Dokumen yang menunggu paraf Anda',
     loadingText: 'Memuat antrean paraf...', emptyTitle: 'Semua sudah diparaf',
@@ -49,7 +49,6 @@ const MODE_UI = {
   },
   approve: {
     roleLabel: 'Kepala LPMQ', icon: ShieldCheck, heading: 'Antrean Pengesahan', sectionTitle: 'Antrean Pengesahan Saya',
-    hero: 'from-brand-900 to-ink',
     lead: 'Dokumen yang paraf seluruh Pemaraf-nya sudah lengkap dan kini menunggu pengesahan Anda. Centang yang sudah Anda telaah, lalu sahkan sekaligus; nomor surat resmi dan kode billing diterbitkan otomatis.',
     waitingLabel: 'Menunggu pengesahan Anda', caption: 'Dokumen yang menunggu pengesahan Anda',
     loadingText: 'Memuat antrean pengesahan...', emptyTitle: 'Semua sudah disahkan',
@@ -117,31 +116,32 @@ export const ParafQueuePage = () => {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-10">
-      {/* Hero */}
-      <section className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${ui.hero} p-6 text-white shadow-lg sm:p-8`}>
-        <RoleIcon aria-hidden="true" className="pointer-events-none absolute -bottom-8 -right-6 h-48 w-48 rotate-12 text-white/5" />
-        <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/20">
-          <RoleIcon className="h-3.5 w-3.5" aria-hidden="true" /> {ui.roleLabel} · {currentUser?.name}
-        </p>
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">{ui.heading}</h1>
-        <p className="mt-1 max-w-2xl text-sm text-white/75">{ui.lead}</p>
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
-            <p className="text-xs text-white/70">{ui.waitingLabel}</p>
-            <p className="mt-1 text-3xl font-black">{state.items.length}</p>
+      <PageHeader
+        title={ui.heading}
+        subtitle={ui.lead}
+        badges={(
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-900">
+            <RoleIcon className="h-3.5 w-3.5" aria-hidden="true" /> {ui.roleLabel} · {currentUser?.name}
+          </span>
+        )}
+      />
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          { label: ui.waitingLabel, value: state.items.length },
+          {
+            label: 'Paling lama menunggu',
+            value: oldest ? `${waitingDays(oldest.requested_at)} hari` : '-',
+            note: oldest ? `sejak ${formatDate(oldest.requested_at)}` : 'Tidak ada antrean',
+          },
+          { label: 'Urutan antrean', value: 'Terlama di atas', note: ui.queueNote },
+        ].map(({ label, value, note }) => (
+          <div key={label} className="rounded-xl border border-line bg-surface p-4 shadow-2xs">
+            <p className="text-xs text-ink-muted">{label}</p>
+            <p className="mt-1 text-xl font-bold text-ink">{value}</p>
+            {note && <p className="mt-0.5 text-xs text-ink-muted">{note}</p>}
           </div>
-          <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
-            <p className="text-xs text-white/70">Paling lama menunggu</p>
-            <p className="mt-1 text-lg font-bold">{oldest ? `${waitingDays(oldest.requested_at)} hari` : '-'}</p>
-            <p className="text-xs text-white/60">{oldest ? `sejak ${formatDate(oldest.requested_at)}` : 'Tidak ada antrean'}</p>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
-            <p className="text-xs text-white/70">Urutan antrean</p>
-            <p className="mt-1 text-sm font-bold">Terlama di atas</p>
-            <p className="text-xs text-white/60">{ui.queueNote}</p>
-          </div>
-        </div>
-      </section>
+        ))}
+      </div>
 
       {/* Tabel antrean (pola sama dengan "Antrean Kerja Pentashihan" di dashboard) */}
       <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">

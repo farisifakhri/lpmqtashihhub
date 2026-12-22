@@ -11,6 +11,7 @@ import { TashihLoader } from '@/components/ui/TashihLoader';
 import { DokumentatorDocumentsPanel } from './components/DokumentatorDocumentsPanel';
 import { DokumentatorArchiveForm } from './components/DokumentatorArchiveForm';
 import { layananLabel } from '@/lib/glossary';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 // Sama dengan authorize POST /registrations/:id/documentation di backend
 const ARCHIVE_RECORDER_ROLES = ['DOKUMENTATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'];
@@ -288,23 +289,16 @@ export const DokumentasiArsipView = () => {
 
   return (
     <main className="mx-auto max-w-7xl space-y-5 pb-12">
-      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="hidden sm:flex w-11 h-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 border border-brand-100 text-brand-700">
-            <FolderArchive className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-ink">Arsip Dokumen</h1>
-            <p className="text-sm text-ink-muted">Kumpulan dokumen dan formulir verifikasi dokumentasi per pendaftaran mushaf.</p>
-          </div>
-        </div>
-        {!selectedId && (
-          <Button variant="outline" size="sm" onClick={fetchList} disabled={loading} className="self-start sm:self-center">
+      <PageHeader
+        title="Arsip Dokumen"
+        subtitle="Kumpulan dokumen dan formulir verifikasi dokumentasi per pendaftaran mushaf."
+        actions={!selectedId && (
+          <Button variant="outline" size="sm" onClick={fetchList} disabled={loading}>
             <RefreshCw className={clsx('w-4 h-4', loading && 'animate-spin')} />
             Segarkan
           </Button>
         )}
-      </header>
+      />
 
       {selectedId ? (
         <ArchiveDetail id={selectedId} canRecordArchive={canRecordArchive} onBack={closeDetail} onSaved={fetchList} />
