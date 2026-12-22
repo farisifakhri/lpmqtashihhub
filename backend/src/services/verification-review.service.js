@@ -1404,10 +1404,7 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
     await failDispatch(409, `Surat hasil verifikasi belum dapat dikirimkan pada status pengajuan ${reg.status}.`);
   }
 
-  const recipientEmail = reg.publisher?.user?.email || reg.publisher?.email;
-  if (!recipientEmail || typeof recipientEmail !== 'string' || !recipientEmail.trim() || !recipientEmail.includes('@')) {
-    await failDispatch(400, 'Alamat email penerbit tidak ditemukan atau tidak valid pada data pendaftaran. Perbarui kontak akun penerbit terlebih dahulu sebelum mengirimkan surat hasil verifikasi.');
-  }
+  // Email penerbit tidak lagi menahan penyampaian di portal; masalah email dicatat sesudahnya.
   const recipientName = reg.publisher?.legal_name || 'Penerbit';
   const decision = doc.content_snapshot?.decision || doc.assignment?.decision || 'PASSED';
   if (!['PASSED', 'REJECTED', 'REVISION_REQUIRED'].includes(decision)) {
@@ -1445,67 +1442,17 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
     fail(409, `Surat hasil verifikasi sedang dalam proses pengiriman atau belum siap dikirim (status: ${workStatusLabel(fresh?.status)}).`);
   }
 
-  const idempotencyKey = `send_verification_${doc.id}_v${doc.version}`;
-
-  const subject = decision === 'PASSED'
-    ? `Hasil Verifikasi Mushaf: Naskah Memenuhi Syarat (${reg.registration_no})`
-    : decision === 'REJECTED'
-    ? `Hasil Verifikasi Mushaf: Permohonan Naskah Ditolak (${reg.registration_no})`
-    : `Hasil Verifikasi Mushaf: Perbaikan Diperlukan (${reg.registration_no})`;
-
-  // 1. Eksekusi pengiriman email melalui provider
+  // 1. Penyampaian di portal penerbit (status, tagihan, notifikasi) dalam satu transaksi, tanpa menunggu email.
+  let delivered;
   try {
-    await sendOutboxEmail(prisma, {
-      registrationId: reg.id,
-      documentId: doc.id,
-      idempotencyKey,
-      recipientEmail,
-      recipientName,
-      subject,
-      template: decision === 'PASSED'
-        ? 'VERIFICATION_PASSED'
-        : decision === 'REJECTED'
-        ? 'VERIFICATION_REJECTED'
-        : 'VERIFICATION_REVISION',
-      payload: {
-        registration_no: reg.registration_no,
-        title: reg.title,
-        decision,
-        notes: doc.content_snapshot?.notes || '',
-        letter_text: doc.content_snapshot?.letter_text || '',
-        billing_no: approvedPayment?.billing_no || null,
-        billing_amount: approvedPayment
-          ? String(reg.fee_sla_snapshot?.total_fee ?? approvedPayment.amount)
-          : null,
-        billing_expires_at: approvedPayment?.expires_at || null,
-      },
-    });
-  } catch (error) {
-    // Tandai status dokumen EMAIL_FAILED dengan dispatch_error
-    await prisma.verificationDocument.update({
-      where: { id: doc.id },
-      data: {
-        status: 'EMAIL_FAILED',
-        dispatch_error: error.message,
-      },
-    });
-    await audit(prisma, user, 'SEND_VERIFICATION_EMAIL_FAILED', 'VerificationDocument', doc.id, {
-      error: error.message,
-      status: 'EMAIL_FAILED',
-    }, req);
-    fail(502, `Pengiriman email hasil verifikasi gagal: ${error.message}. Status dokumen kini EMAIL_FAILED. Silakan coba kirim ulang.`);
-  }
-
-  // 2. Transaksi atomik transisi status berhasil
-  try {
-    return await prisma.$transaction(async tx => {
+    delivered = await prisma.$transaction(async tx => {
     const now = new Date();
     const updatedDoc = await tx.verificationDocument.update({
       where: { id: doc.id },
       data: {
         status: 'SENT',
         sent_at: now,
-        sent_channel: 'EMAIL',
+        sent_channel: 'PORTAL',
         sent_to: recipientName,
         dispatch_error: null,
       },
@@ -1618,16 +1565,99 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
     return { document: updatedDoc, payment };
     }, transactionOptions);
   } catch (txError) {
+    // Belum sampai ke portal: kembalikan ke Ditandatangani agar bisa dikirim ulang.
     await prisma.verificationDocument.update({
       where: { id: doc.id },
       data: {
-        status: 'EMAIL_FAILED',
-        dispatch_error: `Gagal memperbarui status transaksi verifikasi: ${txError.message}`,
+        status: 'SIGNED',
+        dispatch_error: `Gagal menyampaikan hasil ke portal penerbit: ${txError.message}`,
       },
     }).catch(() => {});
-    fail(500, `Gagal menyelesaikan proses pengiriman: ${txError.message}. Status dokumen dikembalikan ke EMAIL_FAILED.`);
+    fail(500, `Gagal menyampaikan hasil verifikasi ke portal penerbit: ${txError.message}. Silakan coba kirim ulang.`);
   }
+
+  // 2. Email pemberitahuan terpisah: gagal email tidak membatalkan penyampaian di portal.
+  const emailError = await deliverResultEmail({ ...doc, ...delivered.document, registration: reg }, decision, approvedPayment, user, req);
+  return { ...delivered, document: { ...delivered.document, dispatch_error: emailError }, email_error: emailError };
 };
+
+const RESULT_EMAIL_TEMPLATE = { PASSED: 'VERIFICATION_PASSED', REJECTED: 'VERIFICATION_REJECTED', REVISION_REQUIRED: 'VERIFICATION_REVISION' };
+const RESULT_EMAIL_SUBJECT = {
+  PASSED: 'Hasil Verifikasi Mushaf: Naskah Memenuhi Syarat',
+  REJECTED: 'Hasil Verifikasi Mushaf: Permohonan Naskah Ditolak',
+  REVISION_REQUIRED: 'Hasil Verifikasi Mushaf: Perbaikan Diperlukan',
+};
+export const EMAIL_FAILED_PREFIX = 'Hasil sudah tampil di portal penerbit, tetapi email pemberitahuan gagal: ';
+
+// Kirim email hasil verifikasi; null bila berhasil, pesan galat bila gagal (dicatat di dispatch_error).
+async function deliverResultEmail(doc, decision, approvedPayment, user = null, req = null) {
+  const reg = doc.registration;
+  const recipientEmail = reg.publisher?.user?.email || reg.publisher?.email;
+  let emailError = null;
+  try {
+    if (!recipientEmail || typeof recipientEmail !== 'string' || !recipientEmail.includes('@')) {
+      throw new Error('alamat email penerbit tidak ditemukan atau tidak valid. Perbarui kontak akun penerbit lalu kirim ulang email.');
+    }
+    await sendOutboxEmail(prisma, {
+      registrationId: reg.id,
+      documentId: doc.id,
+      idempotencyKey: `send_verification_${doc.id}_v${doc.version}`,
+      recipientEmail,
+      recipientName: reg.publisher?.legal_name || 'Penerbit',
+      subject: `${RESULT_EMAIL_SUBJECT[decision]} (${reg.registration_no})`,
+      template: RESULT_EMAIL_TEMPLATE[decision],
+      payload: {
+        registration_no: reg.registration_no,
+        title: reg.title,
+        decision,
+        notes: doc.content_snapshot?.notes || '',
+        letter_text: doc.content_snapshot?.letter_text || '',
+        billing_no: approvedPayment?.billing_no || null,
+        billing_amount: approvedPayment ? String(reg.fee_sla_snapshot?.total_fee ?? approvedPayment.amount) : null,
+        billing_expires_at: approvedPayment?.expires_at || null,
+      },
+    });
+  } catch (error) {
+    emailError = `${EMAIL_FAILED_PREFIX}${error.message}`;
+  }
+  await prisma.verificationDocument.update({ where: { id: doc.id }, data: { dispatch_error: emailError } }).catch(() => {});
+  if (emailError && user) {
+    await audit(prisma, user, 'SEND_VERIFICATION_EMAIL_FAILED', 'VerificationDocument', doc.id, { error: emailError }, req).catch(() => {});
+  }
+  return emailError;
+}
+
+const loadSentResultDoc = documentId => prisma.verificationDocument.findUnique({
+  where: { id: documentId },
+  include: { registration: { include: { publisher: { include: { user: true } } } }, assignment: true },
+});
+
+// Kirim ulang email untuk hasil yang sudah tampil di portal (tidak mengubah status permohonan).
+async function resendResultEmail(doc, user = null, req = null) {
+  const decision = doc.content_snapshot?.decision || doc.assignment?.decision || 'PASSED';
+  const approvedPayment = decision === 'PASSED'
+    ? await prisma.paymentRecord.findFirst({ where: { registration_id: doc.registration_id }, orderBy: { created_at: 'desc' } })
+    : null;
+  return deliverResultEmail(doc, decision, approvedPayment, user, req);
+}
+
+// Latar belakang: coba ulang email hasil verifikasi yang gagal, maksimal 10 kali per surat.
+export async function retryFailedVerificationEmails({ limit = 20 } = {}) {
+  const docs = await prisma.verificationDocument.findMany({
+    where: { status: 'SENT', dispatch_error: { startsWith: EMAIL_FAILED_PREFIX } },
+    orderBy: { sent_at: 'asc' },
+    take: limit,
+    select: { id: true, version: true },
+  });
+  let sent = 0;
+  for (const { id, version } of docs) {
+    const outbox = await prisma.emailOutbox.findUnique({ where: { idempotency_key: `send_verification_${id}_v${version}` } });
+    if (outbox?.retry_count >= 10) continue;
+    const doc = await loadSentResultDoc(id);
+    if (doc && !(await resendResultEmail(doc))) sent++;
+  }
+  return { checked: docs.length, sent };
+}
 
 // Endpoint kirim ulang hasil verifikasi (idempoten)
 export const sendVerificationResult = async (documentId, data, user, req) => {
@@ -1660,14 +1690,20 @@ export const retryVerificationEmail = async (documentId, user, req) => {
   });
 
   if (!doc) fail(404, 'Dokumen verifikasi tidak ditemukan.');
-  if (!['EMAIL_FAILED', 'EMAIL_QUEUED'].includes(doc.status)) {
-    fail(409, `Hanya dokumen yang berstatus Gagal kirim email atau Antre kirim email (tersangkut) yang dapat dicoba kirim ulang (status saat ini: ${workStatusLabel(doc.status)}).`);
+  const emailFailedAfterPortal = doc.status === 'SENT' && doc.dispatch_error?.startsWith(EMAIL_FAILED_PREFIX);
+  if (!emailFailedAfterPortal && !['EMAIL_FAILED', 'EMAIL_QUEUED'].includes(doc.status)) {
+    fail(409, `Hanya dokumen yang emailnya gagal terkirim yang dapat dicoba kirim ulang (status saat ini: ${workStatusLabel(doc.status)}).`);
   }
   const isPrivileged = user.roles?.includes('SUPERADMIN') || user.role === 'SUPERADMIN' || user.roles?.includes('ADMIN_INTERNAL');
   if (doc.assignment && doc.assignment.verifier_id !== user.id && !isPrivileged) {
     fail(403, 'Anda bukan verifikator yang ditugaskan untuk naskah ini.');
   }
 
+  if (emailFailedAfterPortal) {
+    const emailError = await resendResultEmail(await loadSentResultDoc(documentId), user, req);
+    if (emailError) fail(502, emailError);
+    return { success: true, document: await prisma.verificationDocument.findUnique({ where: { id: documentId } }) };
+  }
   return dispatchVerificationResult(documentId, user, req);
 };
 

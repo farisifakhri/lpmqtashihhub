@@ -3,6 +3,7 @@ import { ENV } from './config/env.js';
 import { prisma } from './config/database.js';
 import { markOverdue } from './services/sla.service.js';
 import { autoSyncGoogleHolidays } from './services/calendar.service.js';
+import { retryFailedVerificationEmails } from './services/verification-review.service.js';
 import { dispatchPendingWhatsAppNotifications } from './services/notification.service.js';
 
 const startServer = async () => {
@@ -48,6 +49,12 @@ const startServer = async () => {
     .catch(error => console.error('Sinkron libur Google gagal:', error.message));
   void syncHolidays();
   setInterval(syncHolidays, 24 * 3600_000).unref();
+
+  // Email hasil verifikasi yang gagal (hasil sudah tampil di portal): coba ulang tiap 15 menit.
+  const retryResultEmails = () => retryFailedVerificationEmails()
+    .then(result => { if (result.checked) console.log('📧 Kirim ulang email hasil verifikasi:', JSON.stringify(result)); })
+    .catch(error => console.error('Kirim ulang email hasil verifikasi gagal:', error.message));
+  setInterval(retryResultEmails, 15 * 60_000).unref();
 };
 
 startServer();
