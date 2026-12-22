@@ -1606,10 +1606,28 @@ export const NewRegistrationPage = () => {
                   <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
                   Contoh Halaman (1–3): <span className="font-medium text-ink">{contohHalamanFile?.name || (contohHalamanFileId ? 'Berkas tersimpan' : 'File dipilih')}</span>
                 </p>
-                {(isDigital || isAudioVisual) && (apkFile || apkUrl) && (
+                {(isDigital || isAudioVisual) && (apkFile || apkUrl || apkFileId) && (
                   <p className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
-                    {apkFile ? 'File APK' : 'Tautan naskah'}: <span className="font-medium text-ink break-all">{apkFile?.name || apkUrl}</span>
+                    {apkFile || (!apkUrl && apkFileId) ? 'File APK' : 'Tautan naskah'}: <span className="font-medium text-ink break-all">{apkFile?.name || apkUrl || 'Berkas tersimpan'}</span>
+                  </p>
+                )}
+                {isPerpanjangan && (suratPernyataanFile || suratPernyataanFileId) && (
+                  <p className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+                    Surat Pernyataan: <span className="font-medium text-ink">{suratPernyataanFile?.name || 'Berkas tersimpan'}</span>
+                  </p>
+                )}
+                {isLuarNegeri && (buktiTashihFile || buktiTashihFileId) && (
+                  <p className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+                    Bukti Tashih Asal: <span className="font-medium text-ink">{buktiTashihFile?.name || 'Berkas tersimpan'}</span>
+                  </p>
+                )}
+                {sudahTashihInternal && (buktiTashihInternalFile || buktiTashihInternalFileId) && (
+                  <p className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-brand-700 shrink-0" />
+                    Bukti Tashih Internal: <span className="font-medium text-ink">{buktiTashihInternalFile?.name || 'Berkas tersimpan'}</span>
                   </p>
                 )}
               </div>
