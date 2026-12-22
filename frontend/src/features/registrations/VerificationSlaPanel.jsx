@@ -49,38 +49,31 @@ export function VerificationSlaPanel({ sla, compact = false }) {
         )}
       </div>
 
-      <p className="text-xs text-ink">{sla.summary}</p>
+      <p className="text-xs leading-5 text-ink">{sla.summary}</p>
 
-      <p className="flex items-start gap-1.5 text-xs text-ink-muted">
-        {sla.locked ? (
-          <>
-            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              Terkunci saat disahkan Kepala LPMQ ({dateTimeLabel(sla.cutoff_at)}). Waktu tunggu pembayaran PNBP dan serah terima tidak dihitung.
-            </span>
-          </>
-        ) : (
-          <>
-            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              Batas waktu {dateTimeLabel(sla.due_at)} ({sla.target_working_days} hari kerja = {sla.target_minutes ?? sla.target_working_days * 450} menit kerja). Hitungan berhenti saat disahkan Kepala LPMQ.
-            </span>
-          </>
-        )}
-      </p>
+      {/* Teks dalam <p> blok (min-w-0) agar baris yang membungkus selalu menambah tinggi. */}
+      <div className="flex items-start gap-1.5 text-xs leading-5 text-ink-muted">
+        {sla.locked
+          ? <Lock className="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          : <Clock className="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+        <p className="min-w-0 flex-1 break-words">
+          {sla.locked
+            ? `Terkunci saat disahkan Kepala LPMQ (${dateTimeLabel(sla.cutoff_at)}). Waktu tunggu pembayaran PNBP dan serah terima tidak dihitung.`
+            : `${sla.target_working_days} hari kerja (${sla.target_minutes ?? sla.target_working_days * 450} menit kerja), tanpa akhir pekan, libur nasional, dan cuti bersama. Hitungan berhenti saat disahkan Kepala LPMQ.`}
+        </p>
+      </div>
 
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-0.5 text-xs sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs leading-5 sm:grid-cols-2">
         {sla.started_at && (
-          <div><dt className="inline text-ink-muted">Mulai: </dt><dd className="inline font-mono text-ink">{dateTimeLabel(sla.started_at)}</dd></div>
+          <div className="min-w-0"><dt className="inline text-ink-muted">Mulai: </dt><dd className="inline font-mono text-ink">{dateTimeLabel(sla.started_at)}</dd></div>
         )}
         {sla.due_at && (
-          <div><dt className="inline text-ink-muted">Batas: </dt><dd className="inline font-mono text-ink">{dateTimeLabel(sla.due_at)}</dd></div>
+          <div className="min-w-0"><dt className="inline text-ink-muted">Batas: </dt><dd className="inline font-mono text-ink">{dateTimeLabel(sla.due_at)}</dd></div>
         )}
       </dl>
 
-
       {sla.progress?.current_label && (
-        <p className="text-xs text-ink">
+        <p className="text-xs leading-5 text-ink">
           <span className="font-semibold">Posisi berkas:</span> {sla.progress.current_label}
         </p>
       )}

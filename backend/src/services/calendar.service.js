@@ -127,12 +127,26 @@ export const syncNationalHolidays = async (user, year = new Date().getFullYear()
 };
 
 // Sinkron otomatis (server): tahun berjalan dan tahun depan, agar tenggat lintas tahun tetap terhitung.
-export async function autoSyncGoogleHolidays(now = new Date()) {
+// Tiap tahun diproses terpisah: gagal ambil satu tahun tidak menghentikan tahun lain.
+// Tahun tanpa data libur TIDAK dibuatkan kalender polos (libur akan terlewat); calculateDueAt
+// lalu menolak dengan pesan jelas sampai admin melengkapi, dan kekosongan dicatat di log.
+export async function autoSyncGoogleHolidays(now = new Date(), { fetchHolidays = fetchGoogleHolidays, db = prisma } = {}) {
   const year = now.getFullYear();
   const result = {};
   for (const y of [year, year + 1]) {
-    const holidays = await fetchGoogleHolidays(y);
-    if (holidays.length) result[y] = await prisma.$transaction(tx => applyHolidays(tx, y, holidays, 'GOOGLE_CALENDAR'));
+    let holidays = [];
+    let source = 'GOOGLE_CALENDAR';
+    try {
+      holidays = await fetchHolidays(y);
+    } catch (error) {
+      result[`${y}_error`] = error.message;
+    }
+    if (!holidays.length && y === 2026) {
+      holidays = OFFICIAL_2026_HOLIDAYS;
+      source = 'SKB_3_MENTERI';
+    }
+    if (holidays.length) result[y] = await db.$transaction(tx => applyHolidays(tx, y, holidays, source));
+    else result[`${y}_missing`] = `Data libur nasional/cuti bersama ${y} belum tersedia; lengkapi di Master Kalender Kerja.`;
   }
   return result;
 }
