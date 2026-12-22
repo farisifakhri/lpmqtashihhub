@@ -21,6 +21,40 @@ import { PrivateFileViewer } from '@/components/common/PrivateFileViewer';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { Button } from '@/components/ui/Button';
 import { layananLabel } from '@/lib/glossary';
+import { getLinkPreview } from '@/lib/link-preview';
+
+const LinkPreview = ({ url }) => {
+  const preview = getLinkPreview(url);
+  if (preview?.kind === 'iframe') {
+    return (
+      <iframe
+        src={preview.src}
+        title="Pratinjau tautan naskah"
+        allow="fullscreen; encrypted-media; picture-in-picture"
+        referrerPolicy="strict-origin-when-cross-origin"
+        className="w-full h-full border-0 flex-1 bg-white"
+      />
+    );
+  }
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-white">
+      {preview?.kind === 'audio' && <audio controls src={preview.src} aria-label="Audio naskah" className="w-full max-w-xl" />}
+      {preview?.kind === 'video' && <video controls src={preview.src} aria-label="Video naskah" className="max-w-full max-h-[80%]" />}
+      {!preview && (
+        <p className="text-sm text-ink-muted">Situs ini tidak dapat dipratinjau di sini. Buka tautan di tab baru.</p>
+      )}
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-800 hover:underline break-all"
+      >
+        <ExternalLink className="w-4 h-4 shrink-0" />
+        Buka Tautan
+      </a>
+    </div>
+  );
+};
 
 export function InspectionDocumentStudio({
   allFiles = [],
@@ -168,7 +202,7 @@ export function InspectionDocumentStudio({
                     · {activeFile.file_name || activeFile.original_name || 'Dokumen PDF'}
                   </span>
                   <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-white border border-line text-ink-muted shrink-0">
-                    {activeFile.file_size ? `${Math.round(activeFile.file_size / 1024)} KB` : 'PDF'}
+                    {activeFile.type === 'LINK' ? 'Tautan' : activeFile.file_size ? `${Math.round(activeFile.file_size / 1024)} KB` : 'PDF'}
                   </span>
                 </div>
 
@@ -191,7 +225,11 @@ export function InspectionDocumentStudio({
             {/* Main Document Viewer (Full Width with comfortable height) */}
             <div className="w-full h-[520px] sm:h-[600px] lg:h-[650px] p-2 sm:p-3 bg-surface-subtle flex flex-col justify-center">
               {activeFile ? (
-                activeFile.file_url ? (
+                activeFile.type === 'LINK' ? (
+                  <div className="w-full h-full rounded-xl border border-line overflow-hidden bg-white shadow-2xs flex-1 flex flex-col">
+                    <LinkPreview url={activeFile.file_url} />
+                  </div>
+                ) : activeFile.file_url ? (
                   <div className="w-full h-full rounded-xl border border-line overflow-hidden bg-white shadow-2xs flex-1 flex flex-col">
                     <iframe
                       src={`${activeFile.file_url}#toolbar=0`}
@@ -438,8 +476,8 @@ export function InspectionDocumentStudio({
                     size="sm"
                     className="text-xs"
                   >
-                    <Download className="w-3.5 h-3.5 mr-1" />
-                    Unduh
+                    {activeFile.type === 'LINK' ? <ExternalLink className="w-3.5 h-3.5 mr-1" /> : <Download className="w-3.5 h-3.5 mr-1" />}
+                    {activeFile.type === 'LINK' ? 'Tab Baru' : 'Unduh'}
                   </Button>
                 )}
                 <button
@@ -454,7 +492,9 @@ export function InspectionDocumentStudio({
             </div>
 
             <div className="flex-1 bg-surface-subtle p-2">
-              {activeFile.file_url ? (
+              {activeFile.type === 'LINK' ? (
+                <LinkPreview url={activeFile.file_url} />
+              ) : activeFile.file_url ? (
                 <iframe
                   src={activeFile.file_url}
                   title={activeFile.file_name || 'Naskah Layar Penuh'}

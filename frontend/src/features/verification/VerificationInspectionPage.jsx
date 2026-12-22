@@ -19,6 +19,7 @@ import { InspectionActionPanel } from './components/InspectionActionPanel';
 import { MushafContentReviewTable } from './components/MushafContentReviewTable';
 import { CHECKLIST_DEFINITIONS } from './checklist-definitions';
 import { InspectionDocumentStudio } from './components/InspectionDocumentStudio';
+import { validateHttpsUrl } from '@/features/registrations/steps/registration-validation';
 import { latestManuscriptFiles } from '@/lib/manuscript-files';
 import { SlaPercentBadge } from '@/components/ui/SlaPercentBadge';
 import { VerificationCalculatorTab } from './components/VerificationCalculatorTab';
@@ -231,6 +232,11 @@ export const VerificationInspectionPage = () => {
         version: 1,
       });
       knownFileIds.add(meta.surat_pernyataan_perubahan_file_id);
+    }
+    // Tautan naskah digital/audio dari penerbit ikut menjadi tab pratinjau; selain HTTPS tidak dibuka.
+    const link = (detail?.registration?.apk_url || meta.apk_url || '').trim();
+    if (link && !validateHttpsUrl(link)) {
+      list.push({ id: 'tautan-naskah', type: 'LINK', file_name: link, file_url: link });
     }
     return list;
   }, [detail?.registration]);
@@ -766,6 +772,7 @@ export const VerificationInspectionPage = () => {
   const getFileLabel = (f) => {
     if (!f) return 'Berkas';
     const type = f.type || f.file_type;
+    if (type === 'LINK') return 'Tautan Naskah';
     if (type === 'COVER') return 'Sampul / Cover';
     if (type === 'SURAT_PERMOHONAN' || f.file_id === registration.foreign_metadata?.surat_permohonan_file_id) return 'Surat Permohonan';
     if (type === 'SAMPLE_PAGE_1_5' || type === 'SAMPLE_PAGE') return 'Sampel Hal 1-3';

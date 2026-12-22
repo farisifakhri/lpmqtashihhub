@@ -64,7 +64,7 @@ export const resolveMatchedServiceAndAddons = ({
   const isLuarNegeri =
     kategoriPendaftaran === 'Mushaf Luar Negeri' ||
     selectedJenisNaskah.includes("1. Mushaf Al-Qur'an Luar Negeri");
-  const isAudioVisual = selectedJenisNaskah.includes('2. Audio/Visual');
+  const isAudioVisual = selectedJenisNaskah.some((j) => j.toLowerCase().includes('audio'));
   const isDigital = selectedJenisNaskah.includes('2. Digital');
   const isBraille =
     jenisStandarMushaf === 'Mushaf Standar Braille' ||
@@ -567,8 +567,12 @@ export const NewRegistrationPage = () => {
     addons,
   ]);
 
-  const isDigital = selectedJenisNaskah.includes('2. Digital');
-  const isAudioVisual = selectedJenisNaskah.includes('2. Audio/Visual');
+  // Samakan dengan validasi server (registration.service.js): nama item Data Induk bisa "Audio", "Mushaf Al-Qur'an Audio", dst.
+  const hasMedia = (keyword, serviceKind) =>
+    selectedJenisNaskah.some((label) => label.toLowerCase().includes(keyword)) ||
+    jenisNaskahItems.some((item) => item.service_kind === serviceKind && selectedJenisNaskah.includes(jenisNaskahLabel(item)));
+  const isDigital = hasMedia('digital', 'DIGITAL');
+  const isAudioVisual = hasMedia('audio', 'AUDIO_VISUAL');
   const isPerpanjangan = kategoriPendaftaran === 'Perpanjangan Tanda Tashih';
   const isLuarNegeri =
     kategoriPendaftaran === 'Mushaf Luar Negeri' ||
