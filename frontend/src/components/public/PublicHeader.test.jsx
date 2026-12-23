@@ -5,6 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { PublicHeader, PUBLIC_INFORMATION_NAV_ITEMS, PUBLIC_NAV_ITEMS } from './PublicHeader';
 
 describe('PublicHeader', () => {
+  it('logo membuka beranda secara bawaan', () => {
+    render(<MemoryRouter><PublicHeader navItems={PUBLIC_INFORMATION_NAV_ITEMS} /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'LPMQ Kemenag RI' })).toHaveAttribute('href', '/');
+  });
+
   it('shows the desktop navigation from the xl breakpoint and reserves hamburger for smaller screens', () => {
     render(
       <MemoryRouter>

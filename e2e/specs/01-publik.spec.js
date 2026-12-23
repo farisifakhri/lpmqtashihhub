@@ -24,7 +24,7 @@ test.describe('Halaman publik', () => {
     ['/informasi/panduan-permohonan-surat-tanda-tashih', /Panduan/i],
     ['/informasi/sop-pelayanan-surat-tanda-tashih', /SOP/i],
     ['/informasi/direktori-penerbit-mushaf', /Direktori Penerbit Mushaf/i],
-    ['/informasi/survei-ikm-ipak-pelayanan-surat-tanda-tashih', /Survei IKM/i],
+    ['/informasi/survei-ikm-ipak-pelayanan-surat-tanda-tashih', /Hasil Survei/i],
     ['/informasi/siaran-pers', /Siaran Pers/i],
     ['/informasi/unduh-dokumen-pelayanan-surat-tanda-tashih', /Unduh Dokumen/i],
   ];

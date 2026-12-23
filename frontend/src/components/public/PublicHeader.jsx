@@ -46,7 +46,7 @@ export const PublicHeader = ({
   activeHref,
   handleNavigate,
   navItems = PUBLIC_NAV_ITEMS,
-  logoHref = '#beranda',
+  logoHref = '/',
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);

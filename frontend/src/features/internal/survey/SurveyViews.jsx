@@ -224,7 +224,7 @@ function DonutChart({ rows, label }) {
 // Kartu demografi: diagram donat + rincian angkanya (angka tetap terbaca tanpa melihat diagram).
 export function DistributionCard({ title, rows }) {
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-white p-4">
+    <div className="min-w-0 space-y-3 rounded-xl border border-line bg-white p-4">
       <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">{title}</h4>
       {!rows.length ? <p className="text-xs text-ink-muted">Belum ada data.</p> : (
         <div className="flex items-center gap-4">

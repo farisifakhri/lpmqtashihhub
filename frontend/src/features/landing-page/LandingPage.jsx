@@ -511,7 +511,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
           isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
       >
-      <PublicHeader handleNavigate={handleNavigate} />
+      <PublicHeader handleNavigate={handleNavigate} logoHref="#beranda" />
 
       {/* Main Content */}
       <main className="mx-auto w-full min-w-0 max-w-[1400px] space-y-12 px-5 py-3 sm:px-8 lg:px-12 lg:py-4">
