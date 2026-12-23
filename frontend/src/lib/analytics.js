@@ -28,19 +28,25 @@ export function trackPage(pathname, isPublic) {
   const allowed = isPublic && getConsent() === 'granted';
   window[`ga-disable-${MEASUREMENT_ID}`] = !allowed;
   if (!allowed) return;
-  if (!window.gtag) {
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function gtag() { window.dataLayer.push(arguments); };
-    window.gtag('js', new Date());
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(MEASUREMENT_ID)}`;
-    document.head.appendChild(script);
-  }
   const { origin } = window.location;
-  window.gtag('config', MEASUREMENT_ID, {
+  const page = {
     page_location: origin + pathname,
     page_title: document.title,
     page_referrer: document.referrer.startsWith(origin) ? origin : document.referrer,
-  });
+  };
+  if (window.gtag) {
+    window.gtag('set', page);
+    window.gtag('event', 'page_view');
+    return;
+  }
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function gtag() { window.dataLayer.push(arguments); };
+  // `set` wajib sebelum `js`: kalau tidak, Google mencatat alamat asli lengkap dengan kode dan token.
+  window.gtag('set', page);
+  window.gtag('js', new Date());
+  window.gtag('config', MEASUREMENT_ID);
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(MEASUREMENT_ID)}`;
+  document.head.appendChild(script);
 }

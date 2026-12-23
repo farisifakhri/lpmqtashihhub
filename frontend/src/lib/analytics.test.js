@@ -38,5 +38,11 @@ it('hanya mencatat halaman publik setelah pengguna setuju', async () => {
   expect(scripts()).toHaveLength(1);
   expect(window[`ga-disable-${ID}`]).toBe(true);
   expect(JSON.stringify(window.dataLayer.map((entry) => [...entry]))).not.toContain('token-rahasia');
-  expect(window.dataLayer.at(-1)[2].page_location).toBe(`${window.location.origin}/faq`);
+  // Alamat bersih harus dikirim sebelum `js`, karena `js` langsung mencatat halaman pertama.
+  expect(window.dataLayer.map((entry) => entry[0])).toEqual(['set', 'js', 'config']);
+  expect(window.dataLayer[0][1].page_location).toBe(`${window.location.origin}/faq`);
+
+  analytics.trackPage('/login', true);
+  expect(window.dataLayer.slice(3).map((entry) => entry[0])).toEqual(['set', 'event']);
+  expect(window.dataLayer[3][1].page_location).toBe(`${window.location.origin}/login`);
 });
