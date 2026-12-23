@@ -52,10 +52,11 @@ Seluruh kueri basis data mentah telah diaudit dan dipastikan menggunakan *parame
 
 ### 3.3 Pembatasan Laju Permintaan (Rate Limiting)
 Semua titik masuk publik dilengkapi pembatasan laju berbasis IP client:
-1. `authRateLimiter`: 20 percobaan / 15 menit per IP (mencegah credential stuffing).
-2. `forgotPasswordRateLimiter`: 5 permintaan / 15 menit per kombinasi IP & email (mencegah spam email OTP/reset).
-3. `publisherRegistrationRateLimiter`: 10 pendaftaran / 15 menit per IP.
-4. `publisherStatusCheckRateLimiter`: 20 pengecekan status / 15 menit per IP.
+1. Login: 15 percobaan gagal / 15 menit per akun per IP, 60 per IP, dan 50 per akun dari semua IP.
+2. Reset kata sandi: 15 percobaan gagal / 15 menit per IP dan 100 dari semua IP.
+3. `forgotPasswordRateLimiter`: 5 permintaan / 15 menit per kombinasi IP & email, atau per IP untuk WhatsApp (mencegah spam kode OTP/reset).
+4. `publisherRegistrationRateLimiter`: 10 pendaftaran / 15 menit per IP.
+5. `publisherStatusCheckRateLimiter`: 20 pengecekan status / 15 menit per IP.
 
 Ketika batas terlampaui, server mengembalikan status HTTP `429 Too Many Requests` dengan kode `RATE_LIMITED`.
 
@@ -120,4 +121,4 @@ flowchart LR
 4. **Penyelarasan Variabel Lingkungan Node.js:**
    - Mengubah `NODE_ENV=production` pada server backend.
    - Mengisi `JWT_SECRET` dengan string acak kriptografis 64 karakter (`openssl rand -hex 32`).
-   - Menyetel `TRUST_PROXY=1` agar Express dapat membaca IP asli pengguna di balik proxy Nginx secara akurat.
+   - Menyetel `TRUST_PROXY` sesuai jumlah proxy di depan backend (Nginx ditambah tiap proxy di depannya) agar Express membaca IP asli pengguna. Jangan isi `1` bila ada proxy HTTPS di depan Nginx: semua pengguna akan terbaca satu IP dan ikut terblokir.

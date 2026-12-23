@@ -10,11 +10,19 @@ import {
   changePasswordSchema,
   profileImageSchema,
 } from '../validators/auth.validator.js';
-import { authRateLimiter, authIpRateLimiter, registrationRateLimiter, forgotPasswordRateLimiter } from '../middlewares/rateLimiter.middleware.js';
+import {
+  authRateLimiter,
+  authIpRateLimiter,
+  authAccountRateLimiter,
+  registrationRateLimiter,
+  forgotPasswordRateLimiter,
+  resetPasswordIpRateLimiter,
+  resetPasswordGlobalRateLimiter,
+} from '../middlewares/rateLimiter.middleware.js';
 
 const router = Router();
 
-router.post('/login', authIpRateLimiter, authRateLimiter, validate(loginSchema), authController.login);
+router.post('/login', authIpRateLimiter, authRateLimiter, authAccountRateLimiter, validate(loginSchema), authController.login);
 router.post(
   '/register-publisher',
   registrationRateLimiter,
@@ -22,7 +30,7 @@ router.post(
   authController.registerPublisher
 );
 router.post('/forgot-password', forgotPasswordRateLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
-router.post('/reset-password', authRateLimiter, validate(resetPasswordSchema), authController.resetPassword);
+router.post('/reset-password', resetPasswordIpRateLimiter, resetPasswordGlobalRateLimiter, validate(resetPasswordSchema), authController.resetPassword);
 router.post('/change-password', authenticate, validate(changePasswordSchema), authController.changePassword);
 router.get('/me', authenticate, authController.getMe);
 // Memperpanjang sesi selama pengguna masih aktif (logout otomatis saat diam).

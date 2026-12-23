@@ -2,35 +2,8 @@ import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 
 export const shouldSkipRateLimit = () => process.env.NODE_ENV === 'test';
 
-/**
- * Ekstraksi Client IP sebenarnya di balik Cloudflare / Nginx reverse proxy.
- * Prioritas: CF-Connecting-IP > X-Forwarded-For (hop pertama) > X-Real-IP > req.ip > socket
- */
-export const getClientIp = (req) => {
-  const cfIp = req.headers?.['cf-connecting-ip'];
-  if (cfIp && typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
-
-  const xForwardedFor = req.headers?.['x-forwarded-for'];
-  if (xForwardedFor && typeof xForwardedFor === 'string') {
-    const first = xForwardedFor.split(',')[0].trim();
-    if (first) return first;
-  }
-
-  const xRealIp = req.headers?.['x-real-ip'];
-  if (xRealIp && typeof xRealIp === 'string' && xRealIp.trim()) return xRealIp.trim();
-
-  if (typeof req.ip === 'string' && req.ip.trim()) return req.ip.trim();
-  if (typeof req.socket?.remoteAddress === 'string' && req.socket.remoteAddress.trim()) {
-    return req.socket.remoteAddress.trim();
-  }
-
-  try {
-    const gen = ipKeyGenerator(req);
-    return typeof gen === 'string' ? gen : (req.ip || '127.0.0.1');
-  } catch {
-    return req.ip || '127.0.0.1';
-  }
-};
+// Header IP kiriman klien tidak dibaca langsung karena bisa dipalsukan; Express menghitung req.ip dari TRUST_PROXY.
+export const getClientIp = (req) => ipKeyGenerator(req.ip || '127.0.0.1');
 
 export const authAccountKeyGenerator = (req) => {
   const ip = getClientIp(req);
@@ -71,6 +44,52 @@ export const authIpRateLimiter = rateLimit({
   },
 });
 
+// Batas per akun lintas IP: header IP dapat dipalsukan klien, email tujuan login tidak.
+// shortcut: penyerang dengan banyak IP dapat mengunci login satu akun 15 menit, ganti dengan CAPTCHA bila terjadi.
+export const authAccountRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 menit
+  max: 50, // 50 percobaan gagal per akun dari semua IP
+  skip: shouldSkipRateLimit,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => (req.body?.email || '').trim().toLowerCase(),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Terlalu banyak percobaan masuk yang gagal untuk akun ini. Silakan coba lagi setelah 15 menit.',
+  },
+});
+
+const resetPasswordLimitMessage = {
+  success: false,
+  message: 'Terlalu banyak percobaan kode verifikasi. Silakan coba lagi setelah 15 menit.',
+};
+
+// Kunci hanya IP: endpoint reset tidak memakai email, jadi email di body tidak boleh mengubah hitungan.
+export const resetPasswordIpRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 menit
+  max: 15,
+  skip: shouldSkipRateLimit,
+  skipSuccessfulRequests: true,
+  keyGenerator: authIpKeyGenerator,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: resetPasswordLimitMessage,
+});
+
+// Kode reset dicari tanpa identitas akun, jadi tebakan dari semua IP dihitung bersama.
+// shortcut: penyerang dengan banyak IP dapat menahan reset semua akun 15 menit, ikat kode ke akun bila terjadi.
+export const resetPasswordGlobalRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 menit
+  max: 100,
+  skip: shouldSkipRateLimit,
+  skipSuccessfulRequests: true,
+  keyGenerator: () => 'reset-password',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: resetPasswordLimitMessage,
+});
+
 export const registrationRateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 jam
   max: 10,
@@ -101,11 +120,8 @@ export const forgotPasswordRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 menit
   max: 5, // 5 permintaan pemulihan per 15 menit per IP & email
   skip: shouldSkipRateLimit,
-  keyGenerator: (req) => {
-    const ip = getClientIp(req);
-    const email = (req.body?.email || '').trim().toLowerCase();
-    return email ? `${ip}_${email}` : ip;
-  },
+  // Jalur WhatsApp tidak memakai email, jadi email di body tidak boleh mengubah hitungan.
+  keyGenerator: (req) => (req.body?.method === 'whatsapp' ? getClientIp(req) : authAccountKeyGenerator(req)),
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -201,6 +217,9 @@ export const captchaRateLimiter = rateLimit({
 export default {
   authRateLimiter,
   authIpRateLimiter,
+  authAccountRateLimiter,
+  resetPasswordIpRateLimiter,
+  resetPasswordGlobalRateLimiter,
   registrationRateLimiter,
   uploadRateLimiter,
   forgotPasswordRateLimiter,

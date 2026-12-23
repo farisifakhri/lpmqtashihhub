@@ -1,56 +1,44 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import express from 'express';
+import authRouter from '../../src/routes/auth.routes.js';
 import {
   getClientIp,
   authAccountKeyGenerator,
   authIpKeyGenerator,
 } from '../../src/middlewares/rateLimiter.middleware.js';
 
-test('RateLimiter: getClientIp mengekstrak IP sebenarnya dari reverse proxy / Cloudflare', () => {
-  // 1. Cloudflare CF-Connecting-IP diprioritaskan
-  const reqCf = {
-    headers: {
-      'cf-connecting-ip': '203.0.113.195',
-      'x-forwarded-for': '203.0.113.195, 172.68.1.1',
-      'x-real-ip': '172.68.1.1',
-    },
-    ip: '127.0.0.1',
-  };
-  assert.equal(getClientIp(reqCf), '203.0.113.195');
+test('RateLimiter: getClientIp memakai req.ip, bukan header kiriman klien', () => {
+  const headers = { 'cf-connecting-ip': '1.2.3.4', 'x-forwarded-for': '1.2.3.4', 'x-real-ip': '1.2.3.4' };
+  assert.equal(getClientIp({ headers, ip: '103.10.5.2' }), '103.10.5.2');
+  // Satu pelanggan IPv6 memegang banyak alamat, jadi dihitung per blok
+  assert.equal(getClientIp({ ip: '2001:db8:1:2::1' }), getClientIp({ ip: '2001:db8:1:2::ffff' }));
+});
 
-  // 2. X-Forwarded-For mengambil client IP pertama (hop pertama)
-  const reqXff = {
-    headers: {
-      'x-forwarded-for': '198.51.100.42, 10.0.0.1',
-    },
-    ip: '10.0.0.1',
-  };
-  assert.equal(getClientIp(reqXff), '198.51.100.42');
-
-  // 3. X-Real-IP jika tidak ada CF/XFF
-  const reqXri = {
-    headers: {
-      'x-real-ip': '192.0.2.1',
-    },
-    ip: '127.0.0.1',
-  };
-  assert.equal(getClientIp(reqXri), '192.0.2.1');
-
-  // 4. Fallback ke req.ip bila tidak ada header proxy
-  const reqDirect = {
-    headers: {},
-    ip: '103.10.5.2',
-  };
-  assert.equal(getClientIp(reqDirect), '103.10.5.2');
+test('RateLimiter: IP palsu di header diabaikan saat TRUST_PROXY sesuai jumlah proxy', async () => {
+  const app = express();
+  app.set('trust proxy', 2); // proxy HTTPS + nginx
+  app.get('/', (req, res) => res.send(getClientIp(req)));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/`, {
+      headers: { 'X-Forwarded-For': '1.2.3.4, 103.10.5.2, 10.0.0.1', 'CF-Connecting-IP': '1.2.3.4' },
+    });
+    assert.equal(await res.text(), '103.10.5.2');
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test('RateLimiter: authAccountKeyGenerator mengisolasi percobaan login per-akun per-IP', () => {
   const reqA = {
-    headers: { 'cf-connecting-ip': '114.122.1.50' },
+    ip: '114.122.1.50',
     body: { email: 'nabil@example.com' },
   };
   const reqB = {
-    headers: { 'cf-connecting-ip': '114.122.1.50' },
+    ip: '114.122.1.50',
     body: { email: 'afdhal@example.com' },
   };
 
@@ -66,8 +54,60 @@ test('RateLimiter: authAccountKeyGenerator mengisolasi percobaan login per-akun 
 
 test('RateLimiter: authIpKeyGenerator mengawasi akumulasi IP secara menyeluruh', () => {
   const req = {
-    headers: { 'cf-connecting-ip': '114.122.1.50' },
+    ip: '114.122.1.50',
     body: { email: 'siapapun@example.com' },
   };
   assert.equal(authIpKeyGenerator(req), '114.122.1.50');
+});
+
+// Isian sengaja tidak lolos validasi (400): dihitung gagal, tetapi tidak menyentuh database, email, atau WhatsApp.
+test('RateLimiter: batas login dan reset tidak bisa dilewati dengan IP palsu atau email acak', async () => {
+  const originalEnv = process.env.NODE_ENV;
+  const app = express();
+  app.set('trust proxy', true); // kondisi terburuk: semua IP di header dipercaya
+  app.use(express.json());
+  app.use(authRouter);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+
+  const countAllowed = async (path, total, request) => {
+    let allowed = 0;
+    for (let i = 0; i < total; i += 1) {
+      const { ip, body } = request(i);
+      const res = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+        body: JSON.stringify(body),
+      });
+      assert.ok([400, 429].includes(res.status), `status tak terduga ${res.status}`);
+      if (res.status === 400) allowed += 1;
+    }
+    return allowed;
+  };
+
+  try {
+    process.env.NODE_ENV = 'production';
+
+    assert.equal(await countAllowed('/login', 60, (i) => ({
+      ip: `10.1.0.${i}`, body: { email: i % 2 ? 'korban@x.id' : ' KORBAN@x.id ', password: '' },
+    })), 50, 'login satu akun dengan IP berganti');
+    assert.equal(await countAllowed('/login', 1, () => ({
+      ip: '10.1.0.1', body: { email: 'lain@x.id', password: '' },
+    })), 1, 'akun lain tidak ikut terblokir');
+
+    assert.equal(await countAllowed('/reset-password', 20, (i) => ({
+      ip: '10.2.0.1', body: { token: '1', new_password: 'x', email: `${i}@x.id` },
+    })), 15, 'reset satu IP dengan email acak');
+    assert.equal(await countAllowed('/reset-password', 100, (i) => ({
+      ip: `10.3.0.${i}`, body: { token: '1', new_password: 'x' },
+    })), 85, 'reset dengan IP berganti: total semua IP 100');
+
+    assert.equal(await countAllowed('/forgot-password', 10, (i) => ({
+      ip: '10.4.0.1', body: { method: 'whatsapp', phone: '1', email: `${i}@x.id` },
+    })), 5, 'permintaan kode WhatsApp dengan email acak');
+  } finally {
+    process.env.NODE_ENV = originalEnv;
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
