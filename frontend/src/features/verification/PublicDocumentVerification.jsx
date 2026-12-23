@@ -44,6 +44,42 @@ const StatusBanner = ({ tone, title, text }) => {
   );
 };
 
+const CARD_TONES = {
+  success: { line: 'border-civic-success', head: 'bg-civic-successSoft text-civic-success' },
+  warning: { line: 'border-civicGold-500', head: 'bg-civicGold-100 text-civicGold-700' },
+  danger: { line: 'border-civic-danger', head: 'bg-civic-dangerSoft text-civic-danger' },
+};
+
+// Kartu hasil pindai QR STT/label cover: status dan pembanding mushaf langsung terlihat tanpa menggulir.
+const SttStatusCard = ({ doc, banner, coverUrl, onCoverError }) => {
+  const { line, head } = CARD_TONES[banner.tone];
+  // STT lama belum berkode per ukuran; labelnya memuat nomor STT.
+  const codes = doc.volumes.length
+    ? doc.volumes.flatMap(({ kode, ukuran }) => [['Ukuran', ukuran], ['Kode', kode]])
+    : [['Nomor STT', doc.documentNumber]];
+  return (
+    <section className={`bg-white rounded-xl shadow-lg border-2 overflow-hidden ${line}`}>
+      <div className={`px-4 py-3.5 sm:px-6 ${head}`}>
+        <h2 className="text-lg font-bold text-inherit">{banner.title}</h2>
+        <p className="text-sm mt-0.5">{banner.text}</p>
+      </div>
+      <div className="p-4 sm:p-6 flex items-start gap-4">
+        {coverUrl && (
+          <img src={coverUrl} alt={`Cover ${doc.mushafTitle}`} onError={onCoverError} className="w-28 sm:w-36 shrink-0 rounded-md border border-line object-contain" />
+        )}
+        <dl className="min-w-0 flex-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+          {[['Judul', doc.mushafTitle], ['Penerbit', doc.publisherName], ...codes].map(([label, value], i) => (
+            <React.Fragment key={i}>
+              <dt className="text-ink-muted">{label}</dt>
+              <dd className="font-semibold text-ink break-words min-w-0">{value}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+};
+
 export const PublicDocumentVerification = () => {
   const { token } = useParams();
   const [loading, setLoading] = useState(true);
@@ -131,7 +167,16 @@ export const PublicDocumentVerification = () => {
             </div>
           </div>
         ) : (
-          /* Certificate Card */
+          <>
+          {doc.isStt && (
+            <SttStatusCard
+              doc={doc}
+              banner={banner}
+              coverUrl={showCover && `${API_BASE}/public/verify-document/${encodeURIComponent(token)}/cover`}
+              onCoverError={() => setCoverFailed(true)}
+            />
+          )}
+          {/* Certificate Card */}
           <div className="bg-white rounded-xl shadow-lg border-4 border-civicGold-700 p-8 sm:p-12 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-brand-100 rounded-bl-full -z-0 opacity-50" />
 
@@ -154,23 +199,11 @@ export const PublicDocumentVerification = () => {
               </p>
             </div>
 
-            {/* Status Keabsahan Banner */}
-            <StatusBanner {...banner} />
-
-            {showCover && (
-              <figure className="mb-4 text-center">
-                <img
-                  src={`${API_BASE}/public/verify-document/${encodeURIComponent(token)}/cover`}
-                  alt={`Cover ${doc.mushafTitle}`}
-                  onError={() => setCoverFailed(true)}
-                  className="mx-auto max-h-72 max-w-full rounded-lg border border-line object-contain"
-                />
-                <figcaption className="mt-2 text-xs text-ink-muted">Cover mushaf yang didaftarkan penerbit ke LPMQ</figcaption>
-              </figure>
-            )}
+            {/* Status Keabsahan Banner; untuk STT sudah ada di kartu status di atas */}
+            {!doc.isStt && <StatusBanner {...banner} />}
 
             {/* Detail Surat Tanda Tashih */}
-            <div className="space-y-4 text-sm relative z-10">
+            <div className="mt-4 space-y-4 text-sm relative z-10">
               <div className="text-center py-2">
                 <span className="text-xs uppercase tracking-widest text-ink-muted font-semibold block">
                   {doc?.documentTitle}
@@ -195,17 +228,6 @@ export const PublicDocumentVerification = () => {
                     {doc?.publisherName}
                   </span>
                 </div>
-
-                {doc?.volumes.length > 0 && (
-                  <div className="flex items-start justify-between border-b border-line pb-2.5">
-                    <span className="text-ink-muted text-xs">Kode dan Ukuran:</span>
-                    <ul className="text-right">
-                      {doc.volumes.map((volume) => (
-                        <li key={volume.kode} className="text-ink"><strong className="font-mono">{volume.kode}</strong> · {volume.ukuran}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
 
                 <div className="flex items-center justify-between border-b border-line pb-2.5">
                   <span className="text-ink-muted text-xs">Jenis Layanan:</span>
@@ -248,6 +270,7 @@ export const PublicDocumentVerification = () => {
               </div>
             </div>
           </div>
+          </>
         )}
 
         {/* STT asli langsung di halaman tujuan QR (bukan tab blob yang tampil putih di ponsel). */}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { PublicDocumentVerification } from './PublicDocumentVerification';
 import { publicApi } from '@/api/public.api';
@@ -82,7 +82,8 @@ describe('PublicDocumentVerification (tujuan QR STT)', () => {
   it('STT berlaku: menampilkan cover dan kode agar pembeli mencocokkannya dengan mushaf', async () => {
     await showStatus({ cover_available: true, volumes: [{ kode: 'I1IA42026001', ukuran: 'A4' }] });
     expect(await screen.findByText(/Mushaf ini terdaftar\. Cocokkan cover dengan mushaf di tangan Anda\./)).toBeInTheDocument();
-    expect(screen.getByText('I1IA42026001')).toBeInTheDocument();
+    const kartu = within(screen.getByText('MUSHAF TERDAFTAR').closest('section'));
+    for (const isi of ["Mushaf Al-qur'an", 'Afdhal final test', 'A4', 'I1IA42026001']) expect(kartu.getByText(isi)).toBeInTheDocument();
     const cover = screen.getByAltText("Cover Mushaf Al-qur'an");
     expect(cover.getAttribute('src')).toMatch(new RegExp(`/public/verify-document/${TOKEN}/cover$`));
     // Format cover yang tidak didukung peramban (mis. TIFF): gambar disembunyikan dan ajakannya menyesuaikan.
@@ -96,6 +97,18 @@ describe('PublicDocumentVerification (tujuan QR STT)', () => {
     expect(await screen.findByText('TELAH DITASHIH')).toBeInTheDocument();
     expect(screen.getByText(/Izin cetaknya sudah berakhir\. Cetakan sebelum tanggal 26 November 2028 tetap sah\./)).toBeInTheDocument();
     expect(screen.queryByText(/TIDAK BERLAKU/)).not.toBeInTheDocument();
+  });
+
+  it('STT lama tanpa kode per ukuran: kartu memuat nomor STT seperti pada labelnya', async () => {
+    await showStatus({});
+    const kartu = within((await screen.findByText('MUSHAF TERDAFTAR')).closest('section'));
+    expect(kartu.getByText('STT/LPMQ/2026/6C3E0E')).toBeInTheDocument();
+  });
+
+  it('dokumen selain STT tetap memakai pesan lama, tanpa kartu mushaf', async () => {
+    await showStatus({ document_type: 'BERITA_ACARA_TASHIH' });
+    expect(await screen.findByText('DOKUMEN RESMI TERCATAT & TERVERIFIKASI')).toBeInTheDocument();
+    expect(screen.queryByText('MUSHAF TERDAFTAR')).not.toBeInTheDocument();
   });
 
   it('STT dicabut: tidak berlaku', async () => {
