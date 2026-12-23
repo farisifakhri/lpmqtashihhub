@@ -12,10 +12,10 @@ Jalankan sekali secara manual, pastikan muncul `✅ Backup selesai`:
 bash /home/tashihv2/apps/lpmqtashihhub/scripts/backup.sh
 ```
 
-Lalu pasang jadwal setiap pukul 01.00 waktu server:
+Lalu pasang jadwal setiap pukul 01.00 WIB. Jam server memakai UTC, jadi ditulis pukul 18:
 
 ```bash
-( crontab -l 2>/dev/null | grep -v scripts/backup.sh; echo "0 1 * * * PATH=$(dirname "$(command -v node)"):/usr/bin:/bin bash /home/tashihv2/apps/lpmqtashihhub/scripts/backup.sh >> $HOME/backup-lpmq/backup.log 2>&1" ) | crontab -
+( crontab -l 2>/dev/null | grep -v scripts/backup.sh; echo "0 18 * * * PATH=$(dirname "$(command -v node)"):/usr/bin:/bin bash /home/tashihv2/apps/lpmqtashihhub/scripts/backup.sh >> $HOME/backup-lpmq/backup.log 2>&1" ) | crontab -
 crontab -l
 ```
 
