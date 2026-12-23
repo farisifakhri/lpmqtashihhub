@@ -174,7 +174,9 @@ export const SttWorkflowPanel = ({
                         {reg.registration_no}
                       </span>
                       <StatusBadge status={reg.status} size="xs" />
-                      {isIssued && (
+                      {sttDoc?.status === 'REVOKED' ? (
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-civic-dangerSoft text-civic-danger border border-civic-dangerLine">STT Dicabut</span>
+                      ) : isIssued && (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md bg-civic-successSoft text-civic-success border border-civic-successLine">
                           <CheckCircle2 className="w-3.5 h-3.5 text-civic-success" />
                           STT Resmi Diterbitkan

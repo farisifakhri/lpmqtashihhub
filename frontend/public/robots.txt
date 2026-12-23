@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /internal
+Disallow: /publisher
+Disallow: /home
+
+Sitemap: https://tashihv2.lpmqkemenag.id/sitemap.xml

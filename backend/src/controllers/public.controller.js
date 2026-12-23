@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { prisma } from '../config/database.js';
-import { readStoredFile } from '../services/storage.service.js';
-import { pendingSurveysForRegistration } from '../services/survey.service.js';
+import { COVER_IMAGE_MIMES, readStoredFile } from '../services/storage.service.js';
+import { pendingSurveysForRegistration, registrationsWithPendingSurveys } from '../services/survey.service.js';
 import { getPublicLandingStatistics } from '../services/landing-statistics.service.js';
 
 export const getLandingStatistics = async (req, res, next) => {
@@ -41,7 +41,7 @@ export const searchPublicTashih = async (req, res, next) => {
         skip: (page - 1) * limit,
         take: limit,
         select: {
-          id: true, document_no: true, qr_token: true, status: true, valid_until: true, content_snapshot: true,
+          id: true, registration_id: true, document_no: true, qr_token: true, status: true, valid_until: true, content_snapshot: true,
           registration: { select: {
             title: true,
             publisher: { select: { legal_name: true } },
@@ -52,6 +52,8 @@ export const searchPublicTashih = async (req, res, next) => {
         },
       }),
     ]);
+    // Token QR = isi label tashih, jadi tautannya ditahan sampai survei penerbit terisi. Pindai QR yang sudah beredar tetap jalan.
+    const locked = await registrationsWithPendingSurveys(documents.map((doc) => doc.registration_id));
     res.set('Cache-Control', 'no-store');
     return res.json({ success: true, data: documents.map((doc) => ({
       publisher_name: doc.registration.publisher.legal_name,
@@ -59,14 +61,14 @@ export const searchPublicTashih = async (req, res, next) => {
       description: doc.content_snapshot?.jenis_mushaf || '',
       status: doc.status === 'ISSUED' && doc.valid_until && new Date() > doc.valid_until ? 'EXPIRED' : doc.status,
       document_no: doc.document_no,
-      // Halaman yang sama dengan hasil scan QR surat; token sudah publik lewat preview_url.
-      verify_path: `/verify-documents/${encodeURIComponent(doc.qr_token)}`,
+      // Halaman yang sama dengan hasil scan QR surat.
+      verify_path: locked.has(doc.registration_id) ? null : `/verify-documents/${encodeURIComponent(doc.qr_token)}`,
       tashih_code: null,
       ukuran: [...new Set([
         ...doc.registration.manuscripts.flatMap((item) => item.variants.map((variant) => variant.ukuran)),
         ...(doc.content_snapshot?.sizes_formatted ? [doc.content_snapshot.sizes_formatted] : []),
       ])].join(', '),
-      preview_url: doc.registration.manuscript_files.length
+      preview_url: doc.registration.manuscript_files.length && !locked.has(doc.registration_id)
         ? `/api/v1/public/verify-document/${encodeURIComponent(doc.qr_token)}/sample-page`
         : null,
     })), pagination: { page, limit, total, total_pages: Math.ceil(total / limit) } });
@@ -81,6 +83,7 @@ const findPublicDocument = async (token) => {
         include: {
           publisher: { select: { legal_name: true } },
           service_type: { select: { name: true, service_kind: true } },
+          manuscript_files: { where: { type: 'COVER' }, orderBy: [{ version: 'desc' }, { created_at: 'desc' }], select: { file_id: true }, take: 1 },
         },
       },
       signatories: {
@@ -94,6 +97,9 @@ const findPublicDocument = async (token) => {
   });
   return !doc || doc.status === 'DRAFT' || doc.status === 'SIGNED' ? null : doc;
 };
+
+const parsed = (json) => (typeof json === 'string' ? JSON.parse(json) : json) || {};
+const coverFileId = (doc) => doc.registration.manuscript_files?.[0]?.file_id || parsed(doc.registration.foreign_metadata).cover_file_id || null;
 
 const toPublicData = (doc) => {
   const isExpired = doc.valid_until ? new Date() > new Date(doc.valid_until) : false;
@@ -110,6 +116,9 @@ const toPublicData = (doc) => {
     is_valid: doc.status === 'ISSUED' && !isExpired,
     signatories: doc.signatories,
     original_file_available: doc.document_type === 'SURAT_TANDA_TASHIH' && Boolean(doc.file_id),
+    // Pembanding mushaf di tangan pembaca dengan mushaf yang ditashih: QR di cover bisa saja disalin.
+    volumes: (parsed(doc.content_snapshot).stt_volumes || []).map(({ kode, ukuran }) => ({ kode, ukuran })),
+    cover_available: isStt(doc) && Boolean(coverFileId(doc)),
   };
 };
 
@@ -199,6 +208,21 @@ export const getPublicSamplePage = async (req, res, next) => {
   }
 };
 
+// Cover kiriman penerbit, agar pemindai QR dapat mencocokkannya dengan mushaf fisik.
+export const getPublicCover = async (req, res, next) => {
+  try {
+    const doc = await findPublicDocument(req.params.token);
+    const fileId = isStt(doc) && coverFileId(doc);
+    const file = fileId && await prisma.storedFile.findUnique({ where: { id: fileId } });
+    if (!file || !COVER_IMAGE_MIMES.includes(file.mime_type)) return notFound(res, 'Gambar cover mushaf ini belum tersedia.');
+    const bytes = await readStoredFile(file.id);
+    res.set({ 'Content-Type': file.mime_type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    return res.send(bytes);
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const checkSttFile = async (req, res, next) => {
   try {
     if (!Buffer.isBuffer(req.body) || req.body.length < 5 || req.body.subarray(0, 5).toString() !== '%PDF-') {
@@ -231,4 +255,4 @@ export const verifyDocumentByQrToken = async (req, res, next) => {
   }
 };
 
-export default { verifyDocumentByQrToken, getOriginalSttFile, getPublicSamplePage, checkSttFile, getLandingStatistics, searchPublicTashih };
+export default { verifyDocumentByQrToken, getOriginalSttFile, getPublicSamplePage, getPublicCover, checkSttFile, getLandingStatistics, searchPublicTashih };

@@ -22,8 +22,12 @@ export function parseLetterToken(token) {
   return expected.length === given.length && timingSafeEqual(expected, given) ? { kind, id } : null;
 }
 
-export const letterUrl = (kind, id) =>
-  `${(ENV.PUBLIC_APP_URL || 'https://tashih.kemenag.go.id').replace(/\/$/, '')}/surat/${letterToken(kind, id)}`;
+const publicBaseUrl = () => (ENV.PUBLIC_APP_URL || 'https://tashih.kemenag.go.id').replace(/\/$/, '');
+
+export const letterUrl = (kind, id) => `${publicBaseUrl()}/surat/${letterToken(kind, id)}`;
+
+/** Isi QR STT; dipakai bersama oleh STT dan label cover agar hasil pindainya selalu sama. */
+export const verifyDocumentUrl = (qrToken) => `${publicBaseUrl()}/verify-documents/${qrToken}`;
 
 /** Menggambar QR surat asli; `x`,`y` adalah sudut kiri bawah. */
 export async function drawLetterQr(pdf, page, kind, id, { x, y, size = 50 }) {

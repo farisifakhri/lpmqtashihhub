@@ -3,7 +3,7 @@ import { OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { logAudit } from './audit.service.js';
 import { assertManuscriptAccess } from './file-access.service.js';
 import { ownedFile, COVER_IMAGE_MIMES } from './storage.service.js';
-import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound, revisionResubmitted, revisionFileUploaded } from './workflow-utils.js';
+import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound, revisionResubmitted, revisionFileUploaded, rejectExtensionOfRevokedStt } from './workflow-utils.js';
 import { statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
@@ -890,7 +890,8 @@ export const createDraft = async (data, user, req, registrationId = null) => {
     // Jika nomor pendaftaran lama diisi, cari dan pastikan tidak membajak pengajuan milik penerbit lain
     if (!data.previous_registration_id && legacyNo) {
       const matchedLegacy = await prisma.registration.findFirst({
-        where: { registration_no: legacyNo.trim() },
+        // Penerbit kadang mengisi nomor STT, bukan nomor pendaftaran.
+        where: { OR: [{ registration_no: legacyNo.trim() }, { official_documents: { some: { document_type: 'SURAT_TANDA_TASHIH', document_no: legacyNo.trim() } } }] },
         select: { id: true, publisher_id: true, status: true, registration_no: true },
       });
       if (matchedLegacy) {
@@ -931,6 +932,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
         error.statusCode = 400;
         throw error;
       }
+      await rejectExtensionOfRevokedStt(prisma, prevReg.id);
     }
   } else if (registrationType === 'NEW') {
     if (data.previous_registration_id) {
@@ -1744,6 +1746,8 @@ export const submitRegistration = async (id, user, req) => {
   if (reg.status === 'REVISION_REQUIRED' && await revisionResubmitted(prisma, id)) {
     fail(409, 'Perbaikan sudah diajukan ulang. Tunggu naskah fisik diterima LPMQ.');
   }
+  // STT lama bisa saja dicabut setelah draf perpanjangan ini disimpan.
+  await rejectExtensionOfRevokedStt(prisma, reg.previous_registration_id);
 
   // Validasi status verifikasi profil penerbit
   if (reg.publisher && reg.publisher.verification_status !== 'VERIFIED') {
@@ -2926,8 +2930,9 @@ export const getDetail = async (id, user) => {
   }
   if (user.roles.includes('PENERBIT') && !user.roles.includes('SUPERADMIN')) {
     reg.official_documents = (reg.official_documents || [])
-      .filter(document => document.status === 'ISSUED' || document.document_type === 'REVISION_RETURN_LETTER')
-      .map(doc => {
+      .filter(document => ['ISSUED', 'REVOKED'].includes(document.status) || document.document_type === 'REVISION_RETURN_LETTER')
+      // Token QR dan kode STT (isi label) hanya keluar lewat berkas STT/label yang dijaga gerbang survei.
+      .map(({ qr_token, ...doc }) => {
         if (!doc.content_snapshot) return doc;
         let snap = doc.content_snapshot;
         if (typeof snap === 'string') {
@@ -2944,11 +2949,8 @@ export const getDetail = async (id, user) => {
             })),
           };
         }
-        if (snap && snap.comparison_notes !== undefined) {
-          const { comparison_notes, ...restSnap } = snap;
-          snap = restSnap;
-        }
-        return { ...doc, content_snapshot: snap };
+        const { comparison_notes, stt_volumes, ...restSnap } = snap || {};
+        return { ...doc, content_snapshot: restSnap };
       });
     delete reg.distributor_comparisons;
     if (reg.verification_assignments) {

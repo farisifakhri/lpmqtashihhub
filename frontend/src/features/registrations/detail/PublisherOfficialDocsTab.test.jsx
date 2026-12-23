@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { PublisherOfficialDocsTab, SttIssuedBanner, isReturnedForRevision } from './PublisherOfficialDocsTab';
 import { fileApi } from '@/api/file.api';
 import { ApiError } from '@/api/client';
@@ -40,6 +41,37 @@ describe('SttIssuedBanner: banner STT terkunci survei', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Unduh Surat Tanda Tashih Resmi/ }));
     expect(screen.getByText('STT/1')).toBeInTheDocument();
     expect(fileApi.downloadDocument).toHaveBeenCalledWith('doc-1', 'STT/1.pdf');
+  });
+
+  it('label cover baru dapat diunduh setelah survei terisi, dalam dua bentuk', async () => {
+    vi.spyOn(publisherSurveyApi, 'listForRegistration').mockResolvedValue({ data: [survei] });
+    vi.spyOn(fileApi, 'downloadSttLabel').mockResolvedValue();
+    const { unmount } = renderTab();
+    await screen.findByRole('button', { name: /Isi Survei/ });
+    expect(screen.queryByText('Label Tashih untuk Cover Mushaf')).not.toBeInTheDocument();
+    unmount();
+
+    publisherSurveyApi.listForRegistration.mockResolvedValue({ data: [{ ...survei, answered: true }] });
+    renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: /Tegak, untuk punggung/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Mendatar, untuk pojok cover depan/ }));
+    expect(fileApi.downloadSttLabel.mock.calls).toEqual([['doc-1', 'portrait'], ['doc-1', 'landscape']]);
+  });
+
+  it('STT dicabut: penerbit melihat alasannya dan tidak dapat mengunduh STT maupun label', () => {
+    render(<SttIssuedBanner data={{ ...data, official_documents: [{ ...data.official_documents[0], status: 'REVOKED', content_snapshot: { revocation: { reason: 'Hasil cetak berbeda dari master.' } } }] }} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('STT/1 dicabut oleh LPMQ');
+    expect(screen.getByRole('alert')).toHaveTextContent('Hasil cetak berbeda dari master.');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('STT lewat masa berlaku: penerbit diarahkan mengajukan perpanjangan, bukan mengunduh STT atau label', async () => {
+    const daftar = vi.spyOn(publisherSurveyApi, 'listForRegistration').mockResolvedValue({ data: [] });
+    render(<MemoryRouter><SttIssuedBanner data={{ ...data, official_documents: [{ ...data.official_documents[0], valid_until: '2025-11-26T03:00:00Z' }] }} /></MemoryRouter>);
+    await vi.waitFor(() => expect(daftar).toHaveBeenCalled());
+    expect(screen.getByText(/Cetakan sebelum tanggal 26 November 2025 tetap sah/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ajukan Perpanjangan' })).toHaveAttribute('href', '/publisher/new-registration?perpanjangan=REG-1');
+    expect(screen.queryByText(/Selamat!|Unduh|Label Tashih/)).not.toBeInTheDocument();
   });
 
   it('banner STT tidak tampil hanya karena status pengajuan bila dokumen STT belum terbit', () => {

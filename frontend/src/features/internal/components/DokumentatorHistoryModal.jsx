@@ -16,6 +16,7 @@ const AUDIT_ACTION_LABELS = {
   REASSIGN_STT_PEMARAF: 'Pemaraf STT ditunjuk ulang',
   OVERRIDE_PARAF_EMERGENCY: 'Dispensasi paraf darurat STT dicatat',
   SIGN_OFFICIAL_DOCUMENT: 'Surat Tanda Tashih (STT) disahkan & terbit',
+  REVOKE_OFFICIAL_DOCUMENT: 'Surat Tanda Tashih (STT) dicabut',
   RECORD_DOCUMENTATION_ARCHIVE: 'Arsip & penerimaan 5 eksemplar diperbarui',
   CREATE_PRINTING_REPORT: 'Laporan pencetakan penerbit diterima',
 };

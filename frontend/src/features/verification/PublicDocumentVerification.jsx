@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ShieldCheck, CheckCircle2, Award, Calendar, Building2, ArrowLeft, AlertTriangle, RefreshCw } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, Award, Calendar, Building2, ArrowLeft, AlertTriangle, Clock, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { publicApi } from '@/api/public.api';
 import { OriginalLetterViewer } from './OriginalLetterViewer';
@@ -8,12 +8,85 @@ import { LetterCompare } from './LetterDiffReport';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
+const TONES = {
+  success: { box: 'bg-brand-50 border-brand-100', icon: 'text-brand-700', title: 'text-brand-900', text: 'text-brand-fg', Icon: CheckCircle2 },
+  warning: { box: 'bg-civic-warningSoft border-civic-warningLine', icon: 'text-civic-warning', title: 'text-civic-warning', text: 'text-ink', Icon: Clock },
+  danger: { box: 'bg-civic-dangerSoft border-civic-dangerLine', icon: 'text-civic-danger', title: 'text-civic-danger', text: 'text-ink-muted', Icon: AlertTriangle },
+};
+
+// QR yang sama tercetak di STT dan di cover mushaf, jadi pesannya ditujukan juga untuk pembeli mushaf.
+// Lewat masa berlaku hanya mengakhiri izin cetak; mushaf yang sudah tercetak tidak dicap tidak sah.
+const statusBanner = (doc, showCover) => {
+  if (doc.isStt && doc.isValid) {
+    return { tone: 'success', title: 'MUSHAF TERDAFTAR', text: `Mushaf ini terdaftar. Cocokkan ${showCover ? 'cover' : 'judul, penerbit, dan kode'} dengan mushaf di tangan Anda.` };
+  }
+  if (doc.isStt && doc.status === 'EXPIRED') {
+    return { tone: 'warning', title: 'TELAH DITASHIH', text: `Mushaf ini telah ditashih. Izin cetaknya sudah berakhir. Cetakan sebelum tanggal ${doc.validUntilLong} tetap sah.` };
+  }
+  if (doc.isStt && doc.status === 'REVOKED') {
+    return { tone: 'danger', title: 'TIDAK BERLAKU (DICABUT)', text: 'Surat Tanda Tashih mushaf ini telah dicabut oleh LPMQ.' };
+  }
+  return doc.isValid
+    ? { tone: 'success', title: 'DOKUMEN RESMI TERCATAT & TERVERIFIKASI', text: "Dokumen sah dan tercatat dalam pangkalan data Lajnah Pentashihan Mushaf Al-Qur'an Kemenag RI." }
+    : { tone: 'danger', title: `DOKUMEN TERCATAT TETAPI TIDAK BERLAKU (${doc.status === 'REVOKED' ? 'DICABUT' : 'KEDALUWARSA'})`, text: 'Dokumen ini pernah diterbitkan LPMQ, tetapi saat ini tidak lagi berlaku.' };
+};
+
+const StatusBanner = ({ tone, title, text }) => {
+  const { box, icon, title: titleClass, text: textClass, Icon } = TONES[tone];
+  return (
+    <div className={`my-6 p-4 rounded-lg border flex items-center gap-3 ${box}`}>
+      <Icon className={`w-6 h-6 flex-shrink-0 ${icon}`} />
+      <div>
+        <h2 className={`text-sm font-bold ${titleClass}`}>{title}</h2>
+        <p className={`text-xs ${textClass}`}>{text}</p>
+      </div>
+    </div>
+  );
+};
+
+const CARD_TONES = {
+  success: { line: 'border-civic-success', head: 'bg-civic-successSoft text-civic-success' },
+  warning: { line: 'border-civicGold-500', head: 'bg-civicGold-100 text-civicGold-700' },
+  danger: { line: 'border-civic-danger', head: 'bg-civic-dangerSoft text-civic-danger' },
+};
+
+// Kartu hasil pindai QR STT/label cover: status dan pembanding mushaf langsung terlihat tanpa menggulir.
+const SttStatusCard = ({ doc, banner, coverUrl, onCoverError }) => {
+  const { line, head } = CARD_TONES[banner.tone];
+  // STT lama belum berkode per ukuran; labelnya memuat nomor STT.
+  const codes = doc.volumes.length
+    ? doc.volumes.flatMap(({ kode, ukuran }) => [['Ukuran', ukuran], ['Kode', kode]])
+    : [['Nomor STT', doc.documentNumber]];
+  return (
+    <section className={`bg-white rounded-xl shadow-lg border-2 overflow-hidden ${line}`}>
+      <div className={`px-4 py-3.5 sm:px-6 ${head}`}>
+        <h2 className="text-lg font-bold text-inherit">{banner.title}</h2>
+        <p className="text-sm mt-0.5">{banner.text}</p>
+      </div>
+      <div className="p-4 sm:p-6 flex items-start gap-4">
+        {coverUrl && (
+          <img src={coverUrl} alt={`Cover ${doc.mushafTitle}`} onError={onCoverError} className="w-28 sm:w-36 shrink-0 rounded-md border border-line object-contain" />
+        )}
+        <dl className="min-w-0 flex-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+          {[['Judul', doc.mushafTitle], ['Penerbit', doc.publisherName], ...codes].map(([label, value], i) => (
+            <React.Fragment key={i}>
+              <dt className="text-ink-muted">{label}</dt>
+              <dd className="font-semibold text-ink break-words min-w-0">{value}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+};
+
 export const PublicDocumentVerification = () => {
   const { token } = useParams();
   const [loading, setLoading] = useState(true);
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState(null);
   const [original, setOriginal] = useState(null);
+  const [coverFailed, setCoverFailed] = useState(false);
 
   useEffect(() => {
     const checkToken = async () => {
@@ -26,6 +99,9 @@ export const PublicDocumentVerification = () => {
         // Tanpa data dari server dokumen tidak boleh ditampilkan sebagai sah.
         if (!d) throw new Error('Dokumen resmi tidak ditemukan atau token tidak valid');
         setDoc({
+          isStt: d.document_type === 'SURAT_TANDA_TASHIH',
+          volumes: d.volumes || [],
+          coverAvailable: Boolean(d.cover_available),
           documentNumber: d.document_no,
           documentTitle: d.document_type === 'BERITA_ACARA_TASHIH' ? 'BERITA ACARA TASHIH' : "SURAT TANDA TASHIH MUSHAF AL-QUR'AN",
           mushafTitle: d.title,
@@ -35,6 +111,7 @@ export const PublicDocumentVerification = () => {
           signedTitle: 'Kepala Lajnah Pentashihan Mushaf Al-Qur’an',
           signedDate: d.issued_at ? new Date(d.issued_at).toLocaleDateString('id-ID') : '—',
           validUntil: d.valid_until ? new Date(d.valid_until).toLocaleDateString('id-ID') : null,
+          validUntilLong: d.valid_until ? new Date(d.valid_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) : null,
           status: d.status,
           isValid: d.is_valid,
           originalAvailable: d.original_file_available,
@@ -48,6 +125,9 @@ export const PublicDocumentVerification = () => {
 
     checkToken();
   }, [token]);
+
+  const showCover = doc?.coverAvailable && !coverFailed;
+  const banner = doc && statusBanner(doc, showCover);
 
   return (
     <div className="min-h-screen bg-surface-subtle py-12 px-4 sm:px-6 lg:px-8">
@@ -87,7 +167,16 @@ export const PublicDocumentVerification = () => {
             </div>
           </div>
         ) : (
-          /* Certificate Card */
+          <>
+          {doc.isStt && (
+            <SttStatusCard
+              doc={doc}
+              banner={banner}
+              coverUrl={showCover && `${API_BASE}/public/verify-document/${encodeURIComponent(token)}/cover`}
+              onCoverError={() => setCoverFailed(true)}
+            />
+          )}
+          {/* Certificate Card */}
           <div className="bg-white rounded-xl shadow-lg border-4 border-civicGold-700 p-8 sm:p-12 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-brand-100 rounded-bl-full -z-0 opacity-50" />
 
@@ -110,35 +199,11 @@ export const PublicDocumentVerification = () => {
               </p>
             </div>
 
-            {/* Status Keabsahan Banner */}
-            {doc?.isValid ? (
-              <div className="my-6 p-4 rounded-lg bg-brand-50 border border-brand-100 flex items-center gap-3">
-                <CheckCircle2 className="w-6 h-6 text-brand-700 flex-shrink-0" />
-                <div>
-                  <h2 className="text-sm font-bold text-brand-900">
-                    DOKUMEN RESMI TERCATAT & TERVERIFIKASI
-                  </h2>
-                  <p className="text-xs text-brand-fg">
-                    Dokumen sah dan tercatat dalam pangkalan data Lajnah Pentashihan Mushaf Al-Qur'an Kemenag RI.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="my-6 p-4 rounded-lg bg-civic-dangerSoft border border-civic-dangerLine flex items-center gap-3">
-                <AlertTriangle className="w-6 h-6 text-civic-danger flex-shrink-0" />
-                <div>
-                  <h2 className="text-sm font-bold text-civic-danger">
-                    DOKUMEN TERCATAT TETAPI TIDAK BERLAKU ({doc?.status === 'REVOKED' ? 'DICABUT' : 'KEDALUWARSA'})
-                  </h2>
-                  <p className="text-xs text-ink-muted">
-                    Dokumen ini pernah diterbitkan LPMQ, tetapi saat ini tidak lagi berlaku.
-                  </p>
-                </div>
-              </div>
-            )}
+            {/* Status Keabsahan Banner; untuk STT sudah ada di kartu status di atas */}
+            {!doc.isStt && <StatusBanner {...banner} />}
 
             {/* Detail Surat Tanda Tashih */}
-            <div className="space-y-4 text-sm relative z-10">
+            <div className="mt-4 space-y-4 text-sm relative z-10">
               <div className="text-center py-2">
                 <span className="text-xs uppercase tracking-widest text-ink-muted font-semibold block">
                   {doc?.documentTitle}
@@ -205,6 +270,7 @@ export const PublicDocumentVerification = () => {
               </div>
             </div>
           </div>
+          </>
         )}
 
         {/* STT asli langsung di halaman tujuan QR (bukan tab blob yang tampil putih di ponsel). */}

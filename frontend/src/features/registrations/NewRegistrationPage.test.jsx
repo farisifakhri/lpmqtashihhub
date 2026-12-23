@@ -33,6 +33,17 @@ describe('Publisher new registration handoff', () => {
     expect(createDraft).not.toHaveBeenCalled();
   });
 
+  it('tautan perpanjangan membuka formulir dengan kategori dan nomor pendaftaran lama terisi', async () => {
+    vi.spyOn(Auth, 'useAuth').mockReturnValue({ currentUser: { id: 'publisher', roles: ['PENERBIT'] } });
+    vi.spyOn(masterApi, 'getCategories').mockResolvedValue({ data: [] });
+    vi.spyOn(masterApi, 'getServiceTypes').mockResolvedValue({ data: [] });
+    vi.spyOn(masterApi, 'getAddons').mockResolvedValue({ data: [] });
+    vi.spyOn(registrationApi, 'listRegistrations').mockResolvedValue({ items: [] });
+    render(<MemoryRouter initialEntries={['/publisher/new-registration?perpanjangan=REG-202412-0001']}><NewRegistrationPage /></MemoryRouter>);
+
+    expect(await screen.findByLabelText(/Nomor Pendaftaran Mushaf Lama/)).toHaveValue('REG-202412-0001');
+  });
+
   it('restores an existing draft by ID into the form and keeps its saved attachment IDs', async () => {
     vi.spyOn(Auth, 'useAuth').mockReturnValue({ currentUser: { id: 'publisher', roles: ['PENERBIT'] } });
     vi.spyOn(masterApi, 'getCategories').mockResolvedValue({ data: [] });

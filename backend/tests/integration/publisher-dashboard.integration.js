@@ -39,7 +39,7 @@ try {
   const complete = await create('complete', 'COMPLETED');
   const foreignReg = await create('foreign', 'DRAFT', foreign.id);
   const draftDoc = await prisma.officialDocument.create({ data: { registration_id: draft.id, document_type: 'SURAT_TANDA_TASHIH', document_no: `${prefix}-draft-doc` } });
-  const issued = await prisma.officialDocument.create({ data: { registration_id: complete.id, document_type: 'SURAT_TANDA_TASHIH', document_no: `${prefix}-issued`, status: 'ISSUED', issued_at: new Date() } });
+  const issued = await prisma.officialDocument.create({ data: { registration_id: complete.id, document_type: 'SURAT_TANDA_TASHIH', document_no: `${prefix}-issued`, status: 'ISSUED', issued_at: new Date(), content_snapshot: { stt_volumes: [{ kode: 'KODE-LABEL-UJI', ukuran: 'A4' }] } } });
   const foreignDoc = await prisma.officialDocument.create({ data: { registration_id: foreignReg.id, document_type: 'SURAT_TANDA_TASHIH', document_no: `${prefix}-foreign-doc`, status: 'ISSUED' } });
 
   const list = await call(`/registrations?search=${encodeURIComponent(prefix)}&limit=1`, token);
@@ -59,6 +59,10 @@ try {
   const documents = await call(`/registrations?search=${encodeURIComponent(prefix)}&segment=PUBLISHER_DOCUMENTS`, token);
   assert.equal(documents.pagination.total, 2);
   assert.deepEqual(documents.data[0].official_documents.map(item => item.id), [issued.id]);
+  for (const path of [`/registrations/${complete.id}`, `/registrations/${complete.id}/document-archive`]) {
+    const body = JSON.stringify(await call(path, token));
+    assert.ok(body.includes(issued.id) && !body.includes(issued.qr_token) && !body.includes('KODE-LABEL-UJI'), `QR/kode label bocor di ${path}`);
+  }
   const drafts = await call(`/registrations?search=${encodeURIComponent(prefix)}&status=DRAFT`, token);
   assert.deepEqual(drafts.data[0].official_documents, []);
   const baseItem = await prisma.jenisNaskahItem.findFirst({ where: { role: 'DASAR', group_number: 1, service_kind: 'CETAK', status: 'ACTIVE' } });

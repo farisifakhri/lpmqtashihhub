@@ -232,7 +232,8 @@ export const SignatureCenterPage = () => {
       const docs = reg.official_documents || [];
       const sttDocs = docs.filter((d) => d.document_type === 'SURAT_TANDA_TASHIH');
       sttDocs.forEach((doc) => {
-        const isCompleted = doc.status === 'ISSUED' || reg.status === 'STT_ISSUED';
+        const isRevoked = doc.status === 'REVOKED';
+        const isCompleted = doc.status === 'ISSUED' || isRevoked || reg.status === 'STT_ISSUED';
         const tuWorkflow = doc.content_snapshot?.tu_workflow;
         // Seluruh Pemaraf (2 akun) memaraf dengan urutan bebas, baru masuk ke TTE Kepala LPMQ.
         const isSubmittedToTu = Boolean(tuWorkflow?.submitted_at);
@@ -285,6 +286,7 @@ export const SignatureCenterPage = () => {
           parafRequired: progress.required,
           isSubmittedToTu,
           isCompleted,
+          isRevoked,
           signatories,
         });
       });
@@ -833,7 +835,9 @@ export const SignatureCenterPage = () => {
                             ? 'Berita Acara Verifikasi'
                             : 'Surat Hasil Verifikasi'}
                         </span>
-                        {doc.status === 'SIGNED' ? (
+                        {doc.isRevoked ? (
+                          <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-civic-dangerSoft text-civic-danger border border-civic-dangerLine">STT Dicabut</span>
+                        ) : doc.status === 'SIGNED' ? (
                           <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-brand-100 text-brand-900 border border-brand-100">
                             {doc.document_type === 'SURAT_TANDA_TASHIH' ? 'STT Resmi Terbit' : 'Lengkap Ditandatangani'}
                           </span>

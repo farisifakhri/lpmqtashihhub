@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   FileText,
   Eye,
@@ -263,7 +264,40 @@ export function SttIssuedBanner({ data, handleTabChange }) {
     }, 50);
   };
 
+  const downloadLabel = (bentuk) => fileApi.downloadSttLabel(issuedStt.id, bentuk).catch((err) => showToast(err.message, 'danger'));
+
+  const revokedStt = !isSttIssued && data.official_documents?.find((d) => d.document_type === 'SURAT_TANDA_TASHIH' && d.status === 'REVOKED');
+  if (revokedStt) {
+    const alasan = revokedStt.content_snapshot?.revocation?.reason;
+    return (
+      <div role="alert" className="rounded-2xl border border-civic-dangerLine bg-civic-dangerSoft p-5 flex items-start gap-3">
+        <AlertTriangle className="w-5 h-5 text-civic-danger shrink-0 mt-0.5" />
+        <div className="space-y-1 text-xs text-ink">
+          <h2 className="text-sm font-bold text-civic-danger">Surat Tanda Tashih {revokedStt.document_no} dicabut oleh LPMQ</h2>
+          {alasan && <p>Alasan: {alasan}</p>}
+          <p>QR di STT dan di cover mushaf sekarang menampilkan "TIDAK BERLAKU (DICABUT)". STT ini tidak dapat diperpanjang. Hentikan pencetakan dan hubungi LPMQ.</p>
+        </div>
+      </div>
+    );
+  }
   if (!isSttIssued) return null;
+  if (issuedStt.valid_until && new Date(issuedStt.valid_until) < new Date()) {
+    const berakhir = new Date(issuedStt.valid_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    return (
+      <div className="rounded-2xl border border-civic-warningLine bg-civic-warningSoft p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <Clock className="w-5 h-5 text-civic-warning shrink-0 mt-0.5" />
+          <div className="space-y-1 text-xs text-ink">
+            <h2 className="text-sm font-bold text-civic-warning">Masa berlaku Surat Tanda Tashih berakhir {berakhir}</h2>
+            <p>Cetakan sebelum tanggal {berakhir} tetap sah. Untuk mencetak lagi, ajukan ulang mushaf ini untuk perpanjangan tanda tashih.</p>
+          </div>
+        </div>
+        <Link to={`/publisher/new-registration?perpanjangan=${encodeURIComponent(data.registration_no || '')}`} className="shrink-0">
+          <Button variant="primary" size="md" className="font-bold">Ajukan Perpanjangan</Button>
+        </Link>
+      </div>
+    );
+  }
   return (
     <>
       {/* Banner Ucapan Selamat & Download STT Resmi (Paket B-18) */}
@@ -318,6 +352,28 @@ export function SttIssuedBanner({ data, handleTabChange }) {
               <span>•</span>
               <div>
                 Masa Berlaku: <strong className="text-ink">{issuedStt.valid_until ? new Date(issuedStt.valid_until).toLocaleDateString('id-ID') : '3 Tahun'}</strong>
+              </div>
+            </div>
+          )}
+
+          {!surveyLocked && (
+            <div className="p-4 bg-white/80 border border-line rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div>
+                <h3 className="text-ink font-bold">Label Tashih untuk Cover Mushaf</h3>
+                <p className="text-ink-muted mt-0.5 max-w-xl">
+                  Pilih salah satu bentuk, lalu cetak pada mushaf. Tersedia satu halaman per ukuran mushaf; cocokkan kodenya dengan STT.
+                  Ukuran file adalah ukuran terkecil: boleh diperbesar, jangan diperkecil agar QR tetap terbaca.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 shrink-0">
+                <Button variant="outline" size="sm" onClick={() => downloadLabel('portrait')} className="text-xs font-semibold">
+                  <Download className="w-3.5 h-3.5 mr-1" />
+                  Tegak, untuk punggung (22 × 32 mm)
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => downloadLabel('landscape')} className="text-xs font-semibold">
+                  <Download className="w-3.5 h-3.5 mr-1" />
+                  Mendatar, untuk pojok cover depan (42 × 22 mm)
+                </Button>
               </div>
             </div>
           )}

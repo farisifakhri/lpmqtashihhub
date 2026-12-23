@@ -25,8 +25,12 @@ describe('PrivacyPolicyPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: /2\. Jenis Data yang Dikumpulkan/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /3\. Tujuan Penggunaan Data/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /4\. Perlindungan, Penyimpanan & Kerahasiaan Data/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: /5\. Hak Pengguna atas Data Pribadi/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: /6\. Kontak Resmi Layanan/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /5\. Masa Penyimpanan Data/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /7\. Layanan Pihak Ketiga/i })).toBeInTheDocument();
+    // Tanpa VITE_GA_MEASUREMENT_ID tidak ada pelacak, jadi tidak boleh disebut.
+    expect(screen.queryByText(/Google Analytics/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /8\. Hak Pengguna atas Data Pribadi/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /10\. Kontak Resmi Layanan/i })).toBeInTheDocument();
 
     expect(screen.getByText(/https:\/\/tashihv2\.lpmqkemenag\.id/i)).toBeInTheDocument();
     expect(screen.getByText(/tidak menjual, menyewakan, memperdagangkan, atau membagikan/i)).toBeInTheDocument();

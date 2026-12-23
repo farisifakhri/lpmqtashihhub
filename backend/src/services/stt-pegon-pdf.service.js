@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { ENV } from '../config/env.js';
+import { verifyDocumentUrl } from './letter-link.service.js';
 
 // STT format Pegon (mengikuti template "STT 2026 - DT 107 ID 91"): satu halaman per volume/ukuran,
 // isian Pegon disusun distributor saat membuat draf.
@@ -165,8 +166,7 @@ export async function renderPegonSttPdf(document, snap, { draft = false } = {}) 
   const volumes = snap.stt_volumes;
   let qrBuffer = null;
   if (!draft && document.qr_token) {
-    const baseUrl = (ENV.PUBLIC_APP_URL || 'https://tashih.kemenag.go.id').replace(/\/$/, '');
-    qrBuffer = await QRCode.toBuffer(`${baseUrl}/verify-documents/${document.qr_token}`, { margin: 1, width: 200, errorCorrectionLevel: 'M' });
+    qrBuffer = await QRCode.toBuffer(verifyDocumentUrl(document.qr_token), { margin: 1, width: 200, errorCorrectionLevel: 'M' });
   }
 
   const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false });

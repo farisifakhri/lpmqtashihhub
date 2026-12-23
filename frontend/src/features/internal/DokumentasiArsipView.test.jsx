@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { DokumentasiArsipView } from './DokumentasiArsipView';
 import * as RegistrationApiModule from '@/api/registration.api';
@@ -120,6 +120,30 @@ describe('DokumentasiArsipView (Arsip Dokumen)', () => {
       expect(screen.getByPlaceholderText(/Misal: Rak 3, Tingkat 1/i)).toBeInTheDocument();
       expect(screen.getByPlaceholderText(/Misal: ARSIP-2026-M042/i)).toBeInTheDocument();
     });
+  });
+
+  it('hanya Kepala LPMQ yang dapat mencabut STT, dengan alasan wajib', async () => {
+    const stt = { id: 'stt-1', document_type: 'SURAT_TANDA_TASHIH', document_no: 'STT/LPMQ/2026/ABC123', version: 1, status: 'ISSUED' };
+    DocumentationApiModule.documentationApi.getDocumentationDetail.mockResolvedValue({ data: { ...mockDetail, official_documents: [stt] } });
+    const revoke = vi.spyOn(DocumentationApiModule.documentationApi, 'revokeStt').mockResolvedValue({});
+    const open = (currentUser) => {
+      AuthContextModule.useAuth.mockReturnValue({ currentUser });
+      return render(<MemoryRouter initialEntries={['/internal/archive?id=reg-001']}><DokumentasiArsipView /></MemoryRouter>);
+    };
+
+    const distributor = open({ id: 'd', role: 'DISTRIBUTOR', roles: ['DISTRIBUTOR'] });
+    expect(await screen.findByText(/STT\/LPMQ\/2026\/ABC123/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cabut STT' })).not.toBeInTheDocument();
+    distributor.unmount();
+
+    open({ id: 'k', role: 'KEPALA_LPMQ', roles: ['KEPALA_LPMQ'] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cabut STT' }));
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Cabut STT' });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Alasan pencabutan/), { target: { value: 'Hasil cetak berbeda dari master.' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('stt-1', 'Hasil cetak berbeda dari master.'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('Distributor hanya melihat detail (tanpa formulir arsip) dan error detail tampil dengan tombol Coba Lagi', async () => {

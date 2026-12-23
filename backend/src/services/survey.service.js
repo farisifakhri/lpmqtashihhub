@@ -647,6 +647,15 @@ export async function pendingSurveysForRegistration(registrationId) {
   return (await listSurveysForRegistration(registrationId)).filter((s) => !s.answered).map((s) => s.name);
 }
 
+/** Versi banyak pengajuan sekaligus dari gerbang di atas: ID pengajuan yang surveinya belum lengkap. */
+export async function registrationsWithPendingSurveys(registrationIds) {
+  const surveys = await prisma.survey.findMany({
+    where: { status: 'AKTIF', items: { some: {} } },
+    select: { responses: { where: { registration_id: { in: registrationIds } }, select: { registration_id: true } } },
+  });
+  return new Set(registrationIds.filter((id) => surveys.some((s) => !s.responses.some((r) => r.registration_id === id))));
+}
+
 export async function submitSurveyResponse(surveyId, registrationId, data, user, req) {
   return withAudit(user, req, 'SURVEY_RESPONSE_SUBMIT', 'Survey', async (tx) => {
     const survey = await tx.survey.findUnique({

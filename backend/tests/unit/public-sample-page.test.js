@@ -33,7 +33,34 @@ const STT_DOC = {
   file_id: 'stt-pdf-file',
 };
 
-test('searchPublicTashih: preview menunjuk contoh halaman, bukan berkas STT', async () => {
+const withSurveys = (t, surveys) => {
+  const original = prisma.survey.findMany;
+  prisma.survey.findMany = async () => surveys;
+  t.after(() => { prisma.survey.findMany = original; });
+};
+
+test('searchPublicTashih: token QR (isi label) ditahan sampai survei penerbit terisi', async (t) => {
+  const origTransaction = prisma.$transaction;
+  t.after(() => { prisma.$transaction = origTransaction; });
+  prisma.$transaction = async () => [1, [{
+    ...STT_DOC,
+    registration: { title: 'Mushaf', publisher: { legal_name: 'PT A' }, manuscripts: [], manuscript_files: [{ id: 'sample-1' }] },
+  }]];
+  const cari = async () => {
+    const res = mockRes();
+    await searchPublicTashih({ query: { category: 'mushaf', keyword: 'x', page: 1, limit: 5 } }, res, (e) => { throw e; });
+    return res.body.data[0];
+  };
+  withSurveys(t, [{ responses: [{ registration_id: 'reg-1' }] }, { responses: [] }]);
+  const terkunci = await cari();
+  assert.ok(!JSON.stringify(terkunci).includes('token-abc'));
+  assert.equal(terkunci.document_no, STT_DOC.document_no, 'STT tetap ditemukan di pencarian');
+  prisma.survey.findMany = async () => [{ responses: [{ registration_id: 'reg-1' }] }];
+  assert.equal((await cari()).verify_path, '/verify-documents/token-abc');
+});
+
+test('searchPublicTashih: preview menunjuk contoh halaman, bukan berkas STT', async (t) => {
+  withSurveys(t, []);
   const origTransaction = prisma.$transaction;
   prisma.$transaction = async () => [1, [{
     ...STT_DOC,
@@ -58,7 +85,8 @@ test('searchPublicTashih: preview menunjuk contoh halaman, bukan berkas STT', as
   }
 });
 
-test('searchPublicTashih: tanpa contoh halaman, pratinjau kosong meski berkas STT ada', async () => {
+test('searchPublicTashih: tanpa contoh halaman, pratinjau kosong meski berkas STT ada', async (t) => {
+  withSurveys(t, []);
   const origTransaction = prisma.$transaction;
   prisma.$transaction = async () => [1, [{
     ...STT_DOC,

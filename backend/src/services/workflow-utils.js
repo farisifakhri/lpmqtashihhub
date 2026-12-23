@@ -79,6 +79,26 @@ export async function revisionFileUploaded(db, registrationId) {
   return (await db.manuscriptFile.count({ where: { registration_id: registrationId, created_at: { gt: since.changed_at } } })) > 0;
 }
 
+// Pencabutan STT tidak mengubah status pengajuan, jadi STT terbaru yang dicabut diperiksa dari dokumennya.
+export async function rejectRevokedStt(db, registrationId, message) {
+  const last = await db.officialDocument.findFirst({
+    where: { registration_id: registrationId, document_type: 'SURAT_TANDA_TASHIH' }, orderBy: { version: 'desc' }, select: { status: true },
+  });
+  if (last?.status === 'REVOKED') fail(409, message);
+}
+
+// STT dicabut karena pelanggaran berat, jadi mushafnya tidak boleh diperpanjang (keputusan LPMQ). Perpanjangan sesudahnya
+// ikut ditelusuri agar STT perpanjangan yang dicabut tidak dihindari dengan memperpanjang STT pertamanya.
+export async function rejectExtensionOfRevokedStt(db, previousRegistrationId) {
+  for (let ids = [previousRegistrationId].filter(Boolean); ids.length;) {
+    const revoked = await db.officialDocument.findFirst({
+      where: { registration_id: { in: ids }, document_type: 'SURAT_TANDA_TASHIH', status: 'REVOKED' }, select: { document_no: true },
+    });
+    if (revoked) fail(409, `Perpanjangan ditolak karena STT mushaf ini (${revoked.document_no}) sudah dicabut oleh LPMQ.`);
+    ids = (await db.registration.findMany({ where: { previous_registration_id: { in: ids } }, select: { id: true } })).map(r => r.id);
+  }
+}
+
 export function requireStatus(reg, statuses) {
   if (!statuses.includes(reg.status)) fail(409, `Pengajuan saat ini berstatus "${statusLabel(reg.status)}". Tindakan ini tersedia pada status "${statuses.map(statusLabel).join('" atau "')}". Muat ulang detail pengajuan untuk melihat langkah berikutnya.`);
 }

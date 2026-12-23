@@ -8,11 +8,11 @@ import path from 'node:path';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { prisma } from '../config/database.js';
-import { ENV } from '../config/env.js';
 import { getNextDocumentNumber } from './document-number.service.js';
-import { fail, requireRole, registration, requireStatus, audit, move, requireCoreTeamMember, documenterRecipientIds } from './workflow-utils.js';
+import { fail, requireRole, registration, requireStatus, audit, move, requireCoreTeamMember, documenterRecipientIds, rejectExtensionOfRevokedStt } from './workflow-utils.js';
 import { readStoredFile } from './storage.service.js';
-import { drawLetterQr } from './letter-link.service.js';
+import { drawLetterQr, verifyDocumentUrl } from './letter-link.service.js';
+import { renderSttLabelPdf } from './stt-label.service.js';
 import { renderPegonSttPdf } from './stt-pegon-pdf.service.js';
 import { renderTashihLetter } from './tashih-letter-pdf.service.js';
 import { resolveDesignatedPemaraf, designatedParafStatus, reconcileApprovalParafs, pemarafGateActive, ACTIVE_PEMARAF, assertCanDispense, hasParafedPersonally, findParaf } from './paraf.service.js';
@@ -353,9 +353,7 @@ export async function renderSttPdf(document, { draft = false } = {}) {
 
   if (!draft && document.qr_token) {
     try {
-      const baseUrl = ENV.PUBLIC_APP_URL || 'https://tashih.kemenag.go.id';
-      const qrUrl = `${baseUrl.replace(/\/$/, '')}/verify-documents/${document.qr_token}`;
-      const qrDataUrl = await QRCode.toDataURL(qrUrl, { margin: 1, width: 200, errorCorrectionLevel: 'M' });
+      const qrDataUrl = await QRCode.toDataURL(verifyDocumentUrl(document.qr_token), { margin: 1, width: 200, errorCorrectionLevel: 'M' });
       const qrImage = await pdf.embedPng(Buffer.from(qrDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
       page.drawImage(qrImage, { x: sigX - 68, y: y - 52, width: 52, height: 52 });
     } catch {}
@@ -540,21 +538,38 @@ export async function renderDraft(document) {
   return Buffer.from(await pdf.save());
 }
 
+const isPublisherOnly = (user) => Boolean(user) && user.roles.includes('PENERBIT')
+  && !user.roles.some(r => ['ADMIN_INTERNAL', 'SUPERADMIN', 'DOKUMENTATOR'].includes(r));
+
+// Penerbit baru dapat meninjau maupun mengunduh STT setelah Survei Kepuasan Masyarakat terisi
+// (Pedoman Menteri PANRB 9/2024).
+const requireSurveysAnswered = async (document, action) => {
+  const belum = await pendingSurveysForRegistration(document.registration_id);
+  if (!belum.length) return;
+  const error = new Error(`Isi survei kepuasan layanan terlebih dahulu sebelum ${action}: ${belum.join(', ')}.`);
+  error.statusCode = 409;
+  error.code = 'SURVEY_REQUIRED';
+  throw error;
+};
+
+// Label cover baru ada setelah STT terbit dan survei penerbit terisi; berlaku untuk semua peran, termasuk petugas.
+export async function sttLabelPdf(document, shape) {
+  if (document.document_type !== 'SURAT_TANDA_TASHIH') fail(409, 'Label tashih hanya tersedia untuk Surat Tanda Tashih (STT).');
+  if (document.status !== 'ISSUED') fail(409, 'Label tashih hanya tersedia untuk STT yang sudah terbit dan tidak dicabut.');
+  if (document.valid_until && document.valid_until < new Date()) {
+    fail(409, 'Masa berlaku STT sudah berakhir. Ajukan perpanjangan STT untuk mendapatkan label baru.');
+  }
+  await requireSurveysAnswered(document, 'mengunduh label tashih');
+  return renderSttLabelPdf(document, shape);
+}
+
 // Existing issued PDFs are downloaded unchanged: never generate an official
 // document from a draft or bypass the pending issuance/signature SOP.
 export async function documentPdf(document, user = null, { forDownload = false } = {}) {
-  const isPublisher = user && user.roles.includes('PENERBIT') && !user.roles.some(r => ['ADMIN_INTERNAL', 'SUPERADMIN', 'DOKUMENTATOR'].includes(r));
+  const isPublisher = isPublisherOnly(user);
 
-  // Penerbit baru dapat meninjau maupun mengunduh STT setelah Survei Kepuasan Masyarakat terisi
-  // (Pedoman Menteri PANRB 9/2024).
   if (isPublisher && ['SURAT_TANDA_TASHIH', 'DUMMY_RESULT_LETTER'].includes(document.document_type)) {
-    const belum = await pendingSurveysForRegistration(document.registration_id);
-    if (belum.length) {
-      const error = new Error(`Isi survei kepuasan layanan terlebih dahulu sebelum ${forDownload ? 'mengunduh' : 'membuka'} STT: ${belum.join(', ')}.`);
-      error.statusCode = 409;
-      error.code = 'SURVEY_REQUIRED';
-      throw error;
-    }
+    await requireSurveysAnswered(document, `${forDownload ? 'mengunduh' : 'membuka'} STT`);
   }
 
   if (['REVISION_RETURN_LETTER', 'DUMMY_RESULT_LETTER'].includes(document.document_type) && !document.file_id) {
@@ -564,8 +579,8 @@ export async function documentPdf(document, user = null, { forDownload = false }
     return renderDraft(document);
   }
 
-  // Untuk dokumen yang belum berstatus ISSUED
-  if (document.status !== 'ISSUED') {
+  // Untuk dokumen yang belum berstatus ISSUED. STT yang dicabut tetap dibuka petugas dari arsip aslinya, bukan sebagai draf.
+  if (document.status !== 'ISSUED' && (isPublisher || document.status !== 'REVOKED')) {
     if (isPublisher) {
       // Penerbit hanya boleh mengunduh draf Berita Acara Sidang Tashih (B-06 / workflow review)
       if (document.document_type === 'BERITA_ACARA_TASHIH' && document.status === 'DRAFT') {
@@ -577,7 +592,7 @@ export async function documentPdf(document, user = null, { forDownload = false }
   }
 
   if (document.valid_until && document.valid_until < new Date()) {
-    fail(409, 'Dokumen belum diterbitkan atau sudah tidak berlaku. Hubungi pengelola layanan.');
+    fail(409, 'Masa berlaku STT sudah berakhir. Penerbit perlu mengajukan ulang mushaf untuk perpanjangan tanda tashih.');
   }
 
   if (!document.file_id) {
@@ -969,6 +984,8 @@ export const signDocument = async (id, user, req) => {
     fail(409, 'Dokumen belum dapat ditetapkan karena format resmi dan alur penandatanganan masih menunggu keputusan stakeholder. Dokumen tetap berstatus draf; hubungi pengelola layanan untuk informasi tindak lanjut.');
   }
   if (doc.status === 'ISSUED') fail(409, 'Dokumen ini sudah resmi diterbitkan.');
+  if (doc.status === 'REVOKED') fail(409, 'STT ini sudah dicabut dan tidak dapat disahkan kembali.');
+  await rejectExtensionOfRevokedStt(tx, doc.registration?.previous_registration_id);
   // Draf STT boleh disiapkan saat keputusan dumi menunggu paraf, tetapi baru dapat disahkan setelah keputusan itu disahkan.
   if (await awaitingDumiPassDecision(tx, doc.registration)) {
     fail(409, 'STT belum dapat disahkan karena keputusan sidang dumi masih menunggu paraf/pengesahan. Sahkan keputusan distributor terlebih dahulu.');
@@ -1121,4 +1138,47 @@ export const signDocument = async (id, user, req) => {
   await audit(tx, user, 'SIGN_OFFICIAL_DOCUMENT', 'OfficialDocument', id, { document_no: officialDocNo, valid_until: validUntil }, req);
   return updatedDoc;
 }, { isolationLevel: 'ReadCommitted' });
+};
+
+// Pencabutan STT oleh Kepala LPMQ: QR di STT dan di cover mushaf langsung menampilkan "TIDAK BERLAKU (DICABUT)".
+export const revokeDocument = (id, data, user, req) => {
+  requireRole(user, ['KEPALA_LPMQ']);
+  if (user.isPemaraf) fail(403, 'Pencabutan STT hanya oleh Kepala LPMQ.');
+  return prisma.$transaction(async tx => {
+    const found = await tx.officialDocument.findUnique({ where: { id }, select: { registration_id: true, document_type: true } });
+    if (!found) fail(404, 'Dokumen tidak ditemukan.');
+    if (found.document_type !== 'SURAT_TANDA_TASHIH') fail(409, 'Hanya Surat Tanda Tashih (STT) yang dapat dicabut.');
+    // Kunci pengajuan dulu, baru baca status terkini, agar dua pencabutan bersamaan tidak tercatat ganda.
+    const reg = await registration(tx, found.registration_id);
+    const doc = await tx.officialDocument.findUnique({ where: { id } });
+    if (doc.status === 'REVOKED') fail(409, 'STT ini sudah dicabut.');
+    if (doc.status !== 'ISSUED') fail(409, 'Hanya STT yang sudah terbit yang dapat dicabut.');
+
+    const snapshot = typeof doc.content_snapshot === 'string' ? JSON.parse(doc.content_snapshot) : (doc.content_snapshot || {});
+    const revocation = { reason: data.reason, revoked_at: new Date().toISOString(), revoked_by: { id: user.id, name: user.name } };
+    const revoked = await tx.officialDocument.update({
+      where: { id },
+      data: { status: 'REVOKED', content_snapshot: { ...snapshot, revocation } },
+    });
+
+    const publisher = await tx.publisher.findUnique({ where: { id: reg.publisher_id }, select: { user_id: true } });
+    if (publisher?.user_id) {
+      await tx.notification.create({
+        data: {
+          user_id: publisher.user_id,
+          registration_id: reg.id,
+          type: 'DOCUMENT_REVOKED',
+          title: 'Surat Tanda Tashih (STT) Dicabut',
+          payload: {
+            document_id: id,
+            document_no: doc.document_no,
+            link: '/publisher/documents',
+            message: `STT ${doc.document_no} untuk ${reg.title} dicabut oleh Kepala LPMQ. Alasan: ${data.reason}`,
+          },
+        },
+      });
+    }
+    await audit(tx, user, 'REVOKE_OFFICIAL_DOCUMENT', 'OfficialDocument', id, { document_no: doc.document_no, status: 'REVOKED', ...revocation }, req, { status: doc.status });
+    return revoked;
+  }, { isolationLevel: 'ReadCommitted' });
 };

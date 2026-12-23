@@ -67,6 +67,8 @@ export async function listDocumentArchive(registrationId, user, db = prisma) {
     && !user.roles.some(role => ['ADMIN_INTERNAL', 'SUPERADMIN', 'DOKUMENTATOR'].includes(role));
   const visibleOfficial = isPublisherOnly
     ? official.filter(item => !['SURAT_TANDA_TASHIH', 'DUMMY_RESULT_LETTER'].includes(item.document_type) || item.status === 'ISSUED')
+      // Kode STT (isi label) hanya keluar lewat berkas STT/label yang dijaga gerbang survei.
+      .map(item => (item.content_snapshot?.stt_volumes ? { ...item, content_snapshot: { ...item.content_snapshot, stt_volumes: undefined } } : item))
     : official;
 
   return [

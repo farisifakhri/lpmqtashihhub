@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { HomeRedirect } from '@/features/home/HomeRedirect';
@@ -10,6 +10,9 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { LandingPage } from '@/features/landing-page/LandingPage';
 import { TashihLoader } from '@/components/ui/TashihLoader';
 import { ErrorFallback } from '@/components/common/ErrorBoundary';
+import { AnalyticsConsent } from '@/components/public/AnalyticsConsent';
+import { trackPage } from '@/lib/analytics';
+import { applyPageMeta, findPageMeta } from '@/lib/page-meta';
 
 // Fallback spinner saat modul rute diunduh secara asynchronous (P2-02)
 const PageFallback = () => (
@@ -65,6 +68,7 @@ const SurveyResultsInfoPage = withSuspense(lazy(() => import('@/features/informa
 const PublisherDirectoryInfoPage = withSuspense(lazy(() => import('@/features/information/PublisherDirectoryInfoPage').then(m => ({ default: m.PublisherDirectoryInfoPage }))));
 const FaqPage = withSuspense(lazy(() => import('@/features/information/FaqPage').then(m => ({ default: m.FaqPage }))));
 const PrivacyPolicyPage = withSuspense(lazy(() => import('@/features/public/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage }))));
+const TermsPage = withSuspense(lazy(() => import('@/features/public/TermsPage').then(m => ({ default: m.TermsPage }))));
 const PublisherDirectoryPage = withSuspense(lazy(() => import('@/features/internal/publishers/PublisherDirectoryPage').then(m => ({ default: m.PublisherDirectoryPage }))));
 const LandingPageManagementPage = withSuspense(lazy(() => import('@/features/internal/landing-page/LandingPageManagementPage').then(m => ({ default: m.LandingPageManagementPage }))));
 const PublisherMasterRequestsPage = withSuspense(lazy(() => import('@/features/master-requests/PublisherMasterRequestsPage').then(m => ({ default: m.PublisherMasterRequestsPage }))));
@@ -167,6 +171,10 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
   {
     path: '/kebijakan-privasi',
     element: <PrivacyPolicyPage />,
+  },
+  {
+    path: '/syarat-ketentuan',
+    element: <TermsPage />,
   },
   {
     path: '/privacy-policy',
@@ -591,7 +599,21 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
 });
 
 export function AppRouter() {
-  return <RouterProvider router={router} future={{ v7_startTransition: true }} />;
+  const [pathname, setPathname] = useState(router.state.location.pathname);
+  const isPublic = Boolean(findPageMeta(pathname));
+
+  useEffect(() => router.subscribe((state) => setPathname(state.location.pathname)), []);
+  useEffect(() => {
+    applyPageMeta(pathname);
+    trackPage(pathname, isPublic);
+  }, [pathname, isPublic]);
+
+  return (
+    <>
+      <RouterProvider router={router} future={{ v7_startTransition: true }} />
+      {isPublic && <AnalyticsConsent pathname={pathname} />}
+    </>
+  );
 }
 
 export default AppRouter;

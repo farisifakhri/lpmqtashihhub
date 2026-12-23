@@ -172,6 +172,8 @@ export const NewRegistrationPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const draftId = searchParams.get('draftId');
+  // Nomor pendaftaran lama dari tombol "Ajukan Perpanjangan" pada STT yang masa berlakunya berakhir.
+  const nomorPerpanjangan = searchParams.get('perpanjangan') || '';
   const { currentUser } = useAuth();
   const AUTOSAVE_KEY = `${AUTOSAVE_KEY_PREFIX}_${currentUser?.id || 'guest'}`;
 
@@ -204,7 +206,7 @@ export const NewRegistrationPage = () => {
   const [loadingMaster, setLoadingMaster] = useState(false);
 
   // Step 1: Identitas & Data Mushaf
-  const [kategoriPendaftaran, setKategoriPendaftaran] = useState('Mushaf Baru');
+  const [kategoriPendaftaran, setKategoriPendaftaran] = useState(nomorPerpanjangan ? 'Perpanjangan Tanda Tashih' : 'Mushaf Baru');
   const [namaMushaf, setNamaMushaf] = useState('');
   const [namaPercetakan, setNamaPercetakan] = useState('');
   const [alamatPercetakan, setAlamatPercetakan] = useState('');
@@ -218,7 +220,7 @@ export const NewRegistrationPage = () => {
   const [deskripsiMushaf, setDeskripsiMushaf] = useState('');
 
   // Perpanjangan fields
-  const [noPendaftaranLama, setNoPendaftaranLama] = useState('');
+  const [noPendaftaranLama, setNoPendaftaranLama] = useState(nomorPerpanjangan);
   const [nomorKodeUkuranLama, setNomorKodeUkuranLama] = useState('');
   const [selectedPreviousRegId, setSelectedPreviousRegId] = useState('');
   const [previousRegistrations, setPreviousRegistrations] = useState([]);
