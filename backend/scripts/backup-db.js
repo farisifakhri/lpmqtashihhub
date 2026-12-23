@@ -9,7 +9,7 @@ import path from 'node:path';
 const url = new URL(process.env.DATABASE_URL);
 if (url.protocol !== 'mysql:') throw new Error('Backup requires MySQL.');
 const database = decodeURIComponent(url.pathname.slice(1));
-const directory = path.resolve('storage/backups');
+const directory = path.resolve(process.env.BACKUP_DIR || 'storage/backups');
 await mkdir(directory, { recursive: true });
 const target = path.join(directory, `${database}-${new Date().toISOString().replace(/[:.]/g, '-')}.sql`);
 const processDump = spawn('mysqldump', [
