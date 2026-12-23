@@ -7,6 +7,7 @@ APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET="${BACKUP_ROOT:-$HOME/backup-lpmq}"
 KEEP=14
 MIN_FREE_KB=$((5 * 1024 * 1024))
+REMOTE="lpmq-drive:"
 
 mkdir -p "$TARGET"
 trap 'echo "❌ $(date "+%F %T") Backup GAGAL di baris $LINENO. Cadangan lama tidak dihapus."' ERR
@@ -40,3 +41,14 @@ mv "$work" "$final"
 find "$TARGET" -mindepth 1 -maxdepth 1 -type d -name '20*' | sort | head -n -"$KEEP" | xargs -r -d '\n' rm -rf --
 
 echo "✅ $(date "+%F %T") Backup selesai: $final ($(du -sh "$final" | cut -f1), $(find "$final/storage" -type f | wc -l) berkas)"
+
+# Salinan terenkripsi di luar server. `terbaru` selalu lengkap; versi lama dan berkas yang terhapus pindah ke `lama/<tanggal>`.
+if ! command -v rclone >/dev/null || ! rclone listremotes | grep -Fx "$REMOTE" >/dev/null; then
+  echo "⚠️ Salinan ke Google Drive belum diatur. Lihat docs/backup.md"
+  exit 0
+fi
+trap 'echo "❌ $(date "+%F %T") Cadangan di server aman, tetapi salinan ke Google Drive GAGAL (baris $LINENO)."' ERR
+rclone sync "$final" "${REMOTE}terbaru" --backup-dir "${REMOTE}lama/$(basename "$final")"
+rclone mkdir "${REMOTE}lama"
+rclone lsf --dirs-only "${REMOTE}lama" | sort | head -n -"$KEEP" | while read -r old; do rclone purge "${REMOTE}lama/${old%/}"; done
+echo "✅ $(date "+%F %T") Salinan Google Drive selesai."
