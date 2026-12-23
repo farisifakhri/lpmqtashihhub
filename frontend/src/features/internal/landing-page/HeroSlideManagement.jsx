@@ -313,7 +313,7 @@ export function HeroSlideManagement() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="text-lg font-bold text-ink">{editingId ? 'Edit Slide Beranda' : 'Tambah Slide Beranda'}</h3>
-                <p className="mt-1 text-xs text-ink-muted">WebP, maksimal 5 MB. Anjuran: 2560 × 1128 px atau lebih, dengan rasio 2,27:1. Berkas tidak dikompresi ulang. Pakai gambar tanpa tulisan; isi Judul dan Deskripsi tampilan di bawah agar teks tetap terbaca di HP.</p>
+                <p className="mt-1 text-xs text-ink-muted">WebP, maksimal 5 MB. Anjuran: 2560 × 1128 px atau lebih, dengan rasio 2,27:1. Berkas tidak dikompresi ulang.</p>
               </div>
               <button type="button" onClick={closeForm} aria-label="Tutup formulir" className="rounded-lg p-2 text-ink-muted hover:bg-surface-subtle"><X className="h-5 w-5" /></button>
             </div>

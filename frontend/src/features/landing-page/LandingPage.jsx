@@ -516,7 +516,6 @@ export const LandingPage = ({ initialStatistics } = {}) => {
       {/* Main Content */}
       <main className="mx-auto w-full min-w-0 max-w-[1400px] space-y-12 px-5 py-3 sm:px-8 lg:px-12 lg:py-4">
         {/* Section 1: Hero */}
-        <div className="space-y-5">
         <section
           ref={heroSectionRef}
           id="beranda"
@@ -590,33 +589,6 @@ export const LandingPage = ({ initialStatistics } = {}) => {
             <ChevronRight aria-hidden="true" className="h-6 w-6" />
           </button>
         </section>
-
-        {/* Ajakan utama sebagai teks asli, supaya tetap terbaca di HP walau tulisan di dalam gambar banner mengecil. */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="max-w-2xl">
-            <p className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Ajukan Surat Tanda Tashih secara daring</p>
-            <p className="mt-1 text-sm leading-relaxed text-ink-muted sm:text-base">
-              Daftarkan naskah mushaf, pantau setiap tahap pentashihan, dan periksa keaslian surat di satu tempat.
-            </p>
-          </div>
-          <div className="flex flex-col gap-2.5 sm:flex-row">
-            <Link
-              to="/login"
-              onClick={(e) => handleNavigate('/login', e)}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-lpmq-green px-6 text-sm font-semibold text-white transition-colors hover:bg-lpmq-dark"
-            >
-              Ajukan Sekarang <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/cek-dokumen"
-              onClick={(e) => handleNavigate('/cek-dokumen', e)}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-lpmq-green px-6 text-sm font-semibold text-lpmq-green transition-colors hover:bg-lpmq-soft"
-            >
-              Cek Keaslian Surat
-            </Link>
-          </div>
-        </div>
-        </div>
 
         {/* Quick Links Section: Akses Menu Cepat */}
         <section className="space-y-4" aria-label="Akses Menu Cepat">
