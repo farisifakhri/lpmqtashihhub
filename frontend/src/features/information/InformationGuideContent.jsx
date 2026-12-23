@@ -69,7 +69,7 @@ export function InformationGuideContent({ html = '', admin = false, section }) {
 
   return (
     <div
-      className="guide-rich-content min-w-0 break-words text-sm leading-7 text-ink [&_h2]:mb-3 [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:mb-2 [&_h3]:mt-5 [&_h3]:text-lg [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-3 [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-line [&_td]:p-2 [&_th]:border [&_th]:border-line [&_th]:bg-surface-subtle [&_th]:p-2 [&_ul]:list-disc [&_img]:my-4 [&_img]:h-auto [&_img]:max-w-full"
+      className="guide-rich-content min-w-0 break-words text-sm leading-7 text-ink [&_h2]:mb-3 [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:mb-2 [&_h3]:mt-5 [&_h3]:text-lg [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-3 [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-line [&_td]:p-2 [&_th]:border [&_th]:border-line [&_th]:bg-surface-subtle [&_th]:p-2 [&_ul]:list-disc [&_img]:my-4 [&_img]:h-auto [&_img]:max-w-full [&_li_img]:my-0 [&_li_img]:inline-block"
       dangerouslySetInnerHTML={{ __html: renderedHtml }}
     />
   );
