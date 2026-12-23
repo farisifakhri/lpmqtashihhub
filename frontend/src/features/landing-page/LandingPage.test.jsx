@@ -142,7 +142,7 @@ describe('LandingPage sections and navigation', () => {
     );
     expect(within(footer).getByRole('link', { name: 'Pengaduan' })).toHaveAttribute(
       'href',
-      '#beranda'
+      '/pengaduan/kesalahan-cetak-mushaf'
     );
     expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/faq');
     expect(within(footer).getByRole('link', { name: 'Kebijakan Privasi' })).toHaveAttribute(
@@ -503,7 +503,7 @@ describe('LandingPage sections and navigation', () => {
     );
     expect(within(footer).getByRole('link', { name: 'Pengaduan' })).toHaveAttribute(
       'href',
-      '#beranda'
+      '/pengaduan/kesalahan-cetak-mushaf'
     );
     expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/faq');
     expect(within(footer).getByRole('link', { name: 'Kebijakan Privasi' })).toHaveAttribute(

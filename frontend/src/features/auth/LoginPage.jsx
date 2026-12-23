@@ -74,7 +74,7 @@ export const LoginPage = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 items-stretch">
           
           {/* SISI KIRI: Ilustrasi Quran Sleek & Kompak */}
-          <div className="hidden lg:col-span-5 relative rounded-xl overflow-hidden bg-brand-950 lg:flex flex-col justify-between min-h-[420px] max-h-[500px]">
+          <div className="hidden lg:col-span-5 relative rounded-xl overflow-hidden bg-brand-950 lg:flex flex-col justify-between min-h-[420px]">
             {/* Gambar 3D Quran */}
             <img
               src={quran3dImg}

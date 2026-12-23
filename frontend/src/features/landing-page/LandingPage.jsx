@@ -511,7 +511,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
           isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
       >
-      <PublicHeader handleNavigate={handleNavigate} />
+      <PublicHeader handleNavigate={handleNavigate} logoHref="#beranda" />
 
       {/* Main Content */}
       <main className="mx-auto w-full min-w-0 max-w-[1400px] space-y-12 px-5 py-3 sm:px-8 lg:px-12 lg:py-4">
@@ -553,15 +553,15 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                   className="absolute inset-0 h-full w-full object-cover object-center"
                 />
                 {(slide.title || slide.description) && (
-                  <div className="absolute inset-0 z-20 flex items-center justify-start px-16 py-10 text-left sm:px-20 lg:px-24">
+                  <div className="absolute inset-0 z-20 flex items-center justify-start bg-gradient-to-r from-black/60 to-black/10 px-5 pb-12 pt-4 text-left sm:px-20 sm:py-10 lg:px-24">
                     <div className="w-full max-w-2xl">
                       {slide.title && (
-                        <h2 className="text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
+                        <h2 className="line-clamp-2 text-lg font-bold leading-tight text-white sm:line-clamp-none sm:text-4xl lg:text-5xl">
                           {slide.title}
                         </h2>
                       )}
                       {slide.description && (
-                        <p className="mt-4 text-base leading-relaxed text-white sm:mt-5 sm:text-lg lg:text-xl">
+                        <p className="mt-1 line-clamp-2 text-xs text-white sm:mt-5 sm:line-clamp-none sm:text-lg sm:leading-relaxed lg:text-xl">
                           {slide.description}
                         </p>
                       )}
@@ -576,7 +576,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
             type="button"
             aria-label="Slide sebelumnya"
             onClick={() => navigateHeroSlide(-1)}
-            className="absolute left-3 top-1/2 z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:left-5"
+            className="absolute bottom-2 right-14 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:bottom-auto sm:left-5 sm:right-auto sm:top-1/2 sm:h-11 sm:w-11 sm:-translate-y-1/2 sm:bg-black/35"
           >
             <ChevronLeft aria-hidden="true" className="h-6 w-6" />
           </button>
@@ -584,7 +584,7 @@ export const LandingPage = ({ initialStatistics } = {}) => {
             type="button"
             aria-label="Slide berikutnya"
             onClick={() => navigateHeroSlide(1)}
-            className="absolute right-3 top-1/2 z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:right-5"
+            className="absolute bottom-2 right-2 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:bottom-auto sm:right-5 sm:top-1/2 sm:h-11 sm:w-11 sm:-translate-y-1/2 sm:bg-black/35"
           >
             <ChevronRight aria-hidden="true" className="h-6 w-6" />
           </button>

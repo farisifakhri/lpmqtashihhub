@@ -250,7 +250,7 @@ export const DownloadDocumentsPage = () => {
       </main>
 
       <PublicAppPromotion />
-      <PublicFooter handleNavigate={handleNavigate} linkTargets={{ complaint: '/', faq: '/' }} />
+      <PublicFooter handleNavigate={handleNavigate} />
     </div>
   );
 };

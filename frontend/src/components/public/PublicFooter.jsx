@@ -36,16 +36,13 @@ const socialMediaLinks = [
 
 const footerLinks = [
   { label: 'Regulasi', key: 'regulation', href: '/informasi/regulasi-penerbit-mushaf', emphasized: false },
-  { label: 'Pengaduan', key: 'complaint', href: '#beranda', emphasized: false },
+  { label: 'Pengaduan', key: 'complaint', href: '/pengaduan/kesalahan-cetak-mushaf', emphasized: false },
   { label: 'FAQ', key: 'faq', href: '/faq', emphasized: false },
   { label: 'Kebijakan Privasi', key: 'privacy', href: '/kebijakan-privasi', emphasized: false },
   { label: 'Portal Penerbit', key: 'portal', href: '/login', emphasized: true },
 ];
 
-export const PublicFooter = ({
-  handleNavigate,
-  linkTargets = {},
-}) => (
+export const PublicFooter = ({ handleNavigate }) => (
   <footer className="bg-brand-950 text-white">
     <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-10 px-5 py-10 sm:px-8 md:grid-cols-2 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.7fr)] lg:gap-8 lg:px-12 lg:py-12">
       <div className="space-y-4">
@@ -110,25 +107,16 @@ export const PublicFooter = ({
           Lajnah Pentashihan Mushaf Al-Qur'an &copy; 2026 Kementerian Agama Republik Indonesia.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-start">
-          {footerLinks.map((link) => {
-            const href = linkTargets[link.key] || link.href;
-            const className = link.emphasized
-              ? 'font-semibold text-white hover:underline'
-              : 'hover:text-white';
-            const onClick = href.startsWith('/') && handleNavigate
-              ? (event) => handleNavigate(href, event)
-              : undefined;
-
-            return href.startsWith('/') ? (
-              <Link key={link.key} to={href} onClick={onClick} className={className}>
-                {link.label}
-              </Link>
-            ) : (
-              <a key={link.key} href={href} className={className}>
-                {link.label}
-              </a>
-            );
-          })}
+          {footerLinks.map((link) => (
+            <Link
+              key={link.key}
+              to={link.href}
+              onClick={handleNavigate ? (event) => handleNavigate(link.href, event) : undefined}
+              className={link.emphasized ? 'font-semibold text-white hover:underline' : 'hover:text-white'}
+            >
+              {link.label}
+            </Link>
+          ))}
         </div>
       </div>
     </div>

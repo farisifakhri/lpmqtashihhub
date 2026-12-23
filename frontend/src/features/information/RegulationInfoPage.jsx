@@ -699,10 +699,7 @@ export const RegulationInfoPage = () => {
 
       <PublicAppPromotion />
 
-      <PublicFooter
-        handleNavigate={handleNavigate}
-        linkTargets={{ complaint: '/', faq: '/' }}
-      />
+      <PublicFooter handleNavigate={handleNavigate} />
     </div>
   );
 };

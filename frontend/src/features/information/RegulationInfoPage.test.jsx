@@ -98,8 +98,8 @@ describe('RegulationInfoPage Public Component', () => {
     expect(within(footer).getByRole('region', { name: 'TENTANG KAMI' })).toBeInTheDocument();
     expect(within(footer).getByTitle(/Peta lokasi Lajnah Pentashihan/i)).toHaveAttribute('loading', 'lazy');
     expect(within(footer).getByText(/Gedung Bayt Al-Qur'an & Museum Istiqlal/i)).toBeInTheDocument();
-    expect(within(footer).getByRole('link', { name: 'Pengaduan' })).toHaveAttribute('href', '/');
-    expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/');
+    expect(within(footer).getByRole('link', { name: 'Pengaduan' })).toHaveAttribute('href', '/pengaduan/kesalahan-cetak-mushaf');
+    expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/faq');
     expect(within(footer).queryByText('Layanan Terkait')).not.toBeInTheDocument();
   });
 

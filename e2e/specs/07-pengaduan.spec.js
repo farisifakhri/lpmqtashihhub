@@ -71,6 +71,7 @@ test.describe('Pengaduan — menu & akses', () => {
     await expect(page.getByRole('navigation', { name: 'Submenu Pengaduan' }).getByRole('button')).toHaveText([
       "Pengaduan Kesalahan Cetak Mushaf Al-Qur'an",
       'Pengaduan Pelayanan Surat Tanda Tashih/Izin Edar',
+      'Kategori Pengaduan',
     ]);
   });
 });
@@ -96,7 +97,7 @@ test.describe.serial('Pengaduan kesalahan cetak — dari pengadu sampai selesai'
     for (const [index, [surah, jenis, deskripsi]] of data.entries()) {
       const item = page.getByRole('listitem', { name: `Informasi kesalahan ${index + 1}` });
       await item.getByLabel('Surah dan Ayat').fill(surah);
-      await item.getByLabel('Jenis Kesalahan').selectOption(jenis);
+      await item.getByLabel('Kategori Kesalahan').selectOption(jenis);
       await item.getByLabel('Deskripsi Kesalahan').fill(deskripsi);
       await item.getByLabel('Gambar Halaman Salah').setInputFiles(gambar(`halaman-${index + 1}.png`));
     }
@@ -175,6 +176,7 @@ test.describe.serial('Pengaduan kesalahan cetak — dari pengadu sampai selesai'
     test.skip(!kode, 'Pengaduan gagal dikirim.');
     await buka(page, '/pengaduan/lacak');
     await page.getByPlaceholder('Masukkan kode pengaduan Anda').fill(kode.toLowerCase());
+    await page.getByLabel('Email atau Nomor Telepon').fill('pengadu.e2e@example.com');
     await page.getByRole('button', { name: 'Lacak Pengaduan' }).click();
 
     await expect(page.getByRole('heading', { name: 'Informasi Pengaduan' })).toBeVisible();
@@ -224,6 +226,7 @@ test.describe.serial('Pengaduan pelayanan — ditolak dengan alasan', () => {
 
     await buka(page, '/pengaduan/lacak');
     await page.getByPlaceholder('Masukkan kode pengaduan Anda').fill(kode);
+    await page.getByLabel('Email atau Nomor Telepon').fill('pengadu.e2e@example.com');
     await page.getByRole('button', { name: 'Lacak Pengaduan' }).click();
     await expect(page.getByRole('region', { name: 'Alasan Penolakan' })).toContainText('Nomor pendaftaran tidak terdaftar pada sistem LPMQ (uji E2E).');
   });
@@ -231,7 +234,8 @@ test.describe.serial('Pengaduan pelayanan — ditolak dengan alasan', () => {
   test('kode yang tidak ada memberi pesan yang jelas', async ({ page }) => {
     await buka(page, '/pengaduan/lacak');
     await page.getByPlaceholder('Masukkan kode pengaduan Anda').fill('ADU-KC-20000101-XXXXXXXX');
+    await page.getByLabel('Email atau Nomor Telepon').fill('pengadu.e2e@example.com');
     await page.getByRole('button', { name: 'Lacak Pengaduan' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Kode pengaduan tidak ditemukan. Silakan periksa kembali kode yang Anda masukkan.');
+    await expect(page.getByRole('alert')).toContainText(/Kode pengaduan dan kontak tidak cocok/);
   });
 });
