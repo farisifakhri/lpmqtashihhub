@@ -70,7 +70,7 @@
     "pdf-lib": "^1.17.1",
     "pdfkit": "^0.21.0",
     "qrcode": "^1.5.4",
-    "sanitize-html": "^2.18.1",
+    "sanitize-html": "^2.18.2",
     "yauzl": "^3.4.0",
     "zod": "^4.6.6"
   },
