@@ -37,7 +37,7 @@ test('archive includes draft verification and tashih versions for the owner and 
 });
 
 test('archive hides draft STT from publishers until it is issued (paraf TU + Kepala), staff still see it', async () => {
-  const stt = status => ({ id: `stt-${status}`, document_type: 'SURAT_TANDA_TASHIH', version: 1, status });
+  const stt = status => ({ id: `stt-${status}`, document_type: 'SURAT_TANDA_TASHIH', version: 1, status, content_snapshot: { jenis_mushaf: 'Usmani', stt_volumes: [{ kode: 'I1IA42026001', ukuran: 'A4' }] } });
   const withStt = (...docs) => ({ ...db, officialDocument: { findMany: async () => docs } });
   const publisher = { id: 'u-pub', roles: ['PENERBIT'], publisherId: 'p1' };
 
@@ -46,6 +46,7 @@ test('archive hides draft STT from publishers until it is issued (paraf TU + Kep
 
   const issued = await listDocumentArchive('r1', publisher, withStt(stt('DRAFT'), stt('ISSUED')));
   assert.deepEqual(issued.filter(item => item.document_type === 'SURAT_TANDA_TASHIH').map(item => item.status), ['ISSUED']);
+  assert.ok(!JSON.stringify(issued).includes('I1IA42026001'), 'kode label tidak boleh bocor lewat arsip');
 
   const admin = await listDocumentArchive('r1', { id: 'u-admin', roles: ['ADMIN_INTERNAL'] }, withStt(stt('DRAFT')));
   assert.ok(admin.some(item => item.document_type === 'SURAT_TANDA_TASHIH' && item.status === 'DRAFT'));

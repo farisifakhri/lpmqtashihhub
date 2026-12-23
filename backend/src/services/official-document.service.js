@@ -552,14 +552,14 @@ const requireSurveysAnswered = async (document, action) => {
   throw error;
 };
 
-// Label cover hanya untuk STT yang masih berlaku; gerbang surveinya sama dengan unduhan STT.
-export async function sttLabelPdf(document, user, shape) {
+// Label cover baru ada setelah STT terbit dan survei penerbit terisi; berlaku untuk semua peran, termasuk petugas.
+export async function sttLabelPdf(document, shape) {
   if (document.document_type !== 'SURAT_TANDA_TASHIH') fail(409, 'Label tashih hanya tersedia untuk Surat Tanda Tashih (STT).');
-  if (isPublisherOnly(user)) await requireSurveysAnswered(document, 'mengunduh label tashih');
   if (document.status !== 'ISSUED') fail(409, 'Label tashih hanya tersedia untuk STT yang sudah terbit dan tidak dicabut.');
   if (document.valid_until && document.valid_until < new Date()) {
     fail(409, 'Masa berlaku STT sudah berakhir. Ajukan perpanjangan STT untuk mendapatkan label baru.');
   }
+  await requireSurveysAnswered(document, 'mengunduh label tashih');
   return renderSttLabelPdf(document, shape);
 }
 

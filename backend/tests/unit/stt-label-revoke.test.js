@@ -45,23 +45,38 @@ const publicCall = async (handler, doc) => {
   return res;
 };
 
-test('label tashih: satu halaman per ukuran, tepat seukuran label', async () => {
+const withSurveys = async (surveys, run) => {
+  const original = prisma.survey.findMany;
+  prisma.survey.findMany = async () => surveys.map((responses, i) => ({ id: `s${i}`, name: `Survei ${i}`, status: 'AKTIF', items: [], responses }));
+  try { await run(); } finally { prisma.survey.findMany = original; }
+};
+
+test('label tashih baru ada setelah STT terbit DAN semua survei penerbit terisi, untuk peran apa pun', async () => {
+  const terisi = [{ id: 'r1' }];
+  await withSurveys([terisi, []], () => assert.rejects(sttLabelPdf(stt(), 'portrait'), { statusCode: 409, code: 'SURVEY_REQUIRED' }));
+  await withSurveys([terisi, terisi], async () => {
+    assert.equal((await sttLabelPdf(stt(), 'portrait')).subarray(0, 5).toString(), '%PDF-');
+    await assert.rejects(sttLabelPdf(stt({ status: 'SIGNED' }), 'portrait'), { statusCode: 409 });
+  });
+});
+
+test('label tashih: satu halaman per ukuran, tepat seukuran label', () => withSurveys([], async () => {
   for (const [bentuk, lebar, tinggi] of [['portrait', 22, 32], ['landscape', 42, 22]]) {
-    const pdf = await PDFDocument.load(await sttLabelPdf(stt(), KEPALA, bentuk));
+    const pdf = await PDFDocument.load(await sttLabelPdf(stt(), bentuk));
     assert.equal(pdf.getPageCount(), 2);
     const { width, height } = pdf.getPage(0).getSize();
     assert.ok(Math.abs(width / 72 * 25.4 - lebar) < 0.05 && Math.abs(height / 72 * 25.4 - tinggi) < 0.05, `${bentuk} ${width}x${height}`);
   }
-});
+}));
 
-test('label tashih: STT format lama tanpa kode memakai nomor STT', async () => {
-  const pdf = await PDFDocument.load(await sttLabelPdf(stt({ content_snapshot: {} }), KEPALA, 'portrait'));
+test('label tashih: STT format lama tanpa kode memakai nomor STT', () => withSurveys([], async () => {
+  const pdf = await PDFDocument.load(await sttLabelPdf(stt({ content_snapshot: {} }), 'portrait'));
   assert.equal(pdf.getPageCount(), 1);
-});
+}));
 
 test('label tashih ditolak untuk draf, STT dicabut, STT lewat masa berlaku, dan dokumen lain', async () => {
   for (const extra of [{ status: 'DRAFT' }, { status: 'REVOKED' }, { valid_until: new Date(Date.now() - 1000) }, { document_type: 'BERITA_ACARA_TASHIH' }]) {
-    await assert.rejects(sttLabelPdf(stt(extra), KEPALA, 'portrait'), { statusCode: 409 });
+    await assert.rejects(sttLabelPdf(stt(extra), 'portrait'), { statusCode: 409 });
   }
 });
 

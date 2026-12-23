@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { prisma } from '../config/database.js';
 import { COVER_IMAGE_MIMES, readStoredFile } from '../services/storage.service.js';
-import { pendingSurveysForRegistration } from '../services/survey.service.js';
+import { pendingSurveysForRegistration, registrationsWithPendingSurveys } from '../services/survey.service.js';
 import { getPublicLandingStatistics } from '../services/landing-statistics.service.js';
 
 export const getLandingStatistics = async (req, res, next) => {
@@ -41,7 +41,7 @@ export const searchPublicTashih = async (req, res, next) => {
         skip: (page - 1) * limit,
         take: limit,
         select: {
-          id: true, document_no: true, qr_token: true, status: true, valid_until: true, content_snapshot: true,
+          id: true, registration_id: true, document_no: true, qr_token: true, status: true, valid_until: true, content_snapshot: true,
           registration: { select: {
             title: true,
             publisher: { select: { legal_name: true } },
@@ -52,6 +52,8 @@ export const searchPublicTashih = async (req, res, next) => {
         },
       }),
     ]);
+    // Token QR = isi label tashih, jadi tautannya ditahan sampai survei penerbit terisi. Pindai QR yang sudah beredar tetap jalan.
+    const locked = await registrationsWithPendingSurveys(documents.map((doc) => doc.registration_id));
     res.set('Cache-Control', 'no-store');
     return res.json({ success: true, data: documents.map((doc) => ({
       publisher_name: doc.registration.publisher.legal_name,
@@ -59,14 +61,14 @@ export const searchPublicTashih = async (req, res, next) => {
       description: doc.content_snapshot?.jenis_mushaf || '',
       status: doc.status === 'ISSUED' && doc.valid_until && new Date() > doc.valid_until ? 'EXPIRED' : doc.status,
       document_no: doc.document_no,
-      // Halaman yang sama dengan hasil scan QR surat; token sudah publik lewat preview_url.
-      verify_path: `/verify-documents/${encodeURIComponent(doc.qr_token)}`,
+      // Halaman yang sama dengan hasil scan QR surat.
+      verify_path: locked.has(doc.registration_id) ? null : `/verify-documents/${encodeURIComponent(doc.qr_token)}`,
       tashih_code: null,
       ukuran: [...new Set([
         ...doc.registration.manuscripts.flatMap((item) => item.variants.map((variant) => variant.ukuran)),
         ...(doc.content_snapshot?.sizes_formatted ? [doc.content_snapshot.sizes_formatted] : []),
       ])].join(', '),
-      preview_url: doc.registration.manuscript_files.length
+      preview_url: doc.registration.manuscript_files.length && !locked.has(doc.registration_id)
         ? `/api/v1/public/verify-document/${encodeURIComponent(doc.qr_token)}/sample-page`
         : null,
     })), pagination: { page, limit, total, total_pages: Math.ceil(total / limit) } });

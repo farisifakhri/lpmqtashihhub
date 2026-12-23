@@ -2928,7 +2928,8 @@ export const getDetail = async (id, user) => {
   if (user.roles.includes('PENERBIT') && !user.roles.includes('SUPERADMIN')) {
     reg.official_documents = (reg.official_documents || [])
       .filter(document => ['ISSUED', 'REVOKED'].includes(document.status) || document.document_type === 'REVISION_RETURN_LETTER')
-      .map(doc => {
+      // Token QR dan kode STT (isi label) hanya keluar lewat berkas STT/label yang dijaga gerbang survei.
+      .map(({ qr_token, ...doc }) => {
         if (!doc.content_snapshot) return doc;
         let snap = doc.content_snapshot;
         if (typeof snap === 'string') {
@@ -2945,11 +2946,8 @@ export const getDetail = async (id, user) => {
             })),
           };
         }
-        if (snap && snap.comparison_notes !== undefined) {
-          const { comparison_notes, ...restSnap } = snap;
-          snap = restSnap;
-        }
-        return { ...doc, content_snapshot: snap };
+        const { comparison_notes, stt_volumes, ...restSnap } = snap || {};
+        return { ...doc, content_snapshot: restSnap };
       });
     delete reg.distributor_comparisons;
     if (reg.verification_assignments) {

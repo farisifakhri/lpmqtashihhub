@@ -99,7 +99,7 @@ router.get('/official-documents/:id/pdf', authenticate, authorize('PENERBIT', 'A
 router.get('/official-documents/:id/label', authenticate, authorize('PENERBIT', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), validate(sttLabelSchema), async (req, res, next) => {
   try {
     const document = await documents.getDocument(req.params.id, req.user);
-    const bytes = await documents.sttLabelPdf(document, req.user, req.query.bentuk);
+    const bytes = await documents.sttLabelPdf(document, req.query.bentuk);
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="Label-Tashih-${req.query.bentuk}.pdf"`, 'Cache-Control': 'private, no-store' });
     res.send(bytes);
   } catch (error) { next(error); }
