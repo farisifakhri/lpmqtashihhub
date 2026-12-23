@@ -19,6 +19,46 @@ Lalu pasang jadwal setiap pukul 01.00 WIB. Jam server memakai UTC, jadi ditulis 
 crontab -l
 ```
 
+## Salinan terenkripsi di Google Drive
+
+Setelah cadangan lokal selesai, skrip mengunggahnya ke folder `cadangan-lpmq` lewat rclone. Isi dan nama berkas sudah terenkripsi sebelum keluar dari server. Folder `terbaru` selalu lengkap; versi lama dan berkas yang terhapus ada di `lama/<tanggal>`, disimpan 14 terakhir.
+
+1. Di `console.cloud.google.com`, masuk dengan akun Google LPMQ. Buat proyek, aktifkan **Google Drive API**, isi layar persetujuan (External) beserta alamat beranda dan kebijakan privasi di menu Branding, lalu **Publish app**. Kalau statusnya tetap Testing, sambungan putus setiap minggu.
+2. Buat OAuth client bertipe **Desktop app**. Simpan Client ID dan Client Secret.
+3. Dari laptop, masuk ke server dengan terusan port agar halaman izin Google bisa dibuka di peramban laptop:
+
+```bash
+ssh -L localhost:53682:localhost:53682 tashihv2@10.229.1.221
+```
+
+4. Di server, pasang rclone lalu sambungkan. Buka alamat `http://127.0.0.1:53682/...` yang muncul di peramban laptop. Izin `drive.file` hanya memberi akses ke berkas yang dibuat rclone sendiri, jadi pertanyaan Shared Drive dijawab `n`.
+
+```bash
+curl https://rclone.org/install.sh | sudo bash
+read -rp "Client ID: " ID; read -rsp "Client Secret: " SECRET; echo
+rclone config create gdrive drive client_id="$ID" client_secret="$SECRET" scope=drive.file > /dev/null
+```
+
+5. Buat kata sandi enkripsi. Simpan di tempat rahasia di luar server **sebelum** lanjut. Tanpa kata sandi ini, salinan di Google Drive tidak bisa dibuka siapa pun.
+
+```bash
+P=$(openssl rand -hex 16); echo "$P"
+rclone config create lpmq-drive crypt remote=gdrive:cadangan-lpmq password="$P" --obscure > /dev/null; unset P SECRET
+```
+
+6. Jalankan `backup.sh`, lalu cocokkan isinya:
+
+```bash
+rclone cryptcheck "$(ls -d ~/backup-lpmq/20* | tail -n 1)" lpmq-drive:terbaru
+```
+
+Kalau server hilang: unduh folder `cadangan-lpmq` lewat peramban, lalu buka di komputer mana pun yang punya rclone:
+
+```bash
+rclone config create lpmq-pulih crypt remote=/lokasi/cadangan-lpmq password="KATA_SANDI" --obscure > /dev/null
+rclone copy lpmq-pulih:terbaru ./hasil-pulih
+```
+
 ## Memeriksa
 
 ```bash
