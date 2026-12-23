@@ -1272,6 +1272,12 @@ export const RegisterPublisherPage = () => {
 
                                 {/* TOMBOL SUBMIT PENDAFTARAN */}
                                 <div className="pt-4 border-t border-line space-y-3">
+                                    <p className="text-xs leading-relaxed text-ink-muted">
+                                        Dengan mengajukan pendaftaran, Anda menyetujui{' '}
+                                        <a href="/syarat-ketentuan" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-fg underline">syarat dan ketentuan</a>{' '}
+                                        serta{' '}
+                                        <a href="/kebijakan-privasi" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-fg underline">kebijakan privasi LPMQ</a>.
+                                    </p>
                                     {error && (
                                         <div
                                             role="alert"
@@ -1370,6 +1376,10 @@ export const RegisterPublisherPage = () => {
                         <span>&bull;</span>
                         <Link to="/kebijakan-privasi" className="hover:text-ink transition-colors">
                             Kebijakan Privasi
+                        </Link>
+                        <span>&bull;</span>
+                        <Link to="/syarat-ketentuan" className="hover:text-ink transition-colors">
+                            Syarat &amp; Ketentuan
                         </Link>
                     </div>
                 </div>

@@ -1,19 +1,15 @@
 import React from 'react';
-import { ArrowLeft, Database, FileCheck2, Lock, Mail, MapPin, Phone, ShieldCheck, UserCheck } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
-import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
-import { PublicFooter } from '@/components/public/PublicFooter';
-import { PublicHeader, PUBLIC_INFORMATION_NAV_ITEMS } from '@/components/public/PublicHeader';
-import { CONTACT } from '@/lib/contact';
+import { BarChart3, Clock, Database, FileCheck2, Globe, HardDrive, Lock, RefreshCw, ShieldCheck, UserCheck } from 'lucide-react';
+import { isAnalyticsConfigured, resetConsent } from '@/lib/analytics';
+import { LegalPage, LEGAL_CONTACT_SECTION } from './LegalPage';
 
 const PRIVACY_SECTIONS = [
   {
     id: 'pendahuluan',
-    number: '1',
     title: 'Pendahuluan & Pengelola Layanan',
     icon: ShieldCheck,
     content: (
-      <div className="space-y-3 text-sm leading-7 text-ink-muted">
+      <>
         <p>
           Layanan daring <span className="font-semibold text-ink">https://tashihv2.lpmqkemenag.id</span> dikelola secara resmi oleh{' '}
           <strong className="text-ink">Lajnah Pentashihan Mushaf Al-Qur&apos;an (LPMQ) Kementerian Agama Republik Indonesia</strong>{' '}
@@ -22,16 +18,15 @@ const PRIVACY_SECTIONS = [
         <p>
           Kebijakan Privasi ini menjelaskan bagaimana LPMQ mengumpulkan, menggunakan, melindungi, dan mengelola informasi pribadi pengguna dalam rangka pelayanan permohonan Surat Tanda Tashih (STT), Surat Izin Edar, pemantauan status pendaftaran penerbit, pengaduan masyarakat terkait mushaf Al-Qur&apos;an, serta survei kepuasan layanan publik.
         </p>
-      </div>
+      </>
     ),
   },
   {
     id: 'jenis-data',
-    number: '2',
     title: 'Jenis Data yang Dikumpulkan',
     icon: Database,
     content: (
-      <div className="space-y-3 text-sm leading-7 text-ink-muted">
+      <>
         <p>Kami hanya mengumpulkan data yang relevan dan dibutuhkan untuk penyelenggaraan layanan pentashihan resmi:</p>
         <ul className="list-disc space-y-2.5 pl-5">
           <li>
@@ -43,17 +38,22 @@ const PRIVACY_SECTIONS = [
           <li>
             <strong className="text-ink">Data Pengaduan &amp; Survei Layanan:</strong> Informasi yang disampaikan secara sukarela oleh masyarakat saat mengirimkan laporan pengaduan mushaf Al-Qur&apos;an atau mengisi survei kepuasan pengguna layanan.
           </li>
+          <li>
+            <strong className="text-ink">Data Permohonan &amp; Pembayaran:</strong> Data naskah mushaf, berkas yang diunggah, kode billing, bukti bayar, dan Nomor Transaksi Penerimaan Negara (NTPN).
+          </li>
+          <li>
+            <strong className="text-ink">Catatan Teknis:</strong> Waktu akses, alamat IP, jenis peramban, dan riwayat tindakan di dalam sistem untuk keamanan dan penelusuran.
+          </li>
         </ul>
-      </div>
+      </>
     ),
   },
   {
     id: 'tujuan-penggunaan',
-    number: '3',
     title: 'Tujuan Penggunaan Data',
     icon: FileCheck2,
     content: (
-      <div className="space-y-3 text-sm leading-7 text-ink-muted">
+      <>
         <p>Data yang dikumpulkan digunakan secara terbatas untuk kepentingan pelayanan publik LPMQ, meliputi:</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>Autentikasi akun, verifikasi identitas pengguna, dan pengamanan akses portal penerbit maupun portal petugas internal.</li>
@@ -61,16 +61,15 @@ const PRIVACY_SECTIONS = [
           <li>Pelaksanaan administrasi proses pentashihan mushaf Al-Qur&apos;an, penerbitan Surat Tanda Tashih (STT), serta pengelolaan tindak lanjut aduan masyarakat.</li>
           <li>Penyampaian notifikasi resmi mengenai status pendaftaran, perbaikan berkas, dan perkembangan layanan melalui email atau WhatsApp terdaftar.</li>
         </ul>
-      </div>
+      </>
     ),
   },
   {
     id: 'perlindungan-data',
-    number: '4',
     title: 'Perlindungan, Penyimpanan & Kerahasiaan Data',
     icon: Lock,
     content: (
-      <div className="space-y-3 text-sm leading-7 text-ink-muted">
+      <>
         <p>
           Sesuai komitmen keterbukaan layanan publik dan pelindungan data pribadi, LPMQ menegaskan bahwa:
         </p>
@@ -81,149 +80,112 @@ const PRIVACY_SECTIONS = [
           <li>
             Seluruh dokumen legalitas dan informasi akun disimpan dengan pengamanan akses terautentikasi, dan hak aksesnya dibatasi secara ketat hanya kepada petugas LPMQ yang berwenang sesuai tugas verifikasi dan pentashihan.
           </li>
+          <li>Kata sandi disimpan dalam bentuk acak satu arah, sehingga petugas tidak dapat membacanya. Identitas pengadu disimpan dalam bentuk terenkripsi.</li>
+          <li>
+            Nama, alamat, lokasi, penanggung jawab, dan kontak penerbit terverifikasi ditampilkan pada Direktori Penerbit agar masyarakat dapat menghubungi penerbit. NPWP dan NIB tidak ditampilkan.
+          </li>
+          <li>Data dapat diberikan kepada instansi yang berwenang bila diwajibkan oleh peraturan perundang-undangan.</li>
         </ul>
-      </div>
+      </>
+    ),
+  },
+  {
+    id: 'masa-penyimpanan',
+    title: 'Masa Penyimpanan Data',
+    icon: Clock,
+    content: (
+      <ul className="list-disc space-y-2 pl-5">
+        <li>
+          Data akun, legalitas penerbit, permohonan, pembayaran, surat, dan pengaduan disimpan selama diperlukan untuk pelayanan, pengawasan, dan kearsipan sesuai peraturan perundang-undangan.
+        </li>
+        <li>Sesi masuk berakhir otomatis setelah 60 menit tanpa aktivitas.</li>
+        <li>Kode atur ulang kata sandi berlaku 10 menit. Tautan perbaikan berkas pendaftaran berlaku 14 hari dan hanya dapat dipakai satu kali.</li>
+      </ul>
+    ),
+  },
+  {
+    id: 'penyimpanan-peramban',
+    title: 'Penyimpanan di Peramban & Cookie',
+    icon: HardDrive,
+    content: (
+      <>
+        <p>
+          Situs ini menyimpan data teknis di peramban Anda agar layanan berfungsi: tanda masuk akun, peran aktif, pilihan tema dan avatar, riwayat pencarian alamat, serta draf formulir yang belum dikirim. Anda dapat menghapusnya melalui pengaturan peramban.
+        </p>
+        {isAnalyticsConfigured && (
+          <>
+            <p>
+              Bila Anda setuju, kami memakai cookie Google Analytics untuk menghitung kunjungan pada halaman publik. Halaman akun penerbit, halaman petugas, dan tautan surat pribadi tidak dicatat.
+            </p>
+            <button
+              type="button"
+              onClick={resetConsent}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-line-strong px-4 font-semibold text-brand-fg hover:bg-surface-subtle"
+            >
+              <BarChart3 aria-hidden="true" className="h-4 w-4" />
+              Ubah pilihan cookie statistik
+            </button>
+          </>
+        )}
+      </>
+    ),
+  },
+  {
+    id: 'pihak-ketiga',
+    title: 'Layanan Pihak Ketiga',
+    icon: Globe,
+    content: (
+      <>
+        <p>Beberapa fungsi memakai layanan pihak lain. Penyedia tersebut dapat menerima alamat IP dan data yang diperlukan untuk fungsinya:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li><strong className="text-ink">SIMPONI Kementerian Keuangan:</strong> pembuatan kode billing dan penerimaan pembayaran PNBP.</li>
+          <li><strong className="text-ink">Penyedia pengiriman WhatsApp dan email:</strong> nomor atau alamat email tujuan beserta isi pemberitahuan.</li>
+          <li><strong className="text-ink">OpenStreetMap dan Photon:</strong> peta serta pencarian alamat kantor yang Anda ketik saat mendaftar.</li>
+          <li><strong className="text-ink">Google:</strong> huruf tampilan, peta lokasi kantor, dan video YouTube yang disematkan{isAnalyticsConfigured ? ', serta statistik kunjungan bila Anda menyetujuinya' : ''}.</li>
+        </ul>
+        <p>Pengolahan data oleh penyedia tersebut mengikuti kebijakan privasi masing-masing.</p>
+      </>
     ),
   },
   {
     id: 'hak-pengguna',
-    number: '5',
     title: 'Hak Pengguna atas Data Pribadi',
     icon: UserCheck,
     content: (
-      <div className="space-y-3 text-sm leading-7 text-ink-muted">
+      <>
         <ul className="list-disc space-y-2.5 pl-5">
           <li>
-            Pengguna berhak mengakses informasi akunnya, memperbarui data profil sesuai prosedur yang berlaku, atau mengajukan permohonan penonaktifan maupun penghapusan akun melalui Sekretariat LPMQ.
+            Pengguna berhak mengakses informasi akunnya, memperbarui data profil sesuai prosedur yang berlaku, atau mengajukan permohonan penonaktifan maupun penghapusan akun melalui Sekretariat LPMQ. Data yang wajib disimpan sebagai arsip negara tetap disimpan sesuai ketentuan.
           </li>
           <li>
             Pengguna dapat mengubah kata sandi akunnya kapan saja melalui menu profil, atau memakai fitur <em>Lupa Kata Sandi</em> pada halaman masuk bila kata sandi terlupa.
           </li>
+          <li>
+            Pengguna memiliki hak lain sebagai subjek data pribadi menurut Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi.
+          </li>
         </ul>
-      </div>
+      </>
     ),
   },
   {
-    id: 'kontak-resmi',
-    number: '6',
-    title: 'Kontak Resmi Layanan',
-    icon: Phone,
+    id: 'perubahan-kebijakan',
+    title: 'Perubahan Kebijakan',
+    icon: RefreshCw,
     content: (
-      <div className="grid gap-3 rounded-xl border border-line bg-surface-subtle p-4 text-sm text-ink-muted sm:grid-cols-2">
-        <div className="flex items-start gap-2.5">
-          <MapPin aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-brand-fg" />
-          <div>
-            <p className="font-bold text-ink">Alamat Kantor</p>
-            <p>Gedung Bayt Al-Qur&apos;an &amp; Museum Istiqlal</p>
-            <p>Jl. Raya TMII Pintu I, Jakarta Timur 13560</p>
-          </div>
-        </div>
-        <div className="space-y-2">
-          <div className="flex items-start gap-2.5">
-            <Phone aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-brand-fg" />
-            <div>
-              <p className="font-bold text-ink">Telepon &amp; Faks</p>
-              <p>Telp: (021) 8416468 - 8416466</p>
-              <p>Faks: (021) 8416468</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <Mail aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-brand-fg" />
-            <div>
-              <p className="font-bold text-ink">Narahubung Layanan Pentashihan</p>
-              <a
-                href={CONTACT.WHATSAPP_LINK}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-brand-fg hover:underline"
-              >
-                {CONTACT.WHATSAPP_DISPLAY}
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
+      <p>LPMQ dapat memperbarui kebijakan ini. Versi terbaru beserta tanggal pembaruannya selalu dimuat pada halaman ini.</p>
     ),
   },
+  LEGAL_CONTACT_SECTION,
 ];
 
 export function PrivacyPolicyPage() {
-  const navigate = useNavigate();
-
-  const handleNavigate = (path, event) => {
-    event?.preventDefault();
-    if (path?.startsWith('/')) navigate(path);
-  };
-
   return (
-    <div className="min-h-screen bg-canvas font-sans text-ink">
-      <PublicHeader
-        activePage="Informasi"
-        activeHref="/kebijakan-privasi"
-        navItems={PUBLIC_INFORMATION_NAV_ITEMS}
-        handleNavigate={handleNavigate}
-      />
-
-      <section className="border-b border-line bg-surface">
-        <div className="mx-auto max-w-[1400px] px-5 py-6 sm:px-8 lg:px-12">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-              <Link to="/" className="transition-colors hover:text-brand-700">Beranda</Link>
-              <span className="text-line-strong">/</span>
-              <span className="font-semibold text-brand-fg">Kebijakan Privasi</span>
-            </nav>
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-muted shadow-2xs transition-colors hover:border-brand-600/30 hover:bg-surface-subtle hover:text-ink"
-            >
-              <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5 text-brand-fg" />
-              <span>Kembali ke Beranda</span>
-            </Link>
-          </div>
-
-          <div className="max-w-3xl space-y-2.5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800">
-              <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
-              Lajnah Pentashihan Mushaf Al-Qur&apos;an (LPMQ) — Kementerian Agama Republik Indonesia
-            </span>
-            <h1 className="text-2xl font-extrabold tracking-tight text-brand-900 sm:text-3xl lg:text-4xl">
-              Kebijakan Privasi Layanan Pentashihan Mushaf Al-Qur&apos;an
-            </h1>
-            <p className="text-xs font-medium text-ink-muted sm:text-sm">
-              Terakhir diperbarui: Desember 2026
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <main className="mx-auto min-h-[55vh] max-w-[1400px] px-5 py-8 sm:px-8 lg:px-12">
-        <article className="mx-auto max-w-4xl space-y-6 rounded-2xl border border-line bg-surface p-5 shadow-xs sm:p-8">
-          {PRIVACY_SECTIONS.map((section) => {
-            const Icon = section.icon;
-            return (
-              <section
-                key={section.id}
-                aria-labelledby={`privacy-${section.id}`}
-                className="space-y-3 border-b border-line pb-6 last:border-b-0 last:pb-0"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-brand-200 bg-brand-50 text-brand-fg">
-                    <Icon aria-hidden="true" className="h-4 w-4" />
-                  </div>
-                  <h2 id={`privacy-${section.id}`} className="text-base font-bold text-ink sm:text-lg">
-                    {section.number}. {section.title}
-                  </h2>
-                </div>
-                {section.content}
-              </section>
-            );
-          })}
-        </article>
-      </main>
-
-      <PublicAppPromotion />
-      <PublicFooter handleNavigate={handleNavigate} />
-    </div>
+    <LegalPage
+      path="/kebijakan-privasi"
+      breadcrumb="Kebijakan Privasi"
+      title="Kebijakan Privasi Layanan Pentashihan Mushaf Al-Qur'an"
+      sections={PRIVACY_SECTIONS}
+    />
   );
 }
 

@@ -39,6 +39,7 @@ const footerLinks = [
   { label: 'Pengaduan', key: 'complaint', href: '/pengaduan/kesalahan-cetak-mushaf', emphasized: false },
   { label: 'FAQ', key: 'faq', href: '/faq', emphasized: false },
   { label: 'Kebijakan Privasi', key: 'privacy', href: '/kebijakan-privasi', emphasized: false },
+  { label: 'Syarat & Ketentuan', key: 'terms', href: '/syarat-ketentuan', emphasized: false },
   { label: 'Portal Penerbit', key: 'portal', href: '/login', emphasized: true },
 ];
 

@@ -297,6 +297,13 @@ export const LoginPage = () => {
               >
                 Kebijakan Privasi
               </Link>
+              <span aria-hidden="true">&bull;</span>
+              <Link
+                to="/syarat-ketentuan"
+                className="font-semibold text-brand-fg hover:text-brand-fill-hover hover:underline transition-colors"
+              >
+                Syarat &amp; Ketentuan
+              </Link>
             </div>
           </div>
         </div>
