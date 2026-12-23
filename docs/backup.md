@@ -23,7 +23,7 @@ crontab -l
 
 Setelah cadangan lokal selesai, skrip mengunggahnya ke folder `cadangan-lpmq` lewat rclone. Isi dan nama berkas sudah terenkripsi sebelum keluar dari server. Folder `terbaru` selalu lengkap; versi lama dan berkas yang terhapus ada di `lama/<tanggal>`, disimpan 14 terakhir.
 
-1. Di `console.cloud.google.com`, masuk dengan akun Google LPMQ. Buat proyek, aktifkan **Google Drive API**, isi layar persetujuan (External), lalu **Publish app**. Kalau statusnya tetap Testing, sambungan putus setiap minggu.
+1. Di `console.cloud.google.com`, masuk dengan akun Google LPMQ. Buat proyek, aktifkan **Google Drive API**, isi layar persetujuan (External) beserta alamat beranda dan kebijakan privasi di menu Branding, lalu **Publish app**. Kalau statusnya tetap Testing, sambungan putus setiap minggu.
 2. Buat OAuth client bertipe **Desktop app**. Simpan Client ID dan Client Secret.
 3. Dari laptop, masuk ke server dengan terusan port agar halaman izin Google bisa dibuka di peramban laptop:
 
@@ -31,7 +31,7 @@ Setelah cadangan lokal selesai, skrip mengunggahnya ke folder `cadangan-lpmq` le
 ssh -L localhost:53682:localhost:53682 tashihv2@10.229.1.221
 ```
 
-4. Di server, pasang rclone lalu sambungkan. Buka alamat `http://127.0.0.1:53682/...` yang muncul di peramban laptop. Izin `drive.file` hanya memberi akses ke berkas yang dibuat rclone sendiri.
+4. Di server, pasang rclone lalu sambungkan. Buka alamat `http://127.0.0.1:53682/...` yang muncul di peramban laptop. Izin `drive.file` hanya memberi akses ke berkas yang dibuat rclone sendiri, jadi pertanyaan Shared Drive dijawab `n`.
 
 ```bash
 curl https://rclone.org/install.sh | sudo bash
@@ -42,7 +42,7 @@ rclone config create gdrive drive client_id="$ID" client_secret="$SECRET" scope=
 5. Buat kata sandi enkripsi. Simpan di tempat rahasia di luar server **sebelum** lanjut. Tanpa kata sandi ini, salinan di Google Drive tidak bisa dibuka siapa pun.
 
 ```bash
-P=$(openssl rand -base64 24); echo "$P"
+P=$(openssl rand -hex 16); echo "$P"
 rclone config create lpmq-drive crypt remote=gdrive:cadangan-lpmq password="$P" --obscure > /dev/null; unset P SECRET
 ```
 
