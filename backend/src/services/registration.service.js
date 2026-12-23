@@ -3,7 +3,7 @@ import { OPEN_DISTRIBUTION_PARAF } from './paraf.service.js';
 import { logAudit } from './audit.service.js';
 import { assertManuscriptAccess } from './file-access.service.js';
 import { ownedFile, COVER_IMAGE_MIMES } from './storage.service.js';
-import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound, revisionResubmitted, revisionFileUploaded } from './workflow-utils.js';
+import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound, revisionResubmitted, revisionFileUploaded, rejectRevokedStt } from './workflow-utils.js';
 import { statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
@@ -931,6 +931,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
         error.statusCode = 400;
         throw error;
       }
+      await rejectRevokedStt(prisma, prevReg.id, `STT pada pengajuan ${prevReg.registration_no} sudah dicabut oleh Kepala LPMQ, sehingga tidak dapat diperpanjang. Ajukan sebagai mushaf baru.`);
     }
   } else if (registrationType === 'NEW') {
     if (data.previous_registration_id) {
@@ -2926,7 +2927,7 @@ export const getDetail = async (id, user) => {
   }
   if (user.roles.includes('PENERBIT') && !user.roles.includes('SUPERADMIN')) {
     reg.official_documents = (reg.official_documents || [])
-      .filter(document => document.status === 'ISSUED' || document.document_type === 'REVISION_RETURN_LETTER')
+      .filter(document => ['ISSUED', 'REVOKED'].includes(document.status) || document.document_type === 'REVISION_RETURN_LETTER')
       .map(doc => {
         if (!doc.content_snapshot) return doc;
         let snap = doc.content_snapshot;

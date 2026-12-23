@@ -79,6 +79,14 @@ export async function revisionFileUploaded(db, registrationId) {
   return (await db.manuscriptFile.count({ where: { registration_id: registrationId, created_at: { gt: since.changed_at } } })) > 0;
 }
 
+// Pencabutan STT tidak mengubah status pengajuan, jadi STT terbaru yang dicabut diperiksa dari dokumennya.
+export async function rejectRevokedStt(db, registrationId, message) {
+  const last = await db.officialDocument.findFirst({
+    where: { registration_id: registrationId, document_type: 'SURAT_TANDA_TASHIH' }, orderBy: { version: 'desc' }, select: { status: true },
+  });
+  if (last?.status === 'REVOKED') fail(409, message);
+}
+
 export function requireStatus(reg, statuses) {
   if (!statuses.includes(reg.status)) fail(409, `Pengajuan saat ini berstatus "${statusLabel(reg.status)}". Tindakan ini tersedia pada status "${statuses.map(statusLabel).join('" atau "')}". Muat ulang detail pengajuan untuk melihat langkah berikutnya.`);
 }

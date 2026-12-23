@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
-import { emptyAction, confirmPaymentSchema, returnPaymentSchema, paymentQuerySchema, myTasksQuerySchema, assignmentSchema, juzChecklistSchema, reviewSchema, distributorReviewSchema, outgoingDispatchSchema, documentSchema, calendarSchema, revokePentashihAssignmentSchema, submitToTuSchema, parafDocumentSchema, overrideParafSchema, returnDistributionSchema, reassignPemarafSchema } from '../validators/workflow.validator.js';
+import { emptyAction, confirmPaymentSchema, returnPaymentSchema, paymentQuerySchema, myTasksQuerySchema, assignmentSchema, juzChecklistSchema, reviewSchema, distributorReviewSchema, outgoingDispatchSchema, documentSchema, calendarSchema, revokePentashihAssignmentSchema, submitToTuSchema, parafDocumentSchema, overrideParafSchema, returnDistributionSchema, reassignPemarafSchema, revokeDocumentSchema, sttLabelSchema } from '../validators/workflow.validator.js';
 import { updateCalendar, syncNationalHolidays } from '../services/calendar.service.js';
 import * as documents from '../services/official-document.service.js';
 import * as documentation from '../services/documentation.service.js';
@@ -76,6 +76,7 @@ router.post('/official-documents/:id/paraf', authenticate, authorize('KEPALA_LPM
 // Jalur darurat operasional: penimpaan paraf draf STT oleh Kepala LPMQ (Super Admin hanya memantau)
 router.post('/official-documents/:id/paraf-override', authenticate, authorize('KEPALA_LPMQ'), validate(overrideParafSchema), action(req => documents.overrideSttParaf(req.params.id, req.body, req.user, req)));
 router.post('/official-documents/:id/sign', authenticate, authorize('KEPALA_LPMQ'), validate(emptyAction), action(req => documents.signDocument(req.params.id, req.user, req)));
+router.post('/official-documents/:id/revoke', authenticate, authorize('KEPALA_LPMQ'), validate(revokeDocumentSchema), action(req => documents.revokeDocument(req.params.id, req.body, req.user, req)));
 
 // Halaman Dokumentator & Pengarsipan Fisik (5 Eksemplar & Lokasi Arsip)
 router.get('/registrations/:id/documentation', authenticate, authorize('DOKUMENTATOR', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'KEPALA_LPMQ', 'SUPERADMIN'), action(req => documentation.getDocumentationDetail(req.params.id, req.user)));
@@ -90,6 +91,16 @@ router.get('/official-documents/:id/pdf', authenticate, authorize('PENERBIT', 'A
     const document = await documents.getDocument(req.params.id, req.user);
     const bytes = await documents.documentPdf(document, req.user, { forDownload: req.query.download === '1' });
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${String(document.document_no || document.document_type || 'dokumen').replace(/[^A-Za-z0-9._-]/g, '-')}.pdf"`, 'Cache-Control': 'private, no-store' });
+    res.send(bytes);
+  } catch (error) { next(error); }
+});
+
+// Label tashih untuk cover mushaf (portrait: punggung, landscape: pojok cover depan)
+router.get('/official-documents/:id/label', authenticate, authorize('PENERBIT', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN'), validate(sttLabelSchema), async (req, res, next) => {
+  try {
+    const document = await documents.getDocument(req.params.id, req.user);
+    const bytes = await documents.sttLabelPdf(document, req.user, req.query.bentuk);
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="Label-Tashih-${req.query.bentuk}.pdf"`, 'Cache-Control': 'private, no-store' });
     res.send(bytes);
   } catch (error) { next(error); }
 });

@@ -259,6 +259,18 @@ export const overrideParafSchema = {
   }).strict(),
 };
 
+export const revokeDocumentSchema = {
+  params,
+  body: z.object({
+    reason: z.string().trim().min(10, 'Alasan pencabutan STT minimal 10 karakter').max(1000),
+  }).strict(),
+};
+
+export const sttLabelSchema = {
+  params,
+  query: z.object({ bentuk: z.enum(['portrait', 'landscape'], { error: 'Bentuk label harus portrait atau landscape.' }) }),
+};
+
 export const returnDistributionSchema = {
   params,
   body: z.object({

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Ban,
   FileText,
   FolderArchive,
   Download,
@@ -13,6 +14,8 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { fileApi } from '@/api/file.api';
+import { documentationApi } from '@/api/documentation.api';
+import { ConfirmationSummaryDialog } from '@/components/common/ConfirmationSummaryDialog';
 import { showToast } from '@/components/ui/toast';
 import { sttParafProgress } from '@/lib/stt-paraf';
 import { latestManuscriptFiles } from '@/lib/manuscript-files';
@@ -23,6 +26,7 @@ const DOC_STATUS_CLASS = {
   SIGNED: 'bg-brand-50 text-brand-800 border-brand-200',
   APPROVED: 'bg-civic-infoSoft text-civic-info border-civic-infoLine',
   DRAFT: 'bg-surface-subtle text-ink-muted border-line',
+  REVOKED: 'bg-civic-dangerSoft text-civic-danger border-civic-dangerLine',
 };
 
 const safeFilename = (prefix, docNo, fallbackId) =>
@@ -31,8 +35,30 @@ const safeFilename = (prefix, docNo, fallbackId) =>
 /**
  * Menampilkan dokumen resmi, dokumen verifikasi, berkas pemohon, dan laporan cetak
  * dalam kelompok yang rapi dan mudah ditelusuri oleh Dokumentator.
+ * `onRevoked` hanya diisi untuk Kepala LPMQ; tanpa itu tombol Cabut STT tidak tampil.
  */
-export const DokumentatorDocumentsPanel = ({ detail }) => {
+export const DokumentatorDocumentsPanel = ({ detail, onRevoked = null }) => {
+  const [revokeDoc, setRevokeDoc] = useState(null);
+  const [revokeReason, setRevokeReason] = useState('');
+  const [revokeError, setRevokeError] = useState('');
+  const [revoking, setRevoking] = useState(false);
+
+  const openRevoke = (doc) => { setRevokeReason(''); setRevokeError(''); setRevokeDoc(doc); };
+  const confirmRevoke = async () => {
+    setRevoking(true);
+    setRevokeError('');
+    try {
+      await documentationApi.revokeStt(revokeDoc.id, revokeReason.trim());
+      showToast(`STT ${revokeDoc.document_no} dicabut.`, 'success');
+      setRevokeDoc(null);
+      await onRevoked();
+    } catch (err) {
+      setRevokeError(err.message || 'STT gagal dicabut.');
+    } finally {
+      setRevoking(false);
+    }
+  };
+
   const officialDocs = detail?.official_documents || [];
   const verificationDocs = detail?.verification_documents || [];
   const manuscriptFiles = latestManuscriptFiles(detail?.manuscript_files);
@@ -68,6 +94,35 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
 
   return (
     <div className="bg-surface rounded-xl shadow-sm border border-line overflow-hidden">
+      <ConfirmationSummaryDialog
+        isOpen={Boolean(revokeDoc)}
+        onClose={() => setRevokeDoc(null)}
+        onConfirm={confirmRevoke}
+        title="Cabut Surat Tanda Tashih"
+        description="Pastikan nomor STT dan alasannya benar sebelum mencabut."
+        summaryItems={[
+          { label: 'Nomor STT', value: revokeDoc?.document_no },
+          { label: 'Naskah', value: detail?.registration?.title },
+          { label: 'Penerbit', value: detail?.publisher?.legal_name },
+        ]}
+        irreversibleConsequence="STT tidak dapat diaktifkan kembali. Siapa pun yang memindai QR di STT atau di cover mushaf akan melihat pesan TIDAK BERLAKU (DICABUT). Penerbit menerima pemberitahuan beserta alasannya."
+        confirmLabel={revoking ? 'Mencabut…' : 'Cabut STT'}
+        confirmVariant="danger"
+        loading={revoking}
+        confirmDisabled={revokeReason.trim().length < 10}
+        errorMessage={revokeError}
+      >
+        <label className="block text-xs font-semibold text-ink">
+          Alasan pencabutan (minimal 10 karakter)
+          <textarea
+            value={revokeReason}
+            onChange={(e) => setRevokeReason(e.target.value)}
+            rows={3}
+            maxLength={1000}
+            className="mt-1.5 w-full text-xs font-normal p-2.5 border border-line-strong rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none"
+          />
+        </label>
+      </ConfirmationSummaryDialog>
       <div className="bg-surface-subtle/75 px-5 py-3.5 border-b border-line flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <FolderArchive className="w-4 h-4 text-brand-fg shrink-0" />
@@ -126,7 +181,7 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                           <span className={clsx('px-2 py-0.5 rounded-full border text-2xs font-semibold', DOC_STATUS_CLASS[doc.status] || DOC_STATUS_CLASS.DRAFT)}>
                             {formatDocumentStatus(doc.status)}
                           </span>
-                          {isStt && doc.status !== 'ISSUED' && tuWorkflow?.submitted_at && (
+                          {isStt && doc.status === 'DRAFT' && tuWorkflow?.submitted_at && (
                             <span className="px-2 py-0.5 rounded-full border bg-civic-warningSoft text-civic-warning border-civic-warningLine text-2xs font-semibold">
                               {paraf?.complete ? 'Siap TTD Kepala' : `Paraf ${paraf?.done ?? 0}/${paraf?.required ?? 1}`}
                             </span>
@@ -136,6 +191,11 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                           {doc.document_no} · Versi {doc.version}
                           {doc.issued_at ? ` · Terbit ${new Date(doc.issued_at).toLocaleDateString('id-ID')}` : ''}
                         </div>
+                        {doc.status === 'REVOKED' && doc.content_snapshot?.revocation && (
+                          <p className="text-civic-danger text-2xs">
+                            Dicabut {new Date(doc.content_snapshot.revocation.revoked_at).toLocaleDateString('id-ID')} oleh {doc.content_snapshot.revocation.revoked_by?.name}. Alasan: {doc.content_snapshot.revocation.reason}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -157,6 +217,16 @@ export const DokumentatorDocumentsPanel = ({ detail }) => {
                       >
                         <Download className="w-3.5 h-3.5" />
                       </button>
+                      {onRevoked && isStt && doc.status === 'ISSUED' && (
+                        <button
+                          type="button"
+                          onClick={() => openRevoke(doc)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-civic-danger rounded-lg border border-civic-dangerLine hover:bg-civic-dangerSoft transition-colors cursor-pointer"
+                        >
+                          <Ban className="w-3.5 h-3.5" />
+                          Cabut STT
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

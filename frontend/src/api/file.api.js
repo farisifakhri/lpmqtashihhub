@@ -137,6 +137,11 @@ export const fileApi = {
     const blob = await fetchProtectedBlob(`/official-documents/${encodeURIComponent(id)}/pdf?download=1`, { requirePdf: true });
     triggerBlobDownload(blob, filename);
   },
+  // bentuk: 'portrait' (punggung mushaf) atau 'landscape' (pojok cover depan)
+  downloadSttLabel: async (id, bentuk) => {
+    const blob = await fetchProtectedBlob(`/official-documents/${encodeURIComponent(id)}/label?bentuk=${bentuk}`, { requirePdf: true });
+    triggerBlobDownload(blob, `Label-Tashih-${bentuk}.pdf`);
+  },
   viewVerificationDocument: async (id) => {
     const blob = await fetchProtectedBlob(`/verification-documents/${encodeURIComponent(id)}/pdf`, { requirePdf: true });
     return openBlobInNewTab(blob);

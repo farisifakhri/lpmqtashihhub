@@ -45,6 +45,13 @@ export const documentationApi = {
     });
   },
 
+  revokeStt: async (documentId, reason) => {
+    return apiClient(`/official-documents/${encodeURIComponent(documentId)}/revoke`, {
+      method: 'POST',
+      body: { reason },
+    });
+  },
+
   overrideSttParaf: async (documentId, reason) => {
     return apiClient(`/official-documents/${encodeURIComponent(documentId)}/paraf-override`, {
       method: 'POST',

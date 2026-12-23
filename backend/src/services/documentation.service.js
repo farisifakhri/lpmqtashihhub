@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../config/database.js';
-import { fail, requireRole, registration, audit, move, requireCoreTeamMember, documenterRecipientIds } from './workflow-utils.js';
+import { fail, requireRole, registration, audit, move, requireCoreTeamMember, documenterRecipientIds, rejectRevokedStt } from './workflow-utils.js';
 
 const parseMetadata = (raw) => {
   if (typeof raw === 'object' && raw !== null) return raw;
@@ -413,6 +413,7 @@ export const createPrintingReport = (id, data, user, req) => prisma.$transaction
   const hasStt = await tx.officialDocument.findFirst({
     where: { registration_id: id, document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' },
   });
+  if (!hasStt) await rejectRevokedStt(tx, id, 'Laporan pencetakan tidak dapat dikirim karena STT pengajuan ini sudah dicabut oleh Kepala LPMQ.');
   if (!hasStt && !['STT_ISSUED', 'DOCUMENTATION_IN_PROGRESS', 'COMPLETED'].includes(reg.status)) {
     fail(409, 'Laporan pencetakan baru dapat disampaikan setelah Surat Tanda Tashih (STT) resmi diterbitkan.');
   }

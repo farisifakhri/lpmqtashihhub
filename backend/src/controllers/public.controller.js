@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { prisma } from '../config/database.js';
-import { readStoredFile } from '../services/storage.service.js';
+import { COVER_IMAGE_MIMES, readStoredFile } from '../services/storage.service.js';
 import { pendingSurveysForRegistration } from '../services/survey.service.js';
 import { getPublicLandingStatistics } from '../services/landing-statistics.service.js';
 
@@ -81,6 +81,7 @@ const findPublicDocument = async (token) => {
         include: {
           publisher: { select: { legal_name: true } },
           service_type: { select: { name: true, service_kind: true } },
+          manuscript_files: { where: { type: 'COVER' }, orderBy: [{ version: 'desc' }, { created_at: 'desc' }], select: { file_id: true }, take: 1 },
         },
       },
       signatories: {
@@ -94,6 +95,9 @@ const findPublicDocument = async (token) => {
   });
   return !doc || doc.status === 'DRAFT' || doc.status === 'SIGNED' ? null : doc;
 };
+
+const parsed = (json) => (typeof json === 'string' ? JSON.parse(json) : json) || {};
+const coverFileId = (doc) => doc.registration.manuscript_files?.[0]?.file_id || parsed(doc.registration.foreign_metadata).cover_file_id || null;
 
 const toPublicData = (doc) => {
   const isExpired = doc.valid_until ? new Date() > new Date(doc.valid_until) : false;
@@ -110,6 +114,9 @@ const toPublicData = (doc) => {
     is_valid: doc.status === 'ISSUED' && !isExpired,
     signatories: doc.signatories,
     original_file_available: doc.document_type === 'SURAT_TANDA_TASHIH' && Boolean(doc.file_id),
+    // Pembanding mushaf di tangan pembaca dengan mushaf yang ditashih: QR di cover bisa saja disalin.
+    volumes: (parsed(doc.content_snapshot).stt_volumes || []).map(({ kode, ukuran }) => ({ kode, ukuran })),
+    cover_available: isStt(doc) && Boolean(coverFileId(doc)),
   };
 };
 
@@ -199,6 +206,21 @@ export const getPublicSamplePage = async (req, res, next) => {
   }
 };
 
+// Cover kiriman penerbit, agar pemindai QR dapat mencocokkannya dengan mushaf fisik.
+export const getPublicCover = async (req, res, next) => {
+  try {
+    const doc = await findPublicDocument(req.params.token);
+    const fileId = isStt(doc) && coverFileId(doc);
+    const file = fileId && await prisma.storedFile.findUnique({ where: { id: fileId } });
+    if (!file || !COVER_IMAGE_MIMES.includes(file.mime_type)) return notFound(res, 'Gambar cover mushaf ini belum tersedia.');
+    const bytes = await readStoredFile(file.id);
+    res.set({ 'Content-Type': file.mime_type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    return res.send(bytes);
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const checkSttFile = async (req, res, next) => {
   try {
     if (!Buffer.isBuffer(req.body) || req.body.length < 5 || req.body.subarray(0, 5).toString() !== '%PDF-') {
@@ -231,4 +253,4 @@ export const verifyDocumentByQrToken = async (req, res, next) => {
   }
 };
 
-export default { verifyDocumentByQrToken, getOriginalSttFile, getPublicSamplePage, checkSttFile, getLandingStatistics, searchPublicTashih };
+export default { verifyDocumentByQrToken, getOriginalSttFile, getPublicSamplePage, getPublicCover, checkSttFile, getLandingStatistics, searchPublicTashih };

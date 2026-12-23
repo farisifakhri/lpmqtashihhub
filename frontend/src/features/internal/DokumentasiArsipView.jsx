@@ -11,6 +11,7 @@ import { TashihLoader } from '@/components/ui/TashihLoader';
 import { DokumentatorDocumentsPanel } from './components/DokumentatorDocumentsPanel';
 import { DokumentatorArchiveForm } from './components/DokumentatorArchiveForm';
 import { layananLabel } from '@/lib/glossary';
+import { checkIsPemaraf } from '@/lib/roles';
 import { PageHeader } from '@/components/ui/PageHeader';
 
 // Sama dengan authorize POST /registrations/:id/documentation di backend
@@ -54,7 +55,7 @@ const MetaItem = ({ label, children }) => (
   </div>
 );
 
-const ArchiveDetail = ({ id, canRecordArchive, onBack, onSaved }) => {
+const ArchiveDetail = ({ id, canRecordArchive, canRevoke, onBack, onSaved }) => {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -150,7 +151,7 @@ const ArchiveDetail = ({ id, canRecordArchive, onBack, onSaved }) => {
             )}
           </section>
 
-          {!mustFillFirst && <DokumentatorDocumentsPanel detail={detail} />}
+          {!mustFillFirst && <DokumentatorDocumentsPanel detail={detail} onRevoked={canRevoke ? load : null} />}
 
           {canRecordArchive ? (
             <DokumentatorArchiveForm
@@ -178,6 +179,7 @@ export const DokumentasiArsipView = () => {
   const { currentUser } = useAuth();
   const userRoles = currentUser?.roles || (currentUser?.role ? [currentUser.role] : []);
   const canRecordArchive = userRoles.some((role) => ARCHIVE_RECORDER_ROLES.includes(role));
+  const canRevoke = userRoles.includes('KEPALA_LPMQ') && !checkIsPemaraf(currentUser);
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('id');
   const urlSearch = searchParams.get('search') || '';
@@ -301,7 +303,7 @@ export const DokumentasiArsipView = () => {
       />
 
       {selectedId ? (
-        <ArchiveDetail id={selectedId} canRecordArchive={canRecordArchive} onBack={closeDetail} onSaved={fetchList} />
+        <ArchiveDetail id={selectedId} canRecordArchive={canRecordArchive} canRevoke={canRevoke} onBack={closeDetail} onSaved={fetchList} />
       ) : (
         <>
           <div role="tablist" aria-label="Status arsip" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
