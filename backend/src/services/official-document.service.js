@@ -9,7 +9,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { prisma } from '../config/database.js';
 import { getNextDocumentNumber } from './document-number.service.js';
-import { fail, requireRole, registration, requireStatus, audit, move, requireCoreTeamMember, documenterRecipientIds } from './workflow-utils.js';
+import { fail, requireRole, registration, requireStatus, audit, move, requireCoreTeamMember, documenterRecipientIds, rejectExtensionOfRevokedStt } from './workflow-utils.js';
 import { readStoredFile } from './storage.service.js';
 import { drawLetterQr, verifyDocumentUrl } from './letter-link.service.js';
 import { renderSttLabelPdf } from './stt-label.service.js';
@@ -985,6 +985,7 @@ export const signDocument = async (id, user, req) => {
   }
   if (doc.status === 'ISSUED') fail(409, 'Dokumen ini sudah resmi diterbitkan.');
   if (doc.status === 'REVOKED') fail(409, 'STT ini sudah dicabut dan tidak dapat disahkan kembali.');
+  await rejectExtensionOfRevokedStt(tx, doc.registration?.previous_registration_id);
   // Draf STT boleh disiapkan saat keputusan dumi menunggu paraf, tetapi baru dapat disahkan setelah keputusan itu disahkan.
   if (await awaitingDumiPassDecision(tx, doc.registration)) {
     fail(409, 'STT belum dapat disahkan karena keputusan sidang dumi masih menunggu paraf/pengesahan. Sahkan keputusan distributor terlebih dahulu.');

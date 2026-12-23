@@ -105,7 +105,7 @@ export const DokumentatorDocumentsPanel = ({ detail, onRevoked = null }) => {
           { label: 'Naskah', value: detail?.registration?.title },
           { label: 'Penerbit', value: detail?.publisher?.legal_name },
         ]}
-        irreversibleConsequence="STT tidak dapat diaktifkan kembali. Siapa pun yang memindai QR di STT atau di cover mushaf akan melihat pesan TIDAK BERLAKU (DICABUT). Penerbit menerima pemberitahuan beserta alasannya."
+        irreversibleConsequence="STT tidak dapat diaktifkan kembali dan mushaf ini tidak dapat diperpanjang. Siapa pun yang memindai QR di STT atau di cover mushaf akan melihat pesan TIDAK BERLAKU (DICABUT). Penerbit menerima pemberitahuan beserta alasannya."
         confirmLabel={revoking ? 'Mencabut…' : 'Cabut STT'}
         confirmVariant="danger"
         loading={revoking}

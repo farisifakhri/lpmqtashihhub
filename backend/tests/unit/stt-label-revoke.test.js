@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
 import { prisma } from '../../src/config/database.js';
 import { revokeDocument, signDocument, sttLabelPdf } from '../../src/services/official-document.service.js';
-import { rejectRevokedStt } from '../../src/services/workflow-utils.js';
+import { rejectExtensionOfRevokedStt, rejectRevokedStt } from '../../src/services/workflow-utils.js';
 import { verifyDocumentByQrToken, getPublicCover } from '../../src/controllers/public.controller.js';
 
 const KEPALA = { id: 'u-kepala', name: 'Kepala LPMQ', roles: ['KEPALA_LPMQ'] };
@@ -110,6 +110,16 @@ test('rejectRevokedStt menolak hanya bila STT terbaru dicabut', async () => {
   await assert.rejects(rejectRevokedStt(db('REVOKED'), 'reg-1', 'dicabut'), { statusCode: 409 });
   await rejectRevokedStt(db('ISSUED'), 'reg-1', 'dicabut');
   await rejectRevokedStt(db(null), 'reg-1', 'dicabut');
+});
+
+test('perpanjangan ditolak bila STT lama atau STT perpanjangan sesudahnya dicabut', async () => {
+  const db = (dicabut) => ({
+    officialDocument: { findFirst: async ({ where }) => (where.registration_id.in.includes(dicabut) ? { document_no: 'STT/X' } : null) },
+    registration: { findMany: async ({ where }) => ({ 'reg-1': [{ id: 'reg-2' }], 'reg-2': [{ id: 'reg-3' }] })[where.previous_registration_id.in[0]] || [] },
+  });
+  for (const id of ['reg-1', 'reg-3']) await assert.rejects(rejectExtensionOfRevokedStt(db(id), 'reg-1'), { statusCode: 409, message: /Perpanjangan ditolak/ });
+  await rejectExtensionOfRevokedStt(db('reg-lain'), 'reg-1');
+  await rejectExtensionOfRevokedStt(db('reg-1'), null);
 });
 
 test('halaman scan: tiga keadaan STT, kode per ukuran, dan alasan pencabutan tidak bocor ke publik', async () => {

@@ -275,7 +275,7 @@ export function SttIssuedBanner({ data, handleTabChange }) {
         <div className="space-y-1 text-xs text-ink">
           <h2 className="text-sm font-bold text-civic-danger">Surat Tanda Tashih {revokedStt.document_no} dicabut oleh LPMQ</h2>
           {alasan && <p>Alasan: {alasan}</p>}
-          <p>QR di STT dan di cover mushaf sekarang menampilkan "TIDAK BERLAKU (DICABUT)". Hentikan pencetakan dan hubungi LPMQ.</p>
+          <p>QR di STT dan di cover mushaf sekarang menampilkan "TIDAK BERLAKU (DICABUT)". STT ini tidak dapat diperpanjang. Hentikan pencetakan dan hubungi LPMQ.</p>
         </div>
       </div>
     );
