@@ -5,7 +5,7 @@ import { AuthProvider, useAuth } from './AuthContext';
 import { authApi } from '@/api/auth.api';
 
 vi.mock('@/api/auth.api', () => ({
-  authApi: { getMe: vi.fn(), login: vi.fn(), registerPublisher: vi.fn() },
+  authApi: { getMe: vi.fn(), login: vi.fn() },
 }));
 
 const SessionView = () => {

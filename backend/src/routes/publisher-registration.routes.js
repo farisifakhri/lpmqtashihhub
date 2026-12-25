@@ -57,12 +57,14 @@ router.post(
 // 3. Muat Data Perbaikan (Tautan Sekali Pakai)
 router.get(
   '/publisher-registrations/revision/:token',
+  publisherStatusCheckRateLimiter,
   publisherRegistrationController.getRevision
 );
 
 // 4. Kirim Ulang Perbaikan Data / Berkas (Multipart)
 router.put(
   '/publisher-registrations/revision/:token',
+  publisherRegistrationRateLimiter,
   uploadPublisherDocs,
   publisherRegistrationController.submitRevision
 );
@@ -127,6 +129,7 @@ router.get(
 
 router.get(
   '/publisher-registrations/:id/certificate',
+  publisherStatusCheckRateLimiter,
   publisherRegistrationController.getCertificate
 );
 

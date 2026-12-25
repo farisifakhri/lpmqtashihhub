@@ -426,7 +426,7 @@ export const updateUser = async (id, data, currentUser, req) => {
   if (data.nip !== undefined) updateFields.nip = normalizedNip;
   if (data.status !== undefined) updateFields.status = data.status;
 
-  if (data.password && data.password.trim().length >= 6) {
+  if (data.password) {
     updateFields.password_hash = await bcrypt.hash(data.password, 10);
     updateFields.password_changed_at = new Date();
   }
@@ -663,6 +663,7 @@ export const deleteUser = async (id, currentUser, req) => {
   const updated = await prisma.user.update({
     where: { id },
     data: { status: 'INACTIVE' },
+    select: { id: true, name: true, email: true, status: true },
   });
   await prisma.$transaction(tx => reconcileParafsForUser(tx, id));
   await audit(prisma, currentUser, 'DEACTIVATE_USER', 'User', id, { reason: 'Memiliki riwayat transaksi resmi' }, req);

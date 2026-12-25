@@ -8,6 +8,7 @@ import { authenticate } from '../../src/middlewares/auth.middleware.js';
 import { prisma } from '../../src/config/database.js';
 import { ENV } from '../../src/config/env.js';
 import { requireStatus } from '../../src/services/workflow-utils.js';
+import { publisherHistoryNote } from '../../src/utils/user-messages.js';
 
 const response = () => ({ status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } });
 
@@ -68,4 +69,16 @@ test('database failure during authentication is forwarded instead of falsely rep
   await authenticate({ headers: { authorization: `Bearer ${token}` } }, res, error => { forwarded = error; });
   assert.equal(forwarded, failure);
   assert.equal(res.statusCode, undefined);
+});
+
+test('catatan antarpetugas tidak terbaca penerbit, arahan perbaikan tetap utuh', () => {
+  const hidden = 'Naskah sedang diproses oleh tim LPMQ.';
+  const note = (from_status, to_status, notes) => publisherHistoryNote({ from_status, to_status, notes });
+  assert.equal(note('IN_VERIFICATION', 'IN_VERIFICATION', 'Draf dikembalikan oleh Kepala LPMQ: kurang teliti'), hidden);
+  assert.equal(note('IN_VERIFICATION', 'READY_FOR_VERIFICATION', 'Penugasan verifikasi dicabut oleh Budi: lambat'), hidden);
+  assert.equal(note('TASHIH_IN_PROGRESS', 'READY_FOR_STT', 'Catatan distributor'), hidden);
+  assert.equal(note('REVISION_REQUIRED', 'READY_FOR_VERIFICATION', 'Perbaikan master fisik diterima di LPMQ'), 'Perbaikan master fisik diterima di LPMQ');
+  assert.equal(note('IN_VERIFICATION', 'REVISION_REQUIRED', 'Perbaiki halaman 3 sesuai Nota Dinas'), 'Perbaiki halaman 3 sesuai Nota Dinas');
+  assert.equal(note('PAYMENT_VERIFICATION', 'AWAITING_PAYMENT', 'Bukti pembayaran ditolak: buram'), 'Bukti pembayaran ditolak: buram');
+  assert.equal(note(null, 'DRAFT', null), null);
 });

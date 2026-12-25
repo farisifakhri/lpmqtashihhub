@@ -426,6 +426,11 @@ test('penyusun surat tidak boleh menandatangani suratnya sendiri', async () => {
   await withDelegates(delegates, () => assert.rejects(signMasterLetter('req-1', kepala), (err) => err.statusCode === 403));
 });
 
+test('Super Admin tidak dapat menandatangani surat atas nama Kepala LPMQ', async () => {
+  const { delegates } = fakeStore({ ...pending, status: 'MENUNGGU_TTE', letter_drafted_by_id: 'admin-1' });
+  await withDelegates(delegates, () => assert.rejects(signMasterLetter('req-1', { id: 'super-1', roles: ['SUPERADMIN'] }), (err) => err.statusCode === 403));
+});
+
 test('surat tidak dapat ditandatangani dua kali', async () => {
   const { delegates } = fakeStore({ ...pending, status: 'DITANDATANGANI' });
   await withDelegates(delegates, () => assert.rejects(signMasterLetter('req-1', kepala), (err) => err.statusCode === 409));

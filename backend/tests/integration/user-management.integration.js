@@ -70,7 +70,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       const res = await expect('/users', adminToken, 'POST', {
         name: 'Ust. Ahmad Fauzan, M.Ag',
         email: testEmail,
-        password: 'password123',
+        password: 'Password123',
         nip: `19850101${Date.now().toString().slice(-10)}`,
         status: 'ACTIVE',
         roles: ['VERIFIKATOR', 'PENTASHIH'],
@@ -89,7 +89,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       const res = await call('/users', adminToken, 'POST', {
         name: 'Duplikat Email',
         email: testEmail,
-        password: 'password123',
+        password: 'Password123',
         roles: ['VERIFIKATOR'],
       });
       assert.equal(res.status, 409);
@@ -113,7 +113,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       const createdNonPns = await expect('/users', adminToken, 'POST', {
         name: 'Petugas Non PNS Uji',
         email: nonPnsEmail,
-        password: 'password123',
+        password: 'Password123',
         roles: ['PENTASHIH'],
       }, 201);
       try {
@@ -169,7 +169,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       const created = await expect('/users', adminToken, 'POST', {
         name: 'User Force Delete',
         email: tempEmail,
-        password: 'password123',
+        password: 'Password123',
         roles: ['VERIFIKATOR'],
       }, 201);
       const res = await expect(`/users/${created.data.id}?force=true`, adminToken, 'DELETE');
@@ -231,7 +231,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
         const res = await expect('/users', adminToken, 'POST', {
           name: 'Staf Helper Admin Uji',
           email: adminInternalEmail,
-          password: 'password123',
+          password: 'Password123',
           nip: '199001012015011010',
           status: 'ACTIVE',
           roles: ['ADMIN_INTERNAL'],
@@ -243,7 +243,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
         adminInternalId = res.data.id;
 
         // Login sebagai Helper Admin
-        const login = await loginAs(adminInternalEmail, 'password123');
+        const login = await loginAs(adminInternalEmail, 'Password123');
         assert.ok(login.token);
 
         // Hak akses: Helper Admin dapat melihat laporan kinerja
@@ -263,7 +263,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
         const res = await expect('/users', adminToken, 'POST', {
           name: 'Super Admin Kedua Uji',
           email: newSuperadminEmail,
-          password: 'password123',
+          password: 'Password123',
           nip: '198202022007011002',
           status: 'ACTIVE',
           roles: ['SUPERADMIN'],
@@ -274,7 +274,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
         assert.ok(res.data.roles.includes('SUPERADMIN'));
         newSuperadminId = res.data.id;
 
-        const login = await loginAs(newSuperadminEmail, 'password123');
+        const login = await loginAs(newSuperadminEmail, 'Password123');
         assert.ok(login.token);
 
         // Super Admin baru dapat mengakses daftar users

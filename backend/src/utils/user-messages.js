@@ -44,6 +44,19 @@ const roleLabels = {
 };
 export const roleLabel = role => roleLabels[role] || 'petugas yang berwenang';
 
+// Catatan pada tahap antarpetugas (alasan pencabutan, memo, koreksi draf) tidak dibuka ke penerbit.
+const internalNoteStatuses = [
+  'VERIFICATION_ASSIGNED', 'IN_VERIFICATION', 'WAITING_VERIFICATION_APPROVAL', 'VERIFICATION_APPROVED',
+  'WAITING_DISTRIBUTOR_RECEIPT', 'WAITING_DISTRIBUTION', 'READY_FOR_STT', 'PHYSICAL_HANDOVER_CORRECTION_REQUIRED',
+];
+export function publisherHistoryNote({ from_status, to_status, notes }) {
+  if (!notes || to_status === 'REVISION_REQUIRED') return notes || null;
+  const assignmentRevoked = to_status === 'READY_FOR_VERIFICATION' && internalNoteStatuses.includes(from_status);
+  return assignmentRevoked || internalNoteStatuses.includes(to_status) || /\[Internal\]|Nota Dinas|RAHASIA INTERNAL/.test(notes)
+    ? 'Naskah sedang diproses oleh tim LPMQ.'
+    : notes;
+}
+
 const fields = {
   id: 'Referensi data', name: 'Nama', email: 'Email', password: 'Kata sandi', legal_name: 'Nama badan hukum',
   entity_type: 'Jenis badan hukum', title: 'Judul naskah', service_type_id: 'Jenis layanan', publisher_id: 'Penerbit',

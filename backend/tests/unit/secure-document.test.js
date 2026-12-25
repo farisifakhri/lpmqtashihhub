@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { unlink } from 'node:fs/promises';
+import { deflateSync } from 'node:zlib';
 import { PDFDocument, PDFName, PDFString, PDFDict } from 'pdf-lib';
 import {
   validatePdfMagicBytes,
@@ -168,4 +169,19 @@ test('T-F05: saveSecurePublisherDocument & readSecurePublisherDocument menyimpan
     // Bersihkan berkas uji
     await unlink(saved.absolute_path).catch(() => {});
   }
+});
+
+test('PDF kecil yang mengembang sangat besar ditolak, gambar besar tetap diterima', async () => {
+  const body = deflateSync(Buffer.alloc(51 * 1024 * 1024, 0x20));
+  const pdfWith = (dict) => Buffer.concat([
+    Buffer.from(`%PDF-1.5\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>\nendobj\n4 0 obj\n<< ${dict} /Length ${body.length} >>\nstream\n`),
+    body,
+    Buffer.from('\nendstream\nendobj\ntrailer\n<< /Root 1 0 R /Size 5 >>\nstartxref\n0\n%%EOF'),
+  ]);
+  const tooLarge = (error) => error.statusCode === 400 && error.code === 'FILE_TOO_LARGE';
+
+  await assert.rejects(scanPdfSecurity(pdfWith('/Filter /FlateDecode')), tooLarge);
+  await assert.rejects(scanPdfSecurity(pdfWith('/Type /ObjStm /N 0 /First 0 /Filter /FlateDecode')), tooLarge);
+  await assert.rejects(scanPdfSecurity(pdfWith('/Type /ObjStm /N 0 /First 0 /Filter [/FlateDecode /LZWDecode]')), tooLarge);
+  assert.equal((await scanPdfSecurity(pdfWith('/Type /XObject /Subtype /Image /Filter /FlateDecode'))).is_clean, true);
 });

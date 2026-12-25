@@ -1,4 +1,7 @@
+import 'dotenv/config';
 import { prisma } from '../src/config/database.js';
+
+if (process.env.NODE_ENV === 'production') throw new Error('Skrip data contoh tidak boleh dijalankan di production.');
 
 async function main() {
   console.log('=== MEMULAI PEMBERSIHAN DATA TEST-CORE & DUMMY ROSTER ===\n');

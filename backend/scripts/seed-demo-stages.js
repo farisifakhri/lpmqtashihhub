@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { prisma } from '../src/config/database.js';
 
+if (process.env.NODE_ENV === 'production') throw new Error('Skrip data contoh tidak boleh dijalankan di production.');
+
 function generateMinimalPdfBuffer(titleText = 'Naskah Mushaf Demo LPMQ') {
   const content = `%PDF-1.4
 1 0 obj

@@ -38,7 +38,6 @@ const lockVerificationAssignment = async (tx, assignmentId) => {
   await tx.$queryRaw`SELECT id FROM verification_assignments WHERE id = ${assignmentId} FOR UPDATE`;
   const assignment = await tx.verificationAssignment.findUnique({
     where: { id: assignmentId },
-    include: { verifier: true },
   });
   if (!assignment) fail(404, 'Penugasan verifikasi tidak ditemukan.');
   return assignment;
@@ -1752,6 +1751,7 @@ export const getVerificationDocument = async (documentId, user) => {
     if (!['SENT', 'ISSUED'].includes(doc.status)) {
       fail(403, 'Surat hasil verifikasi belum dikirimkan kepada Anda.');
     }
+    delete doc.dispatch_error; // pesan teknis server email, hanya untuk petugas
   } else if (isVerifier && !isHead && !isAdmin && !isStaffReader) {
     const isAssigned = doc.assignment?.verifier_id === user.id || doc.created_by_id === user.id;
     if (!isAssigned) {

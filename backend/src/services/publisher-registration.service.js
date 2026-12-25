@@ -15,6 +15,7 @@ import {
   computeActiveIdentifiers,
   coordinatesSchema,
   createPublisherRegistrationSchema,
+  revisionIdentitySchema,
 } from '../validators/publisher-registration.validator.js';
 import { buildAdminPublisherRegistrationWhere } from './queue-filters.js';
 import { computeAccountSla } from './sla.service.js';
@@ -128,7 +129,8 @@ export async function sendPublisherRegistrationEmail(event, { email, name, code,
   }
 
   try {
-    console.log(`[NOTIFIKASI LOKAL/DEV] ${event}: Penerbit=${name}, Email=${email}, Kode=${code}${revisionToken ? `, Token=${revisionToken}, Tautan=${payload.revision_url}` : ''}`);
+    // Tautan perbaikan adalah kunci akses: hanya dicetak di lingkungan yang emailnya tidak benar-benar terkirim.
+    if (ENV.MAIL_DRIVER !== 'smtp') console.log(`[NOTIFIKASI LOKAL/DEV] ${event}: Penerbit=${name}, Email=${email}, Kode=${code}${revisionToken ? `, Token=${revisionToken}, Tautan=${payload.revision_url}` : ''}`);
     const result = await emailProvider.sendEmail({
       to: email,
       toName: name,
@@ -468,10 +470,11 @@ export async function getPublisherRegistrationRevision(rawToken) {
   }
 
   const trimmed = rawToken.trim();
+  // Kode pendaftaran tidak kedaluwarsa dan sering dibagikan, jadi data kontak tidak ikut ditampilkan pada mode ini.
+  const byCode = trimmed.toUpperCase().startsWith('REG-PUB-');
   let reg = null;
 
-  if (trimmed.toUpperCase().startsWith('REG-PUB-')) {
-    // Mode fallback kode pendaftaran: Memungkinkan perbaikan langsung di lokal/saat email belum disetup
+  if (byCode) {
     reg = await prisma.publisherRegistration.findUnique({
       where: { registration_code: trimmed.toUpperCase() },
       include: {
@@ -525,12 +528,11 @@ export async function getPublisherRegistrationRevision(rawToken) {
     kode_pendaftaran: reg.registration_code,
     nama_penerbit: reg.name,
     jenis_penerbit: reg.publisher_type,
-    alamat_lengkap: reg.address,
-    nama_penanggung_jawab: reg.pic_name,
-    telepon_penanggung_jawab: reg.pic_phone,
-    email: reg.email,
-    npwp: reg.npwp,
-    nib: reg.nib,
+    kontak_disembunyikan: byCode,
+    alamat_lengkap: byCode ? '' : reg.address,
+    nama_penanggung_jawab: byCode ? '' : reg.pic_name,
+    telepon_penanggung_jawab: byCode ? '' : reg.pic_phone,
+    email: byCode ? reg.email.replace(/(.)[^@]*(@.*)/, '$1***$2') : reg.email,
     alasan_perbaikan: reg.reason,
     dokumen_perlu_diperbaiki: Array.isArray(reg.documents_to_revise) ? reg.documents_to_revise : null,
     dokumen_terunggah: reg.documents.map(d => ({
@@ -548,6 +550,7 @@ export async function getPublisherRegistrationRevision(rawToken) {
 export async function submitPublisherRegistrationRevision(rawToken, body = {}, files = {}) {
   // divalidasi sebelum berkas diproses, agar titik yang tidak valid tidak menyisakan unggahan setengah jalan
   const coordinates = coordinatesSchema.parse(body);
+  const identity = revisionIdentitySchema.parse(body);
   if (!rawToken || typeof rawToken !== 'string') {
     const err = new Error('Token perbaikan tidak valid.');
     err.statusCode = 400;
@@ -621,7 +624,7 @@ export async function submitPublisherRegistrationRevision(rawToken, body = {}, f
       return !file?.buffer;
     });
     if (missingTypes.length) {
-      const missingLabels = missingTypes.map((type) => docMapping.find((item) => item.type === type)?.label || type);
+      const missingLabels = missingTypes.map((type) => REVISION_DOCUMENT_LABELS[type] || type);
       const err = new Error(`Unggah semua dokumen yang ditandai perlu revisi: ${missingLabels.join(', ')}.`);
       err.statusCode = 400;
       err.code = 'REVISION_DOCUMENT_REQUIRED';
@@ -630,7 +633,7 @@ export async function submitPublisherRegistrationRevision(rawToken, body = {}, f
 
     const unexpectedTypes = docMapping
       .filter((item) => getUploadedFile(item.field)?.buffer && !documentTypesToRevise.includes(item.type))
-      .map((item) => item.label);
+      .map((item) => REVISION_DOCUMENT_LABELS[item.type]);
     if (unexpectedTypes.length) {
       const err = new Error(`Berkas ${unexpectedTypes.join(', ')} tidak ditandai untuk direvisi.`);
       err.statusCode = 400;
@@ -702,10 +705,11 @@ export async function submitPublisherRegistrationRevision(rawToken, body = {}, f
       version: { increment: 1 },
       documents_to_revise: [],
     };
-    if (body.alamat_lengkap) updateData.address = body.alamat_lengkap.trim();
+    if (identity.nama_penerbit) updateData.name = identity.nama_penerbit;
+    if (identity.alamat_lengkap) updateData.address = identity.alamat_lengkap;
     if (coordinates.latitude !== undefined) Object.assign(updateData, coordinates);
-    if (body.nama_penanggung_jawab) updateData.pic_name = body.nama_penanggung_jawab.trim();
-    if (body.telepon_penanggung_jawab) updateData.pic_phone = body.telepon_penanggung_jawab.trim();
+    if (identity.nama_penanggung_jawab) updateData.pic_name = identity.nama_penanggung_jawab;
+    if (identity.telepon_penanggung_jawab) updateData.pic_phone = identity.telepon_penanggung_jawab;
 
     const updated = await tx.publisherRegistration.update({
       where: { id: reg.id },

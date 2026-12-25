@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { strongPasswordSchema } from './publisher-registration.validator.js';
 
 const idParam = z.object({
   id: z.string().uuid('ID pengguna tidak valid.'),
@@ -36,7 +37,7 @@ export const createUserSchema = {
     name: z.string().trim().min(2, 'Nama minimal 2 karakter.').max(191),
     email: z.string().trim().email('Format email tidak valid.').max(191),
     whatsapp_number: whatsappNumber.optional(),
-    password: z.string().min(6, 'Password minimal 6 karakter.').max(100),
+    password: strongPasswordSchema.max(100),
     nip: z.string().trim().max(50).nullable().optional(),
     status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']).default('ACTIVE'),
     roles: z.array(z.enum(VALID_ROLES)).min(1, 'Minimal satu role harus dipilih.'),
@@ -55,13 +56,13 @@ export const updateUserSchema = {
     name: z.string().trim().min(2, 'Nama minimal 2 karakter.').max(191).optional(),
     email: z.string().trim().email('Format email tidak valid.').max(191).optional(),
     whatsapp_number: whatsappNumber.optional(),
-    password: z.string().min(6, 'Password minimal 6 karakter.').max(100).optional(),
+    password: strongPasswordSchema.max(100).optional(),
     nip: z.string().trim().max(50).nullable().optional(),
     status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']).optional(),
     roles: z.array(z.enum(VALID_ROLES)).min(1, 'Minimal satu role harus dipilih.').optional(),
     publisher: z.object({
       legal_name: z.string().trim().min(3).max(191),
-      entity_type: z.string().trim().max(50).default('PT'),
+      entity_type: z.string().trim().max(50).optional(),
       address: z.string().trim().max(255).optional(),
       phone: z.string().trim().max(50).optional(),
     }).optional(),

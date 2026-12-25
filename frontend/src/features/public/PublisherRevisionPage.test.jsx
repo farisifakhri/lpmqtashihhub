@@ -118,4 +118,39 @@ describe('PublisherRevisionPage (T-S02 Halaman Perbaikan Pendaftaran)', () => {
       expect(screen.getByRole('link', { name: /Pantau Status di Halaman Cek Status/i })).toHaveAttribute('href', '/cek-status');
     });
   });
+
+  it('lets contact fields stay blank when the page was opened with a registration code', async () => {
+    vi.spyOn(publisherRegistrationApi, 'getRevision').mockResolvedValue({
+      success: true,
+      data: {
+        kode_pendaftaran: 'REG-PUB-7K9M2X4F',
+        nama_penerbit: 'PT Pustaka Cahaya Mandiri',
+        jenis_penerbit: 'PERUSAHAAN',
+        kontak_disembunyikan: true,
+        alamat_lengkap: '',
+        nama_penanggung_jawab: '',
+        telepon_penanggung_jawab: '',
+        email: 'i***@pustaka.co.id',
+        alasan_perbaikan: 'Akta Notaris buram.',
+        dokumen_perlu_diperbaiki: ['AKTA_NOTARIS'],
+        dokumen_terunggah: [{ tipe: 'AKTA_NOTARIS', nama_file: 'akta.pdf', status: 'PERLU_DIGANTI' }],
+      },
+    });
+    const submitSpy = vi.spyOn(publisherRegistrationApi, 'submitRevision').mockResolvedValue({ success: true, data: { status: 'DIAJUKAN' } });
+
+    render(
+      <MemoryRouter initialEntries={['/pendaftaran-penerbit/perbaikan?token=REG-PUB-7K9M2X4F']}>
+        <Routes>
+          <Route path="/pendaftaran-penerbit/perbaikan" element={<PublisherRevisionPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/Data kontak tidak ditampilkan/)).toBeInTheDocument();
+    const fileInput = document.querySelector('input[type="file"]');
+    fireEvent.change(fileInput, { target: { files: [new File(['%PDF-1.4 baru'], 'akta-baru.pdf', { type: 'application/pdf' })] } });
+    fireEvent.submit(fileInput.closest('form'));
+
+    await waitFor(() => expect(submitSpy).toHaveBeenCalled());
+  });
 });

@@ -8,13 +8,6 @@ export const authApi = {
     });
   },
 
-  registerPublisher: async (payload) => {
-    return apiClient('/auth/register-publisher', {
-      method: 'POST',
-      body: payload,
-    });
-  },
-
   getMe: async () => {
     return apiClient('/auth/me', {
       method: 'GET',

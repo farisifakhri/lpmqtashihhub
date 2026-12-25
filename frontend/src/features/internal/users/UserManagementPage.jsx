@@ -772,10 +772,12 @@ export const UserManagementPage = () => {
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
+                    pattern="(?=.*[A-Z])(?=.*[0-9]).*"
+                    title="Minimal 8 karakter, dengan huruf kapital dan angka"
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    placeholder="Minimal 6 karakter"
+                    placeholder="Minimal 8 karakter, huruf kapital, dan angka"
                     className="w-full px-3 py-2 rounded-lg border border-line-strong focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700"
                   />
                 </div>
@@ -893,7 +895,7 @@ export const UserManagementPage = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-ink">Edit Data Pengguna</h3>
-                  <p className="text-xs text-ink-muted font-mono">ID: {editingUser.id}</p>
+                  <p className="text-xs text-ink-muted">{editingUser.email}</p>
                 </div>
               </div>
               <button
@@ -951,7 +953,9 @@ export const UserManagementPage = () => {
                   </label>
                   <input
                     type="password"
-                    minLength={6}
+                    minLength={8}
+                    pattern="(?=.*[A-Z])(?=.*[0-9]).*"
+                    title="Minimal 8 karakter, dengan huruf kapital dan angka"
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     placeholder="Kosongkan jika tidak diubah"

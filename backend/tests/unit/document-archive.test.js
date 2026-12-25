@@ -21,9 +21,8 @@ const db = {
   officialDocument: { findMany: async () => [{ ...document, id: 'o1', document_type: 'BERITA_ACARA_TASHIH' }] },
 };
 
-test('archive includes draft verification and tashih versions for the owner and approved internal roles', async () => {
+test('archive includes draft verification and tashih versions for approved internal roles', async () => {
   for (const user of [
-    { id: 'u-pub', roles: ['PENERBIT'], publisherId: 'p1' },
     { id: 'u-admin', roles: ['ADMIN_INTERNAL'] },
     { id: 'u-doc', roles: ['DOKUMENTATOR'] },
     // Verifikator tim inti tetap boleh walau belum ada baris penugasan (naskah ini tampil di daftarnya).
@@ -34,6 +33,16 @@ test('archive includes draft verification and tashih versions for the owner and 
     const result = await listDocumentArchive('r1', user, db);
     assert.deepEqual(result.map(item => [item.source, item.status]), [['VERIFICATION', 'DRAFT'], ['OFFICIAL', 'DRAFT']]);
   }
+});
+
+test('archive hanya menampilkan surat yang boleh dibuka penerbit', async () => {
+  const verification = ['DRAFT', 'SUBMITTED', 'EMAIL_FAILED', 'SENT', 'ISSUED'].map(status => ({ ...document, id: status, status, content_snapshot: { notes: `catatan ${status}` } }));
+  const official = [['BERITA_ACARA_TASHIH', 'DRAFT'], ['DECREE_OF_ASSIGNMENT', 'DRAFT'], ['REVISION_RETURN_LETTER', 'DRAFT'], ['BERITA_ACARA_TASHIH', 'ISSUED']]
+    .map(([document_type, status]) => ({ ...document, id: `${document_type}-${status}`, document_type, status }));
+  const archive = await listDocumentArchive('r1', { id: 'u-pub', roles: ['PENERBIT'], publisherId: 'p1' }, {
+    ...db, verificationDocument: { findMany: async () => verification }, officialDocument: { findMany: async () => official },
+  });
+  assert.deepEqual(archive.map(item => item.id), ['SENT', 'ISSUED', 'BERITA_ACARA_TASHIH-DRAFT', 'REVISION_RETURN_LETTER-DRAFT', 'BERITA_ACARA_TASHIH-ISSUED']);
 });
 
 test('archive hides draft STT from publishers until it is issued (paraf TU + Kepala), staff still see it', async () => {

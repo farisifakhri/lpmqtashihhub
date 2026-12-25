@@ -20,20 +20,6 @@ export const login = async (req, res, next) => {
   }
 };
 
-export const registerPublisher = async (req, res, next) => {
-  try {
-    const result = await authService.registerPublisher(req.body, req);
-
-    res.status(201).json({
-      success: true,
-      message: 'Pendaftaran penerbit berhasil.',
-      data: result,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
 export const getMe = async (req, res, next) => {
   try {
     res.status(200).json({
@@ -127,4 +113,4 @@ export const changePassword = async (req, res, next) => {
   }
 };
 
-export default { login, registerPublisher, getMe, refreshSession, updateProfileImage, forgotPassword, resetPassword, changePassword };
+export default { login, getMe, refreshSession, updateProfileImage, forgotPassword, resetPassword, changePassword };

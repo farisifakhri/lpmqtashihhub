@@ -62,18 +62,20 @@ export async function listDocumentArchive(registrationId, user, db = prisma) {
     },
   }] : [];
 
-  // Penerbit baru melihat STT setelah resmi terbit (diparaf TU dan disahkan Kepala LPMQ); draf STT tetap internal.
+  // Penerbit hanya melihat surat yang boleh dibukanya (aturan sama dengan documentPdf & getVerificationDocument); sisanya tetap internal.
   const isPublisherOnly = user.roles?.includes('PENERBIT')
     && !user.roles.some(role => ['ADMIN_INTERNAL', 'SUPERADMIN', 'DOKUMENTATOR'].includes(role));
   const visibleOfficial = isPublisherOnly
-    ? official.filter(item => !['SURAT_TANDA_TASHIH', 'DUMMY_RESULT_LETTER'].includes(item.document_type) || item.status === 'ISSUED')
+    ? official.filter(item => item.status === 'ISSUED' || item.document_type === 'REVISION_RETURN_LETTER'
+        || (item.document_type === 'BERITA_ACARA_TASHIH' && item.status === 'DRAFT'))
       // Kode STT (isi label) hanya keluar lewat berkas STT/label yang dijaga gerbang survei.
       .map(item => (item.content_snapshot?.stt_volumes ? { ...item, content_snapshot: { ...item.content_snapshot, stt_volumes: undefined } } : item))
     : official;
+  const visibleVerification = isPublisherOnly ? verification.filter(item => ['SENT', 'ISSUED'].includes(item.status)) : verification;
 
   return [
     ...applicationDocs,
-    ...verification.map(item => ({ ...item, source: 'VERIFICATION' })),
+    ...visibleVerification.map(item => ({ ...item, source: 'VERIFICATION' })),
     ...visibleOfficial.map(item => ({ ...item, source: 'OFFICIAL' })),
   ];
 }

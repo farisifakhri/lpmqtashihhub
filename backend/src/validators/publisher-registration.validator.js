@@ -58,19 +58,28 @@ export const bothOrNeitherCoordinates = [
 // Dipakai formulir perbaikan: alamat boleh diubah, titik ikut diperbarui bila dikirim.
 export const coordinatesSchema = z.object(coordinateFields).refine(...bothOrNeitherCoordinates);
 
-const strongPasswordSchema = z.string()
+export const strongPasswordSchema = z.string()
   .min(8, 'Kata sandi minimal 8 karakter')
   .regex(/[A-Z]/, 'Kata sandi harus mengandung minimal satu huruf kapital')
   .regex(/[0-9]/, 'Kata sandi harus mengandung minimal satu angka');
 
+const identityFields = {
+  nama_penerbit: z.string().trim().min(3, 'Nama penerbit minimal 3 karakter').max(150, 'Nama penerbit maksimal 150 karakter'),
+  alamat_lengkap: z.string().trim().min(10, 'Alamat lengkap minimal 10 karakter').max(500, 'Alamat lengkap maksimal 500 karakter'),
+  nama_penanggung_jawab: z.string().trim().min(3, 'Nama penanggung jawab minimal 3 karakter').max(100, 'Nama penanggung jawab maksimal 100 karakter'),
+  telepon_penanggung_jawab: z.string().trim().min(9, 'Nomor telepon minimal 9 digit').max(20, 'Nomor telepon maksimal 20 karakter'),
+};
+
+// Formulir perbaikan: isian kosong berarti tidak diubah.
+export const revisionIdentitySchema = z.object(Object.fromEntries(Object.entries(identityFields).map(([field, schema]) => [
+  field, z.preprocess((value) => (String(value ?? '').trim() ? value : undefined), schema.optional()),
+])));
+
 export const createPublisherRegistrationSchema = {
   body: z.object({
     ...coordinateFields,
-    nama_penerbit: z.string().trim().min(3, 'Nama penerbit minimal 3 karakter').max(150, 'Nama penerbit maksimal 150 karakter'),
+    ...identityFields,
     jenis_penerbit: publisherTypeSchema,
-    alamat_lengkap: z.string().trim().min(10, 'Alamat lengkap minimal 10 karakter').max(500, 'Alamat lengkap maksimal 500 karakter'),
-    nama_penanggung_jawab: z.string().trim().min(3, 'Nama penanggung jawab minimal 3 karakter').max(100, 'Nama penanggung jawab maksimal 100 karakter'),
-    telepon_penanggung_jawab: z.string().trim().min(9, 'Nomor telepon minimal 9 digit').max(20, 'Nomor telepon maksimal 20 karakter'),
     email: z.string().trim().toLowerCase().email('Format email tidak valid'),
     password: z.string().optional().nullable(),
     npwp: z.string().trim().min(15, 'NPWP minimal 15 digit').max(20, 'NPWP maksimal 20 karakter'),
@@ -117,7 +126,7 @@ export const checkPublisherRegistrationStatusSchema = {
 export const decisionPublisherRegistrationSchema = {
   body: z.object({
     keputusan: z.enum(['SETUJUI', 'PERLU_PERBAIKAN', 'TOLAK'], {
-      errorMap: () => ({ message: 'Keputusan harus salah satu dari: SETUJUI, PERLU_PERBAIKAN, TOLAK' }),
+      errorMap: () => ({ message: 'Pilih keputusan: Setujui, Perlu Perbaikan, atau Tolak.' }),
     }),
     alasan: z.string().trim().max(1000, 'Alasan maksimal 1000 karakter').optional().nullable(),
     dokumen_perlu_diperbaiki: z.array(publisherRegistrationDocumentTypeSchema).max(6).optional(),
@@ -128,7 +137,7 @@ export const decisionPublisherRegistrationSchema = {
     }
     return true;
   }, {
-    message: 'Alasan wajib diisi jika keputusan adalah PERLU_PERBAIKAN atau TOLAK',
+    message: 'Alasan wajib diisi untuk keputusan Perlu Perbaikan atau Tolak.',
     path: ['alasan'],
   }),
 };

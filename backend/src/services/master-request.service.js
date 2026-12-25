@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import { unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { prisma } from '../config/database.js';
-import { fail, audit } from './workflow-utils.js';
+import { fail, audit, requireRole } from './workflow-utils.js';
 import { emailProvider } from './email-provider.service.js';
 import { resolveRegion } from './region.service.js';
 import { getNextDocumentNumber } from './document-number.service.js';
@@ -606,6 +606,8 @@ export async function signMasterLetter(id, user, req) {
     const paraf = await prisma.$transaction(tx => recordParaf(tx, 'MASTER_LETTER', id, user, req));
     return { id, status: current.status, letter_number: current.letter_number, paraf_only: true, paraf_complete: Boolean(paraf.signed_at) };
   }
+  // Middleware meloloskan Super Admin; tanda tangan surat tetap hanya milik Kepala LPMQ, sama seperti STT.
+  requireRole(user, ['KEPALA_LPMQ']);
   await requireParaf(prisma, 'MASTER_LETTER', id);
   const signedAt = new Date();
   const signatureHash = computeLetterHash(current, user.id, signedAt);

@@ -178,7 +178,9 @@ export const PublisherRevisionPage = () => {
             ["nama_penanggung_jawab", "Nama penanggung jawab"],
             ["telepon_penanggung_jawab", "Telepon penanggung jawab"],
         ];
-        const missingField = requiredFields.find(([key]) => !String(editableFields[key] || "").trim());
+        // Kontak yang disembunyikan boleh kosong: server mempertahankan data lama.
+        const missingField = requiredFields.find(([key]) => !String(editableFields[key] || "").trim()
+            && !(revisionData?.kontak_disembunyikan && key !== "nama_penerbit"));
         if (missingField) {
             setSubmitError(`${missingField[1]} wajib diisi.`);
             return;
@@ -564,6 +566,11 @@ export const PublisherRevisionPage = () => {
                             <p className="text-xs font-bold uppercase tracking-wider text-brand-fg">
                                 Pembaruan Identitas & Kontak (Jika Diperlukan)
                             </p>
+                            {revisionData.kontak_disembunyikan && (
+                                <p className="text-2xs text-ink-muted leading-relaxed">
+                                    Data kontak tidak ditampilkan karena Anda masuk memakai kode pendaftaran. Kosongkan isian yang tidak berubah.
+                                </p>
+                            )}
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
@@ -590,7 +597,7 @@ export const PublisherRevisionPage = () => {
                                         value={editableFields.nama_penanggung_jawab}
                                         onChange={handleTextChange}
                                         className="w-full px-3.5 py-2 text-xs sm:text-sm bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink"
-                                        required
+                                        required={!revisionData.kontak_disembunyikan}
                                     />
                                 </div>
                             </div>
@@ -606,7 +613,7 @@ export const PublisherRevisionPage = () => {
                                         value={editableFields.telepon_penanggung_jawab}
                                         onChange={handleTextChange}
                                         className="w-full px-3.5 py-2 text-xs sm:text-sm bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink"
-                                        required
+                                        required={!revisionData.kontak_disembunyikan}
                                     />
                                 </div>
 
@@ -620,7 +627,7 @@ export const PublisherRevisionPage = () => {
                                         value={editableFields.alamat_lengkap}
                                         onChange={handleTextChange}
                                         className="w-full px-3.5 py-2 text-xs sm:text-sm bg-canvas focus:bg-surface border border-line-strong rounded-xl outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink"
-                                        required
+                                        required={!revisionData.kontak_disembunyikan}
                                     />
                                 </div>
                             </div>

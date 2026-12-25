@@ -188,20 +188,6 @@ export const AuthProvider = ({ children }) => {
   const login = (email, password) =>
     authenticateWith(() => authApi.login({ email, password }), 'Gagal login ke server');
 
-  const registerPublisher = async (payload) => {
-    setIsLoading(true);
-    setAuthError(null);
-    try {
-      const response = await authApi.registerPublisher(payload);
-      return response;
-    } catch (err) {
-      setAuthError(err.message || 'Pendaftaran penerbit gagal');
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const updateProfileImage = async (profileImageFileId) => {
     const response = await authApi.updateProfileImage(profileImageFileId);
     const updatedFileId = response?.data?.profile_image_file_id || null;
@@ -290,7 +276,6 @@ export const AuthProvider = ({ children }) => {
         isLoading,
         authError,
         login,
-        registerPublisher,
         updateProfileImage,
         logout,
         setRole,

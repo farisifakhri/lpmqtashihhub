@@ -4,7 +4,7 @@ import { logAudit } from './audit.service.js';
 import { assertManuscriptAccess } from './file-access.service.js';
 import { ownedFile, COVER_IMAGE_MIMES } from './storage.service.js';
 import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound, revisionResubmitted, revisionFileUploaded, rejectExtensionOfRevokedStt } from './workflow-utils.js';
-import { statusLabel, roleLabel } from '../utils/user-messages.js';
+import { publisherHistoryNote, statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
 import { syncRegistrationToExistingWebsite } from './external-sync.service.js';
@@ -2707,7 +2707,7 @@ export const listRegistrations = async ({
   const teamUsers = teamUserIds.length > 0 && prisma.user?.findMany
     ? await prisma.user.findMany({
         where: { id: { in: teamUserIds } },
-        select: { id: true, name: true, email: true },
+        select: { id: true, name: true },
       })
     : [];
   const teamUserMap = new Map(teamUsers.map(u => [u.id, u]));
@@ -2953,6 +2953,7 @@ export const getDetail = async (id, user) => {
         return { ...doc, content_snapshot: restSnap };
       });
     delete reg.distributor_comparisons;
+    reg.status_histories = (reg.status_histories || []).map(({ actor, actor_id, ...history }) => ({ ...history, notes: publisherHistoryNote(history) }));
     if (reg.verification_assignments) {
       reg.verification_assignments = reg.verification_assignments.map(a => ({
         id: a.id,

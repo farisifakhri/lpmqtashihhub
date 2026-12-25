@@ -297,18 +297,29 @@ try {
   assert.equal(revisionData.data.kode_pendaftaran, kodePendaftaran1);
   assert.equal(revisionData.data.alasan_perbaikan, revisionReason);
   assert.equal(revisionData.data.dokumen_terunggah.length, 6);
+  assert.equal(revisionData.data.kontak_disembunyikan, false);
   console.log('   ✓ Akses data perbaikan dengan token valid berhasil');
+
+  const byCode = (await callJson(`/publisher-registrations/revision/${kodePendaftaran1}`, null, 'GET', undefined, 200)).data;
+  assert.equal(byCode.kontak_disembunyikan, true);
+  assert.deepEqual([byCode.alamat_lengkap, byCode.nama_penanggung_jawab, byCode.telepon_penanggung_jawab], ['', '', '']);
+  for (const secret of [testEmail1, testNpwp1, testNib1, '081234567890']) assert.ok(!JSON.stringify(byCode).includes(secret));
+  console.log('   ✓ Akses dengan kode pendaftaran tidak menampilkan data kontak');
 
   // -------------------------------------------------------------------------
   // Skenario 8: Submit Revisi (Token Burned & Status kembali DIAJUKAN)
   // -------------------------------------------------------------------------
   console.log('8. Menguji pengiriman revisi dokumen (PUT revision)...');
   const revisionSubmitForm = new FormData();
+  revisionSubmitForm.append('nama_penerbit', 'PT Pustaka Cahaya Mandiri Jaya');
+  revisionSubmitForm.append('nama_penanggung_jawab', '');
   revisionSubmitForm.append('telepon_penanggung_jawab', '081299998888');
   revisionSubmitForm.append('dokumen_akta_notaris', new Blob([createValidDummyPdf('AKTA_NOTARIS_REVISI')], { type: 'application/pdf' }), 'akta-notaris-revisi.pdf');
 
   const submitRevRes = await callMultipart(`/publisher-registrations/revision/${knownRawToken}`, null, 'PUT', revisionSubmitForm, 200);
   assert.equal(submitRevRes.data.status, 'DIAJUKAN');
+  const revised = await prisma.publisherRegistration.findUnique({ where: { registration_code: kodePendaftaran1 } });
+  assert.deepEqual([revised.name, revised.pic_name, revised.pic_phone], ['PT Pustaka Cahaya Mandiri Jaya', 'Ahmad Subagio', '081299998888']);
 
   // Verifikasi token hangus (single-use)
   const burnedCheck = await callJson(`/publisher-registrations/revision/${knownRawToken}`, null, 'GET', undefined, 410);
@@ -346,6 +357,17 @@ try {
   assert.ok(approvedUser.publisher, 'Profil Publisher harus otomatis dibuat');
   assert.equal(approvedUser.publisher.verification_status, 'VERIFIED');
 
+  // Koreksi Super Admin sampai ke profil yang dibaca surat, STT, dan tagihan; bentuk usaha yang tidak diubah tetap.
+  await prisma.publisher.update({ where: { id: approvedUser.publisher.id }, data: { entity_type: 'CV' } });
+  await callJson(`/admin/publisher-registrations/${regId}/admin-edit`, superadminToken, 'PATCH', {
+    name: 'CV Pustaka Cahaya Terkoreksi', publisher_type: 'PERUSAHAAN', address: 'Jl. Alamat Baru No. 9 Jakarta', pic_name: 'Ahmad Subagio, S.E.', reason: 'Koreksi data sesuai akta terbaru.',
+  }, 200);
+  const corrected = await prisma.user.findUnique({ where: { id: approvedUser.id }, include: { publisher: true } });
+  assert.deepEqual(
+    [corrected.name, corrected.publisher.legal_name, corrected.publisher.entity_type, corrected.publisher.address, corrected.publisher.phone, corrected.publisher.npwp],
+    ['Ahmad Subagio, S.E.', 'CV Pustaka Cahaya Terkoreksi', 'CV', 'Jl. Alamat Baru No. 9 Jakarta', '081299998888', testNpwp1],
+  );
+
   // Login penerbit sekarang harus BERHASIL dan mendapatkan JWT
   const loginSuccessRes = await callJson('/auth/login', null, 'POST', {
     email: testEmail1,
@@ -382,13 +404,19 @@ try {
   formToReject.append('dokumen_ktp', new Blob([createValidDummyPdf()], { type: 'application/pdf' }), 'ktp.pdf');
 
   const reg2 = await callMultipart('/publisher-registrations', null, 'POST', formToReject, 201);
-  const regId2 = (await prisma.publisherRegistration.findUnique({ where: { registration_code: reg2.data.kode_pendaftaran } })).id;
+  const { id: regId2, user_id: userId2 } = await prisma.publisherRegistration.findUnique({ where: { registration_code: reg2.data.kode_pendaftaran } });
+
+  // Admin membetulkan email: email login ikut berubah, dan email milik akun lain ditolak.
+  const editEmail = (email, expected) => callJson(`/admin/publisher-registrations/${regId2}/admin-edit`, superadminToken, 'PATCH', { email, reason: 'Penerbit salah menulis alamat email.' }, expected);
+  await editEmail(testEmail1, 409);
+  await editEmail(`betul.${testEmail2}`, 200);
+  assert.equal((await prisma.user.findUnique({ where: { id: userId2 } })).email, `betul.${testEmail2}`);
 
   // Tolak pendaftaran
   const rejectRes = await callJson(`/admin/publisher-registrations/${regId2}/decision`, adminToken, 'POST', {
     keputusan: 'TOLAK',
     alasan: 'Badan hukum tidak terdaftar di Kemenkumham.',
-    versi: 1,
+    versi: 2, // naik setelah koreksi email
   }, 200);
   assert.equal(rejectRes.data.status, 'DITOLAK');
 
