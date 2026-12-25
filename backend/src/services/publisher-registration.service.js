@@ -19,6 +19,7 @@ import {
 } from '../validators/publisher-registration.validator.js';
 import { buildAdminPublisherRegistrationWhere } from './queue-filters.js';
 import { computeAccountSla } from './sla.service.js';
+import { KEPALA_NAME } from '../utils/officials.js';
 
 const STATUS_LABELS = {
   DIAJUKAN: 'Menunggu Verifikasi Petugas',
@@ -1263,6 +1264,7 @@ export async function verifyPublisherCertificate(nomorInduk) {
       npwp: maskIdentifier(publisher?.npwp || reg?.npwp),
       nib: maskIdentifier(publisher?.nib || reg?.nib),
       decided_at: reg?.decided_at || reg?.updated_at || publisher?.created_at || null,
+      signed_by: KEPALA_NAME,
       verification_status: 'VERIFIED',
     },
   };

@@ -25,6 +25,7 @@ describe('PublicCertificateVerification (Verifikasi QR Publik Sertifikat Penerbi
         npwp: '01.345.678.9-501.000',
         nib: '9120008899112',
         decided_at: '2026-10-19T00:00:00.000Z',
+        signed_by: 'Kepala dari Server, M.Ag.',
         verification_status: 'VERIFIED',
       },
     });
@@ -45,6 +46,7 @@ describe('PublicCertificateVerification (Verifikasi QR Publik Sertifikat Penerbi
     expect(screen.getByText('01.345.678.9-501.000')).toBeInTheDocument();
     expect(screen.getByText('9120008899112')).toBeInTheDocument();
     expect(screen.getByText(/Sertifikat Penerbit Resmi/i)).toBeInTheDocument();
+    expect(screen.getByText('Kepala dari Server, M.Ag.')).toBeInTheDocument();
   });
 
   it('menampilkan status TIDAK TERDAFTAR jika nomor induk tidak ditemukan di database', async () => {
@@ -89,6 +91,19 @@ describe('PublicCertificateVerification (Verifikasi QR Publik Sertifikat Penerbi
     expect(screen.getByText(/Peringatan Keamanan/i)).toBeInTheDocument();
     expect(screen.getByText(/Laporkan ke LPMQ/i)).toBeInTheDocument();
   });
+  it('status SAH hanya berasal dari server, termasuk untuk token demo lama', async () => {
+    apiClient.mockResolvedValueOnce({ valid: false, status: 'TIDAK_VALID' });
+    render(
+      <MemoryRouter initialEntries={['/verifikasi/sertifikat/DEMO-SERTIFIKAT-2026']}>
+        <Routes>
+          <Route path="/verifikasi/sertifikat/:nomorInduk" element={<PublicCertificateVerification />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText(/SERTIFIKAT TERINDIKASI TIDAK SAH/i)).toBeInTheDocument();
+    expect(apiClient).toHaveBeenCalledWith('/public/verify-certificate/DEMO-SERTIFIKAT-2026');
+  });
+
   it('menampilkan status TIDAK AKTIF tanpa data identitas bila penerbit dinonaktifkan', async () => {
     apiClient.mockResolvedValueOnce({
       valid: false, status: 'TIDAK_AKTIF',

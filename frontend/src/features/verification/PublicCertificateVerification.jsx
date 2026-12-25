@@ -65,25 +65,6 @@ export const PublicCertificateVerification = () => {
       setLoading(true);
       setFetchError(null);
 
-      // Demo token eksplisit untuk preview & pengujian lokal
-      if (formattedNomor === 'DEMO-SERTIFIKAT-2026') {
-        setResult({
-          valid: true,
-          status: 'SAH',
-          data: {
-            nomor_induk_penerbit: '31.74.26.10.19.001',
-            legal_name: 'PT Penerbit Al-Huda Nusantara',
-            address: 'Jl. Raya Bogor No. 12, Jakarta Timur, DKI Jakarta',
-            npwp: '01.2***********.000',
-            nib: '1234*****0123',
-            decided_at: '2026-10-19T07:00:00.000Z',
-            verification_status: 'VERIFIED',
-          },
-        });
-        setLoading(false);
-        return;
-      }
-
       try {
         const res = await apiClient(`/public/verify-certificate/${encodeURIComponent(formattedNomor)}`);
         setResult(res);
@@ -312,7 +293,7 @@ export const PublicCertificateVerification = () => {
               <div className="mt-4 pt-4 border-t border-line flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="text-center sm:text-left">
                   <p className="text-xs text-ink-muted">Diterbitkan secara elektronik oleh:</p>
-                  <p className="text-sm font-bold text-ink mt-1">Dr. H. Abdul Aziz Sidqi, M.Ag.</p>
+                  <p className="text-sm font-bold text-ink mt-1">{result.data?.signed_by}</p>
                   <p className="text-xs text-ink-muted">
                     Kepala Lajnah Pentashihan Mushaf Al-Qur'an
                   </p>
