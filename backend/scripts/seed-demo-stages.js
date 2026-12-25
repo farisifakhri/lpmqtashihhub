@@ -134,6 +134,13 @@ async function main() {
     },
   });
 
+  const documenter = await prisma.user.findFirst({
+    where: {
+      email: 'dokumentator@lpmq.kemenag.go.id',
+      status: 'ACTIVE',
+    },
+  });
+
   const pentashihGroup = await prisma.distributionTeam.findFirst({
     where: { id: 'kelompok-1', status: 'ACTIVE' },
     include: { members: { include: { user: true } } },
@@ -157,6 +164,7 @@ async function main() {
         core_team_version: 1,
         core_verifier_id: verifier?.id,
         core_distributor_id: distributor?.id,
+        core_documenter_id: documenter?.id,
         stage_entered_at: now,
         // Snapshot durasi layanan seperti yang dibentuk saat pengajuan dikirim; tanpa ini
         // konfirmasi serah terima (Tahap 7) gagal menghitung tenggat sidang.
@@ -281,6 +289,8 @@ async function main() {
     regNo: 'REG-DEMO-02-LOKET',
     title: "Mushaf Al-Qur'an dan Terjemahnya (Tahap 2: Menunggu Loket Fisik)",
     status: 'READY_FOR_VERIFICATION',
+    // Antrean loket hanya memuat master yang sudah dikirim penerbit.
+    extraReg: { physical_dispatch_status: 'DISPATCHED', dispatch_courier: 'JNE', dispatch_tracking_no: 'JNE-DEMO-0002', dispatch_date: now },
   });
   await prisma.physicalMasterIntake.create({
     data: {

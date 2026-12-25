@@ -82,36 +82,36 @@ test.describe.serial('Distributor — serah terima & sidang tashih', () => {
     await expect(page.getByText('Konfirmasi Penerimaan Master Fisik (Langkah 8 SOP)')).toHaveCount(0);
     await expect(kartuNaskah(page, DEMO.SERAH_TERIMA, /Konfirmasi Diterima/)).toHaveCount(0);
     // ... dan siap dibagikan ke tim pentashih
-    await pilihTab(page, '2. Penugasan, Monitoring Sidang');
+    await pilihTab(page, '2. Penugasan dan Review Hasil Pentashihan');
     await expect(page.getByText(DEMO.SERAH_TERIMA).first()).toBeVisible();
   });
 
-  test('Tahap 8: reviu distributor terkunci selama pentashih belum menyerahkan hasil', async ({ page }) => {
+  test('Tahap 8: reviu distributor menandai pentashih yang belum menyerahkan hasil', async ({ page }) => {
     await buka(page, '/internal/distributions');
-    await pilihTab(page, '2. Penugasan, Monitoring Sidang');
+    await pilihTab(page, '2. Penugasan dan Review Hasil Pentashihan');
     await kartuNaskah(page, DEMO.SEDANG_TASHIH, /Lihat Hasil Anggota|Reviu Hasil Sidang/)
       .getByRole('button', { name: /Lihat Hasil Anggota|Reviu Hasil Sidang/ }).click();
 
     const dialog = page.getByRole('dialog', { name: /Reviu Hasil Sidang Pentashihan/ });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Belum Selesai').first()).toBeVisible();
-    await expect(dialog.getByText(/Sidang Belum Selesai Seluruhnya/)).toBeVisible();
-    // Pilihan tindak lanjut (STT / dumi / perbaikan) belum boleh tersedia
+    await expect(dialog.getByText(/Sebagian pentashih belum mengirim hasil telaah/)).toBeVisible();
+    // Pilihan tindak lanjut (STT / dumi / perbaikan) baru muncul di langkah berikutnya
     await expect(dialog.getByText('Keputusan Tindak Lanjut Distributor')).toHaveCount(0);
   });
 
   test('Tahap 8 (B-19b): distributor melepas penugasan pentashih yang berhalangan', async ({ page }) => {
     await buka(page, '/internal/distributions');
-    await pilihTab(page, '2. Penugasan, Monitoring Sidang');
+    await pilihTab(page, '2. Penugasan dan Review Hasil Pentashihan');
     const kartu = page.locator('div').filter({ hasText: DEMO.SEDANG_TASHIH })
-      .filter({ has: page.getByRole('button', { name: /^Lepas tugas/ }) }).last();
-    await kartu.getByRole('button', { name: /^Lepas tugas/ }).first().click();
+      .filter({ has: page.getByRole('button', { name: /^Cabut penugasan/ }) }).last();
+    await kartu.getByRole('button', { name: /^Cabut penugasan/ }).first().click();
 
     const dialog = page.getByRole('dialog', { name: 'Pelepasan Penugasan Pentashih' });
     await expect(dialog).toBeVisible();
     const tombolLepas = dialog.getByRole('button', { name: 'Lepas Penugasan' });
 
-    // Alasan wajib diisi minimal 5 karakter
+    // Alasan wajib diisi minimal 10 karakter
     await dialog.getByPlaceholder(/Pentashih mengambil cuti dinas/).fill('abc');
     await expect(tombolLepas).toBeDisabled();
 

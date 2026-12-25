@@ -139,10 +139,10 @@ test.describe.serial('Permohonan Master — dari penerbit, TTE Kepala, sampai su
     await baris.getByRole('button', { name: 'Tandatangani Surat' }).click();
     await expect(page.getByText('Tanda Tangan Surat Persetujuan Master')).toBeVisible();
     await page.getByRole('button', { name: 'Tandatangani Surat' }).last().click();
-    await expect(page.getByText(/berhasil ditandatangani dan dikembalikan ke Admin/)).toBeVisible();
+    await expect(page.getByText(/berhasil ditandatangani dan langsung dikirim ke penerbit/)).toBeVisible();
   });
 
-  test('4. admin mengirim surat bertanda tangan ke penerbit', async ({ bukaSebagai }) => {
+  test('4. admin melihat surat sudah terkirim otomatis setelah TTE', async ({ bukaSebagai }) => {
     test.skip(!nomorSurat, 'Surat belum diajukan.');
     const page = await bukaSebagai('ADMIN_INTERNAL');
     await buka(page, '/internal/master-requests');
@@ -151,9 +151,8 @@ test.describe.serial('Permohonan Master — dari penerbit, TTE Kepala, sampai su
     await page.getByRole('button', { name: `Lihat detail permohonan ${kode}` }).click();
 
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText('Ditandatangani Kepala LPMQ').first()).toBeVisible();
-    await dialog.getByRole('button', { name: 'Kirim Surat ke Penerbit' }).click();
-    await expect(dialog.getByText(/dapat diunduh penerbit/)).toBeVisible();
+    await expect(dialog.getByText(/Surat sudah dikirim dan dapat diunduh penerbit/)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Kirim Surat ke Penerbit' })).toHaveCount(0);
   });
 
   test('5. penerbit melihat persetujuan dan dapat mengunduh surat ber-TTE', async ({ bukaSebagai }) => {
