@@ -175,8 +175,9 @@ export function formatOfficialDocumentNumber(documentType, sequence, date = new 
     case 'BERITA_ACARA_SERAH_TERIMA':
       return `BAST-${pad4}/LPMQ.01/TL.01/${romanMonth}/${year}`;
 
+    // Bentuk nomor STT resmi LPMQ, lihat tashih.kemenag.go.id/cek-tanda-tashih.
     case 'SURAT_TANDA_TASHIH':
-      return `STT/LPMQ/${year}/${pad4}`;
+      return `B-${pad4}/LPMQ.01/TL.02.1/${month}/${year}`;
 
     case 'SERTIFIKAT_PENERBIT': {
       const yy = String(year).slice(-2);
@@ -208,7 +209,11 @@ export function formatOfficialDocumentNumber(documentType, sequence, date = new 
 export async function getNextDocumentNumber(tx, documentType, date = new Date()) {
   const { year } = getJakartaDateParts(date);
   const isLetter = OUTGOING_LETTER_TYPES.includes(documentType);
-  const sequenceKey = isLetter ? `${OUTGOING_LETTER_SEQUENCE}_${year}` : `${documentType}_${year}`;
+  // Nomor STT berlanjut lintas tahun seperti di sistem LPMQ lama; surat lain mulai dari 1 tiap tahun.
+  // shortcut: STT pertama bernomor 1, sebelum rilis isi last_number baris 'SURAT_TANDA_TASHIH' dengan nomor terakhir sistem lama.
+  const sequenceKey = documentType === 'SURAT_TANDA_TASHIH'
+    ? documentType
+    : `${isLetter ? OUTGOING_LETTER_SEQUENCE : documentType}_${year}`;
 
   let nextSequence = 1;
 

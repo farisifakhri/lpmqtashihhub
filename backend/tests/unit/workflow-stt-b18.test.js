@@ -211,7 +211,7 @@ test('B18-05: Kepala LPMQ menandatangani STT definitif (signDocument) setelah pa
     const signed = await signDocument(docId, userKepala);
     assert.ok(signed);
     assert.equal(docUpdatedData.status, 'ISSUED');
-    assert.ok(docUpdatedData.document_no.startsWith('STT/LPMQ/'));
+    assert.match(docUpdatedData.document_no, /^B-\d{4}\/LPMQ\.01\/TL\.02\.1\/\d{2}\/\d{4}$/);
     assert.equal(regUpdatedStatus, 'STT_ISSUED');
   } finally {
     prisma.$transaction = origTx;
