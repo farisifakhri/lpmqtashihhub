@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { NewRegistrationPage, resolveMatchedServiceAndAddons } from './NewRegistrationPage';
 import * as Auth from '@/features/auth/AuthContext';
@@ -747,5 +747,84 @@ describe('Publisher new registration handoff', () => {
     expect(alert).toHaveTextContent('Gambar Cover / Sampul Mushaf');
     expect(alert).toHaveTextContent('sampul_bermasalah.png');
     expect(alert).toHaveTextContent('Format tidak cocok di server');
+  });
+
+  it('menampilkan berkas ke-4 (Bukti Pentashihan Internal) di modal Konfirmasi Pengiriman STT dan mengirimnya ke backend', async () => {
+    vi.spyOn(Auth, 'useAuth').mockReturnValue({ currentUser: { roles: ['PENERBIT'] } });
+    vi.spyOn(masterApi, 'getCategories').mockResolvedValue({ data: [{ id: 'cat1', name: 'Mushaf' }] });
+    vi.spyOn(masterApi, 'getServiceTypes').mockResolvedValue({ data: [{ id: 'svc1', category_id: 'cat1', name: 'Reguler', status: 'ACTIVE' }] });
+    vi.spyOn(masterApi, 'getAddons').mockResolvedValue({ data: [] });
+
+    const uploadSpy = vi.spyOn(fileApi, 'upload').mockImplementation(async (file) => ({
+      id: `uploaded-${file.name}`,
+    }));
+    const createDraftSpy = vi.spyOn(registrationApi, 'createDraft').mockResolvedValue({
+      data: { id: 'new-reg-4', registration_no: 'REG-202612-0004' },
+    });
+    vi.spyOn(registrationApi, 'submitRegistration').mockResolvedValue({
+      data: { id: 'new-reg-4', registration_no: 'REG-202612-0004' },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/publisher/new-registration']}>
+        <Routes>
+          <Route path="/publisher/new-registration" element={<NewRegistrationPage />} />
+          <Route path="/publisher/registrations/new-reg-4" element={<div>Halaman Detail Permohonan 4 Berkas</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const submitButtons = screen.getAllByRole('button', { name: 'Kirim Permohonan' });
+    await waitFor(() => expect(submitButtons[0]).toBeEnabled());
+
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: Mushaf Al-Qur/), { target: { value: 'Mushaf 4 Berkas Lengkap' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis nama penanggung jawab Produk/Mushaf'), { target: { value: 'Ahmad Lengkap' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis ukuran (cth: 29,7 x 20)'), { target: { value: '21 x 29,7' } });
+    fireEvent.change(screen.getByPlaceholderText('Tulis oplah'), { target: { value: '2000' } });
+
+    // Pilih "Ya, sudah" pada bagian opsional Tashih Internal lalu unggah berkas ke-4
+    fireEvent.click(screen.getByLabelText('Ya, sudah'));
+
+    const file1 = new File(['%PDF-1.4\n%%EOF'], 'surat_permohonan.pdf', { type: 'application/pdf' });
+    const file2 = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9])], 'cover.jpg', { type: 'image/jpeg' });
+    const file3 = new File(['%PDF-1.4\n%%EOF'], 'contoh_halaman.pdf', { type: 'application/pdf' });
+    const file4 = new File(['%PDF-1.4\n%%EOF'], 'bukti_tashih_internal.pdf', { type: 'application/pdf' });
+
+    fireEvent.change(document.getElementById('file-surat-permohonan'), { target: { files: [file1] } });
+    fireEvent.change(document.getElementById('file-cover'), { target: { files: [file2] } });
+    fireEvent.change(document.getElementById('file-contoh-halaman'), { target: { files: [file3] } });
+    fireEvent.change(document.getElementById('file-bukti-tashih-internal'), { target: { files: [file4] } });
+
+    await waitFor(() => expect(screen.getAllByText('Valid')).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByText('bukti_tashih_internal.pdf').length).toBeGreaterThanOrEqual(1));
+
+    fireEvent.click(submitButtons[0]);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Konfirmasi Pengiriman Permohonan STT')).toBeInTheDocument();
+    expect(within(dialog).getByText('Berkas Digital Terlampir:')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Surat Permohonan:/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Cover Mushaf:/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Contoh Halaman \(1–3\):/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Bukti Pentashihan Internal:/)).toBeInTheDocument();
+    expect(within(dialog).getByText('bukti_tashih_internal.pdf')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ya, Kirim Permohonan' }));
+
+    await waitFor(() => {
+      expect(uploadSpy).toHaveBeenCalledTimes(4);
+      expect(createDraftSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bukti_tashih_internal_file_id: 'uploaded-bukti_tashih_internal.pdf',
+          foreign_metadata: expect.objectContaining({
+            sudah_tashih_internal: true,
+            bukti_tashih_internal_file_id: 'uploaded-bukti_tashih_internal.pdf',
+          }),
+        })
+      );
+      expect(registrationApi.submitRegistration).toHaveBeenCalledWith('new-reg-4');
+    });
+
+    expect(await screen.findByText('Halaman Detail Permohonan 4 Berkas')).toBeInTheDocument();
   });
 });
