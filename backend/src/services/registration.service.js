@@ -3025,6 +3025,16 @@ export const getDetail = async (id, user) => {
     manuscript.files = (manuscript.files || []).map(file => ({ ...file, uploaded_file: storedFileById.get(file.file_id) || null }));
   }
 
+  // Nama & ukuran asli berkas rekapan pentashih (penerbit tidak menerima `reviews`, jadi tidak ikut terkirim).
+  const recapReviews = (reg.assignments || []).flatMap(a => a.reviews || []).filter(review => review.recap_file_id);
+  if (recapReviews.length) {
+    const recapFiles = await prisma.storedFile.findMany({
+      where: { id: { in: [...new Set(recapReviews.map(review => review.recap_file_id))] } },
+      select: { id: true, file_name: true, mime_type: true, file_size: true },
+    });
+    for (const review of recapReviews) review.recap_file = recapFiles.find(file => file.id === review.recap_file_id) || null;
+  }
+
   const displayLayanan =
     reg.fee_sla_snapshot?.layanan_display ||
     reg.fee_sla_snapshot?.service_name ||

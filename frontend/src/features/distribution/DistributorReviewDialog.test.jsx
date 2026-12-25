@@ -211,6 +211,33 @@ describe('DistributorReviewDialog Component (B-17)', () => {
     expect(unduh).toHaveBeenCalledWith('file-pub', 'rekap-perbaikan.docx');
   });
 
+  it('rekapan pentashih tampil dengan berkas dan tautan aslinya di sidang berjalan maupun iterasi lalu', async () => {
+    const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    vi.spyOn(registrationApi, 'getDetail').mockResolvedValue({
+      success: true,
+      data: {
+        id: 'reg-rekap', title: 'Mushaf', status: 'TASHIH_IN_PROGRESS',
+        official_documents: [{ id: 'srv-1', document_type: 'REVISION_RETURN_LETTER', version: 1, content_snapshot: { revision_round: 1 } }],
+        assignments: [
+          { id: 'asg-1', iteration: 1, stage: 'INITIAL', period: '2026-12-1', status: 'COMPLETED', assignee: { name: 'Pentashih Satu' },
+            reviews: [{ id: 'r1', result: 'PASSED', recap_file_id: 'file-lama', recap_file: { file_name: 'telaah-iterasi-1.docx', file_size: 20480, mime_type: DOCX } }],
+            juz_items: [{ id: 'j1', juz_number: 3, result: 'PASSED', notes: 'Spasi ayat 7 dirapikan' }] },
+          { id: 'asg-2', iteration: 2, stage: 'DUMMY', period: '2026-12-3', status: 'COMPLETED', assignee: { name: 'Pentashih Dua' },
+            reviews: [{ id: 'r2', result: 'PASSED', recap_file_id: 'file-baru', recap_link: 'https://drive.example/rekap', recap_file: { file_name: 'telaah-dumi.pdf', mime_type: 'application/pdf' } }] },
+        ],
+      },
+    });
+    const unduh = vi.spyOn(fileApi, 'downloadPrivateFile').mockResolvedValue();
+    render(<DistributorReviewDialog registrationId="reg-rekap" onClose={vi.fn()} onSuccess={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Rekapan Internal \(Pentashih Satu\)/ }));
+    expect(unduh).toHaveBeenLastCalledWith('file-lama', 'telaah-iterasi-1.docx');
+    fireEvent.click(screen.getByRole('button', { name: /Rekapan Internal \(Pentashih Dua\)/ }));
+    expect(unduh).toHaveBeenLastCalledWith('file-baru', 'telaah-dumi.pdf');
+    expect(screen.getByRole('link', { name: /Tautan Rekapan Internal \(Pentashih Dua\)/ })).toHaveAttribute('href', 'https://drive.example/rekap');
+    expect(screen.getByText('Spasi ayat 7 dirapikan')).toBeInTheDocument();
+    expect(screen.queryByText(/Tidak ada temuan perbaikan/)).not.toBeInTheDocument();
+  });
+
   it('penugasan beberapa pekan dalam satu iterasi diberi label pekan dan diurutkan kronologis', async () => {
     vi.spyOn(registrationApi, 'getDetail').mockResolvedValue({
       success: true,
