@@ -282,3 +282,13 @@ test('pertanyaan yang sudah dijawab: isi terkunci, penempatan survei tetap bisa 
     if (prisma.auditLog && asli.a) prisma.auditLog.create = asli.a;
   }
 });
+
+test('singkatan skala di belakang label opsi dibuang, keterangan lain dibiarkan', async () => {
+  const { createQuestionSchema } = await import('../../src/validators/survey.validator.js');
+  const labels = ['Sangat Setuju (SS)', 'Sangat setuju(SS)', 'Tidak Setuju (TS) ', 'Setuju', 'Loket (PTSP)'];
+  const body = createQuestionSchema.body.parse({
+    text: 'Pertanyaan uji', type: 'PILIHAN', unsur_id: '3f0c1f4e-8f3a-4c55-9d0e-2b6a1c7d8e9f',
+    options: labels.map((label, i) => ({ label, value: i + 1 })),
+  });
+  assert.deepEqual(body.options.map(o => o.label), ['Sangat Setuju', 'Sangat setuju', 'Tidak Setuju', 'Setuju', 'Loket (PTSP)']);
+});

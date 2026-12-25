@@ -36,8 +36,10 @@ export const createUnsurSchema = { body: unsurBody };
 // Tanpa default agar pembaruan sebagian (mis. arsipkan) tidak mengubah jenis unsur.
 export const updateUnsurSchema = { ...idParams, body: unsurBody.partial() };
 
+// Singkatan skala di belakang label ("Sangat Setuju (SS)") dibuang agar tulisan jawaban seragam.
+const SCALE_ABBREVIATION = /(\S)\s*\((?:SS|S|N|R|RR|KS|CS|AS|TS|STS|SB|B|CB|KB|TB|STB)\)$/i;
 const optionBody = z.object({
-  label: z.string().trim().min(1, 'Label opsi wajib diisi.').max(150, 'Label opsi maksimal 150 karakter.'),
+  label: z.string().trim().transform((v) => v.replace(SCALE_ABBREVIATION, '$1')).pipe(z.string().min(1, 'Label opsi wajib diisi.').max(150, 'Label opsi maksimal 150 karakter.')),
   value: z.coerce.number().int().min(1, 'Nilai opsi antara 1 dan 5.').max(5, 'Nilai opsi antara 1 dan 5.'), // 1–4 skala pelayanan, 1–5 Likert anti-korupsi
 });
 

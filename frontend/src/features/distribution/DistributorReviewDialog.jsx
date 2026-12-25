@@ -34,6 +34,42 @@ import { layananLabel } from '@/lib/glossary';
 import { assignmentPeriodInfo } from './distribution-view-model';
 import { storedFileName, fileSizeLabel } from '@/lib/stored-file-name';
 
+// Data lama menyimpan id berkas di dalam catatan; data baru di kolom recap_file_id hasil telaah.
+const recapFileIdOf = (review) => review?.recap_file_id || review?.notes?.match(/\[RECAP_FILE:([a-f0-9-]+)\]/i)?.[1] || null;
+const hasRecap = (review) => Boolean(recapFileIdOf(review) || review?.recap_link);
+
+// Rekapan persis seperti yang dikirim pentashih: berkas dengan nama aslinya dan/atau tautannya.
+const PentashihRecap = ({ review, name = 'Pentashih', canDownload }) => {
+  const fileId = recapFileIdOf(review);
+  const fileName = storedFileName(review?.recap_file, `Rekap-Internal-${name}`);
+  const actionClass = 'inline-flex max-w-full items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700';
+  return (
+    <>
+      {fileId && (
+        <div className="pt-1.5 flex flex-wrap items-center gap-2">
+          {canDownload ? (
+            <button type="button" onClick={() => downloadFile(fileId, fileName)} aria-label={`Unduh Berkas Rekapan Internal (${name}): ${fileName}`} className={actionClass}>
+              <Download className="w-3.5 h-3.5 shrink-0 text-brand-700" />
+              <span className="truncate">{fileName}</span>
+            </button>
+          ) : (
+            <span className="text-xs font-semibold text-ink break-all">{fileName}</span>
+          )}
+          <span className="text-2xs text-ink-muted">{['Rekapan pentashih', fileSizeLabel(review?.recap_file?.file_size), 'Kerahasiaan Internal'].filter(Boolean).join(' · ')}</span>
+        </div>
+      )}
+      {/^https:\/\//i.test(review?.recap_link || '') && (
+        <div className="pt-1.5">
+          <a href={review.recap_link} target="_blank" rel="noopener noreferrer" className={actionClass}>
+            <FileText className="w-3.5 h-3.5 shrink-0 text-brand-700" />
+            <span>Buka Tautan Rekapan Internal ({name})</span>
+          </a>
+        </div>
+      )}
+    </>
+  );
+};
+
 export function groupJuzItems(items = [], generalNote = '') {
   if (!items || items.length === 0) return [];
 
@@ -97,6 +133,8 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
     : currentUser?.role
     ? [currentUser.role]
     : [];
+  // Sama dengan aturan akses berkas rekapan di server; pemaraf dan Kepala hanya melihat nama berkasnya.
+  const canReadRecap = ['DISTRIBUTOR', 'SUPERADMIN', 'ADMIN_INTERNAL'].some((role) => userRoles.includes(role) || currentUser?.role === role);
   const canDecide = userRoles.includes('DISTRIBUTOR') || userRoles.includes('SUPERADMIN') || currentUser?.role === 'DISTRIBUTOR' || currentUser?.role === 'SUPERADMIN';
 
   const [registration, setRegistration] = useState(null);
@@ -288,7 +326,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
 
   // B-06: Verifikasi dokumen rekap telaah internal
   const hasTeamRecap = activeAssignments.some(
-    (a) => Boolean(a.recap_file_id || a.reviews?.[0]?.recap_file_id || a.reviews?.[0]?.recap_link || a.reviews?.[0]?.notes?.match(/\[RECAP_FILE:([a-f0-9\-]+)\]/i))
+    (a) => hasRecap(a.reviews?.[0])
   );
 
   const canContinue = Boolean(onAddWeek && registration) && (!canAddWeek || canAddWeek(registration));
@@ -715,33 +753,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                               </div>
                             ) : null}
 
-                            {Boolean(a.recap_file_id || rev?.notes?.match(/\[RECAP_FILE:([a-f0-9\-]+)\]/i)) && (
-                              <div className="pt-1.5 flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => downloadFile(a.recap_file_id || rev?.notes?.match(/\[RECAP_FILE:([a-f0-9\-]+)\]/i)?.[1], `Rekap-Internal-${a.assignee?.name || 'Pentashih'}.pdf`)}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs cursor-pointer"
-                                >
-                                  <FileText className="w-3.5 h-3.5 text-brand-700" />
-                                  <span>Unduh Berkas Rekapan Internal ({a.assignee?.name || 'Pentashih'})</span>
-                                </button>
-                                <span className="text-xs text-ink-muted">Kerahasiaan Internal</span>
-                              </div>
-                            )}
-
-                            {/^https:\/\//i.test(rev?.recap_link || '') && (
-                              <div className="pt-1.5 flex items-center gap-2">
-                                <a
-                                  href={rev.recap_link}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-brand-50 border border-brand-200 text-brand-900 text-xs font-semibold hover:bg-brand-100 transition-colors shadow-2xs"
-                                >
-                                  <FileText className="w-3.5 h-3.5 text-brand-700" />
-                                  <span>Buka Tautan Rekapan Internal ({a.assignee?.name || 'Pentashih'})</span>
-                                </a>
-                              </div>
-                            )}
+                            <PentashihRecap review={rev} name={a.assignee?.name} canDownload={canReadRecap} />
 
                             {a.juz_items?.length > 0 && (
                               <div className="space-y-1.5 pt-2 border-t border-line">
@@ -822,12 +834,13 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                             id: a.id,
                             name: a.assignee?.name || 'Pentashih',
                             period: assignmentPeriodInfo(a).label,
+                            review: rev,
                             result: rev?.result,
                             note: (rev?.notes || '').replace(/\[RECAP_FILE:[a-f0-9-]+\]/gi, '').trim(),
-                            juz: (a.juz_items || []).filter((j) => j.result === 'REVISION_REQUIRED'),
+                            juz: (a.juz_items || []).filter((j) => j.result === 'REVISION_REQUIRED' || j.notes?.trim()),
                           };
                         })
-                        .filter((f) => f.result === 'REVISION_REQUIRED' || f.note || f.juz.length);
+                        .filter((f) => f.result === 'REVISION_REQUIRED' || f.note || f.juz.length || hasRecap(f.review));
                       return (
                         <div key={doc.id} className="p-3 bg-white rounded-lg border border-civic-warningLine text-xs space-y-2">
                           <div className="flex items-center justify-between font-semibold text-ink border-b border-line pb-1.5">
@@ -844,7 +857,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                                   <li key={f.id} className="p-2 rounded border border-line bg-canvas space-y-1">
                                     <div className="flex flex-wrap items-center justify-between gap-1">
                                       <span className="font-semibold text-ink">{f.name}</span>
-                                      <span className="text-2xs text-ink-muted">{f.period}</span>
+                                      <span className="text-2xs text-ink-muted">{f.result === 'PASSED' ? 'Lolos' : 'Perlu Perbaikan'} · {f.period}</span>
                                     </div>
                                     {f.juz.map((j) => (
                                       <div key={j.id || j.juz_number} className="text-2xs">
@@ -855,6 +868,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                                     {f.note && (
                                       <p className="text-2xs text-ink whitespace-pre-line">Catatan umum: {f.note}</p>
                                     )}
+                                    <PentashihRecap review={f.review} name={f.name} canDownload={canReadRecap} />
                                   </li>
                                 ))}
                               </ul>
