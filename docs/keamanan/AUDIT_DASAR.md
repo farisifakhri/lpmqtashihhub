@@ -67,7 +67,6 @@ Ketika batas terlampaui, server mengembalikan status HTTP `429 Too Many Requests
   - `Strict-Transport-Security` (HSTS)
 - **Pencegahan Kebocoran Cache Publik:**
   - `Cache-Control: no-store, no-cache, must-revalidate, proxy-revalidate`
-  - `Pragma: no-cache`
   - `Expires: 0`
   - `ETag: false` (mencegah peramban menyimpan representasi data akun lama saat komputer umum di loket/warnet dipakai bergantian).
 - **Masking Error Server:**

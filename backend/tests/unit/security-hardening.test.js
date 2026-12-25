@@ -53,6 +53,8 @@ test('T-F07: Security Configuration - Header Helmet, Cache Control & CORS di app
 
   // Pastikan cache control no-store diterapkan untuk mencegah kebocoran sesi antar-tenant
   assert.ok(appFile.includes('no-store'), 'app.js wajib mengatur Cache-Control: no-store');
+  // Chrome menganggap Pragma: no-cache selalu basi, jadi gambar beranda ber-max-age ikut diunduh ulang
+  assert.ok(!appFile.includes("res.set('Pragma'"), 'app.js tidak boleh mengirim Pragma');
 
   // Pastikan ETag dimatikan
   assert.ok(appFile.includes("app.set('etag', false)"), 'app.js wajib mematikan ETag');

@@ -54,7 +54,7 @@ describe('LandingPage sections and navigation', () => {
     });
   });
 
-  it('opens the public tashih search page in a new tab from quick access', () => {
+  it('opens the STT document check page in a new tab from quick access', () => {
     render(
       <MemoryRouter>
         <LandingPage />
@@ -62,7 +62,7 @@ describe('LandingPage sections and navigation', () => {
     );
 
     const searchLink = screen.getByRole('link', { name: /Cek Keaslian STT/i });
-    expect(searchLink).toHaveAttribute('href', '/cek-tanda-tashih');
+    expect(searchLink).toHaveAttribute('href', '/cek-dokumen');
     expect(searchLink).toHaveAttribute('target', '_blank');
     expect(searchLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
@@ -175,7 +175,7 @@ describe('LandingPage sections and navigation', () => {
     });
   });
 
-  it('renders the hero slideshow controls and WhatsApp contact links on desktop and mobile', () => {
+  it('renders the hero slideshow controls and WhatsApp contact links on desktop and mobile', async () => {
     render(
       <MemoryRouter>
         <LandingPage />
@@ -183,6 +183,7 @@ describe('LandingPage sections and navigation', () => {
     );
 
     const hero = screen.getByRole('region', { name: 'Slideshow gambar beranda' });
+    fireEvent.load((await within(hero).findAllByRole('img', { hidden: true }))[0]);
     const heroImages = within(hero).getAllByRole('img', { hidden: true });
     expect(heroImages).toHaveLength(4);
     expect(heroImages[1]).toHaveAttribute('src', expect.stringContaining('hero-beranda.webp'));
@@ -244,6 +245,57 @@ describe('LandingPage sections and navigation', () => {
     expect(banner).toHaveAttribute('src', '/api/v1/landing-page-slides/slide-1/image');
     expect(banner).toHaveClass('object-cover');
     expect(within(hero).getByRole('heading', { name: 'Layanan terbaru' })).toBeInTheDocument();
+  });
+
+  it('mengunduh gambar slide aktif dulu, lalu hanya slide di kiri dan kanannya', async () => {
+    publicApi.getLandingPageSlides.mockResolvedValueOnce({
+      success: true,
+      data: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, src: `/slide-${id}.webp`, alt: `Slide ${id}` })),
+    });
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>
+    );
+
+    const hero = screen.getByRole('region', { name: 'Slideshow gambar beranda' });
+    const images = () => within(hero).queryAllByRole('img', { hidden: true });
+    const sources = () => [...new Set(images().map((image) => image.getAttribute('src')))].sort();
+
+    expect(sources()).toEqual([]);
+    await waitFor(() => expect(sources()).toEqual(['/slide-a.webp']));
+    fireEvent.load(images()[0]);
+    expect(sources()).toEqual(['/slide-a.webp', '/slide-b.webp', '/slide-e.webp']);
+    fireEvent.click(within(hero).getByRole('button', { name: 'Slide berikutnya' }));
+    expect(sources()).toEqual(['/slide-a.webp', '/slide-b.webp', '/slide-c.webp']);
+  });
+
+  it('memasang peta persebaran hanya saat hampir terlihat', async () => {
+    const observers = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback) {
+        this.callback = callback;
+        observers.push(this);
+      }
+
+      observe(target) {
+        this.target = target;
+      }
+
+      disconnect() {}
+    });
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>
+    );
+
+    const mapHeading = { name: /Peta Persebaran Penerbit/ };
+    const mapObserver = observers.find(({ target }) => target.textContent.includes('Memuat peta persebaran'));
+    act(() => mapObserver.callback([{ isIntersecting: false }]));
+    expect(screen.queryByRole('heading', mapHeading)).not.toBeInTheDocument();
+    act(() => mapObserver.callback([{ isIntersecting: true }]));
+    expect(await screen.findByRole('heading', mapHeading)).toBeInTheDocument();
   });
 
   it('keeps an accessible hero heading and supports circular controls and 10-second autoplay', () => {
@@ -536,6 +588,7 @@ describe('LandingPage sections and navigation', () => {
     expect(card2).toBeInTheDocument();
     expect(card3).toBeInTheDocument();
     expect(card2.closest('a')).toHaveAttribute('href', '/cek-tanda-tashih');
+    expect(card3.closest('a')).toHaveAttribute('href', '/cek-tanda-tashih?category=mushaf');
     [card1, card2, card3].forEach((title) => {
       const card = title.closest('.group');
       expect(card).toHaveClass(

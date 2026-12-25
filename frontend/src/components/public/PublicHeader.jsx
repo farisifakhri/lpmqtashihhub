@@ -75,7 +75,7 @@ export const PublicHeader = ({
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-lpmq-border bg-white backdrop-blur">
+    <header className="sticky top-0 z-50 w-full border-b border-lpmq-border bg-white">
       <div className="mx-auto grid h-[76px] w-full max-w-[1400px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 px-5 sm:px-8 lg:px-12">
         <nav className="col-start-1 hidden items-center gap-6 xl:gap-8 xl:flex" aria-label="Navigasi utama">
           {navItems.map((item, index) => {
@@ -90,9 +90,14 @@ export const PublicHeader = ({
                   className="relative py-2"
                   onMouseEnter={() => setActiveDropdown(item.label)}
                   onMouseLeave={() => setActiveDropdown(null)}
+                  onFocus={() => setActiveDropdown(item.label)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setActiveDropdown(null);
+                  }}
                 >
                   <a
                     href={item.href}
+                    aria-expanded={isOpen}
                     onClick={(event) => {
                       if (!item.href || item.href === '#') event.preventDefault();
                     }}

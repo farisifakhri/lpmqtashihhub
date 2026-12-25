@@ -18,6 +18,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { PublicHeader } from '@/components/public/PublicHeader';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
+import { MountWhenNear } from '@/components/common/MountWhenNear';
 import { publicApi } from '@/api/public.api';
 import { quickLinkIcon } from './quick-link-icons';
 import { DATA_MUTATED_EVENT } from '@/api/client';
@@ -49,19 +50,16 @@ const pentashihanServices = [
     title: "Pendaftaran Mushaf Al-Qur'an",
     icon: FilePlus,
     href: '/login',
-    isInternal: true,
   },
   {
     title: 'Pengecekan Tanda Tashih',
     icon: FileCheck2,
     href: '/cek-tanda-tashih',
-    isInternal: true,
   },
   {
     title: "Pencarian Mushaf Al-Qur'an",
     icon: Search,
-    href: null,
-    isInternal: false,
+    href: '/cek-tanda-tashih?category=mushaf',
   },
 ];
 
@@ -69,11 +67,11 @@ const pentashihanServices = [
 // tabel landing_page_quick_links yang diatur admin.
 const FALLBACK_QUICK_LINKS = [
   { id: 'fallback-login', title: 'Login Penerbit', description: 'Masuk ke portal akun resmi penerbit mushaf', href: '/login', icon: 'LogIn', open_new_tab: false },
-  { id: 'fallback-register', title: 'Pendaftaran Penerbit', description: 'Registrasi akun perorangan atau lembaga penerbit', href: '/register', icon: 'UserPlus', open_new_tab: false },
-  { id: 'fallback-alur', title: 'Alur Pelayanan', description: 'Panduan 6 tahapan proses penerbitan STT resmi', href: '#informasi-pelayanan', icon: 'Clock', open_new_tab: false },
-  { id: 'fallback-prosedur', title: 'Prosedur Pelayanan', description: 'Tata cara dan SOP pengajuan naskah Al-Qur\'an', href: '#informasi-pelayanan', icon: 'BookOpen', open_new_tab: false },
+  { id: 'fallback-register', title: 'Pendaftaran Penerbit', description: 'Registrasi akun badan usaha atau lembaga penerbit', href: '/register', icon: 'UserPlus', open_new_tab: false },
+  { id: 'fallback-alur', title: 'Alur Pelayanan', description: 'Panduan 6 tahapan proses penerbitan STT resmi', href: '/informasi/panduan-permohonan-surat-tanda-tashih', icon: 'Clock', open_new_tab: false },
+  { id: 'fallback-prosedur', title: 'Prosedur Pelayanan', description: 'Tata cara dan SOP pengajuan naskah Al-Qur\'an', href: '/informasi/sop-pelayanan-surat-tanda-tashih', icon: 'BookOpen', open_new_tab: false },
   { id: 'fallback-standar', title: 'Standar Pelayanan', description: 'Maklumat mutu, jangka waktu SLA, dan tarif PNBP', href: '#informasi-pelayanan', icon: 'ShieldCheck', open_new_tab: false },
-  { id: 'fallback-cek', title: 'Cek Keaslian STT', description: 'Unggah PDF STT untuk dicocokkan dengan arsip resmi LPMQ', href: '/cek-tanda-tashih', icon: 'FileSearch', open_new_tab: true },
+  { id: 'fallback-cek', title: 'Cek Keaslian STT', description: 'Unggah PDF STT untuk dicocokkan dengan arsip resmi LPMQ', href: '/cek-dokumen', icon: 'FileSearch', open_new_tab: true },
 ];
 
 const fallbackHeroSlides = [
@@ -81,6 +79,16 @@ const fallbackHeroSlides = [
   { src: heroImageSecond, alt: 'Gambar kedua slideshow beranda LPMQ' },
 ];
 
+const distributionMapFallback = (
+  <div
+    className="flex h-80 items-center justify-center rounded-xl border border-line bg-surface-subtle text-sm text-ink-muted sm:h-96"
+    role="status"
+  >
+    Memuat peta persebaran...
+  </div>
+);
+
+const STATISTICS_REFRESH_MS = 5 * 60_000;
 const HERO_SLIDE_INTERVAL_MS = 10000;
 let heroSlideRemainingMs = HERO_SLIDE_INTERVAL_MS;
 
@@ -155,6 +163,8 @@ export const LandingPage = ({ initialStatistics } = {}) => {
   const isLandingRoute = location.pathname === '/' || location.pathname === '/landing';
   const [isNavigating, setIsNavigating] = useState(false);
   const [heroSlides, setHeroSlides] = useState(fallbackHeroSlides);
+  // 0: daftar slide belum diketahui, 1: unduh gambar aktif saja, 2: unduh juga gambar di kiri dan kanannya.
+  const [heroImageStage, setHeroImageStage] = useState(0);
   const [heroTrackIndex, setHeroTrackIndex] = useState(1);
   const [isHeroTrackTransitionEnabled, setIsHeroTrackTransitionEnabled] = useState(true);
   const isHeroTrackTransitioningRef = useRef(false);
@@ -172,6 +182,10 @@ export const LandingPage = ({ initialStatistics } = {}) => {
     { ...heroSlides[0], slideIndex: 0, isClone: true },
   ], [heroSlides]);
   const activeHeroSlide = (heroTrackIndex - 1 + heroSlides.length) % heroSlides.length;
+  const isHeroImageNeeded = (slideIndex) => {
+    const gap = Math.abs(slideIndex - activeHeroSlide);
+    return heroImageStage > 0 && (gap === 0 || (heroImageStage > 1 && Math.min(gap, heroSlides.length - gap) === 1));
+  };
 
   useEffect(() => {
     let active = true;
@@ -182,6 +196,8 @@ export const LandingPage = ({ initialStatistics } = {}) => {
       }
     }).catch((error) => {
       console.warn('Gagal memuat slideshow beranda:', error.message);
+    }).finally(() => {
+      if (active) setHeroImageStage(1);
     });
     return () => {
       active = false;
@@ -253,30 +269,18 @@ export const LandingPage = ({ initialStatistics } = {}) => {
     fetchStatistics();
     fetchServiceContent();
 
-    const handleMutation = () => {
+    const refresh = () => {
       fetchStatistics();
       fetchServiceContent();
-    };
-    const handleFocus = () => {
-      fetchStatistics();
-      fetchServiceContent();
-    };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        fetchStatistics();
-        fetchServiceContent();
-      }
     };
 
-    window.addEventListener(DATA_MUTATED_EVENT, handleMutation);
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    const interval = setInterval(fetchStatistics, 30_000);
+    window.addEventListener(DATA_MUTATED_EVENT, refresh);
+    window.addEventListener('focus', refresh);
+    const interval = setInterval(fetchStatistics, STATISTICS_REFRESH_MS);
 
     return () => {
-      window.removeEventListener(DATA_MUTATED_EVENT, handleMutation);
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener(DATA_MUTATED_EVENT, refresh);
+      window.removeEventListener('focus', refresh);
       clearInterval(interval);
     };
   }, [fetchStatistics, fetchServiceContent]);
@@ -544,14 +548,18 @@ export const LandingPage = ({ initialStatistics } = {}) => {
                 className="relative h-full shrink-0"
                 style={{ flex: `0 0 ${100 / extendedHeroSlides.length}%` }}
               >
-                <img
-                  src={slide.src}
-                  alt={slide.alt}
-                  loading="eager"
-                  decoding="async"
-                  fetchPriority={index === 1 ? 'high' : 'low'}
-                  className="absolute inset-0 h-full w-full object-cover object-center"
-                />
+                {isHeroImageNeeded(slide.slideIndex) && (
+                  <img
+                    src={slide.src}
+                    alt={slide.alt}
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority={index === 1 ? 'high' : 'low'}
+                    onLoad={() => setHeroImageStage(2)}
+                    onError={() => setHeroImageStage(2)}
+                    className="absolute inset-0 h-full w-full object-cover object-center"
+                  />
+                )}
                 {(slide.title || slide.description) && (
                   <div className="absolute inset-0 z-20 flex items-center justify-start bg-gradient-to-r from-black/60 to-black/10 px-5 pb-12 pt-4 text-left sm:px-20 sm:py-10 lg:px-24">
                     <div className="w-full max-w-2xl">
@@ -758,78 +766,40 @@ export const LandingPage = ({ initialStatistics } = {}) => {
           <div className="grid gap-6 sm:grid-cols-3">
             {pentashihanServices.map((service, idx) => {
               const IconComponent = service.icon;
-              const hasRoute = Boolean(service.href);
-
-              const cardContent = (
-                <div className="p-6 rounded-2xl border border-lpmq-border bg-white hover:bg-lpmq-soft hover:border-lpmq-green group-active:bg-lpmq-green group-active:border-lpmq-green hover:shadow-sm transition-all duration-300 group flex flex-col justify-between min-h-[140px] h-full cursor-pointer">
-                  <div className="w-12 h-12 rounded-xl bg-lpmq-soft text-lpmq-green flex items-center justify-center group-hover:ring-2 group-hover:ring-lpmq-accent group-hover:ring-offset-1 group-active:bg-lpmq-green group-active:text-white transition-all duration-300 shadow-2xs">
-                    <IconComponent className="w-6 h-6 stroke-[2]" />
-                  </div>
-                  <div className="mt-5">
-                    <h3 className="text-base font-bold text-ink group-hover:text-lpmq-green group-active:text-white transition-colors duration-300 leading-snug">
-                      {service.title}
-                    </h3>
-                  </div>
-                </div>
-              );
-
-              if (hasRoute && service.isInternal) {
-                return (
-                  <Link
-                    key={idx}
-                    to={service.href}
-                    onClick={(e) => handleNavigate(service.href, e)}
-                    className="group active:bg-lpmq-green active:border-lpmq-green block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lpmq-green rounded-2xl"
-                  >
-                    {cardContent}
-                  </Link>
-                );
-              }
-
-              if (service.href) {
-                return <a key={idx} href={service.href} className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lpmq-green">{cardContent}</a>;
-              }
-
               return (
-                <div
+                <Link
                   key={idx}
-                  role="button"
-                  tabIndex={0}
+                  to={service.href}
+                  onClick={(e) => handleNavigate(service.href, e)}
                   className="group active:bg-lpmq-green active:border-lpmq-green block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lpmq-green rounded-2xl"
-                  onClick={(e) => {
-                    if (!service.href) {
-                      e.preventDefault();
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (!service.href && (e.key === 'Enter' || e.key === ' ')) {
-                      e.preventDefault();
-                    }
-                  }}
                 >
-                  {cardContent}
-                </div>
+                  <div className="p-6 rounded-2xl border border-lpmq-border bg-white hover:bg-lpmq-soft hover:border-lpmq-green group-active:bg-lpmq-green group-active:border-lpmq-green hover:shadow-sm transition-all duration-300 group flex flex-col justify-between min-h-[140px] h-full cursor-pointer">
+                    <div className="w-12 h-12 rounded-xl bg-lpmq-soft text-lpmq-green flex items-center justify-center group-hover:ring-2 group-hover:ring-lpmq-accent group-hover:ring-offset-1 group-active:bg-lpmq-green group-active:text-white transition-all duration-300 shadow-2xs">
+                      <IconComponent className="w-6 h-6 stroke-[2]" />
+                    </div>
+                    <div className="mt-5">
+                      <h3 className="text-base font-bold text-ink group-hover:text-lpmq-green group-active:text-white transition-colors duration-300 leading-snug">
+                        {service.title}
+                      </h3>
+                    </div>
+                  </div>
+                </Link>
               );
             })}
           </div>
         </section>
 
-        <Suspense
-          fallback={
-            <div
-              className="flex h-80 items-center justify-center rounded-xl border border-line bg-surface-subtle text-sm text-ink-muted sm:h-96"
-              role="status"
-            >
-              Memuat peta persebaran...
-            </div>
-          }
-        >
-          <DistributionMap />
-        </Suspense>
+        <MountWhenNear fallback={distributionMapFallback}>
+          <Suspense fallback={distributionMapFallback}>
+            <DistributionMap />
+          </Suspense>
+        </MountWhenNear>
 
-        <Suspense fallback={null}>
-          <SurveyHighlights />
-        </Suspense>
+        <MountWhenNear>
+          <Suspense fallback={null}>
+            <SurveyHighlights />
+          </Suspense>
+        </MountWhenNear>
       </main>
 
       <PublicAppPromotion />

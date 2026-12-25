@@ -6,6 +6,7 @@ import logox from '@/assets/logox.webp';
 import logoig from '@/assets/logoig.webp';
 import logofb from '@/assets/logofb.webp';
 import { CONTACT } from '@/lib/contact';
+import { MountWhenNear } from '@/components/common/MountWhenNear';
 
 const socialMediaLinks = [
   {
@@ -73,14 +74,16 @@ export const PublicFooter = ({ handleNavigate }) => (
 
       <div className="flex items-center md:justify-self-center lg:justify-self-stretch">
         <div className="w-full max-w-[340px] overflow-hidden rounded-xl border border-white/15">
-          <iframe
-            title="Peta lokasi Lajnah Pentashihan Mushaf Al-Qur'an di Gedung Bayt Al-Qur'an, TMII"
-            src="https://maps.google.com/maps?q=Bayt%20Al-Qur%27an%20%26%20Museum%20Istiqlal%2C%20TMII%2C%20Jakarta%20Timur&t=&z=15&ie=UTF8&iwloc=&output=embed"
-            className="h-44 w-full border-0 sm:h-48"
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-            allowFullScreen
-          />
+          <MountWhenNear fallback={<div className="h-44 w-full sm:h-48" />}>
+            <iframe
+              title="Peta lokasi Lajnah Pentashihan Mushaf Al-Qur'an di Gedung Bayt Al-Qur'an, TMII"
+              src="https://maps.google.com/maps?q=Bayt%20Al-Qur%27an%20%26%20Museum%20Istiqlal%2C%20TMII%2C%20Jakarta%20Timur&t=&z=15&ie=UTF8&iwloc=&output=embed"
+              className="h-44 w-full border-0 sm:h-48"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
+          </MountWhenNear>
         </div>
       </div>
 
