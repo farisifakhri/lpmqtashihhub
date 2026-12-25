@@ -117,6 +117,8 @@ async function main() {
   ];
 
   for (const u of usersData) {
+    // Penerbit contoh tidak dibuat di produksi: ia tampil di direktori publik dan domain surelnya bukan milik LPMQ.
+    if (isProduction && u.publisher) continue;
     const user = await prisma.user.upsert({
       where: { email: u.email },
       // Jangan menimpa password_hash akun yang sudah ada saat re-seed
@@ -664,9 +666,9 @@ async function main() {
   });
   console.log('✅ Working Days seeded (termasuk Libur Nasional & Cuti Bersama SKB 3 Menteri 2026)');
 
-  // 12. Seed Core Team Rosters (9 Tim Resmi LPMQ) jika belum ada
+  // 12. Tim inti contoh. Di produksi dilewati: tim resmi diisi `npm run core-team:seed`, yang menolak jalan bila tim sudah ada.
   const existingRosters = await prisma.coreTeamRoster.count();
-  if (existingRosters === 0) {
+  if (!isProduction && existingRosters === 0) {
     const [demoVerifier, demoDistributor, demoDocumenter] = await Promise.all([
       prisma.user.findUnique({ where: { email: 'verifikator@lpmq.kemenag.go.id' }, select: { id: true } }),
       prisma.user.findUnique({ where: { email: 'distributor@lpmq.kemenag.go.id' }, select: { id: true } }),

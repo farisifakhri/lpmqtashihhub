@@ -111,6 +111,7 @@ npm run prisma:seed
 npm run seed:faq
 cd ..
 ```
+Di server produksi, isi `NODE_ENV=production` dan `SEED_DEFAULT_PASSWORD` di `backend/.env` sebelum seed. Setelah seed, langsung jalankan `npm run core-team:seed` untuk mengisi 9 tim resmi. Penerbit contoh tidak dibuat di produksi.
 
 ### 5. Menjalankan Server Pengembangan
 Dari root repository:
