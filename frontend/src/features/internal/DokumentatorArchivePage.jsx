@@ -79,6 +79,18 @@ const STEP_DOT = {
   todo: 'bg-surface border-line-strong text-ink-muted',
 };
 
+// Keterangan panel kanan untuk Distributor: apa yang harus dikerjakan pada tahap STT naskah ini.
+const distributorSttInfo = (status, sttDoc) => {
+  if (sttDoc) {
+    return sttDoc.content_snapshot?.tu_workflow?.submitted_at
+      ? ['Draf STT Sedang Diproses', 'Draf STT sudah dikirim dan menunggu paraf Pemaraf serta tanda tangan Kepala LPMQ.']
+      : ['Draf STT Belum Dikirim', 'Klik "Kirim ke Pemaraf" pada kartu naskah agar draf STT diparaf lalu ditandatangani Kepala LPMQ.'];
+  }
+  return status === 'READY_FOR_STT'
+    ? ['Draf STT Siap Disusun', 'Naskah sudah lolos pentashihan. Klik "Buat Draf STT" pada kartu naskah untuk menyusun drafnya.']
+    : ['Naskah Belum Sampai Tahap STT', 'Draf STT bisa disusun setelah naskah selesai ditashih dan dinyatakan siap terbit STT.'];
+};
+
 // Progres STT per naskah: Draf → Paraf → TTD Kepala → Arsip
 const SttProgress = ({ reg }) => {
   const sttDoc = getSttDoc(reg);
@@ -140,12 +152,17 @@ export const DokumentatorArchivePage = () => {
   // Sama dengan createDocument STT di backend: draf STT disusun distributor
   // Super Admin / Admin hanya memantau alur STT.
   const canDraftStt = userRoles.includes('DISTRIBUTOR');
+  // Halaman ini dipakai bersama; Distributor (tanpa tugas arsip) melihatnya sebagai halaman kerja STT.
+  const isDistributorView = canDraftStt && !canRecordArchive;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedParamId = searchParams.get('id');
   const urlTab = searchParams.get('tab');
   const urlSearch = searchParams.get('search') || '';
   const VALID_DOC_TABS = ['ALL', 'READY_FOR_STT', 'WAITING_TU', 'STT_ISSUED', 'COMPLETED', 'PENDING', 'ARCHIVED'];
+
+  // Tautan ke satu naskah (?id=) dibuka di "Semua" agar naskahnya ada di daftar pada tahap apa pun.
+  const defaultTabFor = (id) => (isDistributorView && !id && !urlSearch ? 'READY_FOR_STT' : 'ALL');
 
   const [registrations, setRegistrations] = useState([]);
   const [selectedId, setSelectedId] = useState(selectedParamId || null);
@@ -157,7 +174,7 @@ export const DokumentatorArchivePage = () => {
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState(urlSearch);
   const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
-  const [tabFilter, setTabFilter] = useState(VALID_DOC_TABS.includes(urlTab) ? urlTab : 'ALL'); // ALL, READY_FOR_STT, WAITING_TU, STT_ISSUED, COMPLETED, PENDING, ARCHIVED
+  const [tabFilter, setTabFilter] = useState(VALID_DOC_TABS.includes(urlTab) ? urlTab : defaultTabFor(selectedParamId)); // ALL, READY_FOR_STT, WAITING_TU, STT_ISSUED, COMPLETED, PENDING, ARCHIVED
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
   const [serverStageCounts, setServerStageCounts] = useState(null);
@@ -172,8 +189,8 @@ export const DokumentatorArchivePage = () => {
     if (nextTab && VALID_DOC_TABS.includes(nextTab) && nextTab !== tabFilter) {
       setTabFilter(nextTab);
       setPage(1);
-    } else if (nextTab === null && tabFilter !== 'ALL' && !filterTouchedRef.current) {
-      setTabFilter('ALL');
+    } else if (nextTab === null && tabFilter !== defaultTabFor(searchParams.get('id')) && !filterTouchedRef.current) {
+      setTabFilter(defaultTabFor(searchParams.get('id')));
       setPage(1);
     }
     if (nextSearch !== null && nextSearch !== searchQuery) {
@@ -290,6 +307,7 @@ export const DokumentatorArchivePage = () => {
       if (selectedParamId !== selectedId) {
         const nextParams = new URLSearchParams(searchParams);
         nextParams.set('id', selectedId);
+        if (isDistributorView) nextParams.set('tab', tabFilter); // naskah terpilih otomatis: tab tetap saat dimuat ulang
         setSearchParams(nextParams, { replace: true });
       }
     } else {
@@ -409,7 +427,7 @@ export const DokumentatorArchivePage = () => {
     setTabFilter(nextTab);
     setPage(1);
     const nextParams = new URLSearchParams(searchParams);
-    if (nextTab === 'ALL') nextParams.delete('tab');
+    if (nextTab === 'ALL' && !isDistributorView) nextParams.delete('tab');
     else nextParams.set('tab', nextTab);
     setSearchParams(nextParams, { replace: true });
   };
@@ -436,7 +454,9 @@ export const DokumentatorArchivePage = () => {
       showToast('Draf Surat Tanda Tashih (STT) berhasil dibuat.', 'success');
       setCreateDraftModalReg(null);
       invalidateQueueCounts();
-      await fetchRegistrations({ targetPage: page, syncSelection: true });
+      // Naskah pindah tahap setelah draf dibuat; ikuti ke tahap yang memuat tombol "Kirim ke Pemaraf".
+      if (tabFilter === 'READY_FOR_STT') handleTabChange('WAITING_TU');
+      else await fetchRegistrations({ targetPage: page, syncSelection: true });
       if (selectedId === regId) await loadDetail(regId);
     } catch (err) {
       showToast(err.message || 'Gagal membuat draf STT.', 'error');
@@ -473,8 +493,10 @@ export const DokumentatorArchivePage = () => {
         loading={saving}
       />
       <PageHeader
-        title="Dokumentator: Pengarsipan Naskah & Deposit Mushaf"
-        subtitle="Pencatatan berkas arsip naskah master, verifikasi tanda terima deposit 5 eksemplar, dan evaluasi mutu fisik sesuai standar Tashih.go.id."
+        title={isDistributorView ? 'Pengesahan & Dokumen Tashih' : 'Dokumentator: Pengarsipan Naskah & Deposit Mushaf'}
+        subtitle={isDistributorView
+          ? 'Susun draf Surat Tanda Tashih (STT), kirim ke Pemaraf, dan pantau sampai ditandatangani Kepala LPMQ.'
+          : 'Pencatatan berkas arsip naskah master, verifikasi tanda terima deposit 5 eksemplar, dan evaluasi mutu fisik sesuai standar Tashih.go.id.'}
         actions={(
           <Button
             variant="outline"
@@ -669,7 +691,11 @@ export const DokumentatorArchivePage = () => {
                 <div className="w-12 h-12 mx-auto mb-3 flex items-center justify-center rounded-2xl bg-surface-subtle border border-line">
                   <Archive className="w-6 h-6 text-ink-muted" />
                 </div>
-                <p className="text-sm font-semibold text-ink">Tidak ada pengajuan ditemukan.</p>
+                <p className="text-sm font-semibold text-ink">
+                  {isDistributorView && tabFilter === 'READY_FOR_STT' && !hasActiveFilter && !debouncedSearch
+                    ? 'Belum ada naskah yang siap dibuatkan draf STT.'
+                    : 'Tidak ada pengajuan ditemukan.'}
+                </p>
                 <p className="text-xs text-ink-muted mt-1">Coba ubah kata kunci, filter, atau tab tahap.</p>
               </div>
             ) : (
@@ -826,7 +852,7 @@ export const DokumentatorArchivePage = () => {
         <div className="lg:col-span-6 space-y-6 lg:sticky lg:top-6 lg:self-start">
           {loadingDetail ? (
             <div className="bg-surface rounded-2xl shadow-sm border border-line p-12 flex justify-center">
-              <TashihLoader label="Menyiapkan berkas dan lembar arsip dokumentator..." />
+              <TashihLoader label={isDistributorView ? 'Memuat detail naskah...' : 'Menyiapkan berkas dan lembar arsip dokumentator...'} />
             </div>
           ) : detailError ? (
             <div role="alert" className="bg-surface rounded-2xl shadow-sm border border-line px-6 py-14 text-center">
@@ -847,7 +873,9 @@ export const DokumentatorArchivePage = () => {
               </div>
               <h2 className="text-base font-bold text-ink">Belum ada naskah dipilih</h2>
               <p className="text-sm text-ink-muted mt-1 max-w-sm mx-auto">
-                Pilih salah satu pengajuan dari daftar di sebelah kiri untuk memeriksa berkas dan mengisi arsip dokumentasi.
+                {isDistributorView
+                  ? 'Pilih naskah dari daftar di sebelah kiri untuk melihat progres STT-nya.'
+                  : 'Pilih salah satu pengajuan dari daftar di sebelah kiri untuk memeriksa berkas dan mengisi arsip dokumentasi.'}
               </p>
             </div>
           ) : (
@@ -893,10 +921,14 @@ export const DokumentatorArchivePage = () => {
                     <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                     <div>
                       <div className="font-semibold">
-                        {detail.registration.status === 'READY_FOR_STT' ? 'STT Sedang Disusun Distributor Tim Inti' : 'Naskah Masih dalam Proses Tashih'}
+                        {isDistributorView
+                          ? distributorSttInfo(detail.registration.status, getSttDoc(detail))[0]
+                          : detail.registration.status === 'READY_FOR_STT' ? 'STT Sedang Disusun Distributor Tim Inti' : 'Naskah Masih dalam Proses Tashih'}
                       </div>
                       <div className="text-xs mt-0.5">
-                        Penerimaan 5 eksemplar dan pencatatan lokasi arsip dimulai setelah Surat Tanda Tashih (STT) terbit. Anda akan menerima notifikasi saat STT terbit.
+                        {isDistributorView
+                          ? distributorSttInfo(detail.registration.status, getSttDoc(detail))[1]
+                          : 'Penerimaan 5 eksemplar dan pencatatan lokasi arsip dimulai setelah Surat Tanda Tashih (STT) terbit. Anda akan menerima notifikasi saat STT terbit.'}
                       </div>
                     </div>
                   </div>
@@ -936,7 +968,9 @@ export const DokumentatorArchivePage = () => {
                         Menunggu Pencatatan Lokasi Arsip
                       </div>
                       <div className="text-xs text-civic-warning mt-0.5">
-                        Pastikan berkas master dan deposit 5 eksemplar telah diterima lengkap sebelum menetapkan lokasi penyimpanan fisik.
+                        {isDistributorView
+                          ? 'STT sudah terbit. Penerimaan eksemplar dan pencatatan lokasi arsip dikerjakan Dokumentator.'
+                          : 'Pastikan berkas master dan deposit 5 eksemplar telah diterima lengkap sebelum menetapkan lokasi penyimpanan fisik.'}
                       </div>
                     </div>
                   </div>
