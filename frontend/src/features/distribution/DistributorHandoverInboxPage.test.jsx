@@ -29,7 +29,7 @@ describe('DistributorHandoverInboxPage Component', () => {
             receipt_no: 'BAST-VER-DIST-REG001-ABC123',
             registration_id: 'reg-1',
             stage: 'VERIFICATION_TO_DISTRIBUTION',
-            acting_for: 'Verifikator',
+            giver_role: 'Super Admin',
             status: 'PENDING',
             condition: 'BAIK',
             volume_count: 30,
@@ -107,7 +107,7 @@ describe('DistributorHandoverInboxPage Component', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/BAST-VER-DIST-REG001-ABC123/i)).toBeInTheDocument();
-      expect(screen.getByText(/\(mewakili Verifikator\)/)).toBeInTheDocument();
+      expect(screen.getByText('Super Admin → Distributor')).toBeInTheDocument();
       expect(screen.getByText('REG-2026-001')).toBeInTheDocument();
       expect(screen.getByText('Mushaf Al-Qur\'an Standar Kemenag RI')).toBeInTheDocument();
       expect(screen.getByText('PT Mushaf Nusantara')).toBeInTheDocument();

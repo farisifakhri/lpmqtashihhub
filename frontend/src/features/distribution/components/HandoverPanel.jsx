@@ -284,7 +284,6 @@ export const HandoverPanel = ({
                       <span className="font-bold text-ink">
                         {fromUser.name || 'Petugas LPMQ'}
                       </span>
-                      {item.acting_for && ` (mewakili ${item.acting_for})`}
                     </p>
                     <p className="text-ink">
                       Kepada:{' '}
@@ -326,7 +325,7 @@ export const HandoverPanel = ({
                 {/* Action Bar */}
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-line">
                   <div className="text-xs text-ink-muted">
-                    Tahap: <span className="font-semibold text-ink">{HANDOVER_STAGE_LABELS[item.stage] || item.stage}</span>
+                    Tahap: <span className="font-semibold text-ink">{item.giver_role ? `${item.giver_role} → Distributor` : HANDOVER_STAGE_LABELS[item.stage] || item.stage}</span>
                     {kind && (
                       <span className="ml-2">
                         &bull; Sidang berikutnya: <span className="font-semibold text-ink">{kind.sidang}</span>

@@ -73,7 +73,7 @@ test('Teks jenis naskah pada PDF BAST', async () => {
   assert.ok((await PDFDocument.load(bytes)).getPageCount() >= 1);
 });
 
-test('BAST menyebut Super Admin yang mewakili petugas tahapnya, di data dan di PDF', async () => {
+test('BAST menulis peran akun yang menyerahkan, di data dan di PDF', async () => {
   const roles = { sa: ['SUPERADMIN'], ha: ['ADMIN_INTERNAL'], ganda: ['SUPERADMIN', 'ADMIN_INTERNAL'] };
   const db = {
     ...fakeDb([]),
@@ -82,10 +82,10 @@ test('BAST menyebut Super Admin yang mewakili petugas tahapnya, di data dan di P
   const make = (from_user_id, stage) => ({ from_user_id, stage, registration_id: 'r1', created_at: new Date() });
   const items = [make('sa', 'ADMIN_TO_DISTRIBUTION'), make('sa', 'VERIFICATION_TO_DISTRIBUTION'), make('ha', 'ADMIN_TO_DISTRIBUTION'), make('ganda', 'ADMIN_TO_DISTRIBUTION')];
   await attachHandoverKind(items, db);
-  assert.deepEqual(items.map(h => h.acting_for), ['Helper Admin', 'Verifikator', null, null]);
+  assert.deepEqual(items.map(h => h.giver_role), ['Super Admin', 'Super Admin', 'Helper Admin', 'Helper Admin']);
 
   const base = { handed_over_at: new Date(), status: 'PENDING', from_user: { name: 'Super Admin LPMQ', nip: '1' }, to_user: { name: 'Rina', nip: '2' }, registration: {} };
   const text = async (h) => (await pdfTextLines(await renderHandoverPdf({ ...base, ...h }))).join('\n');
-  assert.match(await text(items[0]), /Super Admin, mewakili Helper Admin Pentashihan/);
-  assert.doesNotMatch(await text(items[2]), /mewakili/);
+  assert.match(await text(items[0]), /Super Admin Pentashihan/);
+  assert.match(await text(items[2]), /Helper Admin Pentashihan/);
 });

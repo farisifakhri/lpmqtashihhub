@@ -25,11 +25,11 @@ export async function attachHandoverKind(handovers, db = prisma, registrationTyp
     ? await db.userRole.findMany({ where: { user_id: { in: giverIds } }, select: { user_id: true, role: { select: { code: true } } } })
     : [];
   for (const h of list) {
-    // Super Admin boleh menyerahkan atas nama petugas tahap ini; BAST harus menyebutnya.
+    // Super Admin boleh mengerjakan tahap ini; yang ditulis adalah peran akun yang menyerahkan.
     // shortcut: memakai peran akun saat ini, simpan peran di BAST bila peran petugas sering berubah.
     const roles = giverRoles.filter(r => r.user_id === h.from_user_id).map(r => r.role.code);
     const [stageRole, stageLabel] = h.stage === 'ADMIN_TO_DISTRIBUTION' ? ['ADMIN_INTERNAL', 'Helper Admin'] : ['VERIFIKATOR', 'Verifikator'];
-    h.acting_for = roles.includes('SUPERADMIN') && !roles.includes(stageRole) ? stageLabel : null;
+    h.giver_role = roles.includes('SUPERADMIN') && !roles.includes(stageRole) ? 'Super Admin' : stageLabel;
     const madeAt = new Date(h.created_at || h.handed_over_at || Date.now());
     const letter = letters.filter(l => l.registration_id === h.registration_id && new Date(l.created_at) <= madeAt).at(-1);
     if (!letter) {
