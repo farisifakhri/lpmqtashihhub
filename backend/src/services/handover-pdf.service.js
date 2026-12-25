@@ -400,7 +400,7 @@ export async function renderHandoverPdf(handover) {
     font: italic,
     color: darkGray,
   });
-  page.drawText('Kementerian Agama Republik Indonesia - Badan Litbang dan Diklat - Lajnah Pentashihan Mushaf Al-Qur\'an.', {
+  page.drawText('Kementerian Agama Republik Indonesia - Badan Moderasi Beragama dan Pengembangan Sumber Daya Manusia - Lajnah Pentashihan Mushaf Al-Qur\'an.', {
     x: margin,
     y: footerY - 5,
     size: 6.5,

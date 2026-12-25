@@ -93,7 +93,7 @@ export const PublicFooter = ({ handleNavigate }) => (
         </h2>
         <div className="space-y-3 text-xs leading-relaxed text-white/85 sm:text-sm">
           <p>
-            Ini adalah website Layanan Tashih Online Lajnah Pentashihan Mushaf Al-Qur'an Badan Litbang dan Diklat Kementerian Agama Republik Indonesia.
+            Ini adalah website Layanan Tashih Online Lajnah Pentashihan Mushaf Al-Qur'an Badan Moderasi Beragama dan Pengembangan Sumber Daya Manusia Kementerian Agama Republik Indonesia.
           </p>
           <p>
             Melalui website ini, perusahaan penerbit, Lembaga Pemerintah, dan Yayasan dapat mengajukan permohonan Surat Tanda Tashih dan/atau Surat Izin Edar untuk mushaf Al-Qur'an yang akan diedarkan di Indonesia.

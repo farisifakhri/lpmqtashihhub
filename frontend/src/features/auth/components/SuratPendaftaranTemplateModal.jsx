@@ -46,7 +46,7 @@ Lampiran    : Dokumen Persyaratan Legalitas Penerbit
 Hal         : Permohonan Pendaftaran Akun Penerbit Mushaf Al-Qur'an
 
 Yth. Kepala Lajnah Pentashihan Mushaf Al-Qur’an (LPMQ)
-Badan Litbang dan Diklat / BMBPSDM Kementerian Agama Republik Indonesia
+BMBPSDM Kementerian Agama Republik Indonesia
 Gedung Bayt Al-Qur’an & Museum Istiqlal, TMII
 Jakarta Timur
 
@@ -154,7 +154,7 @@ export function buildSuratPendaftaranDocHtml(data = {}) {
 
   <p style="margin-bottom: 12pt;">
     Yth. <strong>Kepala Lajnah Pentashihan Mushaf Al-Qur’an (LPMQ)</strong><br/>
-    Badan Litbang dan Diklat / BMBPSDM Kementerian Agama Republik Indonesia<br/>
+    BMBPSDM Kementerian Agama Republik Indonesia<br/>
     Gedung Bayt Al-Qur’an &amp; Museum Istiqlal, TMII, Jakarta Timur
   </p>
 

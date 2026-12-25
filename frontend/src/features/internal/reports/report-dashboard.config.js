@@ -167,7 +167,7 @@ export const REPORTS = [
   {
     id: 'assignments-dummy',
     label: 'Sidang Naskah Dumi',
-    exportFileSlug: 'laporan-sidang-dummy',
+    exportFileSlug: 'laporan-sidang-dumi',
     dateBasis: 'Tanggal penugasan',
     limitation: 'Tanggal sidang aktual tidak tersedia; hasil dan catatan berasal dari reviu tersimpan saat ini.',
     statuses: ['ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'OVERDUE', 'REVOKED'],

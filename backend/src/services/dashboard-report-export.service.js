@@ -167,7 +167,7 @@ const reports = {
     ] }],
   },
   'assignments-initial': {
-    title: 'Sidang Awal',
+    title: 'Sidang Naskah Awal',
     fileSlug: 'laporan-sidang-awal',
     statuses: assignmentStatuses,
     loader: listInitialAssignments,
@@ -183,7 +183,7 @@ const reports = {
     ] }],
   },
   'assignments-revision': {
-    title: 'Sidang Revisi',
+    title: 'Sidang Naskah Perbaikan',
     fileSlug: 'laporan-sidang-revisi',
     statuses: assignmentStatuses,
     loader: listRevisionAssignments,
@@ -201,8 +201,8 @@ const reports = {
     ] }],
   },
   'assignments-dummy': {
-    title: 'Sidang Dummy',
-    fileSlug: 'laporan-sidang-dummy',
+    title: 'Sidang Naskah Dumi',
+    fileSlug: 'laporan-sidang-dumi',
     statuses: assignmentStatuses,
     loader: listDummyAssignments,
     sections: [{ title: 'Detail Data', columns: [

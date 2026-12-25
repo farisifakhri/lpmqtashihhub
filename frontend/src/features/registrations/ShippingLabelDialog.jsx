@@ -250,7 +250,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, onDownloaded, regi
                   Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ)
                 </h4>
                 <p className="text-xs sm:text-xs text-ink font-medium">
-                  Badan Moderasi Beragama dan Pengembangan SDM — Kementerian Agama RI
+                  Badan Moderasi Beragama dan Pengembangan Sumber Daya Manusia — Kementerian Agama RI
                 </p>
                 <div className="pt-1">
                   <span className="inline-block px-3 py-1 bg-black text-white text-xs sm:text-sm font-bold tracking-wider uppercase rounded">

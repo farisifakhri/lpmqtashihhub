@@ -541,7 +541,7 @@ describe('LandingPage sections and navigation', () => {
       within(identityColumn).getByText('Narahubung Layanan Pentashihan: +628111997125')
     ).toBeInTheDocument();
     expect(aboutSection).toHaveTextContent(
-      "Ini adalah website Layanan Tashih Online Lajnah Pentashihan Mushaf Al-Qur'an Badan Litbang dan Diklat Kementerian Agama Republik Indonesia."
+      "Ini adalah website Layanan Tashih Online Lajnah Pentashihan Mushaf Al-Qur'an Badan Moderasi Beragama dan Pengembangan Sumber Daya Manusia Kementerian Agama Republik Indonesia."
     );
     expect(aboutSection).toHaveTextContent(
       "Melalui website ini, perusahaan penerbit, Lembaga Pemerintah, dan Yayasan dapat mengajukan permohonan Surat Tanda Tashih dan/atau Surat Izin Edar untuk mushaf Al-Qur'an yang akan diedarkan di Indonesia."
