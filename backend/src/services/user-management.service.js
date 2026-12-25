@@ -673,24 +673,6 @@ export const deleteUser = async (id, currentUser, req) => {
   };
 };
 
-export const grantAllRolesToSuperadmin = async (userId, currentUser, req) => {
-  requireRole(currentUser, ['SUPERADMIN']);
-
-  const allRoles = await prisma.role.findMany();
-  await prisma.$transaction(async (tx) => {
-    await tx.userRole.deleteMany({ where: { user_id: userId } });
-    await tx.userRole.createMany({
-      data: allRoles.map((r) => ({
-        user_id: userId,
-        role_id: r.id,
-      })),
-    });
-    await audit(tx, currentUser, 'GRANT_ALL_ROLES', 'User', userId, { roles: allRoles.map((r) => r.code) }, req);
-  });
-
-  return getUserDetail(userId, currentUser);
-};
-
 export const requestPasswordResetForUser = async (id, currentUser, req) => {
   requireRole(currentUser, ['SUPERADMIN', 'ADMIN_INTERNAL']);
 

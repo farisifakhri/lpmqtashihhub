@@ -256,9 +256,9 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
         const usersRes = await call('/users', login.token);
         assert.equal(usersRes.status, 200);
 
-        // Batas akses T-F02: Helper Admin DILARANG mengakses grant-all-roles (hanya SUPERADMIN) -> 403
-        const grantAllRes = await call(`/users/${adminInternalId}/grant-all-roles`, login.token, 'POST', {});
-        assert.equal(grantAllRes.status, 403);
+        // Batas akses T-F02: Helper Admin DILARANG mengubah akun administrator -> 403
+        const editRes = await call(`/users/${adminInternalId}`, login.token, 'PUT', { roles: ['SUPERADMIN'] });
+        assert.equal(editRes.status, 403);
       });
 
       await test('User Management: SUPERADMIN dapat membuat akun SUPERADMIN baru', async () => {

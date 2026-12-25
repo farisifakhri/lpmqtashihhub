@@ -69,10 +69,9 @@ describe('Helper Admin navigation', () => {
     // Helper admin has access to operational workflow steps
     expect(document.querySelector('a[href*="/internal/verifications"]')).not.toBeNull();
     expect(document.querySelector('a[href="/internal/distributions"]')).not.toBeNull();
-    expect(document.querySelector('a[href*="/internal/tashih"]')).not.toBeNull();
     expect(document.querySelector('a[href="/internal/documents"]')).not.toBeNull();
-    // Helper admin does NOT have access to publisher portal, signatures, and superadmin settings
-    for (const path of ['/internal/settings', '/internal/users', '/internal/signatures', '/internal/surveys', '/publisher']) {
+    // Helper admin does NOT have access to publisher portal, signatures, superadmin settings, and pages the API refuses
+    for (const path of ['/internal/payments', '/internal/tashih', '/internal/settings', '/internal/users', '/internal/signatures', '/internal/surveys', '/publisher']) {
       expect(document.querySelector(`a[href="${path}"]`)).toBeNull();
     }
   });
@@ -397,15 +396,13 @@ describe('Publisher navigation', () => {
     const { unmount } = render(<MemoryRouter><Sidebar /></MemoryRouter>);
 
     const registrations = screen.getByRole('link', { name: /Permohonan Saya/ });
-    const revisions = screen.getByRole('link', { name: /Perbaikan Naskah/ });
     const billing = screen.getByRole('link', { name: /Tagihan/ });
-    expect(registrations).toHaveAttribute('href', '/publisher/registrations?view=actions');
-    expect(revisions).toHaveAttribute('href', '/publisher/revisions');
+    expect(registrations).toHaveAttribute('href', '/publisher/registrations');
+    expect(document.querySelectorAll('a[href^="/publisher/registrations"], a[href="/publisher/progress"], a[href="/publisher/revisions"]')).toHaveLength(1);
     expect(billing).toHaveAttribute('href', '/publisher/billing?tab=UNPAID');
     expect(registrations).toHaveTextContent('1');
-    expect(revisions).toHaveTextContent('1');
-    expect(revisions.querySelectorAll('[data-testid="sidebar-pending-badge"], [aria-label$="entri antrean menunggu tindakan"]')).toHaveLength(1);
-    expect(revisions).not.toHaveTextContent('Revisi');
+    expect(registrations.querySelectorAll('[data-testid="sidebar-pending-badge"], [aria-label$="entri antrean menunggu tindakan"]')).toHaveLength(1);
+    expect(registrations).not.toHaveTextContent('Revisi');
     expect(billing).toHaveTextContent('99+');
     expect(billing.querySelectorAll('[data-testid="sidebar-pending-badge"], [aria-label$="entri antrean menunggu tindakan"]')).toHaveLength(1);
     for (const path of ['/publisher', '/publisher/new-registration', '/publisher/documents']) {
@@ -430,7 +427,7 @@ describe('Publisher navigation', () => {
 
     const registrations = screen.getByRole('link', { name: /Permohonan Saya/ });
     const billing = screen.getByRole('link', { name: /Tagihan/ });
-    expect(registrations).toHaveAttribute('href', '/publisher/registrations?view=actions');
+    expect(registrations).toHaveAttribute('href', '/publisher/registrations');
     expect(billing).toHaveAttribute('href', '/publisher/billing?tab=UNPAID');
     expect(registrations).toHaveTextContent('1');
     expect(billing).toHaveTextContent('99+');

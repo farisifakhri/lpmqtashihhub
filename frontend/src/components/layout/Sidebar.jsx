@@ -210,22 +210,9 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                         },
                         {
                             label: "Permohonan Saya",
-                            path: "/publisher/registrations?view=actions",
+                            path: "/publisher/registrations",
                             icon: <FileText className="w-4 h-4 shrink-0" />,
-                            description: "Portofolio naskah & riwayat",
-                            countKey: "publisher_revision_pending",
-                        },
-                        {
-                            label: "Lacak Status & Progres",
-                            path: "/publisher/progress",
-                            icon: <Clock className="w-4 h-4 shrink-0" />,
-                            description: "Pantau naskah yang sedang diproses",
-                        },
-                        {
-                            label: "Perbaikan Naskah",
-                            path: "/publisher/revisions",
-                            icon: <AlertTriangle className="w-4 h-4 shrink-0 text-civic-warning" />,
-                            description: "Naskah yang dikembalikan untuk revisi",
+                            description: "Progres, perbaikan & riwayat naskah",
                             countKey: "publisher_revision_pending",
                         },
                         {
@@ -567,38 +554,26 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                             description: "Penugasan & telaah berkas naskah",
                         },
                         {
-                            label: "5. Pembayaran PNBP",
-                            path: "/internal/payments",
-                            icon: <CreditCard className="w-4 h-4 shrink-0" />,
-                            description: "Billing SIMPONI & validasi bayar",
-                        },
-                        {
-                            label: "6. Distribusi Sidang Tashih",
+                            label: "5. Distribusi Sidang Tashih",
                             path: "/internal/distributions",
                             icon: <Users className="w-4 h-4 shrink-0" />,
                             description: "Serah terima master & penugasan tim",
                         },
                         {
-                            label: "7. Sidang Pentashihan",
-                            path: "/internal/tashih",
-                            icon: <BookOpen className="w-4 h-4 shrink-0" />,
-                            description: "Koreksi lafazh, harakat & naskah dumi",
-                        },
-                        {
-                            label: "8. Proses Perbaikan",
+                            label: "6. Proses Perbaikan",
                             path: "/internal/revision-process",
                             icon: <RotateCcw className="w-4 h-4 shrink-0" />,
                             description: "Naskah di penerbit & status kirim perbaikan",
                         },
                         {
-                            label: "9. Pengesahan & STT",
+                            label: "7. Pengesahan & STT",
                             path: "/internal/documents",
                             badgeKey: "stt_ready",
                             icon: <Award className="w-4 h-4 shrink-0" />,
                             description: "Berita acara & Surat Tanda Tashih",
                         },
                         {
-                            label: "10. Pengarsipan Naskah",
+                            label: "8. Pengarsipan Naskah",
                             path: "/internal/archive",
                             badgeKey: "documentation_pending",
                             icon: <FolderCheck className="w-4 h-4 shrink-0" />,
@@ -832,11 +807,6 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
 
         // Jika item path cocok persis dengan location.pathname
         if (location.pathname === itemBase) {
-            // Untuk /publisher/registrations, abaikan jika user sedang di tab khusus view
-            if (itemBase === "/publisher/registrations") {
-                const currentView = new URLSearchParams(location.search).get("view");
-                return !currentView || currentView === "ALL";
-            }
             // Untuk /internal/verifications, jangan aktif jika tab WAITING_APPROVAL milik pimpinan
             if (itemBase === "/internal/verifications" && location.search.includes("tab=WAITING_APPROVAL") && !item.path.includes("WAITING_APPROVAL")) {
                 return false;
@@ -851,7 +821,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
     const renderGroup = (group) => {
         const containsCurrent = group.children.some((child) => location.pathname === child.path.split("?")[0]);
         const open = openGroups[group.label] ?? containsCurrent;
-        const panelId = `sidebar-group-${group.label.toLowerCase().replace(/W+/g, "-")}`;
+        const panelId = `sidebar-group-${group.label.toLowerCase().replace(/\W+/g, "-")}`;
         return (
             <div key={group.label}>
                 <button

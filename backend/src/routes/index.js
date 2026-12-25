@@ -4,7 +4,6 @@ import masterRoutes from './master.routes.js';
 import publisherRoutes from './publisher.routes.js';
 import registrationRoutes from './registration.routes.js';
 import publicRoutes from './public.routes.js';
-import systemRoutes from './system.routes.js';
 import workflowRoutes from './workflow.routes.js';
 import verificationRoutes from './verification.routes.js';
 import handoverRoutes from './handover.routes.js';
@@ -38,11 +37,6 @@ router.get('/', (req, res) => {
     version: '2.2.0',
     endpoints: {
       health: '/api/v1/health',
-      system: {
-        health: '/api/v1/system/health',
-        tables: '/api/v1/system/tables',
-        diagnostics: '/api/v1/system/diagnostics/:module',
-      },
       master: {
         categories: '/api/v1/master/categories',
         serviceTypes: '/api/v1/master/service-types',
@@ -51,7 +45,6 @@ router.get('/', (req, res) => {
       },
       auth: {
         login: 'POST /api/v1/auth/login',
-        registerPublisher: 'POST /api/v1/auth/register-publisher',
         me: 'GET /api/v1/auth/me',
       },
       queueCounts: 'GET /api/v1/me/queue-counts',
@@ -159,6 +152,5 @@ router.use(landingPageSlideRoutes);
 router.use(landingPageQuickLinkRoutes);
 router.use(landingPageServiceContentRoutes);
 router.use('/public', publicRoutes);
-router.use('/system', systemRoutes);
 
 export default router;

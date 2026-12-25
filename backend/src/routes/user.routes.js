@@ -31,7 +31,6 @@ router.post('/', validate(createUserSchema), action((req) => userService.createU
 router.put('/:id', validate(updateUserSchema), action((req) => userService.updateUser(req.params.id, req.body, req.user, req)));
 router.delete('/:id', validate(deleteUserSchema), action((req) => userService.deleteUser(req.params.id, req.user, req)));
 router.post('/:id/reset-password', validate(userIdParamSchema), action((req) => userService.requestPasswordResetForUser(req.params.id, req.user, req)));
-router.post('/:id/grant-all-roles', authorize('SUPERADMIN'), validate(userIdParamSchema), action((req) => userService.grantAllRolesToSuperadmin(req.params.id, req.user, req)));
 
 export default router;
 

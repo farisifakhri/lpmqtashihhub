@@ -36,16 +36,11 @@ const STATUS_FILTER_OPTIONS = [
   ['CANCELLED', 'Dibatalkan'],
 ];
 
-export function PublisherRegistrationsPage({
-  documents = false,
-  defaultView = "ALL",
-  pageTitle,
-  pageSubtitle,
-}) {
+export function PublisherRegistrationsPage({ documents = false }) {
   const { currentUser } = useAuth();
   const [params, setParams] = useSearchParams();
   const query = params.get('search') || '';
-  const view = params.get('view') || defaultView || 'ALL';
+  const view = params.get('view') || 'ALL';
   const requestedPage = Number(params.get('page'));
   const page =
     Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 1000000
@@ -120,6 +115,7 @@ export function PublisherRegistrationsPage({
     { key: 'ALL', label: 'Semua', icon: BookOpen },
     { key: 'DRAFT', label: 'Draft', icon: Save },
     { key: 'actions', label: 'Perlu Tindakan', icon: AlertCircle },
+    { key: 'REVISION_REQUIRED', label: 'Perlu Perbaikan', icon: AlertTriangle },
     { key: 'processing', label: 'Sedang Diproses', icon: Clock },
     { key: 'COMPLETED', label: 'Selesai', icon: CheckCircle2 },
   ];

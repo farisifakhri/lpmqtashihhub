@@ -246,19 +246,11 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
       },
       {
         path: 'publisher/progress',
-        element: (
-          <ProtectedRoute portalType="publisher">
-            <PublisherRegistrationsPage key="progress" defaultView="processing" />
-          </ProtectedRoute>
-        ),
+        element: <Navigate to="/publisher/registrations?view=processing" replace />,
       },
       {
         path: 'publisher/revisions',
-        element: (
-          <ProtectedRoute portalType="publisher">
-            <PublisherRegistrationsPage key="revisions" defaultView="REVISION_REQUIRED" />
-          </ProtectedRoute>
-        ),
+        element: <Navigate to="/publisher/registrations?view=REVISION_REQUIRED" replace />,
       },
       {
         path: 'publisher/registrations/:id',
@@ -347,7 +339,7 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
       {
         path: 'internal/payments',
         element: (
-          <ProtectedRoute portalType="internal" allowedRoles={['ADMIN_INTERNAL', 'VERIFIKATOR', 'KEPALA_LPMQ', 'SUPERADMIN']}>
+          <ProtectedRoute portalType="internal" allowedRoles={['VERIFIKATOR', 'KEPALA_LPMQ', 'SUPERADMIN']}>
             <InternalPaymentQueuePage />
           </ProtectedRoute>
         ),
@@ -411,7 +403,7 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
       {
         path: 'internal/tashih',
         element: (
-          <ProtectedRoute portalType="internal" allowedRoles={['PENTASHIH', 'ADMIN_INTERNAL', 'SUPERADMIN']}>
+          <ProtectedRoute portalType="internal" allowedRoles={['PENTASHIH', 'SUPERADMIN']}>
             <PentashihWorkspacePage />
           </ProtectedRoute>
         ),
