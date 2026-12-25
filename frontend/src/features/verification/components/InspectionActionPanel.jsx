@@ -7,7 +7,7 @@ import { PemarafPicker, pemarafSelectionValid } from '@/components/common/Pemara
 import { Save, AlertTriangle, Send, CheckCircle2, AlertCircle, Printer } from 'lucide-react';
 
 export const InspectionActionPanel = ({
-  isInProgress, sesuaiCount, tidakBerlakuCount, isDirty, canHeadApprove,
+  isInProgress, sesuaiCount, tidakBerlakuCount, isDirty, canHeadApprove, canHeadReturn,
   isHead, isPemaraf, canPemarafSign, alreadyParafed, parafInfo = {}, parafSatisfied = true,
   actionError = null, onDismissActionError,
   assignment, isSent, canVerifierWork, handleSaveDraft, actionLoading,
@@ -113,7 +113,7 @@ export const InspectionActionPanel = ({
                 {actionLoading ? 'Menyimpan...' : 'Simpan Draf Pemeriksaan'}
               </Button>
             )}
-            {canHeadApprove && !isPemaraf && (
+            {canHeadReturn && (
               <Button
                 variant="outline"
                 onClick={() => setReturnModalOpen(true)}
@@ -237,7 +237,7 @@ export const InspectionActionPanel = ({
           : "Periksa catatan ketidaksesuaian sebelum draf surat penolakan diajukan kepada Kepala LPMQ untuk disahkan."}
         objectName={`Naskah: ${registration.title || '-'}`}
         nextActor="Kepala LPMQ"
-        statusChange="IN_PROGRESS -> WAITING_APPROVAL"
+        statusChange="Sedang diperiksa → Menunggu persetujuan Kepala LPMQ"
         irreversibleConsequence="Draf akan dikunci untuk penelaahan Kepala LPMQ dan tidak dapat diedit selama masa reviu."
         summaryItems={[
           { label: 'Nomor Registrasi', value: registration.registration_no || '-' },
@@ -293,7 +293,7 @@ export const InspectionActionPanel = ({
           : "Periksa tanda tangan internal Verifikator dan kode billing yang sudah dicatat, lalu tetapkan nomor resmi dan sahkan surat."}
         objectName={`Surat Hasil Verifikasi (${registration.registration_no || '-'})`}
         nextActor={canPemarafSign ? "Pemaraf / Kepala LPMQ" : decision === 'REJECTED' ? "Penerbit (Surat Penolakan)" : "Penerbit (Terkirim Otomatis)"}
-        statusChange={canPemarafSign ? "SUBMITTED (Paraf Dicatat)" : "SUBMITTED -> SIGNED & SENT (Terkirim Otomatis ke Penerbit)"}
+        statusChange={canPemarafSign ? "Diajukan (paraf dicatat)" : "Diajukan → Disahkan dan terkirim otomatis ke penerbit"}
         irreversibleConsequence={canPemarafSign
           ? "Paraf Anda akan dicatat secara permanen pada log audit dan dokumen sistem."
           : decision === 'REJECTED'
@@ -332,7 +332,7 @@ export const InspectionActionPanel = ({
                   <span>Penomoran Resmi Diterbitkan Otomatis</span>
                 </div>
                 <p className="text-xs text-brand-700 leading-relaxed">
-                  Sistem akan menerbitkan nomor surat hasil dan berita acara secara atomik sesuai standar tata naskah dinas LPMQ (contoh: <code>B-xxxx/LPMQ.01/TL.01/...</code> dan <code>BA-xxxx/LPMQ.01/TL.01/...</code>).
+                  Sistem akan menerbitkan nomor surat hasil dan berita acara sekaligus sesuai standar tata naskah dinas LPMQ (contoh: <code>B-xxxx/LPMQ.01/TL.01/...</code> dan <code>BA-xxxx/LPMQ.01/TL.01/...</code>).
                 </p>
               </div>
 

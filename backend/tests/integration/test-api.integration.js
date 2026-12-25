@@ -259,6 +259,32 @@ async function runTests() {
         assert.strictEqual(res.status, 400);
       });
 
+      await test('Draf perpanjangan: ganti nomor lama atau kategori tidak membawa rujukan yang lama', async () => {
+        const { publisher_id: publisherId } = await prisma.registration.findUnique({ where: { id: validRegId } });
+        const [lamaA, lamaB] = await Promise.all(['A', 'B'].map((kode) => prisma.registration.create({ data: {
+          registration_no: `TEST-LAMA-${kode}-${Date.now()}`, publisher_id: publisherId, service_type_id: selectedService.id,
+          title: `Mushaf Lama ${kode}`, status: 'COMPLETED',
+        } })));
+        const simpan = async (draftId, type, nomor) => {
+          const res = await fetch(`${BASE_URL}/registrations${draftId ? `/${draftId}/draft` : ''}`, {
+            method: draftId ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${publisherToken}` },
+            body: JSON.stringify({
+              service_type_id: selectedService.id, title: 'Mushaf Draf Perpanjangan', registration_type: type, registration_category: type,
+              mushaf_details: { penanggung_jawab_produk: 'Penanggung Jawab Uji Coba', ...(nomor ? { nomor_pendaftaran_lama: nomor } : {}) },
+            }),
+          });
+          const json = await res.json();
+          assert.ok(res.ok, JSON.stringify(json));
+          return prisma.registration.findUnique({ where: { id: json.data.id } });
+        };
+        const draf = await simpan(null, 'EXTENSION', lamaA.registration_no);
+        assert.strictEqual(draf.previous_registration_id, lamaA.id);
+        assert.strictEqual((await simpan(draf.id, 'EXTENSION', lamaA.registration_no)).previous_registration_id, lamaA.id);
+        assert.strictEqual((await simpan(draf.id, 'EXTENSION', lamaB.registration_no)).previous_registration_id, lamaB.id);
+        assert.strictEqual((await simpan(draf.id, 'NEW')).previous_registration_id, null);
+      });
+
       await test('Negative: Pembuatan draf dengan addon ID tidak valid ditolak (400)', async () => {
         const res = await fetch(`${BASE_URL}/registrations`, {
           method: 'POST',

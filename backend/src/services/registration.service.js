@@ -767,6 +767,9 @@ export const createDraft = async (data, user, req, registrationId = null) => {
       if ((Object.prototype.hasOwnProperty.call(data, key) && data[key] === null) ||
           data.foreign_metadata?.[key] === null || data.mushaf_details?.[key] === null) delete metadata[key];
     }
+    // Nomor lama diganti atau kategori bukan lagi perpanjangan: rujukan lama tidak boleh ikut terbawa.
+    const keepsPrevious = (data.registration_type || existingDraft.registration_type) === 'EXTENSION'
+      && metadata.nomor_pendaftaran_lama === oldMetadata.nomor_pendaftaran_lama;
     data = {
       ...data,
       title: data.title || existingDraft.title,
@@ -774,7 +777,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
       registration_category: data.registration_category || existingDraft.registration_category,
       service_type_id: data.service_type_id || existingDraft.service_type_id,
       statement_accepted: data.statement_accepted ?? existingDraft.statement_accepted,
-      previous_registration_id: data.previous_registration_id ?? existingDraft.previous_registration_id,
+      previous_registration_id: data.previous_registration_id ?? (keepsPrevious ? existingDraft.previous_registration_id : undefined),
       apk_url: data.apk_url ?? existingDraft.apk_url,
       cover_file_id: fileIdFor('COVER', 'cover_file_id'),
       surat_permohonan_file_id: fileIdFor('SURAT_PERMOHONAN', 'surat_permohonan_file_id'),

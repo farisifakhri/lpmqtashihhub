@@ -943,18 +943,12 @@ export async function decidePublisherRegistration(id, {
         // 3. Buat atau sinkronkan profil Publisher dari data pendaftaran yang disetujui.
         // Upsert juga memulihkan kasus lama ketika profil terlanjur dibuat lewat
         // Identitas & Akses sebelum permohonan ini disetujui.
-        const entityType = reg.publisher_type === 'PERUSAHAAN' ? 'PT' : (reg.publisher_type === 'YAYASAN' ? 'YAYASAN' : 'LEMBAGA_PEMERINTAH');
         const publisherData = {
-          legal_name: reg.name,
-          entity_type: entityType,
+          ...publisherProfileOf(reg),
           verification_status: 'VERIFIED',
-          address: reg.address,
           latitude: reg.latitude,
           longitude: reg.longitude,
-          phone: reg.pic_phone,
           nomor_induk_penerbit: nipNumber,
-          npwp: reg.npwp,
-          nib: reg.nib,
         };
         const pub = await tx.publisher.upsert({
           where: { user_id: reg.user_id },
@@ -1274,6 +1268,16 @@ export async function verifyPublisherCertificate(nomorInduk) {
   };
 }
 
+// Surat, STT, dan tagihan membaca profil penerbit, sedangkan sertifikat membaca pendaftarannya.
+const publisherProfileOf = ({ name, publisher_type, address, pic_phone, npwp, nib }) => ({
+  legal_name: name,
+  entity_type: publisher_type === 'PERUSAHAAN' ? 'PT' : publisher_type,
+  address,
+  phone: pic_phone,
+  npwp,
+  nib,
+});
+
 export async function adminEditPublisherRegistration(registrationId, data, user, req) {
   const existing = await prisma.publisherRegistration.findUnique({
     where: { id: registrationId },
@@ -1329,9 +1333,23 @@ export async function adminEditPublisherRegistration(registrationId, data, user,
   if (npwp !== undefined) updateData.npwp = targetNpwp;
   if (nib !== undefined) updateData.nib = targetNib;
 
-  const updated = await prisma.publisherRegistration.update({
-    where: { id: registrationId },
-    data: updateData,
+  const changed = Object.fromEntries(Object.entries(updateData).filter(([key, value]) => value !== existing[key]));
+  const updated = await prisma.$transaction(async (tx) => {
+    // Email pendaftaran juga email login: diubah bersama agar penerbit tidak terkunci di alamat lama.
+    if (existing.user_id && changed.email) {
+      if (await tx.user.findUnique({ where: { email: changed.email }, select: { id: true } })) {
+        fail(409, 'Alamat email ini sudah digunakan oleh akun lain.');
+      }
+      await tx.user.updateMany({ where: { id: existing.user_id, email: existing.email }, data: { email: changed.email } });
+    }
+    if (existing.user_id && changed.pic_name) {
+      await tx.user.updateMany({ where: { id: existing.user_id, name: existing.pic_name }, data: { name: changed.pic_name } });
+    }
+    // Isian yang tidak berubah bernilai undefined, sehingga Prisma membiarkannya.
+    if (existing.publisher_id) {
+      await tx.publisher.update({ where: { id: existing.publisher_id }, data: publisherProfileOf(changed) });
+    }
+    return tx.publisherRegistration.update({ where: { id: registrationId }, data: updateData });
   });
 
   await audit(

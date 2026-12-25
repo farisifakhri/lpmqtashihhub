@@ -25,13 +25,13 @@ export function assignmentStageOptions({ isTashihRevision, revisionKind, hasAssi
     ? (revisionKind === 'DUMMY' ? 'DUMMY' : 'REVISION')
     : previousStage || (registrationType === 'EXTENSION' ? 'DUMMY' : 'INITIAL');
   const waitingProof = newRevisionRound && !hasDispatchProof;
+  const extensionReason = !previousStage && !isTashihRevision && registrationType === 'EXTENSION'
+    && 'Pengajuan perpanjangan langsung masuk tahap dumi.';
   const lockReason = {
-    INITIAL: !previousStage && !isTashihRevision && registrationType === 'EXTENSION'
-      ? 'Pengajuan perpanjangan langsung masuk tahap dumi.'
-      : 'Hanya untuk sidang pertama; naskah ini sudah pernah disidangkan.',
-    REVISION: stage === 'DUMMY'
+    INITIAL: extensionReason || 'Hanya untuk sidang pertama; naskah ini sudah pernah disidangkan.',
+    REVISION: extensionReason || (stage === 'DUMMY'
       ? 'Keputusan terakhir mengalihkan naskah ke tahap dumi, bukan perbaikan.'
-      : 'Belum ada keputusan perbaikan dari reviu hasil sidang.',
+      : 'Belum ada keputusan perbaikan dari reviu hasil sidang.'),
     DUMMY: stage === 'REVISION'
       ? 'Keputusan terakhir meminta perbaikan naskah; tahap dumi dibuka setelah telaah teks lulus.'
       : 'Tahap dumi dibuka setelah telaah teks dinyatakan lulus.',

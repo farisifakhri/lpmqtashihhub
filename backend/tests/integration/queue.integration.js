@@ -38,6 +38,14 @@ try {
   const va = await prisma.verificationAssignment.create({ data: { registration_id: a.id, verifier_id: verifier.id, assigned_at: old, due_at: newer } });
   const vb = await prisma.verificationAssignment.create({ data: { registration_id: b.id, verifier_id: verifier.id, assigned_at: newer } });
   assert.equal((await listVerificationAssignments({ registration_status: 'WAITING_VERIFICATION_APPROVAL', page: 1, limit: 20 }, admin)).items[0].id, vb.id);
+  // Draf yang diajukan sebelum akun Pemaraf ada: begitu Pemaraf aktif, daftar tidak boleh menyebutnya siap disahkan.
+  await prisma.verificationAssignment.update({ where: { id: vb.id }, data: { status: 'WAITING_APPROVAL' } });
+  const draft = async () => (await listVerificationAssignments({ registration_status: 'WAITING_VERIFICATION_APPROVAL', page: 1, limit: 20 }, admin)).items.find(item => item.id === vb.id);
+  assert.equal((await draft()).paraf, null);
+  const pemaraf = await prisma.user.create({ data: { name: 'Pemaraf Uji', email: 'pemaraf-fifo@example.test', password_hash: '-', status: 'ACTIVE', roles: { create: { role: { connect: { code: 'PEMARAF' } } } } } });
+  assert.equal((await draft()).paraf?.complete, false);
+  await prisma.user.delete({ where: { id: pemaraf.id } });
+  await prisma.verificationAssignment.update({ where: { id: vb.id }, data: { status: 'ASSIGNED' } });
   const verifierInbox = await listVerificationAssignments({ status: 'ASSIGNED', page: 1, limit: 20 }, { id: verifier.id, roles: ['VERIFIKATOR'] });
   assert.equal(verifierInbox.items[0].id, va.id);
   // Kartu inbox butuh kalender libur & target agar sisa SLA tidak menghitung hari libur.

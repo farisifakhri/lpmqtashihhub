@@ -305,7 +305,7 @@ export function PublisherRegistrationDetailPage() {
                     dispatch_date: saved.dispatch_date || new Date().toISOString(),
                 });
             },
-            "Konfirmasi pengiriman berkas fisik ke LPMQ berhasil dicatat. Status diindikasikan sedang diverifikasi.",
+            "Konfirmasi pengiriman berkas fisik ke LPMQ berhasil dicatat. LPMQ akan memeriksa berkas setelah tiba.",
             setDispatchError,
         );
     };
@@ -797,6 +797,11 @@ export function PublisherRegistrationDetailPage() {
                 setShowReceipt={setShowReceipt}
                 showShippingLabel={showShippingLabel}
                 setShowShippingLabel={setShowShippingLabel}
+                // Server mencatat unduhan ini; salin ke layar agar tombol konfirmasi pengiriman langsung terbuka.
+                onLabelDownloaded={() => setData((current) => ({
+                    ...current,
+                    foreign_metadata: { ...current.foreign_metadata, shipping_label_downloaded_at: new Date().toISOString() },
+                }))}
                 onReceiptClose={() => {
                     setShowReceipt(false);
                     if (location.state?.showReceipt) {

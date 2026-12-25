@@ -2,7 +2,7 @@ import { prisma } from '../config/database.js';
 import { archiveVerificationPdf, cleanupGeneratedFiles, dispositionTeamSnapshot } from './verification-document-pdf.service.js';
 import { audit, fail, move, registration, requireOwner, requireRole, requireStatus } from './workflow-utils.js';
 import { queueItems } from './queue-utils.js';
-import { parafProgress } from './paraf.service.js';
+import { parafProgress, pemarafGateActive } from './paraf.service.js';
 import {
   buildUnassignedVerificationWhere
 } from './queue-filters.js';
@@ -512,6 +512,7 @@ export const listVerificationAssignments = async (query, user) => {
     ? await prisma.approvalParaf.findMany({ where: { subject_type: 'VERIFICATION_RESULT', subject_id: { in: waitingIds } } })
     : [];
   const parafBy = new Map(parafRows.map(row => [row.subject_id, row]));
+  const gateActive = items.some(item => item.status === 'WAITING_APPROVAL') && await pemarafGateActive(prisma);
   // Nama Pemaraf yang ditunjuk agar tabel menampilkan siapa yang berhak memaraf (bukan sekadar ID).
   const assignedIds = [...new Set(parafRows.flatMap(row => (Array.isArray(row.assigned_ids) ? row.assigned_ids : [])))];
   const assignedUsers = assignedIds.length && prisma.user?.findMany
@@ -524,7 +525,8 @@ export const listVerificationAssignments = async (query, user) => {
     const pemaraf = (assigned || []).map(id => ({
       id, name: assignedUsers.find(u => u.id === id)?.name || 'Pemaraf', signed: signers.some(s => s.id === id),
     }));
-    return { ...item, paraf: row ? { signers, assigned, pemaraf, complete, required } : null };
+    // Draf yang diajukan sebelum ada akun Pemaraf belum punya baris paraf, tetapi tetap wajib diparaf.
+    return { ...item, paraf: row || (gateActive && item.status === 'WAITING_APPROVAL') ? { signers, assigned, pemaraf, complete, required } : null };
   });
   // Kalender libur untuk kartu SLA (satu query untuk seluruh halaman); tanpa ini sisa waktu di frontend menghitung hari libur.
   const now = Date.now();

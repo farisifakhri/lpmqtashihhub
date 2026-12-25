@@ -22,7 +22,7 @@ import {
 const FILE_TYPES = {
     SURAT_PERMOHONAN: "Surat Permohonan Naskah Tashih",
     COVER: "Sampul / Cover",
-    SAMPLE_PAGE_1_5: "Sampel Halaman 1–5",
+    SAMPLE_PAGE_1_5: "Sampel Halaman 1–3",
     DUMMY: "Dumi Perbaikan",
     MASTER_COMPLETED: "Master Lengkap Perbaikan",
     FOREIGN_TASHIH_CERTIFICATE: "Bukti Tashih Lembaga Asal",
@@ -50,6 +50,9 @@ export function PublisherDigitalFilesTab({
     handleTabChange,
 }) {
     const [showTemplateModal, setShowTemplateModal] = useState(false);
+    const awaitingMaster = data?.status === "READY_FOR_VERIFICATION" && data.physical_master_intake?.status !== "RECEIVED";
+    // Sudah disidang: tidak ada ajukan ulang; perbaikan dikirim sebagai naskah fisik.
+    const hasNextStep = !tashihRevision && (revision || awaitingMaster);
 
     let parsedMeta = data?.foreign_metadata || {};
     if (typeof parsedMeta === "string") {
@@ -192,7 +195,7 @@ export function PublisherDigitalFilesTab({
     ]);
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-6 items-start">
+        <div className={`grid grid-cols-1 gap-6 items-start ${hasNextStep ? "lg:grid-cols-[1.3fr_1fr]" : ""}`}>
             {/* Kolom Kiri: Berkas Digital yang Tersimpan */}
             <div className="space-y-6">
                 <section className="rounded-2xl border border-line bg-surface p-5 space-y-4 shadow-2xs">
@@ -415,9 +418,8 @@ export function PublisherDigitalFilesTab({
             </div>
 
             {/* Kolom Kanan: Panduan Berkas & Langkah Tindak Lanjut */}
-            <div className="space-y-6">
-                {/* Sudah disidang: tidak ada ajukan ulang; perbaikan dikirim sebagai naskah fisik. */}
-                {tashihRevision ? null : resubmitted ? (
+            {hasNextStep && <div className="space-y-6">
+                {resubmitted ? (
                     <section role="status" className="rounded-2xl border border-brand-200 bg-brand-50/50 p-5 space-y-2 shadow-2xs">
                         <div className="flex items-center gap-2 text-brand-900 font-bold text-sm">
                             <CheckCircle2 className="w-4 h-4 text-brand-700" />
@@ -516,7 +518,7 @@ export function PublisherDigitalFilesTab({
                         </div>
                     </section>
                 )}
-            </div>
+            </div>}
 
             {/* Modal Format Baku Surat Permohonan */}
             {showTemplateModal && (

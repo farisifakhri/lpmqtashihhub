@@ -32,6 +32,7 @@ export function PublisherDetailModals({
   setShowReceipt,
   showShippingLabel,
   setShowShippingLabel,
+  onLabelDownloaded,
   onReceiptClose,
 }) {
   return (
@@ -181,6 +182,7 @@ export function PublisherDetailModals({
       <ShippingLabelDialog
         isOpen={showShippingLabel}
         onClose={() => setShowShippingLabel(false)}
+        onDownloaded={onLabelDownloaded}
         registration={data}
       />
     </>

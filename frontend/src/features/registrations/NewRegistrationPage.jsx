@@ -540,12 +540,9 @@ export const NewRegistrationPage = () => {
     if (kategoriPendaftaran === 'Perpanjangan Tanda Tashih') {
       setLoadingPrevRegs(true);
       registrationApi
-        .listRegistrations({ page: 1, limit: 100 })
-        .then((res) => {
-          if (res?.items) {
-            setPreviousRegistrations(res.items);
-          }
-        })
+        .listRegistrations({ page: 1, limit: 100, segment: 'COMPLETED' })
+        // Hanya yang STT-nya terbit dan tidak dicabut yang dapat diperpanjang.
+        .then((res) => setPreviousRegistrations((res?.data || []).filter((r) => r.official_documents?.length)))
         .catch(() => {})
         .finally(() => setLoadingPrevRegs(false));
     }

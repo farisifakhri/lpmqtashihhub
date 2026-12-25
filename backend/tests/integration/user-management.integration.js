@@ -135,17 +135,19 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       assert.ok(res.data.roles.includes('DISTRIBUTOR'));
     });
 
-    // 8. Grant All Roles
-    await test('User Management: SUPERADMIN dapat memberikan seluruh role sistem ke pengguna', async () => {
-      const grantRes = await expect(`/users/${createdUserId}/grant-all-roles`, adminToken, 'POST');
-      assert.ok(grantRes.data.roles.length >= 7);
-      assert.ok(grantRes.data.roles.includes('SUPERADMIN'));
-      assert.ok(grantRes.data.roles.includes('VERIFIKATOR'));
-      assert.ok(grantRes.data.roles.includes('KEPALA_LPMQ'));
-      assert.ok(grantRes.data.roles.includes('DISTRIBUTOR'));
-      assert.ok(grantRes.data.roles.includes('PENTASHIH'));
-      assert.ok(grantRes.data.roles.includes('DOKUMENTATOR'));
-      assert.ok(grantRes.data.roles.includes('PENERBIT'));
+    // 8. Akun Penerbit
+    await test('User Management: menyimpan akun penerbit tidak menghapus alamat, telepon, dan bentuk badan usahanya', async () => {
+      const email = `test.pub.edit.${Date.now()}@contoh.id`;
+      const profile = { legal_name: 'CV Cahaya Uji', entity_type: 'CV', address: 'Jl. Uji No. 1', phone: '081234567890' };
+      const { data: { id } } = await expect('/users', adminToken, 'POST', { name: 'Penerbit Uji Ubah', email, password: 'Password123', roles: ['PENERBIT'], publisher: profile }, 201);
+      const npwp = `UJI-${Date.now()}`;
+      await prisma.publisherRegistration.create({ data: { registration_code: `REG-PUB-${Date.now()}`, publisher_type: 'PERUSAHAAN', name: profile.legal_name, address: profile.address, pic_name: 'Penerbit Uji Ubah', pic_phone: profile.phone, email, npwp, status: 'DISETUJUI', user_id: id } });
+      await expect(`/users/${id}`, adminToken, 'PUT', { name: 'Penerbit Uji Ubah', email, status: 'ACTIVE', roles: ['PENERBIT'], publisher: { legal_name: 'CV Cahaya Uji Baru' } });
+      const { legal_name, entity_type, address, phone } = await prisma.publisher.findUnique({ where: { user_id: id } });
+      assert.deepEqual({ legal_name, entity_type, address, phone }, { ...profile, legal_name: 'CV Cahaya Uji Baru' });
+      assert.equal((await prisma.publisherRegistration.findUnique({ where: { user_id: id } })).name, 'CV Cahaya Uji Baru', 'sertifikat penerbit memakai nama baru');
+      await prisma.publisherRegistration.delete({ where: { user_id: id } });
+      await expect(`/users/${id}?force=true`, adminToken, 'DELETE');
     });
 
     // 9. Delete Self Guard

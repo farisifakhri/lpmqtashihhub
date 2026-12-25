@@ -229,8 +229,7 @@ export const changedAccountFields = (before, data, updateFields) => {
   if (data.publisher) {
     const p = before.publisher || {};
     const n = data.publisher;
-    if (n.legal_name !== p.legal_name || (n.entity_type || 'PT') !== p.entity_type
-      || (n.address || null) !== (p.address ?? null) || (n.phone || null) !== (p.phone ?? null)) {
+    if (['legal_name', 'entity_type', 'address', 'phone'].some((key) => n[key] !== undefined && n[key] !== (p[key] ?? null))) {
       changed.push('publisher');
     }
   }
@@ -461,12 +460,8 @@ export const updateUser = async (id, data, currentUser, req) => {
     if (data.publisher && (data.roles?.includes('PENERBIT') || user.roles.some((r) => r.role.code === 'PENERBIT'))) {
       await tx.publisher.upsert({
         where: { user_id: id },
-        update: {
-          legal_name: data.publisher.legal_name,
-          entity_type: data.publisher.entity_type || 'PT',
-          address: data.publisher.address || null,
-          phone: data.publisher.phone || null,
-        },
+        // Formulir hanya mengirim nama; isian lain yang tidak dikirim tidak boleh terhapus.
+        update: data.publisher,
         create: {
           user_id: id,
           legal_name: data.publisher.legal_name,
@@ -476,6 +471,8 @@ export const updateUser = async (id, data, currentUser, req) => {
           verification_status: 'VERIFIED',
         },
       });
+      // Sertifikat penerbit membaca nama dari pendaftarannya.
+      await tx.publisherRegistration.updateMany({ where: { user_id: id }, data: { name: data.publisher.legal_name } });
     }
 
     // Perubahan status/peran Pemaraf dapat melengkapi paraf yang menunggunya; segarkan agar antrean Kepala ikut berubah.

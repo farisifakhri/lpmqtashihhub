@@ -680,6 +680,7 @@ export const DokumentatorArchivePage = () => {
                   const sttDoc = getSttDoc(item);
                   // submitted_at tetap ada setelah diparaf; dokumen lama mencatat paraf di paraf_1
                   const isTuSubmitted = Boolean(sttDoc?.content_snapshot?.tu_workflow?.submitted_at);
+                  const canArchive = canRecordArchive && POST_STT_STATUSES.includes(item.status);
 
                   return (
                     <div
@@ -770,11 +771,11 @@ export const DokumentatorArchivePage = () => {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => (canRecordArchive ? navigate(archiveHref(item.id)) : setSelectedId(item.id))}
+                            onClick={() => (canArchive ? navigate(archiveHref(item.id)) : setSelectedId(item.id))}
                             className={clsx(CARD_BUTTON, 'text-brand-fg hover:bg-brand-50')}
                           >
-                            {canRecordArchive ? <MapPin className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
-                            {canRecordArchive ? 'Catat Arsip' : 'Lihat Detail'}
+                            {canArchive ? <MapPin className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
+                            {canArchive ? 'Catat Arsip' : 'Lihat Detail'}
                           </Button>
                         </div>
                       </div>

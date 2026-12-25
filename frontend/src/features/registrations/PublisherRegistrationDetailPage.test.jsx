@@ -117,6 +117,7 @@ describe('Publisher detail and revision', () => {
     expect(screen.queryByRole('button', { name: /Kirim (permohonan|pengajuan)|Ajukan ulang/ })).not.toBeInTheDocument();
     expect(screen.getByText(/Konfirmasi pengiriman resi tidak tersedia pada tahap ini/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Konfirmasi Pengiriman ke LPMQ' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unduh Label Pengiriman' })).not.toBeInTheDocument();
   });
   it('shows intake as the next step after the publisher dispatches physical files', async () => {
     registrationApi.getDetail.mockResolvedValue({ data: {
@@ -169,6 +170,24 @@ describe('Publisher detail and revision', () => {
     fireEvent.change(screen.getByLabelText('Jumlah jilid master fisik'), { target: { value: '26' } });
     fireEvent.click(screen.getByRole('button', { name: 'Konfirmasi Pengiriman ke LPMQ' }));
     await waitFor(() => expect(registrationApi.dispatchPhysical).toHaveBeenCalledWith('r1', expect.objectContaining({ courier: 'LOKET_LPMQ', volume_count: 26 })));
+  });
+  it('unduhan label dari tombol atas langsung membuka tombol konfirmasi pengiriman', async () => {
+    vi.spyOn(registrationApi, 'downloadShippingLabelPdf').mockResolvedValue();
+    registrationApi.getDetail.mockResolvedValue({ data: { ...data, status: 'READY_FOR_VERIFICATION', physical_master_intake: null } });
+    show(); await screen.findByRole('heading', { name: 'Naskah perbaikan' });
+    expect(screen.getByRole('button', { name: 'Konfirmasi Pengiriman ke LPMQ' })).toBeDisabled();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Unduh Label Pengiriman' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Unduh Label PDF/i })[0]);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Konfirmasi Pengiriman ke LPMQ' })).toBeEnabled());
+  });
+  it('langkah "serahkan master fisik" hanya tampil selama master ditunggu', async () => {
+    registrationApi.getDetail.mockResolvedValue({ data: { ...data, status: 'READY_FOR_VERIFICATION', physical_master_intake: null } });
+    const { unmount } = show(); await screen.findByRole('heading', { name: 'Naskah perbaikan' });
+    expect(screen.getByText('Permohonan Terdaftar Resmi')).toBeInTheDocument();
+    unmount();
+    registrationApi.getDetail.mockResolvedValue({ data: { ...data, status: 'STT_ISSUED', physical_master_intake: { status: 'RECEIVED', receipt_no: 'TT-0001', volume_count: 30 } } });
+    show(); await screen.findByRole('heading', { name: 'Naskah perbaikan' });
+    expect(screen.queryByText('Permohonan Terdaftar Resmi')).not.toBeInTheDocument();
   });
   it('renders only 2 consolidated tabs and removes legacy individual tab buttons', async () => {
     show();

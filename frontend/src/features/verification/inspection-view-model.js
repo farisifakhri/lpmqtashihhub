@@ -91,6 +91,8 @@ export function getInspectionViewModel(detail, currentUser, selectedFileId, chec
   const awaitingApproval = latestResultDoc?.status === 'SUBMITTED' && registration.status === 'WAITING_VERIFICATION_APPROVAL';
   const canPemarafSign = isPemaraf && parafGate && !parafSatisfied && !alreadyParafed && parafAssignedToMe && awaitingApproval;
   const canHeadApprove = !isPemaraf && isHead && awaitingApproval && approvalReady && parafSatisfied;
+  // Pengembalian draf tidak menunggu paraf (sama dengan server): jalan keluar bila Pemaraf yang ditunjuk nonaktif.
+  const canHeadReturn = !isPemaraf && isHead && awaitingApproval;
   const parafStatus = parafGate && latestResultDoc?.status === 'SUBMITTED'
     ? { signers: parafSigners, required: parafRequired, complete: parafSatisfied, signedByMe: alreadyParafed, assignedToMe: parafAssignedToMe, isPemaraf }
     : null;
@@ -126,7 +128,7 @@ export function getInspectionViewModel(detail, currentUser, selectedFileId, chec
     canUserSignBa, isEmailFailed, isRevoked, isAssigned, isInProgress,
     isCompletedOrSubmitted, userRoles, isHead, isVerifier, isAdmin,
     isPemaraf, canPemarafSign, alreadyParafed, parafInfo, parafSatisfied,
-    isAssignedVerifier, canVerifierWork, isReadOnly, canHeadApprove, approvalReady, isSent,
+    isAssignedVerifier, canVerifierWork, isReadOnly, canHeadApprove, canHeadReturn, approvalReady, isSent,
     parafStatus, signatureChain, canVerifierSend, latestPayment, latestHandover, isPaymentVerified, canVerifierHandover,
     isWaitingDistributor, isHandoverReceived, selectedFileObj, sesuaiCount, tidakSesuaiCount,
     tidakBerlakuCount,

@@ -6,7 +6,7 @@ import kemenagLogo from '@/assets/kemenag.png';
 import lpmqLogo from '@/assets/lpmq.png';
 import { layananLabel } from '@/lib/glossary';
 
-export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) => {
+export const ShippingLabelDialog = ({ isOpen = true, onClose, onDownloaded, registration }) => {
   const printRef = useRef(null);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState(null);
@@ -95,6 +95,7 @@ export const ShippingLabelDialog = ({ isOpen = true, onClose, registration }) =>
       } else {
         await registrationApi.downloadShippingLabelPdf(registration.id, filename, undefined, addressArg);
       }
+      onDownloaded?.();
     } catch (err) {
       setError(err.message || 'Gagal mengunduh label pengiriman PDF.');
     } finally {
