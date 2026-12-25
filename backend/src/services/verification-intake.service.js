@@ -1,9 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { prisma } from '../config/database.js';
 import { archiveVerificationPdf, cleanupGeneratedFiles, dispositionTeamSnapshot } from './verification-document-pdf.service.js';
 import { audit, fail, move, registration, requireOwner, requireRole, requireStatus } from './workflow-utils.js';
 import { queueItems } from './queue-utils.js';
-import { parafProgress } from './paraf.service.js';
+import { parafProgress, pemarafGateActive } from './paraf.service.js';
 import {
   buildUnassignedVerificationWhere
 } from './queue-filters.js';
@@ -109,8 +108,7 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
           });
           const distributorId = reg.core_distributor_id;
           if (payment && distributorId) {
-            const cleanRegNo = reg.registration_no ? reg.registration_no.replace(/[^A-Za-z0-9]/g, '') : reg.id.slice(0, 8);
-            const receiptNo = `BAST-ADM-DIST-${cleanRegNo}-${randomUUID().slice(0, 6).toUpperCase()}`;
+            const receiptNo = await getNextDocumentNumber(tx, 'BERITA_ACARA_SERAH_TERIMA');
             const handover = await tx.physicalManuscriptHandover.create({
               data: {
                 registration_id: reg.id,
@@ -122,7 +120,7 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
                 condition: data.condition || 'BAIK',
                 volume_count: Number(data.volume_count) || 30,
                 handed_over_at: new Date(),
-                notes: data.notes?.trim() || 'Naskah fisik perbaikan/dumi diserahkan Helper Admin ke Distributor',
+                notes: data.notes?.trim() || null,
                 status: 'PENDING',
               },
             });
@@ -159,7 +157,8 @@ export const receivePhysicalMaster = async (id, data, user, req) => {
         }
       }
 
-      await audit(tx, user, data.decision === 'RECEIVED' ? 'RECEIVE_PHYSICAL_MASTER' : 'RETURN_PHYSICAL_MASTER', 'PhysicalMasterIntake', intake.id, intake, req, previous);
+      await audit(tx, user, data.decision === 'RECEIVED' ? 'RECEIVE_PHYSICAL_MASTER' : 'RETURN_PHYSICAL_MASTER', 'PhysicalMasterIntake', intake.id,
+        { ...intake, dispatch_courier: reg.dispatch_courier, dispatch_tracking_no: reg.dispatch_tracking_no }, req, previous);
       const publisher = await tx.publisher.findUnique({ where: { id: reg.publisher_id }, select: { user_id: true } });
       if (publisher?.user_id) await tx.notification.create({ data: {
         user_id: publisher.user_id,
@@ -370,7 +369,7 @@ export const getRegistrationReceipt = async (id, user) => {
   };
 };
 
-export const getPhysicalMasterReceipt = async (id, user) => {
+export const getPhysicalMasterReceipt = async (id, user, receivedAt = null) => {
   const reg = await prisma.registration.findUnique({
     where: { id },
     select: {
@@ -380,7 +379,7 @@ export const getPhysicalMasterReceipt = async (id, user) => {
       service_type: { select: { name: true } },
       physical_master_intake: {
         select: {
-          status: true, receipt_no: true, received_at: true, condition: true,
+          id: true, status: true, receipt_no: true, received_at: true, condition: true,
           volume_count: true, format: true, binding_method: true, notes: true, delivery_method: true,
           received_by: { select: { name: true, nip: true } },
         },
@@ -392,7 +391,18 @@ export const getPhysicalMasterReceipt = async (id, user) => {
   if (!user.roles.some(role => internalRoles.includes(role)) && reg.publisher_id !== user.publisherId) {
     fail(403, 'Tanda terima hanya dapat dilihat oleh penerbit pemilik atau petugas LPMQ.');
   }
-  if (reg.physical_master_intake?.status !== 'RECEIVED' || !reg.physical_master_intake.receipt_no) {
+  const intake = reg.physical_master_intake;
+  if (receivedAt && intake && intake.received_at?.getTime() !== Number(receivedAt)) {
+    // Baris intake ditimpa setiap naskah perbaikan/dumi masuk; tanda terima sebelumnya dibaca dari jejak audit.
+    const issued = (await prisma.auditLog.findMany({
+      where: { subject_type: 'PhysicalMasterIntake', subject_id: intake.id, action: 'RECEIVE_PHYSICAL_MASTER' },
+      select: { after_json: true, actor: { select: { name: true, nip: true } } },
+    })).find(row => Date.parse(row.after_json?.received_at) === Number(receivedAt));
+    if (!issued) fail(404, 'Tanda terima tidak ditemukan.');
+    const { dispatch_courier, dispatch_tracking_no, ...snapshot } = issued.after_json;
+    return { ...reg, dispatch_courier, dispatch_tracking_no, physical_master_intake: { ...snapshot, received_by: issued.actor } };
+  }
+  if (intake?.status !== 'RECEIVED' || !intake.receipt_no) {
     fail(409, 'Tanda terima master fisik tersedia setelah master fisik diterima petugas.');
   }
   return reg;
@@ -502,6 +512,7 @@ export const listVerificationAssignments = async (query, user) => {
     ? await prisma.approvalParaf.findMany({ where: { subject_type: 'VERIFICATION_RESULT', subject_id: { in: waitingIds } } })
     : [];
   const parafBy = new Map(parafRows.map(row => [row.subject_id, row]));
+  const gateActive = items.some(item => item.status === 'WAITING_APPROVAL') && await pemarafGateActive(prisma);
   // Nama Pemaraf yang ditunjuk agar tabel menampilkan siapa yang berhak memaraf (bukan sekadar ID).
   const assignedIds = [...new Set(parafRows.flatMap(row => (Array.isArray(row.assigned_ids) ? row.assigned_ids : [])))];
   const assignedUsers = assignedIds.length && prisma.user?.findMany
@@ -514,7 +525,8 @@ export const listVerificationAssignments = async (query, user) => {
     const pemaraf = (assigned || []).map(id => ({
       id, name: assignedUsers.find(u => u.id === id)?.name || 'Pemaraf', signed: signers.some(s => s.id === id),
     }));
-    return { ...item, paraf: row ? { signers, assigned, pemaraf, complete, required } : null };
+    // Draf yang diajukan sebelum ada akun Pemaraf belum punya baris paraf, tetapi tetap wajib diparaf.
+    return { ...item, paraf: row || (gateActive && item.status === 'WAITING_APPROVAL') ? { signers, assigned, pemaraf, complete, required } : null };
   });
   // Kalender libur untuk kartu SLA (satu query untuk seluruh halaman); tanpa ini sisa waktu di frontend menghitung hari libur.
   const now = Date.now();

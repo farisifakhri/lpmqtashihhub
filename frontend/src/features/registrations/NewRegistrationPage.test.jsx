@@ -38,10 +38,33 @@ describe('Publisher new registration handoff', () => {
     vi.spyOn(masterApi, 'getCategories').mockResolvedValue({ data: [] });
     vi.spyOn(masterApi, 'getServiceTypes').mockResolvedValue({ data: [] });
     vi.spyOn(masterApi, 'getAddons').mockResolvedValue({ data: [] });
-    vi.spyOn(registrationApi, 'listRegistrations').mockResolvedValue({ items: [] });
+    vi.spyOn(registrationApi, 'listRegistrations').mockResolvedValue({ data: [] });
     render(<MemoryRouter initialEntries={['/publisher/new-registration?perpanjangan=REG-202412-0001']}><NewRegistrationPage /></MemoryRouter>);
 
     expect(await screen.findByLabelText(/Nomor Pendaftaran Mushaf Lama/)).toHaveValue('REG-202412-0001');
+  });
+
+  it('perpanjangan menawarkan naskah ber-STT saja dan mengisi nomor lamanya saat dipilih', async () => {
+    vi.spyOn(Auth, 'useAuth').mockReturnValue({ currentUser: { id: 'publisher', roles: ['PENERBIT'] } });
+    vi.spyOn(masterApi, 'getCategories').mockResolvedValue({ data: [] });
+    vi.spyOn(masterApi, 'getServiceTypes').mockResolvedValue({ data: [] });
+    vi.spyOn(masterApi, 'getAddons').mockResolvedValue({ data: [] });
+    vi.spyOn(registrationApi, 'listRegistrations').mockResolvedValue({ data: [
+      { id: 'lama-1', registration_no: 'REG-202412-0001', title: 'Mushaf Ber-STT', official_documents: [{ id: 'stt-1' }] },
+      { id: 'lama-2', registration_no: 'REG-202412-0002', title: 'Mushaf Belum Ber-STT', official_documents: [] },
+    ] });
+    render(<MemoryRouter><NewRegistrationPage /></MemoryRouter>);
+
+    fireEvent.change(await screen.findByRole('combobox', { name: /Kategori pendaftaran/i }), { target: { value: 'Perpanjangan Tanda Tashih' } });
+    expect(await screen.findByRole('option', { name: /Mushaf Ber-STT/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Mushaf Belum Ber-STT/ })).not.toBeInTheDocument();
+
+    const pilihan = screen.getByLabelText('Pilih Naskah Terdahulu dari Sistem');
+    const nomor = screen.getByLabelText(/Nomor Pendaftaran Mushaf Lama/);
+    fireEvent.change(pilihan, { target: { value: 'lama-1' } });
+    expect(nomor).toHaveValue('REG-202412-0001');
+    fireEvent.change(nomor, { target: { value: 'REG-202301-0009' } });
+    expect(pilihan).toHaveValue('MANUAL');
   });
 
   it('restores an existing draft by ID into the form and keeps its saved attachment IDs', async () => {

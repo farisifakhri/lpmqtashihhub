@@ -132,12 +132,6 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
     if (pathname.startsWith('/publisher/new-registration')) {
       return { parent: 'Permohonan', name: 'Permohonan Naskah Baru' };
     }
-    if (pathname.startsWith('/publisher/progress')) {
-      return { parent: 'Permohonan', name: 'Lacak Status & Progres' };
-    }
-    if (pathname.startsWith('/publisher/revisions')) {
-      return { parent: 'Permohonan', name: 'Perbaikan Naskah' };
-    }
     if (pathname.startsWith('/publisher/registrations')) {
       return { parent: 'Permohonan', name: 'Daftar Permohonan Saya' };
     }

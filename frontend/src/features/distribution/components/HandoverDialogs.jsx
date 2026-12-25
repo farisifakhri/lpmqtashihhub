@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCircle2, X, AlertCircle, AlertTriangle, FileText, PackageCheck, Clock, Calendar, Building2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { handoverKindInfo } from './HandoverPanel';
+import { PHYSICAL_CONDITION_LABELS, formatPhysicalCondition } from '@/lib/glossary';
 
 const kindText = (handover) => {
   const kind = handoverKindInfo(handover);
@@ -55,9 +56,7 @@ export const HandoverDialogs = ({
                     className="w-full p-2.5 rounded-xl border border-line-strong focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 font-medium"
                     required
                   >
-                    <option value="BAIK">BAIK (Rapi & Lengkap)</option>
-                    <option value="LENGKAP">LENGKAP (30 Juz A4)</option>
-                    <option value="CUKUP">CUKUP (Dapat Disidangkan)</option>
+                    {Object.entries(PHYSICAL_CONDITION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </div>
 
@@ -143,7 +142,7 @@ export const HandoverDialogs = ({
 
             <p className="text-xs text-ink-muted leading-relaxed">
               Master fisik yang dikembalikan akan memindahkan status pengajuan naskah kembali ke{' '}
-              <span className="font-bold text-civic-warning">Perlu Perbaikan Fisik (PHYSICAL_HANDOVER_CORRECTION_REQUIRED)</span>. Pembayaran PNBP yang telah diverifikasi tetap sah (tanpa tagihan ulang) dan penerbit hanya perlu memperbaiki master fisik.
+              <span className="font-bold text-civic-warning">Perlu Koreksi Master Fisik</span>. Pembayaran PNBP yang telah diverifikasi tetap sah (tanpa tagihan ulang) dan penerbit hanya perlu memperbaiki master fisik.
             </p>
 
             <form onSubmit={handleReturnSubmit} className="space-y-4 text-xs">
@@ -263,7 +262,7 @@ export const HandoverDialogs = ({
                   Jumlah: <span className="font-semibold">{detailHandover.volume_count} Jilid A4 (Per Juz)</span>
                 </p>
                 <p className="text-ink">
-                  Kondisi: <span className="font-semibold">{detailHandover.condition || 'BAIK'}</span>
+                  Kondisi: <span className="font-semibold">{formatPhysicalCondition(detailHandover.condition)}</span>
                 </p>
                 {detailHandover.tashih_due_at && (
                   <p className="text-brand-800 font-bold">

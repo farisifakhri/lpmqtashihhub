@@ -229,8 +229,7 @@ export const changedAccountFields = (before, data, updateFields) => {
   if (data.publisher) {
     const p = before.publisher || {};
     const n = data.publisher;
-    if (n.legal_name !== p.legal_name || (n.entity_type || 'PT') !== p.entity_type
-      || (n.address || null) !== (p.address ?? null) || (n.phone || null) !== (p.phone ?? null)) {
+    if (['legal_name', 'entity_type', 'address', 'phone'].some((key) => n[key] !== undefined && n[key] !== (p[key] ?? null))) {
       changed.push('publisher');
     }
   }
@@ -426,7 +425,7 @@ export const updateUser = async (id, data, currentUser, req) => {
   if (data.nip !== undefined) updateFields.nip = normalizedNip;
   if (data.status !== undefined) updateFields.status = data.status;
 
-  if (data.password && data.password.trim().length >= 6) {
+  if (data.password) {
     updateFields.password_hash = await bcrypt.hash(data.password, 10);
     updateFields.password_changed_at = new Date();
   }
@@ -461,12 +460,8 @@ export const updateUser = async (id, data, currentUser, req) => {
     if (data.publisher && (data.roles?.includes('PENERBIT') || user.roles.some((r) => r.role.code === 'PENERBIT'))) {
       await tx.publisher.upsert({
         where: { user_id: id },
-        update: {
-          legal_name: data.publisher.legal_name,
-          entity_type: data.publisher.entity_type || 'PT',
-          address: data.publisher.address || null,
-          phone: data.publisher.phone || null,
-        },
+        // Formulir hanya mengirim nama; isian lain yang tidak dikirim tidak boleh terhapus.
+        update: data.publisher,
         create: {
           user_id: id,
           legal_name: data.publisher.legal_name,
@@ -476,6 +471,8 @@ export const updateUser = async (id, data, currentUser, req) => {
           verification_status: 'VERIFIED',
         },
       });
+      // Sertifikat penerbit membaca nama dari pendaftarannya.
+      await tx.publisherRegistration.updateMany({ where: { user_id: id }, data: { name: data.publisher.legal_name } });
     }
 
     // Perubahan status/peran Pemaraf dapat melengkapi paraf yang menunggunya; segarkan agar antrean Kepala ikut berubah.
@@ -663,6 +660,7 @@ export const deleteUser = async (id, currentUser, req) => {
   const updated = await prisma.user.update({
     where: { id },
     data: { status: 'INACTIVE' },
+    select: { id: true, name: true, email: true, status: true },
   });
   await prisma.$transaction(tx => reconcileParafsForUser(tx, id));
   await audit(prisma, currentUser, 'DEACTIVATE_USER', 'User', id, { reason: 'Memiliki riwayat transaksi resmi' }, req);
@@ -673,24 +671,6 @@ export const deleteUser = async (id, currentUser, req) => {
     message: 'Pengguna memiliki riwayat transaksi/pemeriksaan dinas; status diubah menjadi TIDAK AKTIF untuk menjaga integritas data.',
     user: updated,
   };
-};
-
-export const grantAllRolesToSuperadmin = async (userId, currentUser, req) => {
-  requireRole(currentUser, ['SUPERADMIN']);
-
-  const allRoles = await prisma.role.findMany();
-  await prisma.$transaction(async (tx) => {
-    await tx.userRole.deleteMany({ where: { user_id: userId } });
-    await tx.userRole.createMany({
-      data: allRoles.map((r) => ({
-        user_id: userId,
-        role_id: r.id,
-      })),
-    });
-    await audit(tx, currentUser, 'GRANT_ALL_ROLES', 'User', userId, { roles: allRoles.map((r) => r.code) }, req);
-  });
-
-  return getUserDetail(userId, currentUser);
 };
 
 export const requestPasswordResetForUser = async (id, currentUser, req) => {
@@ -749,7 +729,7 @@ export const requestPasswordResetForUser = async (id, currentUser, req) => {
         payload: {
           resetUrl,
           expiresMinutes: 30,
-          actorName: currentUser.name || 'Administrator',
+          message: `Halo ${user.name},\n\nAdministrator LPMQ membuat tautan untuk mengatur ulang kata sandi akun Layanan Tashih LPMQ Anda.\n\nBuka tautan berikut untuk membuat kata sandi baru:\n${resetUrl}`,
         },
       });
       sentEmail = true;
@@ -760,7 +740,8 @@ export const requestPasswordResetForUser = async (id, currentUser, req) => {
 
   let sentWa = false;
   try {
-    if (user.whatsapp_number) {
+    // Qontak hanya menerima templat yang disetujui dan belum ada templat tautan reset, jadi jangan dicatat terkirim.
+    if (user.whatsapp_number && ENV.WHATSAPP_DRIVER !== 'qontak') {
       await whatsAppProvider.sendWhatsApp({
         to: user.whatsapp_number,
         message: `Halo ${user.name},\n\nTautan pemulihan kata sandi akun LPMQ Anda telah dibuat oleh ${currentUser.name || 'Administrator'}.\n\nSilakan klik tautan berikut untuk membuat kata sandi baru:\n${resetUrl}\n\nTautan berlaku selama 30 menit.`,

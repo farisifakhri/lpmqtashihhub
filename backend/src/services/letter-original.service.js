@@ -22,12 +22,14 @@ const loaders = {
     return { bytes: buffer, filename };
   },
   'tanda-terima-fisik': async (id) => {
-    const receipt = await getPhysicalMasterReceipt(id, SYSTEM);
+    // QR lama hanya memuat ID pengajuan; tanpa waktu terima yang dibuka adalah tanda terima terakhir.
+    const [registrationId, receivedAt] = id.split('~');
+    const receipt = await getPhysicalMasterReceipt(registrationId, SYSTEM, receivedAt);
     return { bytes: await renderPhysicalMasterReceiptPdf(receipt), filename: `tanda-terima-${receipt.registration_no}.pdf` };
   },
   bast: async (id) => {
     const handover = await getHandoverDetail(id, SYSTEM);
-    return { bytes: await renderHandoverPdf(handover), filename: `BAST-${handover.receipt_no || handover.id}.pdf` };
+    return { bytes: await renderHandoverPdf(handover), filename: `${handover.receipt_no || `BAST-${handover.id}`}.pdf` };
   },
   'surat-master': async (id) => {
     // QR hanya tercetak pada surat bertanda tangan; draf tidak boleh terbuka lewat tautan publik.

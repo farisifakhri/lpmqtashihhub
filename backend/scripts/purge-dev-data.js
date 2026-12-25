@@ -1,5 +1,8 @@
+import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+
+if (process.env.NODE_ENV === 'production') throw new Error('Skrip ini menghapus semua pengajuan dan tidak boleh dijalankan di production.');
 
 const prisma = new PrismaClient();
 

@@ -9,6 +9,7 @@ import { prisma } from '../config/database.js';
 import { ENV } from '../config/env.js';
 import { fail } from './workflow-utils.js';
 import { decisionLabel } from '../utils/user-messages.js';
+import { KEPALA_NAME, KEPALA_NIP, KEPALA_TITLE, kepalaSigner, officer } from '../utils/officials.js';
 import { readStoredFile } from './storage.service.js';
 
 const storageRoot = fileURLToPath(new URL('../../storage/private/', import.meta.url));
@@ -19,9 +20,8 @@ const label = {
   SURAT_PEMBERITAHUAN_HASIL_VERIFIKASI: 'SURAT PEMBERITAHUAN HASIL VERIFIKASI',
   BERITA_ACARA_VERIFIKASI: 'BERITA ACARA VERIFIKASI',
 };
-const KEPALA_TITLE = "Kepala Lajnah Pentashihan Mushaf Al-Qur'an";
-const KEPALA_NAME = 'Dr. H. Abdul Aziz Sidqi, M.Ag.';
-const KEPALA_NIP = '197106061998031006';
+// Verifikator pada surat bila akun pemeriksanya bukan nama orang (keputusan UAT U-03).
+const DEFAULT_VERIFIER = { name: 'Ahmad Falahudin, S.S', nip: '199409252022031001' };
 
 // "9 Desember 2026 Pukul 08.21 WIB"; weekday=true -> "Rabu, 9 Desember 2026 Pukul 08.21 WIB"
 export function jakartaDateTimeLabel(value, weekday = false) {
@@ -53,6 +53,27 @@ export async function dispositionTeamSnapshot(tx, registrationId) {
     category_label: categoryLabel(reg?.registration_category || reg?.registration_type),
     distributor_name: nameOf(reg?.core_distributor_id),
     documenter_name: nameOf(reg?.core_documenter_id),
+  };
+}
+
+// Snapshot lama tidak memuat identitas penerbit, NIP verifikator, dan lama layanan: lengkapi dari data terkini.
+async function letterFacts(document, snap) {
+  if (!document.registration_id || document.document_type === 'NOTA_DINAS_VERIFIKASI') return {};
+  const [reg, verifier] = await Promise.all([
+    prisma.registration.findUnique({
+      where: { id: document.registration_id },
+      select: { registration_category: true, registration_type: true, fee_sla_snapshot: true, publisher: { select: { legal_name: true, address: true, nomor_induk_penerbit: true } } },
+    }),
+    snap.verifier_id ? prisma.user.findUnique({ where: { id: snap.verifier_id }, select: { nip: true } }) : null,
+  ]);
+  return {
+    publisher_name: reg?.publisher?.legal_name,
+    publisher_address: reg?.publisher?.address,
+    publisher_no: reg?.publisher?.nomor_induk_penerbit,
+    category_label: categoryLabel(reg?.registration_category || reg?.registration_type),
+    service_days: reg?.fee_sla_snapshot?.sla_initial_days,
+    stt_count: reg?.fee_sla_snapshot?.total_variant_count,
+    verifier_nip: verifier?.nip,
   };
 }
 
@@ -204,7 +225,11 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     if (row) flush();
   };
 
-  const content = document.content_snapshot || {};
+  const snapshot = document.content_snapshot || {};
+  const content = { ...(await letterFacts(document, snapshot)), ...Object.fromEntries(Object.entries(snapshot).filter(([, value]) => value != null && value !== '')) };
+  // NIP selalu milik nama yang tercetak; akun tanpa NIP dicetak "-", bukan NIP pegawai lain.
+  const verifier = officer({ name: content.verifier_name, nip: content.verifier_nip }) || DEFAULT_VERIFIER;
+  const kepala = kepalaSigner(approver);
   const date =
     approvedAt ||
     (content.assigned_at
@@ -602,22 +627,6 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     page.drawText('Verifikator Pemeriksa,', { x: signLeftX, y, font, size: 8, color: black });
     page.drawText('Kepala Lajnah Pentashihan Mushaf Al-Qur\'an,', { x: signRightX, y, font: bold, size: 8, color: black });
 
-    const defaultVerifierName = 'Ahmad Falahudin, S.S';
-    const defaultVerifierNip = '199409252022031001';
-    const vName = (content.verifier_name && !content.verifier_name.includes('Admin') && content.verifier_name !== '-')
-      ? content.verifier_name
-      : defaultVerifierName;
-    const vNip = content.verifier_nip || defaultVerifierNip;
-
-    const defaultKepalaName = 'Dr. H. Abdul Aziz Sidqi, M.Ag.';
-    const defaultKepalaNip = '197106061998031006';
-    const kName = (approver && approver.name && !approver.name.includes('Super Admin'))
-      ? approver.name
-      : defaultKepalaName;
-    const kNip = (approver && approver.nip && !approver.name?.includes('Super Admin'))
-      ? approver.nip
-      : defaultKepalaNip;
-
     // Stempel / Paraf Digital Verifikator
     page.drawRectangle({
       x: signLeftX,
@@ -646,11 +655,11 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     }
 
     y -= 45;
-    page.drawText(safeText(vName, bold), { x: signLeftX, y, font: bold, size: 8, color: black });
-    page.drawText(safeText(kName, bold), { x: signRightX, y, font: bold, size: 8, color: black });
+    page.drawText(safeText(verifier.name, bold), { x: signLeftX, y, font: bold, size: 8, color: black });
+    page.drawText(safeText(kepala.name, bold), { x: signRightX, y, font: bold, size: 8, color: black });
     y -= 10;
-    page.drawText(`NIP. ${vNip}`, { x: signLeftX, y, font, size: 7.5, color: darkGray });
-    page.drawText(`NIP. ${kNip}`, { x: signRightX, y, font, size: 7.5, color: darkGray });
+    page.drawText(`NIP. ${verifier.nip}`, { x: signLeftX, y, font, size: 7.5, color: darkGray });
+    page.drawText(`NIP. ${kepala.nip}`, { x: signRightX, y, font, size: 7.5, color: darkGray });
   } else if (document.document_type === 'BERITA_ACARA_VERIFIKASI') {
     // BERITA ACARA HASIL VERIFIKASI NASKAH MASTER
     const baTitle1 = 'BERITA ACARA';
@@ -688,7 +697,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
 
     const specs = [
       ['Nama Penerbit', content.publisher_name || '-'],
-      ['ID Penerbit', content.publisher_id ? String(content.publisher_id).slice(0, 8) : '-'],
+      ['Nomor Induk Penerbit', content.publisher_no || '-'],
       ['Nama Produk/Mushaf', content.title || '-'],
       ['Nomor pendaftaran mushaf', content.registration_no || '-'],
       ['Jenis pendaftaran mushaf', content.category_label || 'Tanda tashih mushaf baru'],
@@ -733,8 +742,8 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     for (const [no, label, codes] of checkRows) {
       const rowH = 16.5;
       const matched = checklistData.find(c => Array.isArray(codes) ? codes.includes(c.code) : c.code === codes);
-      const isSesuai = content.decision === 'PASSED' || (matched && matched.result === 'SESUAI');
       const isNa = matched?.result === 'TIDAK_BERLAKU';
+      const isSesuai = !isNa && (content.decision === 'PASSED' || matched?.result === 'SESUAI');
       const note = matched?.notes || (isSesuai ? 'Sesuai' : (isNa ? 'Tidak Berlaku' : '-'));
 
       page.drawRectangle({ x: margin, y: y - rowH, width: contentWidth, height: rowH, borderColor: tableBorder, borderWidth: 0.5 });
@@ -762,9 +771,9 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     y -= 11;
     page.drawText(`[ ${isLolos ? 'V' : ' '} ] Dilakukan pentashihan dengan ketentuan sebagai berikut:`, { x: margin, y, font, size: 8, color: black });
     y -= 11;
-    page.drawText('    Waktu Layanan Pentashihan : 30 hari kerja', { x: margin + 15, y, font, size: 7.5, color: black });
+    page.drawText(`    Waktu Layanan Pentashihan : ${content.service_days ? `${content.service_days} hari kerja` : '-'}`, { x: margin + 15, y, font, size: 7.5, color: black });
     y -= 11;
-    page.drawText('    Jumlah Surat Tanda Tashih : 1 Surat Tanda Tashih', { x: margin + 15, y, font, size: 7.5, color: black });
+    page.drawText(`    Jumlah Surat Tanda Tashih : ${content.stt_count || 1} Surat Tanda Tashih`, { x: margin + 15, y, font, size: 7.5, color: black });
     y -= 11;
     if (content.billing_no) {
       page.drawText(`    Ketentuan PNBP : Kode Billing ${content.billing_no} | Total Rp ${Number(content.billing_amount || 0).toLocaleString('id-ID')}`, { x: margin + 15, y, font: bold, size: 7.5, color: black });
@@ -782,11 +791,6 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     page.drawText('Mengetahui :', { x: signRightX, y, font: bold, size: 8, color: black });
     y -= 11;
     page.drawText('Verifikator LPMQ,', { x: signRightX, y, font: bold, size: 8, color: black });
-
-    const baVerifierName = (content.verifier_name && !content.verifier_name.includes('Admin') && content.verifier_name !== 'Verifikator')
-      ? content.verifier_name
-      : 'Ahmad Falahudin, S.S';
-    const baVerifierNip = content.verifier_nip || '199409252022031001';
 
     page.drawRectangle({
       x: signRightX,
@@ -806,9 +810,9 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     });
 
     y -= 42;
-    page.drawText(safeText(baVerifierName, bold), { x: signRightX, y, font: bold, size: 8, color: black });
+    page.drawText(safeText(verifier.name, bold), { x: signRightX, y, font: bold, size: 8, color: black });
     y -= 10;
-    page.drawText(`NIP. ${baVerifierNip}`, { x: signRightX, y, font, size: 7.5, color: darkGray });
+    page.drawText(`NIP. ${verifier.nip}`, { x: signRightX, y, font, size: 7.5, color: darkGray });
 
   } else {
     // Dokumen Jenis Lain
@@ -850,8 +854,7 @@ export async function renderVerificationPdf(document, { draft = false, approver 
     if (effectivePemarafName) {
       line(`Pemaraf           : ${effectivePemarafName}`, false, 7.5);
     }
-    const approverName = document.document_type === 'NOTA_DINAS_VERIFIKASI' ? KEPALA_NAME : approver?.name;
-    line(`Pejabat Penyetuju : ${approverName || '-'}`, false, 7.5);
+    line(`Pejabat Penyetuju : ${document.document_type === 'NOTA_DINAS_VERIFIKASI' ? KEPALA_NAME : kepala.name}`, false, 7.5);
     line(`Waktu Persetujuan : ${approvedAt ? jakartaDateTimeLabel(approvedAt) : '-'}`, false, 7.5);
     const qrData = await QRCode.toDataURL(verificationUrl(document.qr_token), { errorCorrectionLevel: 'M', margin: 1, width: 256 });
     const qr = await pdf.embedPng(Buffer.from(qrData.split(',')[1], 'base64'));
@@ -921,7 +924,7 @@ export async function publicVerifiedPdf(token) {
 export async function publicVerification(token, candidate = null) {
   if (!/^[0-9a-f-]{36}$/i.test(token)) fail(404, 'Dokumen tidak ditemukan.');
   const doc = await prisma.verificationDocument.findUnique({ where: { qr_token: token }, include: {
-    created_by: { select: { name: true } }, approved_by: { select: { name: true } },
+    created_by: { select: { name: true } }, approved_by: { select: { name: true, nip: true } },
   } });
   if (!doc || !doc.file_id || !doc.approved_at) fail(404, 'Dokumen belum diterbitkan untuk verifikasi publik.');
   const archive = await prisma.storedFile.findUnique({ where: { id: doc.file_id } });
@@ -938,7 +941,7 @@ export async function publicVerification(token, candidate = null) {
     document_type: doc.document_type, document_no: doc.document_no, version: doc.version,
     status: doc.status, created_by: doc.created_by?.name || null,
     // Disposisi diterbitkan sistem atas nama Kepala LPMQ, sama seperti di PDF.
-    approved_by: doc.document_type === 'NOTA_DINAS_VERIFIKASI' ? KEPALA_NAME : (doc.approved_by?.name || null),
+    approved_by: doc.document_type === 'NOTA_DINAS_VERIFIKASI' ? KEPALA_NAME : kepalaSigner(doc.approved_by).name,
     approved_at: doc.approved_at,
     superseded_by_version: superseded?.version || null,
     archive_integrity: archiveMatches ? 'MATCH' : 'MISMATCH',

@@ -2,7 +2,8 @@ import './pdf-text-guard.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { drawLetterQr } from './letter-link.service.js';
+import { drawLetterQr, masterReceiptLetterId } from './letter-link.service.js';
+import { officer } from '../utils/officials.js';
 
 const logoPath = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
@@ -15,8 +16,9 @@ const printable = value =>
     .replace(/[^\x20-\x7E]/g, ' ');
 
 // Label baca manusia untuk kode yang tersimpan (sama dengan pilihan di halaman penerimaan & glosarium frontend).
-const BINDING_LABELS = { PER_JUZ: 'Per Juz' };
-const CONDITION_LABELS = { BAIK: 'Baik & lengkap', LENGKAP_CATATAN: 'Ada catatan', CACAT: 'Cacat / buram' };
+const BINDING_LABELS = { PER_JUZ: 'Per Juz', JILID_LEPAS: 'Jilid lepas' };
+const CONDITION_LABELS = { BAIK: 'Baik & lengkap', LENGKAP: 'Lengkap', LENGKAP_CATATAN: 'Ada catatan', CUKUP: 'Cukup, dapat disidangkan', CACAT: 'Cacat / buram' };
+export const conditionText = condition => CONDITION_LABELS[condition] || condition || CONDITION_LABELS.BAIK;
 const COURIER_LABELS = {
   LOKET_LPMQ: 'Serah langsung ke Kantor LPMQ',
   POS_INDONESIA: 'Pos Indonesia',
@@ -152,6 +154,7 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
 
   // 4. Data Rincian Penerimaan Fisik
   const note = officerNote(intake.notes);
+  const receiver = officer(intake.received_by);
   const rows = [
     ['Nomor Registrasi Permohonan', reg.registration_no || '-'],
     ['Tanggal & Waktu Penerimaan', dateFormatted],
@@ -161,8 +164,8 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
     ['Jumlah Master Fisik', `${intake.volume_count ?? '-'} jilid`],
     ['Format & Penjilidan', `${intake.format || 'A4'} / ${BINDING_LABELS[intake.binding_method] || intake.binding_method || 'Per Juz'}`],
     ['Cara Penyerahan', deliveryText(reg)],
-    ['Kondisi Naskah saat Diterima', CONDITION_LABELS[intake.condition] || intake.condition || CONDITION_LABELS.BAIK],
-    ['Petugas Penerima Naskah', intake.received_by?.name || '-'],
+    ['Kondisi Naskah saat Diterima', conditionText(intake.condition)],
+    ['Petugas Penerima Naskah', receiver?.name || 'Petugas LPMQ'],
     ...(note ? [['Catatan Pemeriksaan Naskah', note]] : []),
   ].map((row, i) => [String(i + 1), ...row]);
 
@@ -260,7 +263,7 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
   // 5. Klausul Pernyataan Resmi
   const statement = [
     'Master cetak fisik di atas telah diperiksa kelengkapan fisiknya dan dinyatakan diterima di Penerimaan Naskah',
-    'Lajnah Pentashihan Mushaf Al-Qur\'an untuk diproses ke tahapan penugasan verifikator dan pemeriksaan naskah.',
+    'Lajnah Pentashihan Mushaf Al-Qur\'an untuk diproses sesuai tahapan layanan pentashihan.',
     'Harap simpan lembar tanda terima ini sebagai bukti sah penyerahan dokumen fisik.',
   ];
   for (const st of statement) {
@@ -288,7 +291,7 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
   const colLeftX = margin + 20;
   const colRightX = 595 - margin - 190;
   // QR surat asli di antara dua kolom tanda tangan.
-  await drawLetterQr(pdf, page, 'tanda-terima-fisik', reg.id, { x: 272, y: y - 60 });
+  await drawLetterQr(pdf, page, 'tanda-terima-fisik', masterReceiptLetterId(reg.id, intake.received_at), { x: 272, y: y - 60 });
   page.drawText('Pindai: surat asli', { x: 266, y: y - 69, size: 6.5, font: italic, color: darkGray });
 
   page.drawText('Yang menyerahkan,', {
@@ -334,7 +337,7 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
     color: black,
   });
 
-  const officerSigner = printable(intake.received_by?.name || 'Petugas Penerima');
+  const officerSigner = printable(receiver?.name || 'Petugas LPMQ');
   page.drawText(`( ${officerSigner} )`, {
     x: colRightX,
     y,
@@ -351,7 +354,7 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
     font: italic,
     color: darkGray,
   });
-  const officerNip = intake.received_by?.nip;
+  const officerNip = receiver?.nip;
   page.drawText(hasValue(officerNip) ? `NIP. ${printable(officerNip)}` : 'NIP. .................................................', {
     x: colRightX,
     y,
@@ -375,7 +378,7 @@ export async function renderPhysicalMasterReceiptPdf(reg) {
     font: italic,
     color: darkGray,
   });
-  page.drawText('Kementerian Agama Republik Indonesia - Badan Litbang dan Diklat - Lajnah Pentashihan Mushaf Al-Qur\'an.', {
+  page.drawText('Kementerian Agama Republik Indonesia - Badan Moderasi Beragama dan Pengembangan Sumber Daya Manusia - Lajnah Pentashihan Mushaf Al-Qur\'an.', {
     x: margin,
     y: footerY - 5,
     size: 6.5,

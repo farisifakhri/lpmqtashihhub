@@ -49,10 +49,8 @@ router.get('/registrations/:id/physical-master/receipt-pdf', authenticate, valid
 router.get('/registrations/:id/latest-verification-assignment', authenticate, authorize('KEPALA_LPMQ', 'VERIFIKATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(latestAssignmentSchema), action(req => review.getLatestVerificationAssignment(req.params.id, req.user)));
 router.post('/registrations/:id/verification-assignments', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), validate(createVerificationAssignmentSchema), action(req => intake.createVerificationAssignment(req.params.id, req.body, req.user, req), 201));
 router.get('/verification-assignments', authenticate, authorize('KEPALA_LPMQ', 'VERIFIKATOR', 'ADMIN_INTERNAL', 'SUPERADMIN'), validate(verificationInboxSchema), action(req => intake.listVerificationAssignments(req.query, req.user)));
-router.get('/verification/verifiers', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => intake.listVerifiers(req.query, req.user)));
 router.get('/verification-verifiers', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => intake.listVerifiers(req.query, req.user)));
 router.get('/verification-disposition-number-preview', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => intake.getDispositionNumberPreview(req.user)));
-router.get('/verification/unassigned-registrations', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => intake.listUnassignedRegistrations(req.query, req.user)));
 router.get('/verification-assignment-candidates', authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN'), action(req => intake.listUnassignedRegistrations(req.query, req.user)));
 
 // PR-VER-03: Pemeriksaan berkas & penyusunan draf surat hasil verifikasi (Epic D)
@@ -78,13 +76,10 @@ router.post('/verification-documents/:id/retry-email', authenticate, authorize('
 router.post('/verification-documents/:id/paraf-override', authenticate, authorize('KEPALA_LPMQ', 'SUPERADMIN'), validate(overrideParafSchema), action(req => review.overrideVerificationParaf(req.params.id, req.body, req.user, req)));
 
 router.post('/verification-documents/:id/approve', authenticate, authorize('KEPALA_LPMQ'), validate(documentIdSchema), action(req => review.approveVerificationDocument(req.params.id, req.user, req)));
-router.post('/verification-results/:id/approve', authenticate, authorize('KEPALA_LPMQ'), validate(documentIdSchema), action(req => review.approveVerificationDocument(req.params.id, req.user, req)));
 
 router.post('/verification-documents/:id/return', authenticate, authorize('KEPALA_LPMQ'), validate(returnVerificationSchema), action(req => review.returnVerificationDocument(req.params.id, req.body, req.user, req)));
-router.post('/verification-results/:id/return', authenticate, authorize('KEPALA_LPMQ'), validate(returnVerificationSchema), action(req => review.returnVerificationDocument(req.params.id, req.body, req.user, req)));
 
 router.post('/verification-documents/:id/send', authenticate, authorize('VERIFIKATOR', 'SUPERADMIN'), validate(sendVerificationSchema), action(req => review.sendVerificationResult(req.params.id, req.body, req.user, req)));
-router.post('/verification-results/:id/send', authenticate, authorize('VERIFIKATOR', 'SUPERADMIN'), validate(sendVerificationSchema), action(req => review.sendVerificationResult(req.params.id, req.body, req.user, req)));
 
 router.get('/verification-documents/:id', authenticate, validate(documentIdSchema), action(req => review.getVerificationDocument(req.params.id, req.user)));
 router.get('/verification-documents/:id/pdf', authenticate, validate(documentIdSchema), async (req, res, next) => {
@@ -102,7 +97,7 @@ router.get('/verification-documents/:id/pdf', authenticate, validate(documentIdS
       bytes = await renderVerificationPdf(doc, { draft: true });
     }
     res.set('Content-Type', 'application/pdf');
-    res.set('Content-Disposition', `inline; filename="verifikasi-${doc.id}.pdf"`);
+    res.set('Content-Disposition', `inline; filename="${String(doc.document_no || 'draf-surat-verifikasi').replace(/[^A-Za-z0-9._-]/g, '-')}.pdf"`);
     res.set('Cache-Control', 'private, no-store');
     res.send(bytes);
   } catch (error) { next(error); }

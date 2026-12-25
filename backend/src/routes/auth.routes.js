@@ -4,7 +4,6 @@ import { validate } from '../middlewares/validate.middleware.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import {
   loginSchema,
-  registerPublisherSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   changePasswordSchema,
@@ -14,7 +13,6 @@ import {
   authRateLimiter,
   authIpRateLimiter,
   authAccountRateLimiter,
-  registrationRateLimiter,
   forgotPasswordRateLimiter,
   resetPasswordIpRateLimiter,
   resetPasswordGlobalRateLimiter,
@@ -23,12 +21,6 @@ import {
 const router = Router();
 
 router.post('/login', authIpRateLimiter, authRateLimiter, authAccountRateLimiter, validate(loginSchema), authController.login);
-router.post(
-  '/register-publisher',
-  registrationRateLimiter,
-  validate(registerPublisherSchema),
-  authController.registerPublisher
-);
 router.post('/forgot-password', forgotPasswordRateLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
 router.post('/reset-password', resetPasswordIpRateLimiter, resetPasswordGlobalRateLimiter, validate(resetPasswordSchema), authController.resetPassword);
 router.post('/change-password', authenticate, validate(changePasswordSchema), authController.changePassword);

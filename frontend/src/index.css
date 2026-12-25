@@ -345,6 +345,11 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   background: rgba(236, 243, 158, 0.5);
 }
 
+/* Lapisan layar penuh di dalam wadah space-y-* ikut kena margin atas, sehingga strip atas halaman tidak tertutup. */
+.fixed.inset-0 {
+  margin: 0 !important;
+}
+
 @layer utilities {
   .bg-brand-fill {
     background-color: #579b0a;

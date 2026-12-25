@@ -149,7 +149,7 @@ export const returnPayment = (id, data, user, req) => prisma.$transaction(async 
   requireStatus(reg, ['PAYMENT_VERIFICATION']);
   const payment = await tx.paymentRecord.findUnique({ where: { id } });
   if (payment.status !== 'PAID') {
-    fail(409, 'Hanya pembayaran yang menunggu verifikasi (PAID) yang dapat dikembalikan.');
+    fail(409, 'Hanya pembayaran yang menunggu verifikasi yang dapat dikembalikan.');
   }
 
   const updated = await tx.paymentRecord.update({

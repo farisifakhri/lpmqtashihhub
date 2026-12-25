@@ -48,6 +48,8 @@ const localDay = (value) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+const INTAKE_STATUS_LABELS = { PENDING: 'Belum diterima', RECEIVED: 'Sudah diterima', RETURNED: 'Dikembalikan ke penerbit' };
+
 const MetaItem = ({ label, children }) => (
   <div className="min-w-0">
     <dt className="text-2xs font-semibold uppercase tracking-wider text-ink-muted">{label}</dt>
@@ -137,7 +139,7 @@ const ArchiveDetail = ({ id, canRecordArchive, canRevoke, onBack, onSaved }) => 
               <MetaItem label="Tanggal Pendaftaran">{fmtDate(reg.created_at)}</MetaItem>
               <MetaItem label="Masuk Tahap Saat Ini">{fmtDate(reg.stage_entered_at)}</MetaItem>
               <MetaItem label="Master Fisik">
-                {intake ? `${intake.status || '—'}${intake.volume_count ? ` · ${intake.volume_count} jilid` : ''}${intake.received_at ? ` · diterima ${fmtDate(intake.received_at)}` : ''}` : null}
+                {intake ? `${INTAKE_STATUS_LABELS[intake.status] || '—'}${intake.volume_count ? ` · ${intake.volume_count} jilid` : ''}${intake.received_at ? ` · diterima ${fmtDate(intake.received_at)}` : ''}` : null}
               </MetaItem>
               <MetaItem label="Status Arsip">
                 {archive

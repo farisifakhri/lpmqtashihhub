@@ -12,7 +12,7 @@ import { ReportDataTable } from './ReportDataTable.jsx';
 import { formatReportValue, periodForPreset, reportQueryForPeriod } from './report-dashboard.utils.js';
 
 const PERIOD_OPTIONS = [
-  ['all', 'All Time'],
+  ['all', 'Semua waktu'],
   ['today', 'Hari ini'],
   ['last7', '7 hari terakhir'],
   ['last30', '30 hari terakhir'],
@@ -72,7 +72,7 @@ export function SlaReportDashboardPage() {
   const dateQuery = reportQueryForPeriod(period);
   const canLoadPeriod = dateQuery !== null;
   const periodLabel = period.preset === 'all'
-    ? 'All Time — seluruh data yang tersimpan'
+    ? 'Semua waktu, seluruh data yang tersimpan'
     : period.from && period.to
       ? `${formatReportValue(period.from, 'date')} – ${formatReportValue(period.to, 'date')} WIB`
       : 'Pilih tanggal awal dan akhir';

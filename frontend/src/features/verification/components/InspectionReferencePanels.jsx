@@ -5,7 +5,17 @@ import { PrivateFileViewer } from '@/components/common/PrivateFileViewer';
 import { Button } from '@/components/ui/Button';
 import { jenisNaskahName } from '@/lib/item-calculator';
 import { FileText, Building2, Clock, PackageCheck, Calendar, History, Copy, Check, Eye, Download, ExternalLink, BookOpen, Layers, FileCode, AlertCircle, Calculator, CreditCard } from 'lucide-react';
-import { layananLabel } from '@/lib/glossary';
+import { formatPhysicalCondition, layananLabel } from '@/lib/glossary';
+
+const ASSIGNMENT_STATUS_LABELS = {
+  ASSIGNED: 'Ditugaskan',
+  IN_PROGRESS: 'Sedang Memeriksa',
+  WAITING_APPROVAL: 'Menunggu Persetujuan',
+  WAITING_SIGNATURE: 'Menunggu Tanda Tangan',
+  READY_TO_SEND: 'Siap Dikirim',
+  COMPLETED: 'Selesai',
+  REVOKED: 'Dicabut',
+};
 
 export const InspectionReferencePanels = ({
   activeMobileTab, registration, publisher, notaDinas, assignment, formatDate,
@@ -59,7 +69,7 @@ export const InspectionReferencePanels = ({
     const type = f.type || f.file_type;
     if (type === 'COVER') return 'Sampul / Cover';
     if (type === 'SURAT_PERMOHONAN' || f.file_id === registration.foreign_metadata?.surat_permohonan_file_id) return 'Surat Permohonan';
-    if (type === 'SAMPLE_PAGE_1_5') return 'Sampel Hal 1-5';
+    if (type === 'SAMPLE_PAGE_1_5') return 'Sampel Hal 1-3';
     if (type === 'FOREIGN_TASHIH_CERTIFICATE') return 'Bukti Tashih';
     if (type === 'INTERNAL_TASHIH_PROOF') return 'Bukti Tashih Internal';
     if (type === 'SURAT_PERNYATAAN') return 'Surat Pernyataan';
@@ -94,7 +104,7 @@ export const InspectionReferencePanels = ({
             <div className="border-t border-line pt-2.5 space-y-1">
               <span className="text-ink-muted block text-xs">Penerbit Pemohon</span>
               <strong className="text-ink font-semibold block">{publisher.legal_name || '-'}</strong>
-              <p className="text-ink-muted text-xs truncate">{publisher.address || 'Alamat kantor terdaftar'}</p>
+              <p className="text-ink-muted text-xs truncate">{publisher.address || 'Alamat belum diisi'}</p>
             </div>
 
             <div className="border-t border-line pt-2.5 space-y-1">
@@ -270,9 +280,9 @@ export const InspectionReferencePanels = ({
                   <strong className="font-mono text-ink">{physicalMaster.receipt_no}</strong>
                 </p>
                 <p>
-                  Format: <strong>{physicalMaster.format || 'A4'}</strong> · {physicalMaster.volume_count || 30} Jilid
+                  Format: <strong>{physicalMaster.format || 'A4'}</strong> · {physicalMaster.volume_count || '-'} Jilid
                 </p>
-                <p>Kondisi: <span className="font-semibold text-brand-800">{physicalMaster.condition || 'Baik'}</span></p>
+                <p>Kondisi: <span className="font-semibold text-brand-800">{formatPhysicalCondition(physicalMaster.condition)}</span></p>
               </div>
             ) : (
               <p className="text-ink-muted text-xs">
@@ -297,7 +307,7 @@ export const InspectionReferencePanels = ({
                       <div className="flex items-center justify-between">
                         <span>{h.verifier?.name || 'Verifikator'}</span>
                         <span className={`px-1.5 py-0.5 rounded text-xs font-bold ${h.status === 'REVOKED' ? 'bg-civic-dangerSoft text-civic-danger' : (isCur ? 'bg-brand-100 text-brand-800' : 'bg-surface-subtle text-ink')}`}>
-                          {h.status === 'REVOKED' ? 'Dicabut' : h.status === 'ASSIGNED' ? 'Ditugaskan' : h.status === 'IN_PROGRESS' ? 'Sedang Memeriksa' : h.status === 'COMPLETED' ? 'Selesai' : (h.status || 'Aktif')}
+                          {ASSIGNMENT_STATUS_LABELS[h.status] || 'Aktif'}
                         </span>
                       </div>
                       {hNota?.document_no && (
@@ -318,14 +328,11 @@ export const InspectionReferencePanels = ({
           )}
 
           {/* Petugas Verifikator */}
-          {assignment.assigned_to && (
+          {assignment.verifier && (
             <AssignedOfficer
-              officer={{
-                name: assignment.assigned_to.name || 'Drs. H. M. Sholihin',
-                nip: assignment.assigned_to.nip || '197508122002121002',
-                role: 'Verifikator Berkas & Naskah',
-              }}
-              label="Verifikator Pemeriksa"
+              name={assignment.verifier.name}
+              role="Verifikator Berkas & Naskah"
+              assignedAt={assignment.assigned_at}
             />
           )}
         </div>

@@ -490,7 +490,7 @@ export const InternalPaymentQueuePage = () => {
               {selectedPayment.registration?.publisher?.legal_name || '-'}
             </strong>
             <p className="text-ink-muted text-xs truncate">
-              {selectedPayment.registration?.publisher?.address || 'Alamat terdaftar'}
+              {selectedPayment.registration?.publisher?.address || 'Alamat belum diisi'}
             </p>
           </div>
 
@@ -529,11 +529,6 @@ export const InternalPaymentQueuePage = () => {
               Pratinjau Bukti Setor / Slip Pembayaran Bank
             </h3>
           </div>
-          {selectedPayment.receipt_file_id && (
-            <span className="font-mono text-xs text-ink-muted">
-              ID Berkas: {selectedPayment.receipt_file_id.substring(0, 8)}...
-            </span>
-          )}
         </div>
 
         <div className="p-4">
@@ -738,7 +733,7 @@ export const InternalPaymentQueuePage = () => {
           description="Pastikan data NTPN dan bukti transfer bank telah cocok dengan catatan persepsi kas negara."
           objectName={`Billing SIMPONI #${selectedPayment.billing_no}`}
           nextActor="Petugas Distributor (Serah-Terima Master Fisik)"
-          statusChange="PAID -> VERIFIED"
+          statusChange="Perlu verifikasi → Lunas & sah"
           irreversibleConsequence="Pengesahan pembayaran PNBP bersifat permanen dan mencatatkan penerimaan kas negara. Naskah akan langsung melangkah ke penyerahan master fisik."
           summaryItems={[
             { label: 'Nomor Billing', value: selectedPayment.billing_no },
@@ -747,7 +742,7 @@ export const InternalPaymentQueuePage = () => {
             { label: 'Nomor NTPN', value: selectedPayment.external_ref || 'Belum diisi' },
             { label: 'Nominal Tarif', value: formatCurrency(selectedPayment.amount) },
           ]}
-          impactMessage="Status pembayaran akan menjadi LUNAS (VERIFIED) dan naskah resmi siap diserahkan ke Distributor Pentashihan (Langkah 7 SOP)."
+          impactMessage="Status pembayaran akan menjadi Lunas dan naskah resmi siap diserahkan ke Distributor Pentashihan (Langkah 7 SOP)."
           confirmLabel={actionLoading ? 'Memproses...' : 'Sahkan & Tetapkan Lunas'}
           confirmVariant="primary"
           loading={actionLoading}
@@ -773,7 +768,7 @@ export const InternalPaymentQueuePage = () => {
             </div>
 
             <p className="text-xs text-ink-muted leading-relaxed">
-              Berikan alasan penolakan secara jelas kepada penerbit (misalnya: nominal transfer kurang, NTPN salah, atau bukti buram). Status tagihan akan dikembalikan ke <b>Menunggu Pembayaran (UNPAID)</b>.
+              Berikan alasan penolakan secara jelas kepada penerbit (misalnya: nominal transfer kurang, NTPN salah, atau bukti buram). Status tagihan akan dikembalikan ke <b>Menunggu Pembayaran</b>.
             </p>
 
             <form onSubmit={handleRejectSubmit} className="space-y-4">

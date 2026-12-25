@@ -3,6 +3,8 @@
 import 'dotenv/config';
 import { prisma } from '../src/config/database.js';
 
+if (process.env.NODE_ENV === 'production') throw new Error('Skrip data contoh tidak boleh dijalankan di production.');
+
 const REG_NO = 'REG-UJI-STT-PEGON';
 
 async function main() {

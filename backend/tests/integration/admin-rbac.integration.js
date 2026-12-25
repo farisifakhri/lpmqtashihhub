@@ -39,11 +39,9 @@ try {
 
   // Write-denial tests first: the new admin is NOT an operational substitute.
   for (const status of ['VERIFICATION_APPROVED', 'IN_VERIFICATION']) {
-    await deny(`/registrations/${pending.id}/status`, 'PATCH', { to_status: status, notes: 'Not authorized' });
     await deny(`/registrations/${pending.id}/transition`, 'POST', { to_status: status, notes: 'Not authorized' });
   }
   await deny(`/verification-documents/${document.id}/approve`);
-  await deny(`/verification-results/${document.id}/approve`);
   await deny(`/verification-documents/${document.id}/return`, 'POST', { reason: 'Tidak berwenang' });
   await deny(`/verification-documents/${document.id}/send`);
   await call(`/registrations/${ready.id}/verification-assignments`, tokens.ADMIN_INTERNAL, 'POST', { verifier_id: verifier.id, nota_no: 'ADMIN_INTERNAL-NO-INTAKE-ND' }, 409);
@@ -61,9 +59,8 @@ try {
   await deny('/publishers', 'GET', undefined);
   await deny(`/registrations/${pending.id}/payments`);
   await deny(`/registrations/${pending.id}/distribution-review`, 'POST', { result: 'PASSED', notes: 'Forbidden review' });
-  // Under T-F02: Helper Admin is authorized to read/manage technical users, but denied grant-all-roles & modifying SUPERADMIN
+  // Under T-F02: Helper Admin is authorized to read/manage technical users, but denied modifying SUPERADMIN
   await call('/users', tokens.ADMIN_INTERNAL);
-  await deny(`/users/${superadmin.id}/grant-all-roles`, 'POST', {});
   await deny(`/users/${superadmin.id}`, 'PUT', { name: 'Forbidden modification' });
   await deny(`/users/${superadmin.id}/reset-password`, 'POST', {});
   await deny('/master/categories', 'POST', { code: 'FORBIDDEN', name: 'Forbidden' });

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QrCode, Search, X } from 'lucide-react';
 import { publicApi } from '@/api/public.api';
 
@@ -10,7 +10,8 @@ const categories = [
 ];
 
 export default function PublicTashihSearch() {
-  const [category, setCategory] = useState('publisher');
+  const [params] = useSearchParams();
+  const [category, setCategory] = useState(() => categories.find((item) => item.value === params.get('category'))?.value || 'publisher');
   const [keyword, setKeyword] = useState('');
   const [result, setResult] = useState(null);
   const [page, setPage] = useState(1);

@@ -29,6 +29,10 @@ if (isProduction && !process.env.COMPLAINT_IDENTITY_KEY) {
   console.warn('⚠️  COMPLAINT_IDENTITY_KEY belum diisi. Identitas pengadu dienkripsi dengan JWT_SECRET dan tidak dapat dibaca lagi bila JWT_SECRET diganti.');
 }
 
+if (isProduction && !process.env.TRUST_PROXY) {
+  console.warn('⚠️  TRUST_PROXY belum diisi. Alamat IP pengunjung bisa dipalsukan sehingga pembatas percobaan login dan OTP dapat dilewati. Isi dengan jumlah proxy di depan backend.');
+}
+
 const rawAllowedOrigins = process.env.ALLOWED_ORIGINS;
 const defaultOrigins = [
   'http://localhost:5173',

@@ -162,9 +162,6 @@ export const PublicDocumentVerification = () => {
             <p className="text-sm text-ink-muted max-w-md mx-auto">
               {error}. Pastikan QR Code yang Anda pindai berasal dari dokumen fisik resmi yang diterbitkan oleh LPMQ Kementerian Agama RI.
             </p>
-            <div className="pt-2">
-              <p className="font-mono text-xs text-ink-muted">Token ID: {token}</p>
-            </div>
           </div>
         ) : (
           <>
@@ -189,7 +186,7 @@ export const PublicDocumentVerification = () => {
                 KEMENTERIAN AGAMA REPUBLIK INDONESIA
               </p>
               <p className="text-sm tracking-wider uppercase font-bold text-ink">
-                BADAN LITBANG DAN DIKLAT
+                BADAN MODERASI BERAGAMA DAN PENGEMBANGAN SUMBER DAYA MANUSIA
               </p>
               <h1 className="text-lg sm:text-xl font-bold text-brand-fg tracking-wide mt-1">
                 LAJNAH PENTASHIHAN MUSHAF AL-QUR'AN

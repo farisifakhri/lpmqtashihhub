@@ -58,7 +58,7 @@ router.get('/physical-master/handovers/:id/pdf', authenticate, async (req, res, 
   try {
     const handover = await handoverService.getHandoverDetail(req.params.id, req.user);
     const bytes = await renderHandoverPdf(handover);
-    const filename = `BAST-${handover.receipt_no || handover.id}`.replace(/[^A-Za-z0-9._-]/g, '-');
+    const filename = (handover.receipt_no || `BAST-${handover.id}`).replace(/[^A-Za-z0-9._-]/g, '-');
     res.set('Content-Type', 'application/pdf');
     res.set('Content-Disposition', `inline; filename="${filename}.pdf"`);
     res.set('Cache-Control', 'private, no-store');

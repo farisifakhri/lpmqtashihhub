@@ -93,6 +93,15 @@ export const STAGE_LABELS = {
   DUMMY: 'Tashih Tahap Dumi (Pra-Cetak)',
 };
 
+// Kondisi master fisik (penerimaan & serah terima); sama dengan CONDITION_LABELS di PDF tanda terima dan BAST.
+export const PHYSICAL_CONDITION_LABELS = {
+  BAIK: 'Baik & lengkap',
+  LENGKAP: 'Lengkap',
+  LENGKAP_CATATAN: 'Ada catatan',
+  CUKUP: 'Cukup, dapat disidangkan',
+  CACAT: 'Cacat / buram',
+};
+
 // 7. Kamus Cakupan Rekap Koreksi Pentashih
 export const RECAP_SCOPE_LABELS = {
   TEAM: 'Mewakili Tim (Kolektif)',
@@ -108,13 +117,14 @@ export const COURIER_LABELS = {
   SICEPAT: 'SiCepat Ekspres',
   JNT: 'J&T Express',
   ANTERAJA: 'Anteraja',
+  LAINNYA: 'Ekspedisi Lainnya',
   OTHER: 'Ekspedisi Lainnya',
 };
 
 // 9. Kamus Jenis Berkas Unggahan
 export const FILE_TYPE_LABELS = {
   COVER: 'Sampul / Cover Naskah',
-  SAMPLE_PAGE_1_5: 'Sampel Halaman Naskah (Hal 1–5)',
+  SAMPLE_PAGE_1_5: 'Sampel Halaman Naskah (Hal 1–3)',
   FULL_MANUSCRIPT: 'Naskah Lengkap Digital (PDF)',
   SURAT_PERMOHONAN: 'Surat Permohonan Resmi',
   SURAT_TUGAS: 'Surat Tugas / Kuasa',
@@ -214,6 +224,14 @@ export function formatRevisionKind(kind) {
 export function formatStage(stage) {
   if (!stage) return 'Tashih Awal';
   return STAGE_LABELS[stage] || String(stage).replace(/_/g, ' ');
+}
+
+/**
+ * Format kondisi master fisik mushaf.
+ */
+export function formatPhysicalCondition(condition) {
+  if (!condition) return '-';
+  return PHYSICAL_CONDITION_LABELS[condition] || condition;
 }
 
 /**

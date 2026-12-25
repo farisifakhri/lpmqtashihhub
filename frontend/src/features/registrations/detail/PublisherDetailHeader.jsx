@@ -244,7 +244,8 @@ export function PublisherDetailHeader({
             Buka Bukti Permohonan
           </Button>
 
-          {setShowShippingLabel && data.status !== 'DRAFT' && (
+          {/* Label naskah hanya saat ada naskah yang harus dikirim; label 5 eksemplar punya tombol sendiri di Laporan Cetak. */}
+          {setShowShippingLabel && ['READY_FOR_VERIFICATION', 'REVISION_REQUIRED'].includes(data.status) && (
             <Button
               variant="outline"
               size="sm"

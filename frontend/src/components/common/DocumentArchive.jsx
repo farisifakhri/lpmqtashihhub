@@ -217,7 +217,7 @@ export function DocumentArchive({ registrationId, focusReturnLetter = false }) {
   const metadata = selected ? [
     ['Jenis dokumen', labelOf(selected)],
     ['Nomor surat', selected.document_no || 'Belum diberi nomor'],
-    ['Status', selected.status],
+    ['Status', formatDocumentStatus(selected.status)],
     ['Versi', selected.version],
     ['Dibuat', selected.created_at ? new Date(selected.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '-'],
     ['Penyusun', selected.created_by?.name || snapshot.verifier_name || snapshot.assigned_by_name || '-'],

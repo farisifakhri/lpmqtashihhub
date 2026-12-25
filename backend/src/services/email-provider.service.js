@@ -69,11 +69,10 @@ export class MockEmailProvider {
 
 function payloadToText(payload = {}) {
   if (typeof payload === 'string') return payload;
-  if (typeof payload.message === 'string') return payload.message;
-  return Object.entries(payload)
-    .filter(([, value]) => value !== undefined && value !== null && typeof value !== 'object')
-    .map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`)
-    .join('\n');
+  // Isi payload adalah data mentah (kode status, tanggal ISO), jadi tidak pernah dicetak ke email penerima.
+  return typeof payload.message === 'string'
+    ? payload.message
+    : 'Ada pembaruan pada layanan Anda. Masuk ke portal Layanan Tashih LPMQ untuk melihat rinciannya.';
 }
 
 function escapeHtml(value) {

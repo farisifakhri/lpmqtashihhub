@@ -25,6 +25,11 @@ describe('gerbang paraf surat hasil', () => {
     expect(vm(detail([{ id: 'p1' }], false), kepala).canHeadApprove).toBe(false);
     expect(vm(detail([{ id: 'p1' }, { id: 'p2' }], true), kepala).canHeadApprove).toBe(true);
   });
+
+  it('Kepala tetap bisa mengembalikan draf yang parafnya belum lengkap; Pemaraf tidak', () => {
+    expect(vm(detail([], false), kepala).canHeadReturn).toBe(true);
+    expect(vm(detail([], false), pemaraf).canHeadReturn).toBe(false);
+  });
 });
 
 describe('penunjukan Pemaraf', () => {

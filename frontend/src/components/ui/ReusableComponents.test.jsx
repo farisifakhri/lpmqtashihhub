@@ -4,16 +4,13 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import { PageHeader } from './PageHeader';
 import { PrimaryTaskCard } from './PrimaryTaskCard';
-import { StatusSummary } from './StatusSummary';
 import { SlaIndicator } from './SlaIndicator';
 import { AssignedOfficer } from './AssignedOfficer';
 import { EmptyState } from './EmptyState';
 import { ErrorState } from './ErrorState';
-import { IconButton } from './IconButton';
 import { FormField } from './FormField';
 import { SearchField } from './SearchField';
 import { Skeleton } from './Skeleton';
-import { WorkflowTimeline } from '@/components/common/WorkflowTimeline';
 import { ConfirmationSummaryDialog } from '@/components/common/ConfirmationSummaryDialog';
 import { StickyActionBar } from '@/components/layout/StickyActionBar';
 
@@ -55,19 +52,6 @@ describe('Redesign UI/UX Reusable Components', () => {
 
     fireEvent.click(screen.getByText('Unggah Berkas'));
     expect(handleAction).toHaveBeenCalledTimes(1);
-  });
-
-  it('StatusSummary merender status manusiawi dan langkah berikutnya', () => {
-    render(
-      <StatusSummary
-        status="IN_VERIFICATION"
-        slaText="Sisa 1 hari 12 jam"
-      />
-    );
-
-    expect(screen.getByRole('heading', { name: 'Sedang Diverifikasi' })).toBeInTheDocument();
-    expect(screen.getByText('Sisa 1 hari 12 jam')).toBeInTheDocument();
-    expect(screen.getByText('Penanggung jawab saat ini:')).toBeInTheDocument();
   });
 
   it('SlaIndicator merender hitung mundur waktu dan peringatan jika lewat SLA', () => {
@@ -135,27 +119,6 @@ describe('Redesign UI/UX Reusable Components', () => {
     expect(screen.getByText('Terlambat 3 jam kerja · Nilai SLA 83,33%')).toBeInTheDocument();
   });
 
-  it('WorkflowTimeline merender 8 fase proses resmi LPMQ', () => {
-    render(<WorkflowTimeline currentStatus="IN_VERIFICATION" />);
-
-    // Periksa bahwa 8 fase utama muncul
-    expect(screen.getAllByText(/Pendaftaran/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Verifikasi/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Pembayaran/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Serah-terima/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Pentashihan/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Penerbitan STT/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Dokumentasi/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Selesai/i).length).toBeGreaterThan(0);
-  });
-
-  it('WorkflowTimeline menampilkan revisi dan pembatalan sesuai status registrasi', () => {
-    const { rerender } = render(<WorkflowTimeline currentStatus="REVISION_REQUIRED" />);
-    expect(screen.getAllByText(/Perlu Perbaikan Berkas/i).length).toBeGreaterThan(0);
-    rerender(<WorkflowTimeline currentStatus="CANCELLED" />);
-    expect(screen.getAllByText(/Dibatalkan/i).length).toBeGreaterThan(0);
-  });
-
   it('ConfirmationSummaryDialog merangkum rincian sebelum submit', () => {
     const handleConfirm = vi.fn();
     const handleClose = vi.fn();
@@ -193,23 +156,6 @@ describe('Redesign UI/UX Reusable Components', () => {
 
     expect(screen.getByText('Draf tersimpan otomatis')).toBeInTheDocument();
     expect(screen.getByText('Simpan & Ajukan')).toBeInTheDocument();
-  });
-
-  it('IconButton merender icon dengan accessible label dan merespons klik', () => {
-    const handleClick = vi.fn();
-    render(
-      <IconButton
-        icon={<span data-testid="test-icon">icon</span>}
-        label="Tutup Dialog"
-        onClick={handleClick}
-      />
-    );
-
-    const btn = screen.getByRole('button', { name: 'Tutup Dialog' });
-    expect(btn).toBeInTheDocument();
-    expect(screen.getByTestId('test-icon')).toBeInTheDocument();
-    fireEvent.click(btn);
-    expect(handleClick).toHaveBeenCalledTimes(1);
   });
 
   it('FormField menghubungkan label, input, error, dan hint secara aksesibel', () => {

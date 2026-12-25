@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, PDFString, StandardFonts, rgb, degrees } from 'pdf-lib';
 import { drawLetterQr } from './letter-link.service.js';
+import { kepalaSigner } from '../utils/officials.js';
 
 const logoPath = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
@@ -254,11 +255,10 @@ export async function renderMasterLetterPdf(request, { draft = !request.signed_a
     page.drawText('(menunggu tanda tangan elektronik)', { x: signX, y: y - 28, font: italic, size: 8.5, color: gray });
     y -= 56;
   }
-  page.drawText(printable(request.signed_by?.name || 'Kepala LPMQ'), { x: signX, y, font: bold, size, color: black });
-  if (request.signed_by?.nip) {
-    y -= leading;
-    page.drawText(`NIP. ${printable(request.signed_by.nip)}`, { x: signX, y, font, size, color: black });
-  }
+  const signer = kepalaSigner(request.signed_by);
+  page.drawText(printable(signer.name), { x: signX, y, font: bold, size, color: black });
+  y -= leading;
+  page.drawText(`NIP. ${printable(signer.nip)}`, { x: signX, y, font, size, color: black });
 
   // Kaki halaman
   const pages = pdf.getPages();

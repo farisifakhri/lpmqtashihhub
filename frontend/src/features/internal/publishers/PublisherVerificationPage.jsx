@@ -791,7 +791,7 @@ export const PublisherVerificationPage = () => {
                         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between bg-surface shrink-0">
                             <div>
                                 <span className="text-2xs font-bold uppercase tracking-wider text-brand-fg">
-                                    Verifikasi Berkas & Sidang Keputusan
+                                    Verifikasi Berkas & Keputusan
                                 </span>
                                 <h2 className="text-lg font-bold text-ink">
                                     {detailData?.nama_penerbit || "Memuat detail..."}
@@ -871,7 +871,7 @@ export const PublisherVerificationPage = () => {
                                             </div>
                                             <div>
                                                 <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
-                                                    Versi Record
+                                                    Versi Pengajuan
                                                 </span>
                                                 <span className="font-semibold text-ink">
                                                     Versi #{detailData.versi}
@@ -1093,7 +1093,7 @@ export const PublisherVerificationPage = () => {
                                     {detailData.status === "DIAJUKAN" ? (
                                     <div className="space-y-4 pt-4 border-t border-line">
                                         <p className="text-xs font-bold uppercase tracking-wider text-brand-fg">
-                                            3. Putusan Verifikasi Administrasi (Sidang Penerbit)
+                                            3. Keputusan Verifikasi Administrasi
                                         </p>
 
                                         {/* Pilihan Radio Keputusan */}

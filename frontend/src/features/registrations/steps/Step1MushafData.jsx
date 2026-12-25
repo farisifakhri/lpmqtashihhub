@@ -111,7 +111,14 @@ export const Step1MushafData = ({
               <select
                 id="previous-reg-select"
                 value={selectedPreviousRegId}
-                onChange={(e) => setSelectedPreviousRegId(e.target.value)}
+                onChange={(e) => {
+                  setSelectedPreviousRegId(e.target.value);
+                  const previous = previousRegistrations.find((p) => p.id === e.target.value);
+                  if (previous) {
+                    setNoPendaftaranLama(previous.registration_no);
+                    clearFieldError?.('noPendaftaranLama');
+                  }
+                }}
                 className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-line-strong bg-white focus:outline-none focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 transition-all text-ink"
                 disabled={loadingPrevious}
               >
@@ -136,6 +143,7 @@ export const Step1MushafData = ({
                   value={noPendaftaranLama}
                   onChange={(e) => {
                     setNoPendaftaranLama(e.target.value);
+                    setSelectedPreviousRegId('MANUAL');
                     clearFieldError?.('noPendaftaranLama');
                   }}
                   aria-invalid={Boolean(fieldErrors.noPendaftaranLama)}

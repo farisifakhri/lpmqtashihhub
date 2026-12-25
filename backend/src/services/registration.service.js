@@ -4,7 +4,7 @@ import { logAudit } from './audit.service.js';
 import { assertManuscriptAccess } from './file-access.service.js';
 import { ownedFile, COVER_IMAGE_MIMES } from './storage.service.js';
 import { fail, registration as lockRegistration, audit, requireStatus, requireOwner, resolveTashihRound, revisionResubmitted, revisionFileUploaded, rejectExtensionOfRevokedStt } from './workflow-utils.js';
-import { statusLabel, roleLabel } from '../utils/user-messages.js';
+import { publisherHistoryNote, statusLabel, roleLabel } from '../utils/user-messages.js';
 import { ACTIVE_REGISTRATION_STATUSES, REGISTRATION_SEGMENTS, queuePagination, queueItems } from './queue-utils.js';
 import { buildMasterIntakeQueueWhere } from './queue-filters.js';
 import { syncRegistrationToExistingWebsite } from './external-sync.service.js';
@@ -767,6 +767,9 @@ export const createDraft = async (data, user, req, registrationId = null) => {
       if ((Object.prototype.hasOwnProperty.call(data, key) && data[key] === null) ||
           data.foreign_metadata?.[key] === null || data.mushaf_details?.[key] === null) delete metadata[key];
     }
+    // Nomor lama diganti atau kategori bukan lagi perpanjangan: rujukan lama tidak boleh ikut terbawa.
+    const keepsPrevious = (data.registration_type || existingDraft.registration_type) === 'EXTENSION'
+      && metadata.nomor_pendaftaran_lama === oldMetadata.nomor_pendaftaran_lama;
     data = {
       ...data,
       title: data.title || existingDraft.title,
@@ -774,7 +777,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
       registration_category: data.registration_category || existingDraft.registration_category,
       service_type_id: data.service_type_id || existingDraft.service_type_id,
       statement_accepted: data.statement_accepted ?? existingDraft.statement_accepted,
-      previous_registration_id: data.previous_registration_id ?? existingDraft.previous_registration_id,
+      previous_registration_id: data.previous_registration_id ?? (keepsPrevious ? existingDraft.previous_registration_id : undefined),
       apk_url: data.apk_url ?? existingDraft.apk_url,
       cover_file_id: fileIdFor('COVER', 'cover_file_id'),
       surat_permohonan_file_id: fileIdFor('SURAT_PERMOHONAN', 'surat_permohonan_file_id'),
@@ -882,7 +885,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
   if (registrationType === 'EXTENSION') {
     const legacyNo = data.foreign_metadata?.nomor_pendaftaran_lama || data.mushaf_details?.nomor_pendaftaran_lama;
     if (!data.previous_registration_id && !legacyNo) {
-      const error = new Error('Pengajuan perpanjangan (EXTENSION) wajib menyertakan previous_registration_id atau nomor pendaftaran lama.');
+      const error = new Error('Pengajuan perpanjangan wajib menyertakan nomor pendaftaran lama.');
       error.statusCode = 400;
       throw error;
     }
@@ -927,7 +930,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
       const validPreviousStatuses = ['STT_ISSUED', 'DOCUMENTATION_IN_PROGRESS', 'COMPLETED'];
       if (!validPreviousStatuses.includes(prevReg.status)) {
         const error = new Error(
-          `Pengajuan sebelumnya (${prevReg.registration_no}) berstatus "${prevReg.status}" dan belum memiliki Surat Tanda Tashih (STT) yang sah untuk diperpanjang.`
+          `Pengajuan sebelumnya (${prevReg.registration_no}) berstatus "${statusLabel(prevReg.status)}" dan belum memiliki Surat Tanda Tashih (STT) yang sah untuk diperpanjang.`
         );
         error.statusCode = 400;
         throw error;
@@ -936,7 +939,7 @@ export const createDraft = async (data, user, req, registrationId = null) => {
     }
   } else if (registrationType === 'NEW') {
     if (data.previous_registration_id) {
-      const error = new Error('Pengajuan baru (NEW) tidak boleh menyertakan previous_registration_id.');
+      const error = new Error('Pengajuan mushaf baru tidak boleh merujuk ke permohonan sebelumnya.');
       error.statusCode = 400;
       throw error;
     }
@@ -1752,7 +1755,7 @@ export const submitRegistration = async (id, user, req) => {
   // Validasi status verifikasi profil penerbit
   if (reg.publisher && reg.publisher.verification_status !== 'VERIFIED') {
     const error = new Error(
-      `Pengajuan tidak dapat disubmit karena status penerbit Anda adalah "${reg.publisher.verification_status}". Hanya penerbit terverifikasi (VERIFIED) yang dapat mengajukan pentashihan.`
+      'Pengajuan belum dapat dikirim karena akun penerbit Anda belum diverifikasi LPMQ. Hubungi Sekretariat LPMQ untuk menyelesaikan verifikasi akun.'
     );
     error.statusCode = 400;
     throw error;
@@ -1977,6 +1980,14 @@ export async function sendSubmissionNotifications(reg, user, req) {
     const recipientPhone = meta.penanggung_jawab_wa || user.whatsapp_number || reg.publisher?.phone;
     const namaMushaf = meta.nama_mushaf || reg.title;
     const jenisMushaf = meta.jenis_mushaf || 'Mushaf Standar Usmani';
+    const message = `Assalamu'alaikum Wr. Wb.\n\n` +
+      `Yth. Bpk/Ibu ${recipientName},\n\n` +
+      `Permohonan surat tanda tashih untuk mushaf "${reg.title}" dengan Nomor Registrasi ${reg.registration_no} telah berhasil diterima oleh Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ) Kementerian Agama RI.\n\n` +
+      `Jenis Standar: ${jenisMushaf}\n` +
+      `Status: ${statusLabel(reg.status || 'READY_FOR_VERIFICATION')}\n\n` +
+      `Tanda terima permohonan resmi dan perkembangan status verifikasi dapat dipantau melalui portal Sistem Informasi Layanan Surat Tanda Tashih LPMQ.\n\n` +
+      `Wassalamu'alaikum Wr. Wb.\n` +
+      `LPMQ Kemenag RI`;
 
     // 1. Kirim Email Tanda Terima via Email Outbox
     if (recipientEmail && recipientEmail.includes('@')) {
@@ -1998,6 +2009,7 @@ export async function sendSubmissionNotifications(reg, user, req) {
             penanggung_jawab_wa: recipientPhone,
             penanggung_jawab_email: recipientEmail,
             submitted_at: new Date().toISOString(),
+            message,
           },
         });
       } catch (emailErr) {
@@ -2007,20 +2019,11 @@ export async function sendSubmissionNotifications(reg, user, req) {
 
     // 2. Kirim Pesan WhatsApp via WhatsApp Provider
     if (recipientPhone) {
-      const waMessage = `Assalamu'alaikum Wr. Wb.\n\n` +
-        `Yth. Bpk/Ibu ${recipientName},\n\n` +
-        `Permohonan surat tanda tashih untuk mushaf "${reg.title}" dengan Nomor Registrasi *${reg.registration_no}* telah berhasil diterima oleh Lajnah Pentashihan Mushaf Al-Qur'an (LPMQ) Kementerian Agama RI.\n\n` +
-        `Jenis Standar: ${jenisMushaf}\n` +
-        `Status: ${statusLabel(reg.status || 'READY_FOR_VERIFICATION')}\n\n` +
-        `Tanda terima permohonan resmi dan perkembangan status verifikasi dapat dipantau melalui portal Sistem Informasi Layanan Surat Tanda Tashih LPMQ.\n\n` +
-        `Wassalamu'alaikum Wr. Wb.\n` +
-        `LPMQ Kemenag RI`;
-
       await sendWhatsAppNotification({
         registrationId: reg.id,
         recipientPhone,
         recipientName,
-        message: waMessage,
+        message,
         payload: {
           registration_no: reg.registration_no,
           title: reg.title,
@@ -2707,7 +2710,7 @@ export const listRegistrations = async ({
   const teamUsers = teamUserIds.length > 0 && prisma.user?.findMany
     ? await prisma.user.findMany({
         where: { id: { in: teamUserIds } },
-        select: { id: true, name: true, email: true },
+        select: { id: true, name: true },
       })
     : [];
   const teamUserMap = new Map(teamUsers.map(u => [u.id, u]));
@@ -2953,6 +2956,7 @@ export const getDetail = async (id, user) => {
         return { ...doc, content_snapshot: restSnap };
       });
     delete reg.distributor_comparisons;
+    reg.status_histories = (reg.status_histories || []).map(({ actor, actor_id, ...history }) => ({ ...history, notes: publisherHistoryNote(history) }));
     if (reg.verification_assignments) {
       reg.verification_assignments = reg.verification_assignments.map(a => ({
         id: a.id,

@@ -45,10 +45,10 @@ export const TAB_HEADER_CONFIG = {
     sopBadge: 'SOP Pentashihan LPMQ • Penugasan & Sidang',
   },
   STT_LIFECYCLE: {
-    breadcrumbLabel: 'Pengajuan STT & TU',
-    title: 'Pengajuan STT & Tata Usaha',
-    description: 'Pengajuan naskah yang telah selesai ditashih ke bagian Tata Usaha untuk proses pengesahan dan penerbitan Surat Tanda Tashih (STT).',
-    sopBadge: 'SOP Pentashihan LPMQ • Pengajuan STT & TU',
+    breadcrumbLabel: 'Pengajuan STT',
+    title: 'Pengajuan STT',
+    description: 'Pengajuan draf Surat Tanda Tashih (STT) naskah yang lolos sidang: diparaf Pemaraf, lalu disahkan Kepala LPMQ.',
+    sopBadge: 'SOP Pentashihan LPMQ • Pengajuan STT',
   },
   ASSIGNMENT_HISTORY: {
     breadcrumbLabel: 'Riwayat Penugasan',
@@ -280,7 +280,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
       await handoverApi.receiveHandover(selectedHandover.id, payload);
       invalidateQueueCounts();
       setSuccessMessage(
-        `Master fisik ${selectedHandover.receipt_no} resmi diterima. Naskah berpindah status ke 'Menunggu Distribusi' (WAITING_DISTRIBUTION).`
+        `Master fisik ${selectedHandover.receipt_no} resmi diterima. Naskah siap ditugaskan ke tim sidang.`
       );
       setReceiveModalOpen(false);
       setActiveTab('RECEIVED');
@@ -510,7 +510,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
           )}
         >
           <FileCheck2 className="w-4 h-4" />
-          <span>3. Pengajuan STT & TU</span>
+          <span>3. Pengajuan STT</span>
           <span className="px-2 py-0.5 rounded-full bg-surface-strong text-ink text-xs">
             {readyForSttRegistrations.length}
           </span>

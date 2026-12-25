@@ -104,7 +104,7 @@ export const PublisherProfileModal = ({ isOpen, onClose }) => {
               <div>
                 <span className="font-bold block">Akses Mengubah Data Terkunci</span>
                 <p className="text-xs leading-relaxed text-civic-warning">
-                  Profil penerbit dikunci secara permanen untuk menjaga keaslian identitas hukum surat negara. Penerbit tidak diberikan akses mengganti data kecuali telah diberikan izin resmi oleh Kepala LPMQ / Administrator.
+                  Data ini tercetak pada surat resmi, jadi hanya Admin LPMQ yang dapat mengubahnya. Bila ada yang keliru, hubungi Admin LPMQ dengan melampirkan dokumen pendukung.
                 </p>
               </div>
             </div>
@@ -156,7 +156,7 @@ export const PublisherProfileModal = ({ isOpen, onClose }) => {
                     <option value="PT">PT (Perseroan Terbatas)</option>
                     <option value="CV">CV (Persekutuan Komanditer)</option>
                     <option value="YAYASAN">Yayasan</option>
-                    <option value="PERORANGAN">Perorangan</option>
+                    <option value="LEMBAGA_PEMERINTAH">Lembaga Pemerintah</option>
                   </select>
                 </div>
 

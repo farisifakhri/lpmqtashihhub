@@ -131,7 +131,7 @@ export async function runVerificationPerformanceRbacTests({
 
   await test('RBAC Hardening: ADMIN_INTERNAL internal DITOLAK saat membatalkan naskah penerbit via portal publisher (403)', async () => {
     // Admin internal tidak punya publisherId dan bukan PENERBIT / SUPERADMIN
-    const res = await call(`/registrations/${testReg.id}/status`, internalAdminToken, 'PATCH', {
+    const res = await call(`/registrations/${testReg.id}/transition`, internalAdminToken, 'POST', {
       to_status: 'CANCELLED',
       notes: 'Admin internal mencoba membatalkan naskah penerbit secara ilegal',
     });
@@ -140,7 +140,7 @@ export async function runVerificationPerformanceRbacTests({
 
   await test('RBAC Hardening: SUPERADMIN DAPAT membatalkan atau mengelola naskah penerbit (Bypass requireOwner)', async () => {
     // Superadmin memiliki bypass resmi pada requireOwner
-    const data = await expect(`/registrations/${testReg.id}/status`, adminToken, 'PATCH', {
+    const data = await expect(`/registrations/${testReg.id}/transition`, adminToken, 'POST', {
       to_status: 'CANCELLED',
       notes: 'Pembatalan darurat oleh Super Admin Sistem LPMQ',
     }, 200);
@@ -206,7 +206,7 @@ export async function runVerificationPerformanceRbacTests({
     assert.ok(entry, 'Entri WAITING_INTAKE harus ditemukan');
     // Catatan rahasia tidak boleh bocor
     assert.ok(!entry.notes.includes('RAHASIA INTERNAL'), 'Memo rahasia tidak boleh bocor ke penerbit');
-    assert.ok(entry.notes.includes('selesai diproses'), 'Catatan harus disanitasi menjadi deskripsi aman');
+    assert.ok(entry.notes.includes('diproses oleh tim LPMQ'), 'Catatan harus disanitasi menjadi deskripsi aman');
     // Identitas aktor internal disamarkan
     assert.equal(entry.actor_display, 'Petugas LPMQ', 'Aktor internal harus disamarkan menjadi Petugas LPMQ');
     assert.equal(entry.actor, undefined, 'Objek aktor detail internal tidak boleh dikirim ke penerbit');

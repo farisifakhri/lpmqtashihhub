@@ -2,6 +2,7 @@ import './pdf-text-guard.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { pendingSurveysForRegistration } from './survey.service.js';
 import { decisionLabel, documentTypeLabel, workStatusLabel } from '../utils/user-messages.js';
+import { KEPALA_NAME, KEPALA_NIP, KEPALA_TITLE, kepalaSigner } from '../utils/officials.js';
 import { fileURLToPath } from 'node:url';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -30,11 +31,7 @@ export function formatIndonesianDate(d) {
   if (!d) return '-';
   const date = new Date(d);
   if (isNaN(date.getTime())) return '-';
-  const months = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-  ];
-  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+  return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 }
 
 // Dumi lolos dan keputusannya masih menunggu paraf/pengesahan: distributor boleh menyiapkan & mengajukan draf STT
@@ -362,9 +359,9 @@ export async function renderSttPdf(document, { draft = false } = {}) {
   }
 
   y -= 54;
-  page.drawText('Dr. H. Abdul Aziz Sidqi, M.Ag.', { x: sigX, y, font: bold, size: 9, color: black });
+  page.drawText(KEPALA_NAME, { x: sigX, y, font: bold, size: 9, color: black });
   y -= 11;
-  page.drawText('NIP. 197106061998031006', { x: sigX, y, font, size: 8.5, color: black });
+  page.drawText(`NIP. ${KEPALA_NIP}`, { x: sigX, y, font, size: 8.5, color: black });
 
   return Buffer.from(await pdf.save());
 }
@@ -625,7 +622,7 @@ export async function documentPdf(document, user = null, { forDownload = false }
 
 // Alur pengesahan STT: draf diserahkan -> SEMUA Pemaraf yang ditunjuk (dan masih aktif) memaraf, urutan bebas,
 // masing-masing sekali -> baru tanda tangan Kepala LPMQ. Tidak ada slot Paraf 1/Paraf 2 dan bukan Tata Usaha.
-export const STT_KEPALA_TITLE = "Kepala Lajnah Pentashihan Mushaf Al-Qur'an";
+export const STT_KEPALA_TITLE = KEPALA_TITLE;
 export const STT_PARAF_TITLE = 'Pemaraf';
 // Dokumen lama mencatat paraf di paraf_1/paraf_2 (wajib 2); dokumen baru di parafs[] dengan paraf_required.
 export const sttParafsOf = (tuWorkflow) => tuWorkflow?.parafs
@@ -919,13 +916,12 @@ export const overrideSttParaf = (documentId, data, user, req) => prisma.$transac
 
   const now = new Date();
   const parafs = sttParafsOf(snapshot.tu_workflow);
-  const actorRoleLabel = user?.roles?.includes('KEPALA_LPMQ') ? 'KEPALA LPMQ' : 'SUPERADMIN';
   const nextParafs = [
     ...parafs,
     {
       signed_by: {
         id: user.id,
-        name: `[DISPENSASI ${actorRoleLabel}] ${user.name}`,
+        name: `[DISPENSASI KEPALA LPMQ] ${user.name}`,
         nip: user.nip || '-',
       },
       signed_at: now.toISOString(),
@@ -959,7 +955,7 @@ export const overrideSttParaf = (documentId, data, user, req) => prisma.$transac
         user_id: kepala.id,
         registration_id: doc.registration_id,
         type: 'STT_READY_FOR_SIGNATURE',
-        title: `Draf STT (Dispensasi Super Admin) siap disahkan: ${doc.registration?.registration_no || doc.document_no}`,
+        title: `Draf STT (Dispensasi Kepala LPMQ) siap disahkan: ${doc.registration?.registration_no || doc.document_no}`,
         payload: {
           document_id: doc.id,
           link: `/internal/signatures?tab=NEED_MY_SIGN&document_id=${doc.id}`,
@@ -1004,10 +1000,8 @@ export const signDocument = async (id, user, req) => {
   const now = new Date();
   const validUntil = new Date(now.getTime() + 2 * 365 * 24 * 60 * 60 * 1000); // 2 tahun kalender
 
-  const year = now.getFullYear();
-  const cleanId = doc.id.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase();
   const officialDocNo = doc.document_no.startsWith('DRAFT-')
-    ? `STT/LPMQ/${year}/${cleanId}`
+    ? await getNextDocumentNumber(tx, 'SURAT_TANDA_TASHIH', now)
     : doc.document_no;
 
   // Dicocokkan dengan jabatan Kepala secara tepat: nama akun lain bisa saja memuat kata "LPMQ"/"Kepala".
@@ -1027,7 +1021,7 @@ export const signDocument = async (id, user, req) => {
   }
 
   snapshot.final_signature = {
-    signed_by: { id: user.id, name: 'Dr. H. Abdul Aziz Sidqi, M.Ag.', nip: '197106061998031006', title: 'Kepala Lajnah Pentashihan Mushaf Al-Qur\'an' },
+    signed_by: { id: user.id, ...kepalaSigner(user), title: KEPALA_TITLE },
     signed_at: now.toISOString(),
     method: 'INTERNAL_DIGITAL_SIGNATURE',
     valid_until: validUntil.toISOString(),

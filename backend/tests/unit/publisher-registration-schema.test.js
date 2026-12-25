@@ -9,7 +9,6 @@ import {
   computeActiveIdentifiers,
   createPublisherRegistrationSchema,
 } from '../../src/validators/publisher-registration.validator.js';
-import { registerPublisherSchema } from '../../src/validators/auth.validator.js';
 import { updatePublisherProfileSchema } from '../../src/validators/publisher.validator.js';
 
 test('T-F04: Validator Zod membuang nilai PERORANGAN dan menerima tipe penerbit legal', () => {
@@ -18,13 +17,6 @@ test('T-F04: Validator Zod membuang nilai PERORANGAN dan menerima tipe penerbit 
   assert.equal(publisherTypeSchema.safeParse('YAYASAN').success, true);
   assert.equal(publisherTypeSchema.safeParse('LEMBAGA_PEMERINTAH').success, true);
   assert.equal(publisherTypeSchema.safeParse('PERORANGAN').success, false);
-
-  // Test schema auth validator lama
-  assert.equal(registerPublisherSchema.body.shape.entity_type.safeParse('PT').success, true);
-  assert.equal(registerPublisherSchema.body.shape.entity_type.safeParse('CV').success, true);
-  assert.equal(registerPublisherSchema.body.shape.entity_type.safeParse('YAYASAN').success, true);
-  assert.equal(registerPublisherSchema.body.shape.entity_type.safeParse('LEMBAGA_PEMERINTAH').success, true);
-  assert.equal(registerPublisherSchema.body.shape.entity_type.safeParse('PERORANGAN').success, false);
 
   // Test schema update profil penerbit
   assert.equal(updatePublisherProfileSchema.body.shape.entity_type.safeParse('PERORANGAN').success, false);

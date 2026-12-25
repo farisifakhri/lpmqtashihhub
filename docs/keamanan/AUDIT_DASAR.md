@@ -25,7 +25,7 @@ Seluruh kueri basis data mentah telah diaudit dan dipastikan menggunakan *parame
 | **A04:2021 – Insecure Design** | Login penerbit sebelum diverifikasi; konflik status saat admin memproses serentak. | Login barrier 403 `PUBLISHER_NOT_APPROVED`; Optimistic Concurrency Control via kolom `versi`. | **Sedang** | **Tuntas** |
 | **A05:2021 – Security Misconfiguration** | Header HTTP tidak aman, kebocoran cache antar-sesi di browser bersama, pesan error membocorkan stack trace. | Header `helmet()` aktif; `Cache-Control: no-store`; ETag dimatikan; stack trace dimatikan di non-dev. | **Sedang** | **Tuntas** |
 | **A06:2021 – Vulnerable Components** | Kerentanan pustaka pihak ketiga pada `npm audit`. | Ditemukan kerentanan pada devDependencies (`nodemon`, `tailwindcss`, `prisma`). Komponen runtime inti aman. | **Rendah** | **Terdokumentasi & Dimonitor** |
-| **A07:2021 – Identification & Auth Failures** | Brute force login, enumerasi kode registrasi, banjir permintaan reset sandi. | *Rate Limiter* dipasang pada `/auth/login`, `/register-publisher`, `/publisher-registrations`, dan `/check-status`. | **Tinggi** | **Tuntas** |
+| **A07:2021 – Identification & Auth Failures** | Brute force login, enumerasi kode registrasi, banjir permintaan reset sandi. | *Rate Limiter* dipasang pada `/auth/login`, `/publisher-registrations`, dan `/check-status`. | **Tinggi** | **Tuntas** |
 | **A08:2021 – Software & Data Integrity Failures** | Berkas PDF disusupi kode aktif (`/JavaScript`, `/Launch`, `/OpenAction`) atau malware. | Pemindaian mendalam `pdf-lib` + `zlib.inflate` membongkar object stream; integrasi ClamAV & EICAR test. | **Tinggi** | **Tuntas** |
 | **A09:2021 – Security Logging & Monitoring** | Akses dokumen sensitif (KTP) dan keputusan admin tidak tercatat. | Seluruh transisi status, keputusan verifikasi, dan unduhan KTP tercatat di `audit_logs` bersama IP & User-Agent. | **Sedang** | **Tuntas** |
 | **A10:2021 – Server-Side Request Forgery (SSRF)** | Input URL aplikasi digital mengarah ke jaringan privat internal server (loopback). | Validasi skema Zod membatasi protokol ke `https:`. | **Rendah** | **Tuntas** |
@@ -67,7 +67,6 @@ Ketika batas terlampaui, server mengembalikan status HTTP `429 Too Many Requests
   - `Strict-Transport-Security` (HSTS)
 - **Pencegahan Kebocoran Cache Publik:**
   - `Cache-Control: no-store, no-cache, must-revalidate, proxy-revalidate`
-  - `Pragma: no-cache`
   - `Expires: 0`
   - `ETag: false` (mencegah peramban menyimpan representasi data akun lama saat komputer umum di loket/warnet dipakai bergantian).
 - **Masking Error Server:**

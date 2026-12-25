@@ -106,6 +106,31 @@ test('B-03 / U-04: getNextDocumentNumber menghasilkan nomor berurutan secara tra
   assert.equal(docNo2, 'B-0002/LPMQ.01/TL.01/X/2026');
 });
 
+test('STT dan BAST memakai nomor urut dinas, bulan dan tahunnya mengikuti WIB', () => {
+  const newYearInJakarta = new Date('2026-12-31T17:30:00.000Z'); // 1 Januari 2027 pukul 00.30 WIB
+  assert.equal(formatOfficialDocumentNumber('SURAT_TANDA_TASHIH', 7, newYearInJakarta), 'B-0007/LPMQ.01/TL.02.1/01/2027');
+  assert.equal(formatOfficialDocumentNumber('BERITA_ACARA_SERAH_TERIMA', 12, newYearInJakarta), 'BAST-0012/LPMQ.01/TL.01/I/2027');
+  assert.equal(formatOfficialDocumentNumber('SERTIFIKAT_PENERBIT', 3, newYearInJakarta), '31.74.27.01.01.003');
+});
+
+test('nomor STT berlanjut lintas tahun, nomor surat lain mulai dari 1 tiap tahun', async () => {
+  const counters = new Map();
+  const tx = {
+    documentNumberSequence: {
+      upsert: async ({ where: { sequence_key: key } }) => {
+        counters.set(key, (counters.get(key) || 0) + 1);
+        return { last_number: counters.get(key) };
+      },
+    },
+  };
+  const desember = new Date('2026-12-20T03:00:00.000Z');
+  const januari = new Date('2027-01-05T03:00:00.000Z');
+  assert.equal(await getNextDocumentNumber(tx, 'SURAT_TANDA_TASHIH', desember), 'B-0001/LPMQ.01/TL.02.1/12/2026');
+  assert.equal(await getNextDocumentNumber(tx, 'SURAT_TANDA_TASHIH', januari), 'B-0002/LPMQ.01/TL.02.1/01/2027');
+  assert.equal(await getNextDocumentNumber(tx, 'BERITA_ACARA_SERAH_TERIMA', desember), 'BAST-0001/LPMQ.01/TL.01/XII/2026');
+  assert.equal(await getNextDocumentNumber(tx, 'BERITA_ACARA_SERAH_TERIMA', januari), 'BAST-0001/LPMQ.01/TL.01/I/2027');
+});
+
 test('nomor disposisi memakai waktu Asia/Jakarta dan format nomor dinas yang disepakati', () => {
   const utcLateNight = new Date('2026-11-26T17:30:00.000Z');
   assert.deepEqual(getJakartaDateParts(utcLateNight), { year: 2026, month: '11', day: '27' });
@@ -171,4 +196,12 @@ test('surat keluar: semua jenis surat berbagi satu nomor urut, mulai setelah cou
   assert.equal(await next(tx, 'SURAT_PERSETUJUAN_MASTER', date), 'B-0010/LPMQ.01/HM.01/XII/2026');
   assert.equal(await next(tx, 'SURAT_PENERBITAN_STT', date), 'B-0011/LPMQ.01/TL.01/XII/2026');
   assert.equal(await next(tx, 'BERITA_ACARA_VERIFIKASI', date), 'BA-0051/LPMQ.01/TL.01/XII/2026', 'berita acara tetap urutan sendiri');
+});
+
+test('galat basis data saat mengambil nomor diteruskan, nomor surat tidak ditebak', async () => {
+  const tx = {
+    documentNumberSequence: { upsert: async () => { throw new Error('deadlock'); } },
+    verificationDocument: { count: async () => 4, findFirst: async () => null },
+  };
+  await assert.rejects(getNextDocumentNumber(tx, 'SURAT_TANDA_TASHIH'), /deadlock/);
 });

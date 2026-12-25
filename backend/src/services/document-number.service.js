@@ -147,8 +147,8 @@ export function getRomanMonth(month1to12) {
  * @returns {string}
  */
 export function formatOfficialDocumentNumber(documentType, sequence, date = new Date()) {
-  const year = date.getFullYear();
-  const romanMonth = getRomanMonth(date.getMonth() + 1);
+  const { year, month, day } = getJakartaDateParts(date);
+  const romanMonth = getRomanMonth(month);
   const pad4 = String(sequence).padStart(4, '0');
 
   switch (documentType) {
@@ -172,12 +172,17 @@ export function formatOfficialDocumentNumber(documentType, sequence, date = new 
     case 'SURAT_PERSETUJUAN_MASTER':
       return `B-${pad4}/LPMQ.01/HM.01/${romanMonth}/${year}`;
 
+    case 'BERITA_ACARA_SERAH_TERIMA':
+      return `BAST-${pad4}/LPMQ.01/TL.01/${romanMonth}/${year}`;
+
+    // Bentuk nomor STT resmi LPMQ, lihat tashih.kemenag.go.id/cek-tanda-tashih.
+    case 'SURAT_TANDA_TASHIH':
+      return `B-${pad4}/LPMQ.01/TL.02.1/${month}/${year}`;
+
     case 'SERTIFIKAT_PENERBIT': {
       const yy = String(year).slice(-2);
-      const mm = String(date.getMonth() + 1).padStart(2, '0');
-      const dd = String(date.getDate()).padStart(2, '0');
       const pad3 = String(sequence).padStart(3, '0');
-      return `31.74.${yy}.${mm}.${dd}.${pad3}`;
+      return `31.74.${yy}.${month}.${day}.${pad3}`;
     }
 
     case 'KEGIATAN_PEMBINAAN':
@@ -202,9 +207,13 @@ export function formatOfficialDocumentNumber(documentType, sequence, date = new 
  * @returns {Promise<string>}
  */
 export async function getNextDocumentNumber(tx, documentType, date = new Date()) {
-  const year = date.getFullYear();
+  const { year } = getJakartaDateParts(date);
   const isLetter = OUTGOING_LETTER_TYPES.includes(documentType);
-  const sequenceKey = isLetter ? `${OUTGOING_LETTER_SEQUENCE}_${year}` : `${documentType}_${year}`;
+  // Nomor STT berlanjut lintas tahun seperti di sistem LPMQ lama; surat lain mulai dari 1 tiap tahun.
+  // shortcut: STT pertama bernomor 1, sebelum rilis isi last_number baris 'SURAT_TANDA_TASHIH' dengan nomor terakhir sistem lama.
+  const sequenceKey = documentType === 'SURAT_TANDA_TASHIH'
+    ? documentType
+    : `${isLetter ? OUTGOING_LETTER_SEQUENCE : documentType}_${year}`;
 
   let nextSequence = 1;
 
@@ -237,8 +246,10 @@ export async function getNextDocumentNumber(tx, documentType, date = new Date())
     } else {
       throw new Error('documentNumberSequence model not yet loaded');
     }
-  } catch (_err) {
-    // 2. Fallback jika tabel/model belum siap: hitung dokumen bertipe sama pada tahun ini
+  } catch (err) {
+    // Galat basis data diteruskan: pengesahan gagal lalu diulang, bukan memakai nomor tebakan.
+    if (tx.documentNumberSequence) throw err;
+    // 2. Fallback jika model belum dimuat: hitung dokumen bertipe sama pada tahun ini
     if (tx.verificationDocument) {
       const count = await tx.verificationDocument.count({
         where: {

@@ -444,8 +444,8 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                           </div>
                           <div className="text-xs text-ink-muted mt-0.5 leading-snug">
                             {currentAssignments[0]?.stage === 'DUMMY'
-                              ? <span>Status beralih ke <code>READY_FOR_STT</code> untuk diterbitkan oleh Kepala LPMQ.</span>
-                              : <span>Status beralih ke <code>REVISION_REQUIRED (NASKAH_DUMI)</code> agar penerbit mencetak & mengirimkan master dumi fisik.</span>}
+                              ? <span>Naskah siap ditetapkan dan STT diterbitkan oleh Kepala LPMQ.</span>
+                              : <span>Penerbit diminta mencetak & mengirimkan master dumi fisik.</span>}
                           </div>
                         </div>
                       </label>
@@ -472,7 +472,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                             Kembalikan ke Penerbit (Perbaikan)
                           </div>
                           <div className="text-xs text-ink-muted mt-0.5">
-                            Status beralih ke <code>REVISION_REQUIRED</code>. Penerbit memperbaiki master dan kirim ulang.
+                            Penerbit memperbaiki master, lalu mengirim ulang.
                           </div>
                         </div>
                       </label>
@@ -622,7 +622,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                 <div className="p-3 rounded-xl bg-civic-warningSoft border border-civic-warningLine text-civic-warning text-xs flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-civic-warning shrink-0" />
                   <span>
-                    Sebagian pentashih belum mengirim hasil telaah. Sebagai Koordinator Distributor, Anda tetap berhak menyimpan keputusan sidang.
+                    Sebagian pentashih belum mengirim hasil telaah. Sebagai Koordinator Distribusi, Anda tetap berhak menyimpan keputusan sidang.
                   </span>
                 </div>
               )}
@@ -981,7 +981,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
               {!canDecide && (
                 <div className="p-3.5 rounded-xl bg-canvas border border-line text-ink text-xs flex items-center gap-2 mt-2">
                   <ShieldCheck className="w-4 h-4 text-brand-700 shrink-0" />
-                  <span>Mode Pratinjau: Pengambilan keputusan reviu merupakan wewenang Koordinator Distributor.</span>
+                  <span>Mode Pratinjau: Pengambilan keputusan reviu merupakan wewenang Koordinator Distribusi.</span>
                 </div>
               )}
             </>

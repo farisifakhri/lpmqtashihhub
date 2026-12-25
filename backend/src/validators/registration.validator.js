@@ -155,7 +155,7 @@ export const createRegistrationSchema = {
         if (!data.previous_registration_id && !hasLegacyNo) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: 'Pengajuan perpanjangan (EXTENSION) wajib menyertakan previous_registration_id atau nomor pendaftaran lama.',
+            message: 'Pengajuan perpanjangan wajib menyertakan nomor pendaftaran lama.',
             path: ['previous_registration_id'],
           });
         }
@@ -163,7 +163,7 @@ export const createRegistrationSchema = {
         if (data.previous_registration_id) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: 'Pengajuan baru (NEW) tidak boleh menyertakan previous_registration_id.',
+            message: 'Pengajuan mushaf baru tidak boleh merujuk ke permohonan sebelumnya.',
             path: ['previous_registration_id'],
           });
         }

@@ -1,5 +1,6 @@
 import { prisma } from '../config/database.js';
 import { fail, requireRole } from './workflow-utils.js';
+import { publisherHistoryNote } from '../utils/user-messages.js';
 
 const SLA_COMPLETED_ASSIGNMENT_STATUSES = ['READY_TO_SEND', 'COMPLETED'];
 
@@ -247,7 +248,7 @@ export const getRegistrationTimeline = async (registrationId, user) => {
         to_status: h.to_status,
         changed_at: h.changed_at,
         // Penerbit hanya melihat deskripsi umum, tanpa memo internal tim
-        notes: sanitizeNotesForPublisher(h.to_status, h.notes),
+        notes: publisherHistoryNote(h),
         actor_display: 'Petugas LPMQ',
       };
     }
@@ -277,20 +278,3 @@ export const getRegistrationTimeline = async (registrationId, user) => {
     timeline,
   };
 };
-
-function sanitizeNotesForPublisher(status, rawNotes) {
-  if (!rawNotes) return null;
-  // Jika status transisi ke REVISION_REQUIRED, penerbit perlu arahan perbaikan
-  if (status === 'REVISION_REQUIRED') {
-    return rawNotes;
-  }
-  // Sembunyikan catatan teknis internal dari penerbit
-  if (
-    rawNotes.includes('[Internal]') ||
-    rawNotes.includes('Nota Dinas') ||
-    rawNotes.includes('RAHASIA INTERNAL')
-  ) {
-    return 'Tahapan verifikasi berkas dan naskah master telah selesai diproses oleh tim teknis LPMQ.';
-  }
-  return rawNotes;
-}

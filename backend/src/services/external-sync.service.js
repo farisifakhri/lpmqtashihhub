@@ -29,7 +29,7 @@ export const syncRegistrationToExistingWebsite = async (registrationId) => {
         where: { id: registrationId },
         data: {
           external_sync_status: 'PENDING',
-          external_sync_error: 'URL integrasi eksternal (EXISTING_WEBSITE_API_URL) belum dikonfigurasi. Status sinkronisasi PENDING.',
+          external_sync_error: 'URL integrasi eksternal belum dikonfigurasi. Data belum disinkronkan.',
         },
       });
 
@@ -42,7 +42,7 @@ export const syncRegistrationToExistingWebsite = async (registrationId) => {
 
     const apiKey = process.env.EXISTING_WEBSITE_API_KEY?.trim();
     if (!apiKey) {
-      const errMsg = 'Kunci API integrasi eksternal (EXISTING_WEBSITE_API_KEY) belum dikonfigurasi.';
+      const errMsg = 'Kunci API integrasi eksternal belum dikonfigurasi.';
       await prisma.registration.update({
         where: { id: registrationId },
         data: {

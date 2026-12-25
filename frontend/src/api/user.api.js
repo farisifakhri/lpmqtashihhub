@@ -66,16 +66,6 @@ export const userApi = {
       method: 'DELETE',
     });
   },
-
-  /**
-   * Memberikan seluruh role sistem (Superadmin All-Role)
-   * @param {string} id
-   */
-  grantAllRoles: async (id) => {
-    return apiClient(`/users/${id}/grant-all-roles`, {
-      method: 'POST',
-    });
-  },
 };
 
 export default userApi;

@@ -32,21 +32,21 @@ import { formatReportValue, periodForPreset, reportQueryForPeriod } from './repo
 import { UserActivityReportSection } from './UserActivityReportSection.jsx';
 
 const SUMMARY_CARDS = [
-  { key: 'publisher_profiles', label: 'Total Penerbit Terdaftar', icon: Building2, detail: 'Profil Publisher dibuat pada periode terpilih.' },
-  { key: 'registrations', label: 'Total Pengajuan STT', icon: ClipboardList, detail: 'Jumlah Registration unik berdasarkan tanggal pengajuan.' },
+  { key: 'publisher_profiles', label: 'Total Penerbit Terdaftar', icon: Building2, detail: 'Profil penerbit yang dibuat pada periode terpilih.' },
+  { key: 'registrations', label: 'Total Pengajuan STT', icon: ClipboardList, detail: 'Jumlah permohonan menurut tanggal pengajuan.' },
   { key: 'registrations_in_progress', label: 'Pengajuan dalam Proses', icon: Activity, detail: 'Status terkini aktif; Draf, Selesai, dan Dibatalkan tidak dihitung.' },
   { key: 'verification_results', label: 'Naskah Terverifikasi', icon: CheckCircle2, detail: 'Penugasan pada periode yang memiliki keputusan tersimpan.' },
-  { key: 'verified_payments', label: 'Pembayaran PNBP Terverifikasi', icon: CreditCard, detail: 'Status terkini VERIFIED berdasarkan verified_at.' },
-  { key: 'pentashih_assignments', label: 'Total Penugasan Pentashih', icon: Users, detail: 'Jumlah baris Assignment, termasuk yang dicabut.' },
-  { key: 'issued_stt', label: 'Total Pendaftaran Mushaf yang Diterbitkan STT', icon: Award, detail: 'Pendaftaran mushaf yang STT-nya berstatus ISSUED berdasarkan issued_at.' },
-  { key: 'exemplar_receipts', label: 'Penerimaan Lima Eksemplar', icon: BookOpenCheck, detail: 'Catatan konfirmasi RECEIVED dengan jumlah aktual minimal lima.' },
+  { key: 'verified_payments', label: 'Pembayaran PNBP Terverifikasi', icon: CreditCard, detail: 'Pembayaran yang sudah disahkan, menurut tanggal verifikasi.' },
+  { key: 'pentashih_assignments', label: 'Total Penugasan Pentashih', icon: Users, detail: 'Seluruh penugasan, termasuk yang dicabut.' },
+  { key: 'issued_stt', label: 'Total Pendaftaran Mushaf yang Diterbitkan STT', icon: Award, detail: 'Pendaftaran mushaf yang STT-nya sudah terbit, menurut tanggal terbit.' },
+  { key: 'exemplar_receipts', label: 'Penerimaan Lima Eksemplar', icon: BookOpenCheck, detail: 'Penerimaan terkonfirmasi dengan jumlah minimal lima eksemplar.' },
   { key: 'issued_stt_volumes', label: 'Total STT Diterbitkan', icon: FileCheck2, detail: 'Jumlah ukuran/volume pada STT terbit; satu ukuran = satu STT.' },
-  { key: 'pnbp_received', label: 'Total PNBP Diterima', icon: Wallet, type: 'currency', detail: 'Nominal pembayaran yang dikonfirmasi verifikator berdasarkan verified_at.' },
+  { key: 'pnbp_received', label: 'Total PNBP Diterima', icon: Wallet, type: 'currency', detail: 'Nominal pembayaran yang disahkan verifikator, menurut tanggal verifikasi.' },
 ];
 
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 20, totalPages: 0 };
 const PERIOD_OPTIONS = [
-  ['all', 'All Time'],
+  ['all', 'Semua waktu'],
   ['today', 'Hari ini'],
   ['last7', '7 hari terakhir'],
   ['last30', '30 hari terakhir'],
@@ -261,7 +261,7 @@ export function ReportDashboardPage() {
   };
 
   const periodLabel = period.preset === 'all'
-    ? 'All Time — seluruh data yang tersimpan'
+    ? 'Semua waktu, seluruh data yang tersimpan'
     : period.from && period.to
       ? `${formatReportValue(period.from, 'date')} – ${formatReportValue(period.to, 'date')} WIB`
       : 'Pilih tanggal awal dan akhir';

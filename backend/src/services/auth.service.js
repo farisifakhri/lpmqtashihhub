@@ -149,107 +149,6 @@ export const updateMyProfileImage = async (fileId, user, req) => {
   return { profile_image_file_id: updatedUser.profile_image_file_id };
 };
 
-export const registerPublisher = async (data, req) => {
-  const existingUser = await prisma.user.findUnique({
-    where: { email: data.email },
-  });
-
-  if (existingUser) {
-    const error = new Error('Email sudah terdaftar.');
-    error.statusCode = 400;
-    throw error;
-  }
-
-  const role = await prisma.role.findUnique({
-    where: { code: 'PENERBIT' },
-  });
-
-  if (!role) {
-    const error = new Error('Role PENERBIT belum dikonfigurasi pada database.');
-    error.statusCode = 500;
-    throw error;
-  }
-
-  const passwordHash = await bcrypt.hash(data.password, 10);
-
-  const result = await prisma.$transaction(async (tx) => {
-    const user = await tx.user.create({
-      data: {
-        name: data.name,
-        email: data.email,
-        password_hash: passwordHash,
-        status: 'ACTIVE',
-      },
-    });
-
-    await tx.userRole.create({
-      data: {
-        user_id: user.id,
-        role_id: role.id,
-      },
-    });
-
-    const publisher = await tx.publisher.create({
-      data: {
-        user_id: user.id,
-        legal_name: data.legal_name,
-        entity_type: data.entity_type,
-        address: data.address || null,
-        phone: data.phone || null,
-        verification_status: 'UNVERIFIED',
-      },
-    });
-
-    return { user, publisher };
-  });
-
-  await logAudit({
-    actorId: result.user.id,
-    action: 'REGISTER_PUBLISHER',
-    subjectType: 'Publisher',
-    subjectId: result.publisher.id,
-    req,
-  });
-
-  // Jangan menerbitkan token aktif untuk penerbit yang belum diverifikasi
-  if (result.publisher.verification_status !== 'VERIFIED') {
-    return {
-      token: null,
-      message: 'Pendaftaran penerbit berhasil diajukan dan sedang menunggu verifikasi oleh petugas LPMQ. Anda belum dapat masuk sampai pendaftaran disetujui.',
-      user: {
-        id: result.user.id,
-        name: result.user.name,
-        email: result.user.email,
-        roles: ['PENERBIT'],
-        publisher: result.publisher,
-      },
-    };
-  }
-
-  const token = jwt.sign(
-    {
-      userId: result.user.id,
-      email: result.user.email,
-      roles: ['PENERBIT'],
-      publisherId: result.publisher.id,
-      type: 'access',
-    },
-    ENV.JWT_SECRET,
-    { expiresIn: ENV.JWT_EXPIRES_IN }
-  );
-
-  return {
-    token,
-    user: {
-      id: result.user.id,
-      name: result.user.name,
-      email: result.user.email,
-      roles: ['PENERBIT'],
-      publisher: result.publisher,
-    },
-  };
-};
-
 export const forgotPassword = async ({ email, phone, method = 'email', req }) => {
   if (ENV.ENABLE_PASSWORD_RESET === false) {
     const error = new Error('Fitur pemulihan kata sandi mandiri dinonaktifkan sementara. Silakan hubungi administrator LPMQ.');
@@ -534,4 +433,4 @@ export const changePassword = async ({ user, current_password, new_password, req
   return { message: 'Kata sandi berhasil diubah.' };
 };
 
-export default { login, registerPublisher, updateMyProfileImage, forgotPassword, resetPassword, changePassword };
+export default { login, updateMyProfileImage, forgotPassword, resetPassword, changePassword };

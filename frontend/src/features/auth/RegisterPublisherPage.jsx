@@ -48,34 +48,34 @@ const PERSYARATAN_DOKUMEN = {
         items: [
             {
                 nama: "Surat Pendaftaran Penerbit Mushaf Al-Qur'an",
-                format: "Format file pdf. Ukuran masimal 500kb.",
+                format: "Format file PDF. Ukuran maksimal 500 KB.",
                 linkText: "Contoh format resmi surat dapat dilihat di sini",
                 isTemplateModal: true,
             },
             {
                 nama: "Akta Notaris",
-                format: "Format file pdf. Ukuran masimal 2 mb",
+                format: "Format file PDF. Ukuran maksimal 2 MB",
             },
             {
                 nama: "SIUP dan TDP",
-                format: "Format file pdf. Ukuran masimal 500kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
                 catatan: "(Jika memiliki NIB, maka SIUP dan TDP boleh tidak dilampirkan)",
             },
             {
                 nama: "Profil Perusahaan",
-                format: "Format file pdf. Ukuran masimal 500kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
             },
             {
                 nama: "NPWP",
-                format: "Format file pdf. Ukuran masimal 500 kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
             },
             {
                 nama: "NIB",
-                format: "Format file pdf. Ukuran masimal 500 kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
             },
             {
                 nama: "KTP Penanggung Jawab",
-                format: "Format file pdf. Ukuran masimal 500 kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
             },
         ],
     },
@@ -85,21 +85,21 @@ const PERSYARATAN_DOKUMEN = {
         items: [
             {
                 nama: "Surat Pendaftaran Penerbit Mushaf Al-Qur'an",
-                format: "Format file pdf. Ukuran masimal 500kb.",
+                format: "Format file PDF. Ukuran maksimal 500 KB.",
                 linkText: "Contoh format resmi surat dapat dilihat di sini",
                 isTemplateModal: true,
             },
             {
                 nama: "Profil Lembaga",
-                format: "Format file pdf. Ukuran masimal 500kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
             },
             {
                 nama: "NPWP",
-                format: "Format file pdf. Ukuran masimal 500 kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
             },
             {
                 nama: "KTP Penanggung Jawab",
-                format: "Format file pdf. Ukuran masimal 500 kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
             },
         ],
     },
@@ -109,25 +109,25 @@ const PERSYARATAN_DOKUMEN = {
         items: [
             {
                 nama: "Surat Pendaftaran Penerbit Mushaf Al-Qur'an",
-                format: "Format file pdf. Ukuran masimal 500kb.",
+                format: "Format file PDF. Ukuran maksimal 500 KB.",
                 linkText: "Contoh format resmi surat dapat dilihat di sini",
                 isTemplateModal: true,
             },
             {
                 nama: "Akta Notaris",
-                format: "Format file pdf. Ukuran masimal 2 mb",
+                format: "Format file PDF. Ukuran maksimal 2 MB",
             },
             {
                 nama: "Profil yayasan",
-                format: "Format file pdf. Ukuran masimal 500kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
             },
             {
                 nama: "NPWP",
-                format: "Format file pdf. Ukuran masimal 500 kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
             },
             {
                 nama: "KTP Penanggung Jawab",
-                format: "Format file pdf. Ukuran masimal 500 kb",
+                format: "Format file PDF. Ukuran maksimal 500 KB",
             },
         ],
     },
@@ -389,6 +389,7 @@ export const RegisterPublisherPage = () => {
             const res = await publisherRegistrationApi.register(payload, setUploadProgress);
             if (res?.success && res?.data) {
                 setSuccessData(res.data);
+                window.scrollTo?.({ top: 0, behavior: "smooth" });
             } else {
                 throw new Error(res?.message || "Pendaftaran tidak dapat diproses.");
             }
@@ -557,7 +558,7 @@ export const RegisterPublisherPage = () => {
                         {successData.sla?.due_at && (
                             <div className="p-4 rounded-xl bg-surface-subtle border border-line space-y-2" data-testid="account-sla">
                                 <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                                    SLA Verifikasi Akun · batas {formatJakartaDateTime(successData.sla.due_at, { month: 'short' })} WIB
+                                    SLA Verifikasi Akun · batas {formatJakartaDateTime(successData.sla.due_at, { month: 'short' })}
                                 </p>
                                 <AccountSlaSummary sla={successData.sla} />
                             </div>

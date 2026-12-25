@@ -20,7 +20,7 @@ import {
 import { PrivateFileViewer } from '@/components/common/PrivateFileViewer';
 import { SlaIndicator } from '@/components/ui/SlaIndicator';
 import { Button } from '@/components/ui/Button';
-import { layananLabel } from '@/lib/glossary';
+import { formatPhysicalCondition, layananLabel } from '@/lib/glossary';
 import { getLinkPreview } from '@/lib/link-preview';
 
 const LinkPreview = ({ url }) => {
@@ -294,14 +294,14 @@ export function InspectionDocumentStudio({
                       <div className="p-3 rounded-xl border border-line bg-surface-subtle space-y-1">
                         <span className="text-2xs font-bold text-ink-muted uppercase">Format & Jumlah</span>
                         <p className="text-xs font-semibold text-ink">
-                          Format {physicalMaster?.format || 'A4'} · {physicalMaster?.volume_count || 30} Jilid
+                          {physicalMaster?.receipt_no ? `Format ${physicalMaster.format || 'A4'} · ${physicalMaster.volume_count || '-'} Jilid` : '-'}
                         </p>
                       </div>
 
                       <div className="p-3 rounded-xl border border-line bg-surface-subtle space-y-1">
                         <span className="text-2xs font-bold text-ink-muted uppercase">Kondisi Berkas</span>
                         <p className="text-xs font-semibold text-brand-800">
-                          {physicalMaster?.condition || 'BAIK & LENGKAP'}
+                          {formatPhysicalCondition(physicalMaster?.condition)}
                         </p>
                       </div>
 
@@ -347,10 +347,11 @@ export function InspectionDocumentStudio({
                   Penerimaan: Menunggu Verifikasi Fisik
                 </span>
               )}
-              <span className="text-ink-muted hidden md:inline">·</span>
-              <span className="text-ink-muted text-2xs hidden md:inline">
-                Format: <strong>{physicalMaster?.format || 'A4'}</strong> ({physicalMaster?.volume_count || 30} Jilid)
-              </span>
+              {physicalMaster?.receipt_no && (
+                <span className="text-ink-muted text-2xs hidden md:inline">
+                  · Format: <strong>{physicalMaster.format || 'A4'}</strong> ({physicalMaster.volume_count || '-'} Jilid)
+                </span>
+              )}
             </div>
 
             <button
@@ -373,7 +374,7 @@ export function InspectionDocumentStudio({
                   </span>
                   <p className="font-bold text-ink text-xs">{publisher.legal_name || '-'}</p>
                   <p className="text-ink-muted text-2xs leading-relaxed line-clamp-2">
-                    {publisher.address || 'Alamat kantor terdaftar'}
+                    {publisher.address || 'Alamat belum diisi'}
                   </p>
                   <div className="pt-1 text-2xs text-ink-muted flex items-center gap-1.5">
                     <span>Layanan:</span>
@@ -405,10 +406,10 @@ export function InspectionDocumentStudio({
                       </div>
                       <p className="text-ink-muted text-2xs">
                         Format: <strong>{physicalMaster.format || 'A4'}</strong> ·{' '}
-                        <strong>{physicalMaster.volume_count || 30} Jilid</strong>
+                        <strong>{physicalMaster.volume_count || '-'} Jilid</strong>
                       </p>
                       <p className="text-brand-800 font-semibold text-2xs">
-                        Kondisi: {physicalMaster.condition || 'Baik'}
+                        Kondisi: {formatPhysicalCondition(physicalMaster.condition)}
                       </p>
                     </div>
                   ) : (

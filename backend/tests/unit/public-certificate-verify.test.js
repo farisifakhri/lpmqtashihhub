@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { prisma } from '../../src/config/database.js';
 import { verifyPublisherCertificate } from '../../src/services/publisher-registration.service.js';
+import { KEPALA_NAME } from '../../src/utils/officials.js';
 
 test('verifyPublisherCertificate: format tidak valid langsung ditolak sebagai TIDAK_VALID', async () => {
   const invalidInputs = [
@@ -26,6 +28,20 @@ test('verifyPublisherCertificate: format valid tapi tidak tercatat mengembalikan
   const res = await verifyPublisherCertificate(unrecordedNip);
   assert.equal(res.valid, false);
   assert.equal(res.status, 'TIDAK_TERDAFTAR');
+});
+
+test('verifyPublisherCertificate: sertifikat SAH memuat nama Kepala yang sama dengan sertifikat PDF', async () => {
+  const original = prisma.publisherRegistration.findFirst;
+  prisma.publisherRegistration.findFirst = async () => ({
+    status: 'DISETUJUI', name: 'PT Uji', address: 'Jakarta', npwp: '9981809820001234', nib: null,
+    decided_at: new Date('2026-12-01T00:00:00Z'), user: { status: 'ACTIVE' }, publisher: null,
+  });
+  try {
+    const res = await verifyPublisherCertificate('31.74.26.12.01.001');
+    assert.equal(res.status, 'SAH');
+    assert.equal(res.data.signed_by, KEPALA_NAME);
+    assert.equal(res.data.npwp, '9981********1234');
+  } finally { prisma.publisherRegistration.findFirst = original; }
 });
 
 test('maskIdentifier: NPWP/NIB disamarkan kecuali 4 digit awal dan akhir', async () => {

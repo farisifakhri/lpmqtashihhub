@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { PublicHeader, PUBLIC_INFORMATION_NAV_ITEMS, PUBLIC_NAV_ITEMS } from './PublicHeader';
@@ -43,6 +43,19 @@ describe('PublicHeader', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Buka menu' }));
     expect(screen.queryByRole('link', { name: 'Permohonan Master' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'FAQ' }).every((link) => link.getAttribute('href') === '/faq')).toBe(true);
+  });
+
+  it('membuka submenu desktop lewat fokus keyboard dan menutupnya saat fokus keluar', () => {
+    render(<MemoryRouter><PublicHeader navItems={PUBLIC_INFORMATION_NAV_ITEMS} /></MemoryRouter>);
+    const trigger = within(screen.getByRole('navigation', { name: 'Navigasi utama' })).getByRole('link', { name: /Informasi/ });
+    const submenuLink = trigger.parentElement.querySelectorAll('a')[1];
+
+    act(() => trigger.focus());
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    act(() => submenuLink.focus());
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    act(() => submenuLink.blur());
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('keeps menu hover feedback color-only and preserves the active submenu indicator', () => {

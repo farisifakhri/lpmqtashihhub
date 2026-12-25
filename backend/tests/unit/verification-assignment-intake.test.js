@@ -27,7 +27,7 @@ function checkGuard(guard, user) {
   return { next, status, errorJson };
 }
 
-test('RBAC: /verification/verifiers & /verification/unassigned-registrations allow ADMIN_INTERNAL & SUPERADMIN', () => {
+test('RBAC: penugasan verifikator hanya untuk ADMIN_INTERNAL & SUPERADMIN', () => {
   const guard = authorize('ADMIN_INTERNAL', 'SUPERADMIN');
 
   // Allowed

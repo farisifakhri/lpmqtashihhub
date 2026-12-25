@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString, PDFHexString, PDFRawStream } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString, PDFHexString, PDFRawStream, PDFObjectStreamParser, PDFXRefStreamParser } from 'pdf-lib';
 import { executeAntivirusScan } from './clamav.service.js';
 
 // Batas ukuran dokumen per tipe berkas persyaratan pendaftaran penerbit
@@ -15,6 +15,44 @@ export const DOCUMENT_SIZE_LIMITS = {
   KTP_PENANGGUNG_JAWAB: 500 * 1024, // 500 KB
   DEFAULT: 500 * 1024, // 500 KB
 };
+
+// Batas total isi PDF setelah dibuka dari kompresi, agar berkas kecil tidak bisa menghabiskan memori server.
+const MAX_INFLATED_BYTES = 50 * 1024 * 1024;
+
+function inflatedTooLarge() {
+  const err = new Error('Isi berkas PDF terlalu besar setelah dibuka. Simpan ulang sebagai PDF biasa, lalu unggah kembali.');
+  err.statusCode = 400;
+  err.code = 'FILE_TOO_LARGE';
+  return err;
+}
+
+// null = aliran memang tidak terkompresi Flate.
+function inflateWithin(bytes, limit) {
+  try {
+    return zlib.inflateSync(bytes, { maxOutputLength: Math.max(1, limit) });
+  } catch (err) {
+    if (err.code === 'ERR_BUFFER_TOO_LARGE') throw inflatedTooLarge();
+    return null;
+  }
+}
+
+// pdf-lib membuka aliran struktur (ObjStm/XRef) saat memuat berkas dan menelan galatnya, jadi batasnya dipasang di sini
+// dan dokumennya ditandai agar tetap ditolak setelah dimuat.
+const oversizedDocuments = new WeakSet();
+for (const Parser of [PDFObjectStreamParser, PDFXRefStreamParser]) {
+  const open = Parser.forStream;
+  Parser.forStream = (stream, ...rest) => {
+    const filter = String(stream.dict.get(PDFName.of('Filter')) ?? '/FlateDecode');
+    try {
+      if (!/^(\[ )?\/FlateDecode( \])?$/.test(filter)) throw inflatedTooLarge();
+      inflateWithin(stream.getContents(), MAX_INFLATED_BYTES);
+    } catch (err) {
+      oversizedDocuments.add(stream.dict.context);
+      throw err;
+    }
+    return open(stream, ...rest);
+  };
+}
 
 // Penanda konten aktif berbahaya yang dilarang dalam berkas PDF
 export const FORBIDDEN_ACTIVE_CONTENT_MARKERS = [
@@ -132,6 +170,8 @@ export async function scanPdfSecurity(bytes) {
     throw err;
   }
 
+  if (oversizedDocuments.has(doc.context)) throw inflatedTooLarge();
+
   const detectedLinks = new Set();
   const foundActiveContent = [];
   const visited = new Set();
@@ -197,6 +237,7 @@ export async function scanPdfSecurity(bytes) {
 
   // 4. Periksa seluruh objek PDF terdekompresi
   const indirectObjects = doc.context.enumerateIndirectObjects();
+  let inflatedBytes = 0;
 
   for (const [, obj] of indirectObjects) {
     inspectObject(obj);
@@ -207,15 +248,14 @@ export async function scanPdfSecurity(bytes) {
         inspectObject(obj.dict);
       }
 
+      // Piksel gambar tidak memuat perintah PDF dan bisa sangat besar setelah dibuka.
+      if (obj.dict.get(PDFName.of('Subtype')) === PDFName.of('Image')) continue;
+
       // Dekompresi stream FlateDecode untuk memindai teks tersembunyi
       const streamBytes = Buffer.from(obj.getContents());
-      let streamText = '';
-      try {
-        const decompressed = zlib.inflateSync(streamBytes);
-        streamText = decompressed.toString('latin1');
-      } catch {
-        streamText = streamBytes.toString('latin1');
-      }
+      const decompressed = inflateWithin(streamBytes, MAX_INFLATED_BYTES - inflatedBytes) || streamBytes;
+      inflatedBytes += decompressed.length;
+      const streamText = decompressed.toString('latin1');
 
       // Pindai konten aktif dalam isi stream terdekompresi
       const streamActiveMarkers = ['JavaScript', 'Launch', 'EmbeddedFiles', 'EmbeddedFile', 'RichMedia', 'XFA'];

@@ -761,7 +761,7 @@ export const VerificationInspectionPage = () => {
     canUserSignBa, isEmailFailed, isRevoked, isAssigned, isInProgress,
     isCompletedOrSubmitted, userRoles, isHead, isVerifier, isAdmin,
     isPemaraf, canPemarafSign, alreadyParafed, parafInfo, parafSatisfied,
-    isAssignedVerifier, canVerifierWork, isReadOnly, canHeadApprove, approvalReady, isSent,
+    isAssignedVerifier, canVerifierWork, isReadOnly, canHeadApprove, canHeadReturn, approvalReady, isSent,
     parafStatus, canVerifierSend, latestPayment, latestHandover, isPaymentVerified, canVerifierHandover,
     isWaitingDistributor, isHandoverReceived, selectedFileObj, sesuaiCount, tidakSesuaiCount,
     tidakBerlakuCount,
@@ -1500,6 +1500,7 @@ export const VerificationInspectionPage = () => {
         parafInfo={parafInfo}
         parafSatisfied={parafSatisfied}
         canHeadApprove={canHeadApprove}
+        canHeadReturn={canHeadReturn}
         assignment={assignment}
         isSent={isSent}
         canVerifierWork={canVerifierWork}
@@ -1607,7 +1608,7 @@ export const VerificationInspectionPage = () => {
         title="Konfirmasi Persetujuan Internal"
         description="Periksa dan pastikan seluruh hasil telaah verifikasi berkas telah memenuhi standar sebelum memberikan persetujuan internal."
         objectName={detail?.registration?.title}
-        statusChange="DRAFT → VERIFICATION_APPROVED"
+        statusChange="Draf → Disetujui verifikator"
         impactMessage="Persetujuan internal ini akan mencatat tanda tangan elektronik Anda sebagai verifikator berwenang atas draf surat keputusan ini."
         confirmLabel="Ya, Setujui Dokumen"
         confirmVariant="primary"
@@ -1623,7 +1624,7 @@ export const VerificationInspectionPage = () => {
         description="Pastikan surat keputusan hasil verifikasi resmi dan data billing Simponi telah valid sebelum dikirimkan ke penerbit."
         objectName={detail?.registration?.title}
         nextActor={detail?.registration?.publisher?.legal_name || 'Penerbit Naskah'}
-        statusChange="VERIFICATION_APPROVED → AWAITING_PAYMENT"
+        statusChange="Siap dikirim → Menunggu pembayaran PNBP"
         impactMessage={`Akan mengirimkan surat hasil verifikasi resmi ke portal penerbit dan menerbitkan kewajiban pembayaran tagihan PNBP sebesar ${Number(detail?.registration?.fee_sla_snapshot?.total_fee ?? 0) === 0 ? 'Rp 0 (Bebas Tarif)' : `Rp ${Number(detail?.registration?.fee_sla_snapshot?.total_fee ?? 0).toLocaleString('id-ID')}`} kepada ${detail?.registration?.publisher?.legal_name || 'penerbit'}.`}
         confirmLabel="Ya, Kirim & Terbitkan Billing"
         confirmVariant="gold"

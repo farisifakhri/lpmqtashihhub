@@ -182,7 +182,7 @@ describe('Search Audit: Debounce, Race Condition, Pagination Reset & Null-Safe F
       </MemoryRouter>
     );
 
-    const searchInput = screen.getByLabelText('Cari pengajuan STT dan TU');
+    const searchInput = screen.getByLabelText('Cari pengajuan STT');
     fireEvent.change(searchInput, { target: { value: 'Almaida' } });
     expect(screen.getByText('Mushaf Al-Huda')).toBeInTheDocument();
     expect(screen.queryByText('Mushaf An-Nur')).not.toBeInTheDocument();

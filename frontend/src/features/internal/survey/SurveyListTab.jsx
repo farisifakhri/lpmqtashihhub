@@ -169,7 +169,7 @@ export function SurveyListTab({ onOpen }) {
         <div className="overflow-x-auto rounded-xl border border-line bg-white">
           <table className="w-full text-sm">
             <thead className="bg-surface-subtle text-left text-xs uppercase tracking-wider text-ink-muted">
-              <tr><th className="p-3 w-8"><span className="sr-only">Urutan</span></th><th className="p-3">Nama Survei</th><th className="p-3">Status</th><th className="p-3">Pertanyaan</th><th className="p-3">Responden</th><th className="p-3 text-right">Action</th></tr>
+              <tr><th className="p-3 w-8"><span className="sr-only">Urutan</span></th><th className="p-3">Nama Survei</th><th className="p-3">Status</th><th className="p-3">Pertanyaan</th><th className="p-3">Responden</th><th className="p-3 text-right">Aksi</th></tr>
             </thead>
             <tbody className="divide-y divide-line">
               {items.map((s, index) => (

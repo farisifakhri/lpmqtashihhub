@@ -4,6 +4,9 @@ import { writeFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { markOverdue, jakartaDate } from '../../src/services/sla.service.js';
 import { allocateCoreTeam } from '../../src/services/core-team.service.js';
+import { letterToken, masterReceiptLetterId } from '../../src/services/letter-link.service.js';
+import { openOriginalLetter } from '../../src/services/letter-original.service.js';
+import { pdfTextLines } from '../unit/pdf-text.js';
 
 export async function runWorkflowTests({ test, prisma, base, loginAs, publisherToken, publisherBToken, verifikatorToken, dokumentatorToken, adminToken, serviceId }) {
   const call = async (path, token, method = 'GET', body) => {
@@ -64,9 +67,9 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     // Dokumentator hanya menangani naskah tim intinya; draf yang belum punya tim bukan tugasnya.
     await expect(`/registrations/${reg.id}`, dokumentatorToken, 'GET', undefined, 403);
     await expect(`/registrations/${reg.id}/submit`, publisherToken, 'POST');
-    await expect(`/registrations/${reg.id}/status`, kepala, 'PATCH', { to_status: 'VERIFICATION_ASSIGNED' }, 409);
-    await expect(`/registrations/${reg.id}/status`, adminToken, 'PATCH', { to_status: 'VERIFICATION_ASSIGNED' }, 409);
-    await expect(`/registrations/${reg.id}/status`, verifikatorToken, 'PATCH', { to_status: 'IN_VERIFICATION' }, 409);
+    await expect(`/registrations/${reg.id}/transition`, kepala, 'POST', { to_status: 'VERIFICATION_ASSIGNED' }, 409);
+    await expect(`/registrations/${reg.id}/transition`, adminToken, 'POST', { to_status: 'VERIFICATION_ASSIGNED' }, 409);
+    await expect(`/registrations/${reg.id}/transition`, verifikatorToken, 'POST', { to_status: 'IN_VERIFICATION' }, 409);
     // Fixture only: later PRs add the Head's assignment and verifier start endpoints.
     const verifier = await prisma.user.findUnique({ where: { email: 'verifikator@lpmq.kemenag.go.id' } });
     await prisma.verificationAssignment.create({ data: { registration_id: reg.id, verifier_id: verifier.id, status: 'IN_PROGRESS' } });
@@ -76,7 +79,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     assert.equal(read.status, 200);
     assert.equal(read.headers.get('content-disposition'), `attachment; filename="${file.id}"`);
     assert.equal(read.headers.get('x-content-type-options'), 'nosniff');
-    const pdfResult = await expect(`/registrations/${reg.id}/status`, verifikatorToken, 'PATCH', { to_status: 'WAITING_VERIFICATION_APPROVAL' });
+    const pdfResult = await expect(`/registrations/${reg.id}/transition`, verifikatorToken, 'POST', { to_status: 'WAITING_VERIFICATION_APPROVAL' });
     assert.ok(pdfResult);
   });
 
@@ -177,21 +180,21 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
   });
 
   await test('SOP: persetujuan Kepala dan pengembalian draf tetap menjadi tugas verifikator', async () => {
-    const path = `/registrations/${reg.id}/status`;
+    const path = `/registrations/${reg.id}/transition`;
     const before = await prisma.verificationAssignment.findMany({ where: { registration_id: reg.id } });
-    await expect(path, verifikatorToken, 'PATCH', { to_status: 'VERIFICATION_APPROVED' }, 409);
-    await expect(path, adminToken, 'PATCH', { to_status: 'VERIFICATION_APPROVED' }, 409);
-    await expect(path, verifikatorToken, 'PATCH', { to_status: 'IN_VERIFICATION', notes: 'Ditolak sendiri' }, 403);
-    await expect(path, kepala, 'PATCH', { to_status: 'REVISION_REQUIRED', notes: 'Salah tujuan revisi' }, 409);
-    await expect(path, kepala, 'PATCH', { to_status: 'IN_VERIFICATION' }, 400);
-    await expect(path, kepala, 'PATCH', { to_status: 'IN_VERIFICATION', notes: 'Perbaiki draf surat pemberitahuan' });
+    await expect(path, verifikatorToken, 'POST', { to_status: 'VERIFICATION_APPROVED' }, 409);
+    await expect(path, adminToken, 'POST', { to_status: 'VERIFICATION_APPROVED' }, 409);
+    await expect(path, verifikatorToken, 'POST', { to_status: 'IN_VERIFICATION', notes: 'Ditolak sendiri' }, 403);
+    await expect(path, kepala, 'POST', { to_status: 'REVISION_REQUIRED', notes: 'Salah tujuan revisi' }, 409);
+    await expect(path, kepala, 'POST', { to_status: 'IN_VERIFICATION' }, 400);
+    await expect(path, kepala, 'POST', { to_status: 'IN_VERIFICATION', notes: 'Perbaiki draf surat pemberitahuan' });
     const after = await prisma.verificationAssignment.findMany({ where: { registration_id: reg.id } });
     assert.deepEqual(after, before, 'Kepala tidak menjadi verifikator baru dan penugasan semula dipertahankan');
     await expect(`/registrations/${reg.id}/submit`, publisherToken, 'POST', {}, 400);
     await expect(`/registrations/${reg.id}/manuscripts`, verifikatorToken);
-    await expect(path, verifikatorToken, 'PATCH', { to_status: 'WAITING_VERIFICATION_APPROVAL' });
-    await expect(path, kepala, 'PATCH', { to_status: 'VERIFICATION_APPROVED' }, 409);
-    await expect(path, verifikatorToken, 'PATCH', { to_status: 'AWAITING_PAYMENT' }, 409);
+    await expect(path, verifikatorToken, 'POST', { to_status: 'WAITING_VERIFICATION_APPROVAL' });
+    await expect(path, kepala, 'POST', { to_status: 'VERIFICATION_APPROVED' }, 409);
+    await expect(path, verifikatorToken, 'POST', { to_status: 'AWAITING_PAYMENT' }, 409);
     const history = await prisma.statusHistory.findFirst({ where: { registration_id: reg.id, from_status: 'WAITING_VERIFICATION_APPROVAL', to_status: 'IN_VERIFICATION' } });
     assert.equal(history.notes, 'Perbaiki draf surat pemberitahuan');
     // Fixture only: approval and sending require dedicated document actions in PR-VER-04.
@@ -207,12 +210,12 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     assert.equal(Number(payment.amount), stored.fee_sla_snapshot.total_fee);
     await expect(`/payments/${payment.id}/verify`, verifikatorToken, 'PATCH', {}, 409);
     await expect(`/payments/${payment.id}/confirm`, publisherBToken, 'POST', { receipt_file_id: file.id }, 403);
-    await expect(`/registrations/${reg.id}/status`, adminToken, 'PATCH', { to_status: 'PAYMENT_VERIFICATION' }, 409);
+    await expect(`/registrations/${reg.id}/transition`, adminToken, 'POST', { to_status: 'PAYMENT_VERIFICATION' }, 409);
     await expect(`/payments/${payment.id}/confirm`, publisherToken, 'POST', { receipt_file_id: file.id });
     const results2 = await Promise.all([call(`/payments/${payment.id}/verify`, verifikatorToken, 'PATCH'), call(`/payments/${payment.id}/verify`, verifikatorToken, 'PATCH')]);
     assert.deepEqual(results2.map(result => result.status).sort(), [200, 409]);
     assert.equal((await prisma.registration.findUnique({ where: { id: reg.id } })).status, 'PAYMENT_VERIFICATION');
-    await expect(`/registrations/${reg.id}/status`, adminToken, 'PATCH', { to_status: 'WAITING_DISTRIBUTION' }, 409);
+    await expect(`/registrations/${reg.id}/transition`, adminToken, 'POST', { to_status: 'WAITING_DISTRIBUTION' }, 409);
     assert.equal(await prisma.notification.count({ where: { registration_id: reg.id, type: 'PAYMENT_CONFIRMED' } }), 1);
     // Fixture only: physical handover/receipt endpoints arrive in PR-VER-06.
     await prisma.registration.update({ where: { id: reg.id }, data: { status: 'WAITING_DISTRIBUTION' } });
@@ -255,16 +258,17 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     assert.deepEqual(unchanged.fee_sla_snapshot, before.fee_sla_snapshot);
 
     // Penerbit mengirim fisik naskah, Helper Admin menerima, Distributor konfirmasi serah-terima
+    const receipts = [];
     const sendPhysicalRound = async (trackingNo, kind, round) => {
       // Lewat kurir tanpa nomor resi ditolak
       await expect(`/registrations/${reg.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'JNE', recap_file_id: file.id }, 400);
       await expect(`/registrations/${reg.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'JNE', tracking_no: trackingNo, recap_file_id: file.id });
-      await expect(`/registrations/${reg.id}/physical-master/receive`, adminToken, 'POST', {
+      receipts.push({ trackingNo, ...await expect(`/registrations/${reg.id}/physical-master/receive`, adminToken, 'POST', {
         decision: 'RECEIVED',
         receipt_no: `TT-${trackingNo}`,
         condition: 'BAIK',
         volume_count: 30,
-      });
+      }) });
       assert.equal((await prisma.registration.findUnique({ where: { id: reg.id } })).status, 'WAITING_DISTRIBUTOR_RECEIPT');
       const handovers = await expect(`/registrations/${reg.id}/physical-master/handovers`, distributor);
       const pending = handovers.find(h => h.status === 'PENDING' && h.stage === 'ADMIN_TO_DISTRIBUTION');
@@ -334,6 +338,15 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
       notes: 'Rekomendasi STT disetujui',
     });
     assert.equal((await prisma.registration.findUnique({ where: { id: reg.id } })).status, 'READY_FOR_STT');
+
+    // QR tiap tanda terima membuka surat itu sendiri, walau data master sudah ditimpa putaran berikutnya.
+    const letterText = async id => (await pdfTextLines((await openOriginalLetter(letterToken('tanda-terima-fisik', id))).bytes)).join('\n');
+    for (const receipt of receipts) {
+      const text = await letterText(masterReceiptLetterId(reg.id, receipt.received_at));
+      assert.ok(text.includes(receipt.receipt_no) && text.includes(receipt.trackingNo), receipt.receipt_no);
+    }
+    assert.ok((await letterText(reg.id)).includes(receipts.at(-1).receipt_no), 'QR lama tanpa waktu terima membuka tanda terima terakhir');
+    await assert.rejects(letterText(`${reg.id}~1`), { statusCode: 404 });
   });
 
   await test('Workflow: versi draf dokumen, PDF privat, dan larangan penetapan tanpa SOP', async () => {

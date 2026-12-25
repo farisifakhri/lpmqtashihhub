@@ -33,7 +33,7 @@ export function PublicAppPromotion() {
               aria-label="Download Qur’an Kemenag di Google Play"
               className="inline-flex rounded-md focus-visible:ring-offset-brand-900"
             >
-              <img src={playstore} alt="Get it on Google Play" className="h-11 w-auto object-contain" />
+              <img src={playstore} alt="Get it on Google Play" loading="lazy" className="h-11 w-auto object-contain" />
             </a>
             <a
               href="https://apps.apple.com/us/app/quran-kemenag/id1626953037"
@@ -42,14 +42,14 @@ export function PublicAppPromotion() {
               aria-label="Download Qur’an Kemenag di App Store"
               className="inline-flex rounded-md focus-visible:ring-offset-brand-900"
             >
-              <img src={appstore} alt="Download on the App Store" className="h-11 w-auto object-contain" />
+              <img src={appstore} alt="Download on the App Store" loading="lazy" className="h-11 w-auto object-contain" />
             </a>
           </div>
         </div>
 
         <div className="flex flex-col items-center gap-3 md:justify-self-end lg:justify-self-center">
           <div className="flex items-center justify-center gap-3">
-            <img src={pilihanfitur} alt="" aria-hidden="true" className="h-7 w-7 shrink-0 object-contain" />
+            <img src={pilihanfitur} alt="" aria-hidden="true" loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
             <p className="text-right text-sm font-bold leading-tight text-white">
               Banyak Pilihan
               <br />
@@ -63,6 +63,7 @@ export function PublicAppPromotion() {
             <img
               src={qrcodeapk}
               alt="QR code untuk mengunduh aplikasi Qur’an Kemenag"
+              loading="lazy"
               className="h-32 w-32 object-contain sm:h-36 sm:w-36"
             />
           </div>
@@ -72,6 +73,7 @@ export function PublicAppPromotion() {
           <img
             src={mockup}
             alt="Tampilan aplikasi Qur’an Kemenag pada ponsel"
+            loading="lazy"
             className="h-72 w-full max-w-xs object-contain sm:h-80 md:h-96 md:max-w-sm lg:h-[440px] lg:max-w-none"
           />
         </div>

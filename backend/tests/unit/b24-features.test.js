@@ -4,7 +4,6 @@ import {
   checkPublisherRegistrationStatusSchema,
   adminEditRegistrationSchema,
 } from '../../src/validators/publisher-registration.validator.js';
-import { adminEditPublisherSchema } from '../../src/validators/publisher.validator.js';
 import { forbidPemaraf } from '../../src/utils/pemaraf.js';
 
 test('B24-02: Validator checkPublisherRegistrationStatusSchema menerima kode atau email atau identifier', () => {
@@ -31,25 +30,6 @@ test('B24-02: Validator checkPublisherRegistrationStatusSchema menerima kode ata
   assert.equal(empty.success, false);
 });
 
-test('B24-03: Validator adminEditPublisherSchema memvalidasi data dan alasan wajib minimal 10 karakter', () => {
-  // Alasan < 10 karakter harus gagal
-  const shortReason = adminEditPublisherSchema.body.safeParse({
-    legal_name: 'PT Percetakan Baru',
-    reason: 'pendek',
-  });
-  assert.equal(shortReason.success, false);
-
-  // Valid dengan alasan >= 10 karakter
-  const valid = adminEditPublisherSchema.body.safeParse({
-    legal_name: 'PT Percetakan Mushaf Sejahtera',
-    entity_type: 'PT',
-    phone: '08123456789',
-    npwp: '01.234.567.8-901.000',
-    reason: 'Pembaruan legalitas badan hukum sesuai akta notaris terbaru',
-  });
-  assert.equal(valid.success, true);
-});
-
 test('B24-03: Validator adminEditRegistrationSchema memvalidasi permohonan pendaftaran', () => {
   const valid = adminEditRegistrationSchema.body.safeParse({
     name: 'Penerbit Al-Huda Baru',
@@ -62,11 +42,10 @@ test('B24-03: Validator adminEditRegistrationSchema memvalidasi permohonan penda
   });
   assert.equal(valid.success, true);
 
-  // Tanpa reason harus gagal
-  const noReason = adminEditRegistrationSchema.body.safeParse({
-    name: 'Penerbit Al-Huda Baru',
-  });
-  assert.equal(noReason.success, false);
+  // Tanpa reason, atau reason kurang dari 10 karakter, harus gagal
+  for (const reason of [undefined, 'pendek']) {
+    assert.equal(adminEditRegistrationSchema.body.safeParse({ name: 'Penerbit Al-Huda Baru', reason }).success, false);
+  }
 });
 
 test('B24-04: Guard forbidPemaraf melempar 403 untuk Pemaraf dan mengizinkan peran lain', () => {

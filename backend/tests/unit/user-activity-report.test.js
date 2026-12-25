@@ -10,7 +10,7 @@ import {
 const admin = { id: 'admin-1', roles: ['SUPERADMIN'] };
 const publisher = { id: 'pub-1', roles: ['PENERBIT'] };
 
-function createDb({ targets = [], assignments = [], verification = [], auditLogs = [] } = {}) {
+function createDb({ targets = [], assignments = [], verification = [], auditLogs = [], registrations = [] } = {}) {
   const emptyFindMany = async () => [];
   return {
     user: {
@@ -28,6 +28,9 @@ function createDb({ targets = [], assignments = [], verification = [], auditLogs
     approvalParaf: { findMany: async () => [] },
     documentSignatory: { findMany: async () => [] },
     auditLog: { findMany: async () => auditLogs },
+    registration: { findMany: async () => registrations },
+    officialDocument: { findMany: async () => [] },
+    masterMushafRequest: { findMany: async () => [] },
   };
 }
 
@@ -149,4 +152,21 @@ test('filter dan pagination detail berlaku pada data yang dinormalisasi', async 
   assert.equal(result.items.length, 1);
   assert.equal(result.pagination.total, 1);
   assert.equal(result.items[0].performed_by, 'Verifikator Uji');
+});
+
+test('tindakan admin tampil sebagai kalimat dan nomor registrasi, bukan kode dan ID', async () => {
+  const target = { id: 'admin-2', name: 'Admin Uji', status: 'ACTIVE', roles: [{ role: { code: 'SUPERADMIN' } }] };
+  const log = (id, action, subject_id) => ({ id, actor_id: 'admin-2', action, subject_id, created_at: new Date('2026-11-01T01:00:00Z') });
+  const db = createDb({
+    targets: [target],
+    registrations: [{ id: 'uuid-registrasi', registration_no: 'REG-2026-0001' }],
+    auditLogs: [log('1', 'SUBMIT_REGISTRATION', 'uuid-registrasi'), log('2', 'MASTER_LETTER_SIGNED', 'uuid-lain'), log('3', 'KODE_BARU_BELUM_DIKENAL', 'uuid-lain')],
+  });
+
+  const { items } = await listUserActivityDetails({ role: 'SUPERADMIN', user_id: 'admin-2', page: 1, limit: 20 }, admin, db);
+  assert.deepEqual(items.map((item) => [item.activity_title, item.reference_number]), [
+    ['Mengajukan permohonan tashih', 'REG-2026-0001'],
+    ['Menandatangani surat persetujuan master', null],
+    ['Tindakan lain pada sistem', null],
+  ]);
 });

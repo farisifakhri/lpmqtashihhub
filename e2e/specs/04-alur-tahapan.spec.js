@@ -35,7 +35,7 @@ test.describe('Alur utama per tahapan', () => {
     const page = await bukaSebagai('KEPALA_LPMQ');
     await buka(page, '/internal/verifications');
     await harusTampil(page, DEMO.MENUNGGU_PERSETUJUAN);
-    await expect(page.getByRole('button', { name: 'Lihat Detail Draf' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /Tinjau Detail/ }).first()).toBeVisible();
   });
 
   test('Tahap 5 — Verifikator melihat naskah di tab Menunggu Persetujuan', async ({ bukaSebagai }) => {
@@ -61,7 +61,7 @@ test.describe('Alur utama per tahapan', () => {
   test('Tahap 8 — Sidang tashih: distributor memantau sidang yang berjalan', async ({ bukaSebagai }) => {
     const page = await bukaSebagai('DISTRIBUTOR');
     await buka(page, '/internal/distributions');
-    await pilihTab(page, '2. Penugasan, Monitoring Sidang');
+    await pilihTab(page, '2. Penugasan dan Review Hasil Pentashihan');
     await harusTampil(page, DEMO.SEDANG_TASHIH);
   });
 
@@ -88,11 +88,12 @@ test.describe('Alur utama per tahapan', () => {
     const page = await bukaSebagai('DOKUMENTATOR');
     await buka(page, '/internal/archive');
     // Daftar arsip berhalaman, jadi cari tiap nomor lewat kolom pencarian
-    const cari = page.getByRole('textbox', { name: 'Cari naskah atau nomor permohonan' });
-    for (const regNo of [DEMO.STT_TERBIT, DEMO.DOKUMENTASI, DEMO.SELESAI]) {
+    const cari = page.getByRole('textbox', { name: 'Cari arsip' });
+    // Kartu arsip menampilkan judul naskah, bukan nomor registrasi
+    for (const [regNo, judul] of [[DEMO.STT_TERBIT, /Tahap 11:/], [DEMO.DOKUMENTASI, /Tahap 12:/], [DEMO.SELESAI, /Tahap 13:/]]) {
       await cari.fill(regNo);
       await tungguData(page);
-      await harusTampil(page, regNo);
+      await expect(page.getByText(judul).first(), `${regNo} harus muncul di arsip`).toBeVisible();
     }
   });
 

@@ -1,11 +1,6 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
-import { AppLayout } from '@/components/layout/AppLayout';
 import { HomeRedirect } from '@/features/home/HomeRedirect';
-import { LoginPage } from '@/features/auth/LoginPage';
-import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
-import { RegisterPublisherPage } from '@/features/auth/RegisterPublisherPage';
-import { ModulePlaceholder } from '@/components/common/ModulePlaceholder';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { LandingPage } from '@/features/landing-page/LandingPage';
 import { TashihLoader } from '@/components/ui/TashihLoader';
@@ -26,6 +21,10 @@ const withSuspense = (Component) => (props) => (
 );
 
 // Code-split heavy feature routes (P2-02)
+const AppLayout = withSuspense(lazy(() => import('@/components/layout/AppLayout').then(m => ({ default: m.AppLayout }))));
+const LoginPage = withSuspense(lazy(() => import('@/features/auth/LoginPage').then(m => ({ default: m.LoginPage }))));
+const ResetPasswordPage = withSuspense(lazy(() => import('@/features/auth/ResetPasswordPage').then(m => ({ default: m.ResetPasswordPage }))));
+const RegisterPublisherPage = withSuspense(lazy(() => import('@/features/auth/RegisterPublisherPage').then(m => ({ default: m.RegisterPublisherPage }))));
 const PublisherDashboard = withSuspense(lazy(() => import('@/features/registrations/PublisherDashboard').then(m => ({ default: m.PublisherDashboard }))));
 const PublisherRegistrationsPage = withSuspense(lazy(() => import('@/features/registrations/PublisherRegistrationsPage').then(m => ({ default: m.PublisherRegistrationsPage }))));
 const PublisherRegistrationDetailPage = withSuspense(lazy(() => import('@/features/registrations/PublisherRegistrationDetailPage').then(m => ({ default: m.PublisherRegistrationDetailPage }))));
@@ -247,19 +246,11 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
       },
       {
         path: 'publisher/progress',
-        element: (
-          <ProtectedRoute portalType="publisher">
-            <PublisherRegistrationsPage key="progress" defaultView="processing" />
-          </ProtectedRoute>
-        ),
+        element: <Navigate to="/publisher/registrations?view=processing" replace />,
       },
       {
         path: 'publisher/revisions',
-        element: (
-          <ProtectedRoute portalType="publisher">
-            <PublisherRegistrationsPage key="revisions" defaultView="REVISION_REQUIRED" />
-          </ProtectedRoute>
-        ),
+        element: <Navigate to="/publisher/registrations?view=REVISION_REQUIRED" replace />,
       },
       {
         path: 'publisher/registrations/:id',
@@ -348,7 +339,7 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
       {
         path: 'internal/payments',
         element: (
-          <ProtectedRoute portalType="internal" allowedRoles={['ADMIN_INTERNAL', 'VERIFIKATOR', 'KEPALA_LPMQ', 'SUPERADMIN']}>
+          <ProtectedRoute portalType="internal" allowedRoles={['VERIFIKATOR', 'KEPALA_LPMQ', 'SUPERADMIN']}>
             <InternalPaymentQueuePage />
           </ProtectedRoute>
         ),
@@ -412,7 +403,7 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
       {
         path: 'internal/tashih',
         element: (
-          <ProtectedRoute portalType="internal" allowedRoles={['PENTASHIH', 'ADMIN_INTERNAL', 'SUPERADMIN']}>
+          <ProtectedRoute portalType="internal" allowedRoles={['PENTASHIH', 'SUPERADMIN']}>
             <PentashihWorkspacePage />
           </ProtectedRoute>
         ),

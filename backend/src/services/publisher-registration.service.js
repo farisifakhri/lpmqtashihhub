@@ -15,9 +15,11 @@ import {
   computeActiveIdentifiers,
   coordinatesSchema,
   createPublisherRegistrationSchema,
+  revisionIdentitySchema,
 } from '../validators/publisher-registration.validator.js';
 import { buildAdminPublisherRegistrationWhere } from './queue-filters.js';
 import { computeAccountSla } from './sla.service.js';
+import { KEPALA_NAME } from '../utils/officials.js';
 
 const STATUS_LABELS = {
   DIAJUKAN: 'Menunggu Verifikasi Petugas',
@@ -128,7 +130,8 @@ export async function sendPublisherRegistrationEmail(event, { email, name, code,
   }
 
   try {
-    console.log(`[NOTIFIKASI LOKAL/DEV] ${event}: Penerbit=${name}, Email=${email}, Kode=${code}${revisionToken ? `, Token=${revisionToken}, Tautan=${payload.revision_url}` : ''}`);
+    // Tautan perbaikan adalah kunci akses: hanya dicetak di lingkungan yang emailnya tidak benar-benar terkirim.
+    if (ENV.MAIL_DRIVER !== 'smtp') console.log(`[NOTIFIKASI LOKAL/DEV] ${event}: Penerbit=${name}, Email=${email}, Kode=${code}${revisionToken ? `, Token=${revisionToken}, Tautan=${payload.revision_url}` : ''}`);
     const result = await emailProvider.sendEmail({
       to: email,
       toName: name,
@@ -468,10 +471,11 @@ export async function getPublisherRegistrationRevision(rawToken) {
   }
 
   const trimmed = rawToken.trim();
+  // Kode pendaftaran tidak kedaluwarsa dan sering dibagikan, jadi data kontak tidak ikut ditampilkan pada mode ini.
+  const byCode = trimmed.toUpperCase().startsWith('REG-PUB-');
   let reg = null;
 
-  if (trimmed.toUpperCase().startsWith('REG-PUB-')) {
-    // Mode fallback kode pendaftaran: Memungkinkan perbaikan langsung di lokal/saat email belum disetup
+  if (byCode) {
     reg = await prisma.publisherRegistration.findUnique({
       where: { registration_code: trimmed.toUpperCase() },
       include: {
@@ -525,12 +529,11 @@ export async function getPublisherRegistrationRevision(rawToken) {
     kode_pendaftaran: reg.registration_code,
     nama_penerbit: reg.name,
     jenis_penerbit: reg.publisher_type,
-    alamat_lengkap: reg.address,
-    nama_penanggung_jawab: reg.pic_name,
-    telepon_penanggung_jawab: reg.pic_phone,
-    email: reg.email,
-    npwp: reg.npwp,
-    nib: reg.nib,
+    kontak_disembunyikan: byCode,
+    alamat_lengkap: byCode ? '' : reg.address,
+    nama_penanggung_jawab: byCode ? '' : reg.pic_name,
+    telepon_penanggung_jawab: byCode ? '' : reg.pic_phone,
+    email: byCode ? reg.email.replace(/(.)[^@]*(@.*)/, '$1***$2') : reg.email,
     alasan_perbaikan: reg.reason,
     dokumen_perlu_diperbaiki: Array.isArray(reg.documents_to_revise) ? reg.documents_to_revise : null,
     dokumen_terunggah: reg.documents.map(d => ({
@@ -548,6 +551,7 @@ export async function getPublisherRegistrationRevision(rawToken) {
 export async function submitPublisherRegistrationRevision(rawToken, body = {}, files = {}) {
   // divalidasi sebelum berkas diproses, agar titik yang tidak valid tidak menyisakan unggahan setengah jalan
   const coordinates = coordinatesSchema.parse(body);
+  const identity = revisionIdentitySchema.parse(body);
   if (!rawToken || typeof rawToken !== 'string') {
     const err = new Error('Token perbaikan tidak valid.');
     err.statusCode = 400;
@@ -621,7 +625,7 @@ export async function submitPublisherRegistrationRevision(rawToken, body = {}, f
       return !file?.buffer;
     });
     if (missingTypes.length) {
-      const missingLabels = missingTypes.map((type) => docMapping.find((item) => item.type === type)?.label || type);
+      const missingLabels = missingTypes.map((type) => REVISION_DOCUMENT_LABELS[type] || type);
       const err = new Error(`Unggah semua dokumen yang ditandai perlu revisi: ${missingLabels.join(', ')}.`);
       err.statusCode = 400;
       err.code = 'REVISION_DOCUMENT_REQUIRED';
@@ -630,7 +634,7 @@ export async function submitPublisherRegistrationRevision(rawToken, body = {}, f
 
     const unexpectedTypes = docMapping
       .filter((item) => getUploadedFile(item.field)?.buffer && !documentTypesToRevise.includes(item.type))
-      .map((item) => item.label);
+      .map((item) => REVISION_DOCUMENT_LABELS[item.type]);
     if (unexpectedTypes.length) {
       const err = new Error(`Berkas ${unexpectedTypes.join(', ')} tidak ditandai untuk direvisi.`);
       err.statusCode = 400;
@@ -702,10 +706,11 @@ export async function submitPublisherRegistrationRevision(rawToken, body = {}, f
       version: { increment: 1 },
       documents_to_revise: [],
     };
-    if (body.alamat_lengkap) updateData.address = body.alamat_lengkap.trim();
+    if (identity.nama_penerbit) updateData.name = identity.nama_penerbit;
+    if (identity.alamat_lengkap) updateData.address = identity.alamat_lengkap;
     if (coordinates.latitude !== undefined) Object.assign(updateData, coordinates);
-    if (body.nama_penanggung_jawab) updateData.pic_name = body.nama_penanggung_jawab.trim();
-    if (body.telepon_penanggung_jawab) updateData.pic_phone = body.telepon_penanggung_jawab.trim();
+    if (identity.nama_penanggung_jawab) updateData.pic_name = identity.nama_penanggung_jawab;
+    if (identity.telepon_penanggung_jawab) updateData.pic_phone = identity.telepon_penanggung_jawab;
 
     const updated = await tx.publisherRegistration.update({
       where: { id: reg.id },
@@ -939,18 +944,12 @@ export async function decidePublisherRegistration(id, {
         // 3. Buat atau sinkronkan profil Publisher dari data pendaftaran yang disetujui.
         // Upsert juga memulihkan kasus lama ketika profil terlanjur dibuat lewat
         // Identitas & Akses sebelum permohonan ini disetujui.
-        const entityType = reg.publisher_type === 'PERUSAHAAN' ? 'PT' : (reg.publisher_type === 'YAYASAN' ? 'YAYASAN' : 'LEMBAGA_PEMERINTAH');
         const publisherData = {
-          legal_name: reg.name,
-          entity_type: entityType,
+          ...publisherProfileOf(reg),
           verification_status: 'VERIFIED',
-          address: reg.address,
           latitude: reg.latitude,
           longitude: reg.longitude,
-          phone: reg.pic_phone,
           nomor_induk_penerbit: nipNumber,
-          npwp: reg.npwp,
-          nib: reg.nib,
         };
         const pub = await tx.publisher.upsert({
           where: { user_id: reg.user_id },
@@ -1069,7 +1068,7 @@ export async function resendPublisherRegistrationRevisionToken(id, currentUser, 
   }
 
   if (reg.status !== 'PERLU_PERBAIKAN') {
-    const err = new Error('Penerbitan ulang token perbaikan hanya dapat dilakukan untuk permohonan yang berstatus PERLU_PERBAIKAN.');
+    const err = new Error('Penerbitan ulang token perbaikan hanya dapat dilakukan untuk permohonan yang berstatus Perlu Perbaikan.');
     err.statusCode = 400;
     throw err;
   }
@@ -1163,7 +1162,8 @@ export async function getPublisherCertificatePdf(idOrCode, user = null) {
     throw error;
   }
 
-  const nipNumber = reg.nomor_induk_penerbit || reg.publisher?.nomor_induk_penerbit || '31.74.26.10.19.001';
+  const nipNumber = reg.nomor_induk_penerbit || reg.publisher?.nomor_induk_penerbit;
+  if (!nipNumber) fail(409, 'Nomor Induk Penerbit belum diterbitkan, jadi sertifikat belum dapat dibuat. Hubungi Sekretariat LPMQ.');
 
   const pdfBytes = await renderPublisherCertificatePdf({
     id: reg.id,
@@ -1264,10 +1264,21 @@ export async function verifyPublisherCertificate(nomorInduk) {
       npwp: maskIdentifier(publisher?.npwp || reg?.npwp),
       nib: maskIdentifier(publisher?.nib || reg?.nib),
       decided_at: reg?.decided_at || reg?.updated_at || publisher?.created_at || null,
+      signed_by: KEPALA_NAME,
       verification_status: 'VERIFIED',
     },
   };
 }
+
+// Surat, STT, dan tagihan membaca profil penerbit, sedangkan sertifikat membaca pendaftarannya.
+const publisherProfileOf = ({ name, publisher_type, address, pic_phone, npwp, nib }) => ({
+  legal_name: name,
+  entity_type: publisher_type === 'PERUSAHAAN' ? 'PT' : publisher_type,
+  address,
+  phone: pic_phone,
+  npwp,
+  nib,
+});
 
 export async function adminEditPublisherRegistration(registrationId, data, user, req) {
   const existing = await prisma.publisherRegistration.findUnique({
@@ -1324,9 +1335,23 @@ export async function adminEditPublisherRegistration(registrationId, data, user,
   if (npwp !== undefined) updateData.npwp = targetNpwp;
   if (nib !== undefined) updateData.nib = targetNib;
 
-  const updated = await prisma.publisherRegistration.update({
-    where: { id: registrationId },
-    data: updateData,
+  const changed = Object.fromEntries(Object.entries(updateData).filter(([key, value]) => value !== existing[key]));
+  const updated = await prisma.$transaction(async (tx) => {
+    // Email pendaftaran juga email login: diubah bersama agar penerbit tidak terkunci di alamat lama.
+    if (existing.user_id && changed.email) {
+      if (await tx.user.findUnique({ where: { email: changed.email }, select: { id: true } })) {
+        fail(409, 'Alamat email ini sudah digunakan oleh akun lain.');
+      }
+      await tx.user.updateMany({ where: { id: existing.user_id, email: existing.email }, data: { email: changed.email } });
+    }
+    if (existing.user_id && changed.pic_name) {
+      await tx.user.updateMany({ where: { id: existing.user_id, name: existing.pic_name }, data: { name: changed.pic_name } });
+    }
+    // Isian yang tidak berubah bernilai undefined, sehingga Prisma membiarkannya.
+    if (existing.publisher_id) {
+      await tx.publisher.update({ where: { id: existing.publisher_id }, data: publisherProfileOf(changed) });
+    }
+    return tx.publisherRegistration.update({ where: { id: registrationId }, data: updateData });
   });
 
   await audit(

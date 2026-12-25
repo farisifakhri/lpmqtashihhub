@@ -29,14 +29,13 @@ import {
 import { AssignVerificationDialog } from '@/features/verification/AssignVerificationDialog';
 import { IntakeQueueList } from './IntakeQueueList';
 import { CopyButton, IntakeProgress, ShipmentDetails, formatDate } from './intake-parts';
-import { layananLabel } from '@/lib/glossary';
+import { formatPhysicalCondition, layananLabel } from '@/lib/glossary';
 
 const CONDITIONS = [
   { id: 'BAIK', label: 'Baik & lengkap', desc: 'Jilid rapi, cetakan jelas' },
   { id: 'LENGKAP_CATATAN', label: 'Ada catatan', desc: 'Jilid lecek / longgar' },
   { id: 'CACAT', label: 'Cacat / buram', desc: 'Halaman hilang / buram' },
 ];
-const conditionLabel = (id) => CONDITIONS.find((item) => item.id === id)?.label || id || 'Baik';
 
 const inputClass =
   'w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-sm text-ink focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20 disabled:bg-canvas disabled:text-ink-muted';
@@ -439,7 +438,7 @@ export const AdminMasterIntakePage = () => {
             <Alert tone="danger" icon={AlertTriangle}>
               <p className="font-bold">Master Fisik Dikembalikan ke Penerbit (Perlu Perbaikan)</p>
               <p>
-                Alasan: <em>&ldquo;{intake?.notes || 'Master fisik tidak lengkap atau cacat.'}&rdquo;</em> · Kondisi: {conditionLabel(intake?.condition)}
+                Alasan: <em>&ldquo;{intake?.notes || 'Master fisik tidak lengkap atau cacat.'}&rdquo;</em> · Kondisi: {formatPhysicalCondition(intake?.condition)}
               </p>
             </Alert>
           )}
@@ -525,7 +524,7 @@ export const AdminMasterIntakePage = () => {
                       </div>
                       <div>
                         <dt className="text-brand-800">Kondisi</dt>
-                        <dd className="font-semibold text-brand-950">{conditionLabel(intake?.condition)}</dd>
+                        <dd className="font-semibold text-brand-950">{formatPhysicalCondition(intake?.condition)}</dd>
                       </div>
                       <div>
                         <dt className="text-brand-800">Diterima</dt>
@@ -739,7 +738,7 @@ export const AdminMasterIntakePage = () => {
             { label: 'Judul Naskah', value: selectedReg.title },
             { label: 'Penerbit', value: selectedReg.publisher?.legal_name || '-' },
             { label: 'Jumlah Jilid', value: `${actualVolumeCount} Jilid A4` },
-            { label: 'Kondisi', value: conditionLabel(condition) },
+            { label: 'Kondisi', value: formatPhysicalCondition(condition) },
             { label: 'Nomor Tanda Terima', value: 'Diterbitkan otomatis (nomor urut dinas)' },
           ]}
           impactMessage={selectedReg.status === 'REVISION_REQUIRED' ? 'Tanda terima resmi (TT-LPMQ) diterbitkan dan naskah fisik diteruskan kepada Distributor untuk sidang pentashihan.' : 'Tanda terima resmi (TT-LPMQ) akan diterbitkan ke akun penerbit dan naskah siap ditugaskan kepada Verifikator oleh Helper Admin.'}

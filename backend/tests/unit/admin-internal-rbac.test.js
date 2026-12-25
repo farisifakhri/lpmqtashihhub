@@ -61,14 +61,6 @@ test('T-F02: Route guard user management mengizinkan SUPERADMIN dan ADMIN_INTERN
   }
 });
 
-test('T-F02: Endpoint grant-all-roles tetap tertutup ketat hanya untuk SUPERADMIN', () => {
-  const superadminOnlyGuard = authorize('SUPERADMIN');
-
-  assert.equal(mockGuard(superadminOnlyGuard, { roles: ['SUPERADMIN'] }).next, true);
-  assert.equal(mockGuard(superadminOnlyGuard, { roles: ['ADMIN_INTERNAL'] }).status, 403);
-  assert.equal(mockGuard(superadminOnlyGuard, { roles: ['ADMIN_INTERNAL'] }).next, false);
-});
-
 test('T-F02: Wewenang operasional DISTRIBUTOR tetap utuh dan terpisah dari ADMIN_INTERNAL', () => {
   // Guard khusus tim internal
   for (const role of ['ADMIN_INTERNAL', 'SUPERADMIN']) {

@@ -2,13 +2,13 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
 import { requireParaf, recordParaf, clearParaf, findParaf, parafProgress, assignedPemarafIds, pemarafGateActive, resolveDesignatedPemaraf, openParafRequest, overrideParafByAdmin, isDispensation } from './paraf.service.js';
 import { audit, fail, move, registration, requireRole, requireStatus } from './workflow-utils.js';
-import { documentTypeLabel, workStatusLabel } from '../utils/user-messages.js';
+import { documentTypeLabel, statusLabel, workStatusLabel } from '../utils/user-messages.js';
 import { assertAttachmentFileOwnership } from './resource-policy.service.js';
 import { computeDocumentHash, signVerificationDocument, assertDocumentFullySigned } from './verification-signing.service.js';
 import { sendOutboxEmail } from './email-provider.service.js';
 import { calculateDueAt, countWorkingDays, determineVerificationSlaOutcome, workingCalendar } from './sla.service.js';
 import { ITEM_DASAR_MAP, ITEM_TAMBAHAN_MAP, MEDIA_GROUP, calculateItemTarifAndSla, calculateRegistrationSummary, normalizeVariants } from '../utils/item-calculator.js';
-import { archiveVerificationPdf, cleanupGeneratedFiles, dispositionTeamSnapshot, readVerifiedPdf, renderVerificationPdf } from './verification-document-pdf.service.js';
+import { archiveVerificationPdf, cleanupGeneratedFiles, dispositionTeamSnapshot, jakartaDateTimeLabel, readVerifiedPdf, renderVerificationPdf } from './verification-document-pdf.service.js';
 import { getNextDispositionNumber, getNextDocumentNumber } from './document-number.service.js';
 import { forbidPemaraf } from '../utils/pemaraf.js';
 
@@ -38,7 +38,6 @@ const lockVerificationAssignment = async (tx, assignmentId) => {
   await tx.$queryRaw`SELECT id FROM verification_assignments WHERE id = ${assignmentId} FOR UPDATE`;
   const assignment = await tx.verificationAssignment.findUnique({
     where: { id: assignmentId },
-    include: { verifier: true },
   });
   if (!assignment) fail(404, 'Penugasan verifikasi tidak ditemukan.');
   return assignment;
@@ -175,7 +174,7 @@ export const saveFeeCalculation = (assignmentId, data, user, req) => prisma.$tra
     fail(403, 'Anda bukan verifikator yang ditugaskan untuk naskah ini.');
   }
   if (assignment.status !== 'IN_PROGRESS') {
-    fail(409, 'Kalkulasi tarif hanya dapat disimpan saat pemeriksaan sedang berjalan (IN_PROGRESS).');
+    fail(409, 'Kalkulasi tarif hanya dapat disimpan saat pemeriksaan sedang berjalan.');
   }
 
   const reg = await registration(tx, assignment.registration_id);
@@ -512,6 +511,8 @@ export const submitVerificationDraft = (assignmentId, data, user, req) => prisma
     decision: data.decision,
     notes: data.notes || null,
     letter_text: data.letter_text,
+    billing_no: payment?.billing_no || null,
+    billing_amount: payment ? String(payment.amount) : null,
     submitted_at: new Date().toISOString(),
   };
 
@@ -1396,19 +1397,19 @@ export const dispatchVerificationResult = async (documentId, user, req) => {
   });
 
   if (relatedBA && !['SIGNED', 'SENT'].includes(relatedBA.status)) {
-    await failDispatch(409, `Berita Acara Verifikasi belum selesai ditandatangani (status: ${relatedBA.status}). Selesaikan penandatanganan Berita Acara terlebih dahulu.`);
+    await failDispatch(409, `Berita Acara Verifikasi belum selesai ditandatangani (status: ${workStatusLabel(relatedBA.status)}). Selesaikan penandatanganan Berita Acara terlebih dahulu.`);
   }
 
   const reg = doc.registration;
   if (!['VERIFICATION_APPROVED', 'AWAITING_PAYMENT', 'REVISION_REQUIRED', 'REJECTED'].includes(reg.status)) {
-    await failDispatch(409, `Surat hasil verifikasi belum dapat dikirimkan pada status pengajuan ${reg.status}.`);
+    await failDispatch(409, `Surat hasil verifikasi belum dapat dikirimkan pada status pengajuan "${statusLabel(reg.status)}".`);
   }
 
   // Email penerbit tidak lagi menahan penyampaian di portal; masalah email dicatat sesudahnya.
   const recipientName = reg.publisher?.legal_name || 'Penerbit';
   const decision = doc.content_snapshot?.decision || doc.assignment?.decision || 'PASSED';
   if (!['PASSED', 'REJECTED', 'REVISION_REQUIRED'].includes(decision)) {
-    await failDispatch(409, `Keputusan surat hasil verifikasi tidak dikenali (${decision}).`);
+    await failDispatch(409, 'Keputusan surat hasil verifikasi tidak dikenali. Muat ulang halaman lalu periksa kembali keputusan verifikasi.');
   }
   let approvedPayment = null;
   if (decision === 'PASSED') {
@@ -1587,6 +1588,21 @@ const RESULT_EMAIL_SUBJECT = {
   REJECTED: 'Hasil Verifikasi Mushaf: Permohonan Naskah Ditolak',
   REVISION_REQUIRED: 'Hasil Verifikasi Mushaf: Perbaikan Diperlukan',
 };
+// Isi email hasil verifikasi untuk penerbit: kalimat siap baca, bukan kode keputusan atau tanggal mentah.
+export function resultEmailMessage({ registration_no, title, decision, notes, letter_text, billing_no, billing_amount, billing_expires_at }) {
+  return [
+    RESULT_EMAIL_SUBJECT[decision],
+    '',
+    `Nomor registrasi: ${registration_no}`,
+    `Judul naskah: ${title}`,
+    ...(notes ? [`Catatan verifikator: ${notes}`] : []),
+    ...(billing_no ? [`Kode billing SIMPONI: ${billing_no}`, `Jumlah tagihan: Rp ${Number(billing_amount || 0).toLocaleString('id-ID')}`] : []),
+    ...(billing_no && billing_expires_at ? [`Batas waktu bayar: ${jakartaDateTimeLabel(billing_expires_at)}`] : []),
+    ...(letter_text ? ['', letter_text] : []),
+    '',
+    'Surat resmi dan langkah berikutnya tersedia di portal Layanan Tashih LPMQ.',
+  ].join('\n');
+}
 export const EMAIL_FAILED_PREFIX = 'Hasil sudah tampil di portal penerbit, tetapi email pemberitahuan gagal: ';
 
 // Kirim email hasil verifikasi; null bila berhasil, pesan galat bila gagal (dicatat di dispatch_error).
@@ -1598,6 +1614,16 @@ async function deliverResultEmail(doc, decision, approvedPayment, user = null, r
     if (!recipientEmail || typeof recipientEmail !== 'string' || !recipientEmail.includes('@')) {
       throw new Error('alamat email penerbit tidak ditemukan atau tidak valid. Perbarui kontak akun penerbit lalu kirim ulang email.');
     }
+    const payload = {
+      registration_no: reg.registration_no,
+      title: reg.title,
+      decision,
+      notes: doc.content_snapshot?.notes || '',
+      letter_text: doc.content_snapshot?.letter_text || '',
+      billing_no: approvedPayment?.billing_no || null,
+      billing_amount: approvedPayment ? String(reg.fee_sla_snapshot?.total_fee ?? approvedPayment.amount) : null,
+      billing_expires_at: approvedPayment?.expires_at || null,
+    };
     await sendOutboxEmail(prisma, {
       registrationId: reg.id,
       documentId: doc.id,
@@ -1606,16 +1632,7 @@ async function deliverResultEmail(doc, decision, approvedPayment, user = null, r
       recipientName: reg.publisher?.legal_name || 'Penerbit',
       subject: `${RESULT_EMAIL_SUBJECT[decision]} (${reg.registration_no})`,
       template: RESULT_EMAIL_TEMPLATE[decision],
-      payload: {
-        registration_no: reg.registration_no,
-        title: reg.title,
-        decision,
-        notes: doc.content_snapshot?.notes || '',
-        letter_text: doc.content_snapshot?.letter_text || '',
-        billing_no: approvedPayment?.billing_no || null,
-        billing_amount: approvedPayment ? String(reg.fee_sla_snapshot?.total_fee ?? approvedPayment.amount) : null,
-        billing_expires_at: approvedPayment?.expires_at || null,
-      },
+      payload: { ...payload, message: resultEmailMessage(payload) },
     });
   } catch (error) {
     emailError = `${EMAIL_FAILED_PREFIX}${error.message}`;
@@ -1752,6 +1769,7 @@ export const getVerificationDocument = async (documentId, user) => {
     if (!['SENT', 'ISSUED'].includes(doc.status)) {
       fail(403, 'Surat hasil verifikasi belum dikirimkan kepada Anda.');
     }
+    delete doc.dispatch_error; // pesan teknis server email, hanya untuk petugas
   } else if (isVerifier && !isHead && !isAdmin && !isStaffReader) {
     const isAssigned = doc.assignment?.verifier_id === user.id || doc.created_by_id === user.id;
     if (!isAssigned) {

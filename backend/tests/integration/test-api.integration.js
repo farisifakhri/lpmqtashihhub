@@ -164,31 +164,6 @@ async function runTests() {
         assert.strictEqual(json.success, false);
       });
 
-      console.log('\n--- Kategori D: Proteksi Endpoint Diagnostik (Isolasi Data) ---');
-      await test('Negative: Penerbit dilarang mengakses /system/tables (403 Forbidden)', async () => {
-        const res = await fetch(`${BASE_URL}/system/tables`, {
-          headers: { Authorization: `Bearer ${publisherToken}` },
-        });
-        assert.strictEqual(res.status, 403, 'Penerbit tidak boleh melihat /tables');
-      });
-
-      await test('Negative: Penerbit dilarang mengakses /system/diagnostics/:module (403 Forbidden)', async () => {
-        const res = await fetch(`${BASE_URL}/system/diagnostics/REG-02`, {
-          headers: { Authorization: `Bearer ${publisherToken}` },
-        });
-        assert.strictEqual(res.status, 403, 'Penerbit tidak boleh melihat sampel pengajuan penerbit lain');
-      });
-
-      await test('SUPERADMIN diizinkan mengakses /system/diagnostics/MST-01', async () => {
-        const res = await fetch(`${BASE_URL}/system/diagnostics/MST-01`, {
-          headers: { Authorization: `Bearer ${adminToken}` },
-        });
-        assert.strictEqual(res.status, 200);
-        const json = await res.json();
-        assert.strictEqual(json.success, true);
-        assert.strictEqual(json.module_code, 'MST-01');
-      });
-
       console.log('\n--- Kategori E: Validasi Bisnis Pembuatan Draf Pengajuan ---');
       let validRegId = '';
       // Pilih layanan cetak secara eksplisit: urutan alfabet menaruh "Audio/Visual" di depan, yang wajib tautan HTTPS saat submit.
@@ -257,6 +232,32 @@ async function runTests() {
           }),
         });
         assert.strictEqual(res.status, 400);
+      });
+
+      await test('Draf perpanjangan: ganti nomor lama atau kategori tidak membawa rujukan yang lama', async () => {
+        const { publisher_id: publisherId } = await prisma.registration.findUnique({ where: { id: validRegId } });
+        const [lamaA, lamaB] = await Promise.all(['A', 'B'].map((kode) => prisma.registration.create({ data: {
+          registration_no: `TEST-LAMA-${kode}-${Date.now()}`, publisher_id: publisherId, service_type_id: selectedService.id,
+          title: `Mushaf Lama ${kode}`, status: 'COMPLETED',
+        } })));
+        const simpan = async (draftId, type, nomor) => {
+          const res = await fetch(`${BASE_URL}/registrations${draftId ? `/${draftId}/draft` : ''}`, {
+            method: draftId ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${publisherToken}` },
+            body: JSON.stringify({
+              service_type_id: selectedService.id, title: 'Mushaf Draf Perpanjangan', registration_type: type, registration_category: type,
+              mushaf_details: { penanggung_jawab_produk: 'Penanggung Jawab Uji Coba', ...(nomor ? { nomor_pendaftaran_lama: nomor } : {}) },
+            }),
+          });
+          const json = await res.json();
+          assert.ok(res.ok, JSON.stringify(json));
+          return prisma.registration.findUnique({ where: { id: json.data.id } });
+        };
+        const draf = await simpan(null, 'EXTENSION', lamaA.registration_no);
+        assert.strictEqual(draf.previous_registration_id, lamaA.id);
+        assert.strictEqual((await simpan(draf.id, 'EXTENSION', lamaA.registration_no)).previous_registration_id, lamaA.id);
+        assert.strictEqual((await simpan(draf.id, 'EXTENSION', lamaB.registration_no)).previous_registration_id, lamaB.id);
+        assert.strictEqual((await simpan(draf.id, 'NEW')).previous_registration_id, null);
       });
 
       await test('Negative: Pembuatan draf dengan addon ID tidak valid ditolak (400)', async () => {
@@ -354,8 +355,8 @@ async function runTests() {
 
       console.log('\n--- Kategori H: TRANSITION_POLICY & Otorisasi Transisi Status ---');
       await test('Negative: pengajuan tanpa assignment tidak dapat langsung diverifikasi', async () => {
-        const res = await fetch(`${BASE_URL}/registrations/${validRegId}/status`, {
-          method: 'PATCH',
+        const res = await fetch(`${BASE_URL}/registrations/${validRegId}/transition`, {
+          method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${dokumentatorToken}`,
@@ -369,8 +370,8 @@ async function runTests() {
       });
 
       await test('Negative: Transisi status melompati tahap (READY_FOR_VERIFICATION -> STT_ISSUED) ditolak (409)', async () => {
-        const res = await fetch(`${BASE_URL}/registrations/${validRegId}/status`, {
-          method: 'PATCH',
+        const res = await fetch(`${BASE_URL}/registrations/${validRegId}/transition`, {
+          method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${adminToken}`,
@@ -406,8 +407,8 @@ async function runTests() {
       });
 
       await test('Negative: VERIFIKATOR tidak dapat mengambil sendiri pengajuan yang belum ditugaskan', async () => {
-        const res = await fetch(`${BASE_URL}/registrations/${validRegId}/status`, {
-          method: 'PATCH',
+        const res = await fetch(`${BASE_URL}/registrations/${validRegId}/transition`, {
+          method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${verifikatorToken}`,
@@ -428,8 +429,8 @@ async function runTests() {
       console.log('\n--- Kategori I: Eliminasi Race Condition Transisi Bersamaan ---');
       await test('Race Condition: Dua transisi paralel bersamaan terproteksi atomic lock (satu 200, satu 409)', async () => {
         // Kedua request berusaha memindahkan status yang sama (IN_VERIFICATION) secara simultan
-        const req1 = fetch(`${BASE_URL}/registrations/${validRegId}/status`, {
-          method: 'PATCH',
+        const req1 = fetch(`${BASE_URL}/registrations/${validRegId}/transition`, {
+          method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${verifikatorToken}`,
@@ -437,8 +438,8 @@ async function runTests() {
           body: JSON.stringify({ from_status: 'IN_VERIFICATION', to_status: 'WAITING_VERIFICATION_APPROVAL', notes: 'Selesai verifikasi - A' }),
         });
 
-        const req2 = fetch(`${BASE_URL}/registrations/${validRegId}/status`, {
-          method: 'PATCH',
+        const req2 = fetch(`${BASE_URL}/registrations/${validRegId}/transition`, {
+          method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${verifikatorToken}`,

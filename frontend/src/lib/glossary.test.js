@@ -7,6 +7,7 @@ import {
   formatHandoverStatus,
   formatRevisionKind,
   formatStage,
+  formatPhysicalCondition,
   formatRecapScope,
   formatCourier,
   formatFileType,
@@ -25,6 +26,12 @@ describe('Glosarium & Formatters Narasi Resmi (B-12)', () => {
     expect(formatDocumentType('REVISION_RETURN_LETTER', { revision_kind: 'NASKAH_PERBAIKAN', sidang_stage: 'REVISION' })).toBe('Surat Hasil Sidang Perbaikan');
     expect(formatDocumentType(null)).toBe('-');
     expect(formatDocumentType('UNKNOWN_DOC')).toBe('UNKNOWN DOC');
+  });
+
+  it('menampilkan kondisi master fisik tanpa kode sistem dan tanpa mengarang bila belum ada data', () => {
+    expect(formatPhysicalCondition('LENGKAP_CATATAN')).toBe('Ada catatan');
+    expect(formatPhysicalCondition('BAIK')).toBe('Baik & lengkap');
+    expect(formatPhysicalCondition(null)).toBe('-');
   });
 
   it('formats document status properly without raw system codes', () => {
@@ -53,6 +60,7 @@ describe('Glosarium & Formatters Narasi Resmi (B-12)', () => {
     expect(formatStage('DUMMY')).toBe('Tashih Tahap Dumi (Pra-Cetak)');
     expect(formatRecapScope('TEAM')).toBe('Mewakili Tim (Kolektif)');
     expect(formatCourier('LOKET_LPMQ')).toBe('Serah Langsung ke Kantor LPMQ');
+    expect(formatCourier('LAINNYA')).toBe('Ekspedisi Lainnya');
     expect(formatFileType('COVER')).toBe('Sampul / Cover Naskah');
     expect(formatRole('ADMIN_INTERNAL')).toBe('Helper Admin');
     expect(formatUserStatus('ACTIVE')).toBe('Aktif');

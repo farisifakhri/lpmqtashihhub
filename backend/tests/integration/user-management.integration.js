@@ -70,7 +70,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       const res = await expect('/users', adminToken, 'POST', {
         name: 'Ust. Ahmad Fauzan, M.Ag',
         email: testEmail,
-        password: 'password123',
+        password: 'Password123',
         nip: `19850101${Date.now().toString().slice(-10)}`,
         status: 'ACTIVE',
         roles: ['VERIFIKATOR', 'PENTASHIH'],
@@ -89,7 +89,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       const res = await call('/users', adminToken, 'POST', {
         name: 'Duplikat Email',
         email: testEmail,
-        password: 'password123',
+        password: 'Password123',
         roles: ['VERIFIKATOR'],
       });
       assert.equal(res.status, 409);
@@ -113,7 +113,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       const createdNonPns = await expect('/users', adminToken, 'POST', {
         name: 'Petugas Non PNS Uji',
         email: nonPnsEmail,
-        password: 'password123',
+        password: 'Password123',
         roles: ['PENTASHIH'],
       }, 201);
       try {
@@ -135,17 +135,19 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       assert.ok(res.data.roles.includes('DISTRIBUTOR'));
     });
 
-    // 8. Grant All Roles
-    await test('User Management: SUPERADMIN dapat memberikan seluruh role sistem ke pengguna', async () => {
-      const grantRes = await expect(`/users/${createdUserId}/grant-all-roles`, adminToken, 'POST');
-      assert.ok(grantRes.data.roles.length >= 7);
-      assert.ok(grantRes.data.roles.includes('SUPERADMIN'));
-      assert.ok(grantRes.data.roles.includes('VERIFIKATOR'));
-      assert.ok(grantRes.data.roles.includes('KEPALA_LPMQ'));
-      assert.ok(grantRes.data.roles.includes('DISTRIBUTOR'));
-      assert.ok(grantRes.data.roles.includes('PENTASHIH'));
-      assert.ok(grantRes.data.roles.includes('DOKUMENTATOR'));
-      assert.ok(grantRes.data.roles.includes('PENERBIT'));
+    // 8. Akun Penerbit
+    await test('User Management: menyimpan akun penerbit tidak menghapus alamat, telepon, dan bentuk badan usahanya', async () => {
+      const email = `test.pub.edit.${Date.now()}@contoh.id`;
+      const profile = { legal_name: 'CV Cahaya Uji', entity_type: 'CV', address: 'Jl. Uji No. 1', phone: '081234567890' };
+      const { data: { id } } = await expect('/users', adminToken, 'POST', { name: 'Penerbit Uji Ubah', email, password: 'Password123', roles: ['PENERBIT'], publisher: profile }, 201);
+      const npwp = `UJI-${Date.now()}`;
+      await prisma.publisherRegistration.create({ data: { registration_code: `REG-PUB-${Date.now()}`, publisher_type: 'PERUSAHAAN', name: profile.legal_name, address: profile.address, pic_name: 'Penerbit Uji Ubah', pic_phone: profile.phone, email, npwp, status: 'DISETUJUI', user_id: id } });
+      await expect(`/users/${id}`, adminToken, 'PUT', { name: 'Penerbit Uji Ubah', email, status: 'ACTIVE', roles: ['PENERBIT'], publisher: { legal_name: 'CV Cahaya Uji Baru' } });
+      const { legal_name, entity_type, address, phone } = await prisma.publisher.findUnique({ where: { user_id: id } });
+      assert.deepEqual({ legal_name, entity_type, address, phone }, { ...profile, legal_name: 'CV Cahaya Uji Baru' });
+      assert.equal((await prisma.publisherRegistration.findUnique({ where: { user_id: id } })).name, 'CV Cahaya Uji Baru', 'sertifikat penerbit memakai nama baru');
+      await prisma.publisherRegistration.delete({ where: { user_id: id } });
+      await expect(`/users/${id}?force=true`, adminToken, 'DELETE');
     });
 
     // 9. Delete Self Guard
@@ -169,7 +171,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
       const created = await expect('/users', adminToken, 'POST', {
         name: 'User Force Delete',
         email: tempEmail,
-        password: 'password123',
+        password: 'Password123',
         roles: ['VERIFIKATOR'],
       }, 201);
       const res = await expect(`/users/${created.data.id}?force=true`, adminToken, 'DELETE');
@@ -231,7 +233,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
         const res = await expect('/users', adminToken, 'POST', {
           name: 'Staf Helper Admin Uji',
           email: adminInternalEmail,
-          password: 'password123',
+          password: 'Password123',
           nip: '199001012015011010',
           status: 'ACTIVE',
           roles: ['ADMIN_INTERNAL'],
@@ -243,7 +245,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
         adminInternalId = res.data.id;
 
         // Login sebagai Helper Admin
-        const login = await loginAs(adminInternalEmail, 'password123');
+        const login = await loginAs(adminInternalEmail, 'Password123');
         assert.ok(login.token);
 
         // Hak akses: Helper Admin dapat melihat laporan kinerja
@@ -254,16 +256,16 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
         const usersRes = await call('/users', login.token);
         assert.equal(usersRes.status, 200);
 
-        // Batas akses T-F02: Helper Admin DILARANG mengakses grant-all-roles (hanya SUPERADMIN) -> 403
-        const grantAllRes = await call(`/users/${adminInternalId}/grant-all-roles`, login.token, 'POST', {});
-        assert.equal(grantAllRes.status, 403);
+        // Batas akses T-F02: Helper Admin DILARANG mengubah akun administrator -> 403
+        const editRes = await call(`/users/${adminInternalId}`, login.token, 'PUT', { roles: ['SUPERADMIN'] });
+        assert.equal(editRes.status, 403);
       });
 
       await test('User Management: SUPERADMIN dapat membuat akun SUPERADMIN baru', async () => {
         const res = await expect('/users', adminToken, 'POST', {
           name: 'Super Admin Kedua Uji',
           email: newSuperadminEmail,
-          password: 'password123',
+          password: 'Password123',
           nip: '198202022007011002',
           status: 'ACTIVE',
           roles: ['SUPERADMIN'],
@@ -274,7 +276,7 @@ export async function runUserManagementTests({ test, prisma, base, loginAs, admi
         assert.ok(res.data.roles.includes('SUPERADMIN'));
         newSuperadminId = res.data.id;
 
-        const login = await loginAs(newSuperadminEmail, 'password123');
+        const login = await loginAs(newSuperadminEmail, 'Password123');
         assert.ok(login.token);
 
         // Super Admin baru dapat mengakses daftar users

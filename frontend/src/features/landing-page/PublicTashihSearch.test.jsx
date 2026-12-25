@@ -57,6 +57,11 @@ describe('PublicTashihSearch', () => {
     expect(frame.getAttribute('src')).not.toMatch(/\/file$/);
   });
 
+  it('membuka kategori Nama Mushaf dari kartu beranda', () => {
+    render(<MemoryRouter initialEntries={['/?category=mushaf']}><PublicTashihSearch /></MemoryRouter>);
+    expect(screen.getByLabelText('Kategori Pencarian')).toHaveValue('mushaf');
+  });
+
   it('menyembunyikan pratinjau bila contoh halaman tidak diunggah', async () => {
     publicApi.tashihSearch.mockResolvedValue({
       data: [{ ...row, preview_url: null }],

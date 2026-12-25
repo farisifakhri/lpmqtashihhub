@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
 import { audit, fail, requireRole } from './workflow-utils.js';
+import { roleLabel } from '../utils/user-messages.js';
 
 const rotationId = 1;
 const positions = [
@@ -372,7 +373,7 @@ export async function configureCoreTeams(teams, reason, user, req, year) {
       const members = positions.map(([key, role]) => {
         const account = byId.get(team[key]);
         if (!account || !account.roles.some(item => item.role.code === role)) {
-          fail(400, `Tim ${team.team_number}: akun ${role} harus terdaftar dan memiliki peran yang sesuai.`);
+          fail(400, `Tim ${team.team_number}: akun ${roleLabel(role)} harus terdaftar dan memiliki peran yang sesuai.`);
         }
         return account.id;
       });

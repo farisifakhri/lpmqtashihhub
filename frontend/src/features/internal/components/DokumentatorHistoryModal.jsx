@@ -129,7 +129,7 @@ export const DokumentatorHistoryModal = ({ registration, initialDetail = null, o
                         <div className="flex items-center gap-2 min-w-0">
                           <FileText className="w-4 h-4 text-brand-fg shrink-0" />
                           <div className="min-w-0">
-                            <div className="font-bold text-ink truncate">{doc.document_no || `DOC-${doc.id.slice(0, 6)}`}</div>
+                            <div className="font-bold text-ink truncate">{doc.document_no || 'Belum bernomor'}</div>
                             <div className="text-2xs text-ink-muted">
                               {formatDocumentType(doc.document_type, doc.content_snapshot)} · Versi {doc.version} · {formatDocumentStatus(doc.status)}
                             </div>

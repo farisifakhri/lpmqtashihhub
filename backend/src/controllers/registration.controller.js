@@ -1,5 +1,5 @@
-import * as documentationService from '../services/documentation.service.js';
 import registrationService from '../services/registration.service.js';
+import { statusLabel } from '../utils/user-messages.js';
 
 export const createDraft = async (req, res, next) => {
   try {
@@ -44,7 +44,7 @@ export const transitionStatus = async (req, res, next) => {
     const result = await registrationService.transitionStatus(id, to_status, notes, req.user, req, req.body.from_status);
     res.status(200).json({
       success: true,
-      message: `Status berhasil diubah menjadi ${to_status}.`,
+      message: `Status berhasil diubah menjadi "${statusLabel(to_status)}".`,
       data: result,
     });
   } catch (error) {
@@ -206,24 +206,6 @@ export const downloadShippingLabelPdf = async (req, res, next) => {
 };
 
 
-export const getPrintingReports = async (req, res, next) => {
-  try {
-    const data = await documentationService.getPrintingReports(req.params.id, req.user);
-    res.status(200).json({ success: true, data });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const createPrintingReport = async (req, res, next) => {
-  try {
-    const data = await documentationService.createPrintingReport(req.params.id, req.body, req.user, req);
-    res.status(201).json({ success: true, data });
-  } catch (error) {
-    next(error);
-  }
-};
-
 export const uploadPublisherRevisionRecap = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -252,7 +234,5 @@ export default {
   deleteRegistration,
   downloadReceiptPdf,
   downloadShippingLabelPdf,
-  getPrintingReports,
-  createPrintingReport,
 };
 
