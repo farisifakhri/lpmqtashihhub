@@ -8,6 +8,8 @@ import * as DocumentationApiModule from '@/api/documentation.api';
 import * as AuthContextModule from '@/features/auth/AuthContext';
 import { fileApi } from '@/api/file.api';
 
+vi.mock('./components/SttDraftDialog', () => ({ SttDraftDialog: ({ onSubmit }) => <button type="button" onClick={() => onSubmit([])}>Simpan draf uji</button> }));
+
 describe('DokumentatorArchivePage Component', () => {
   const mockRegistration = {
     id: 'reg-001',
@@ -89,6 +91,53 @@ describe('DokumentatorArchivePage Component', () => {
     await waitFor(() => {
       expect(screen.getByText('REG-2026-DOC-001')).toBeInTheDocument();
       expect(screen.getByText('Mushaf Standar Uji Dokumentasi')).toBeInTheDocument();
+    });
+  });
+
+  describe('sebagai Distributor', () => {
+    beforeEach(() => {
+      AuthContextModule.useAuth.mockReturnValue({ currentUser: { id: 'dist-1', name: 'Distributor Uji', roles: ['DISTRIBUTOR'] } });
+    });
+    const buka = (url) => render(<MemoryRouter initialEntries={[url]}><DokumentatorArchivePage /></MemoryRouter>);
+
+    it('menampilkan halaman kerja STT dan langsung membuka tahap Siap Draf STT', async () => {
+      buka('/internal/documents');
+      expect(screen.getByText('Pengesahan & Dokumen Tashih')).toBeInTheDocument();
+      expect(screen.queryByText(/Dokumentator:/)).not.toBeInTheDocument();
+      expect(await screen.findByText('Draf STT Siap Disusun')).toBeInTheDocument();
+      expect(screen.queryByText(/Penerimaan 5 eksemplar/)).not.toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Siap Draf STT/ })).toHaveAttribute('aria-selected', 'true');
+      for (const [params] of RegistrationApiModule.registrationApi.listRegistrations.mock.calls) expect(params.stage).toBe('READY_FOR_STT');
+
+      fireEvent.click(screen.getByRole('tab', { name: /Semua/ }));
+      await waitFor(() => expect(RegistrationApiModule.registrationApi.listRegistrations).toHaveBeenLastCalledWith(expect.objectContaining({ stage: 'ALL' })));
+      expect(screen.getByRole('tab', { name: /Semua/ })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('setelah draf STT dibuat, daftar pindah ke tahap yang memuat tombol Kirim ke Pemaraf', async () => {
+      const draf = { id: 'stt-1', document_type: 'SURAT_TANDA_TASHIH', document_no: 'B-0001', status: 'DRAFT', content_snapshot: {} };
+      const berdraf = { ...mockRegistration, official_documents: [draf] };
+      RegistrationApiModule.registrationApi.listRegistrations.mockImplementation(async ({ stage }) => ({
+        data: [stage === 'WAITING_TU' ? berdraf : mockRegistration], pagination: { total: 1, page: 1, limit: 20 },
+      }));
+      const buat = vi.spyOn(DocumentationApiModule.documentationApi, 'createOfficialDocument').mockResolvedValue({ success: true });
+      buka('/internal/documents');
+      fireEvent.click(await screen.findByRole('button', { name: 'Buat Draf STT' }));
+      DocumentationApiModule.documentationApi.getDocumentationDetail.mockResolvedValue({ data: { ...mockDetail, official_documents: [draf] } });
+      fireEvent.click(screen.getByRole('button', { name: 'Simpan draf uji' }));
+      expect(await screen.findByRole('button', { name: 'Kirim ke Pemaraf' })).toBeInTheDocument();
+      expect(buat).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('tab', { name: /Proses Paraf/ })).toHaveAttribute('aria-selected', 'true');
+      expect(await screen.findByText('Draf STT Belum Dikirim')).toBeInTheDocument();
+    });
+
+    it('tautan ke satu naskah tetap dibuka di tahap Semua', async () => {
+      const proses = { ...mockRegistration, status: 'TASHIH_IN_PROGRESS' };
+      RegistrationApiModule.registrationApi.listRegistrations.mockResolvedValue({ data: [proses], pagination: { total: 1, page: 1, limit: 20 } });
+      DocumentationApiModule.documentationApi.getDocumentationDetail.mockResolvedValue({ data: { ...mockDetail, registration: proses } });
+      buka('/internal/documents?id=reg-001');
+      expect(await screen.findByText('Naskah Belum Sampai Tahap STT')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Semua/ })).toHaveAttribute('aria-selected', 'true');
     });
   });
 
