@@ -276,13 +276,13 @@ export const HandoverPanel = ({
                     </p>
                   </div>
 
-                  {/* Col 3: Actors (From Verifier to Distributor) */}
+                  {/* Col 3: Actors */}
                   <div className="space-y-1">
                     <p className="text-ink-muted font-medium">Petugas Serah-Terima</p>
                     <p className="text-ink">
                       Dari:{' '}
                       <span className="font-bold text-ink">
-                        {fromUser.name || 'Verifikator'}
+                        {fromUser.name || 'Petugas LPMQ'}
                       </span>
                     </p>
                     <p className="text-ink">
@@ -325,7 +325,7 @@ export const HandoverPanel = ({
                 {/* Action Bar */}
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-line">
                   <div className="text-xs text-ink-muted">
-                    Tahap: <span className="font-semibold text-ink">{HANDOVER_STAGE_LABELS[item.stage] || item.stage}</span>
+                    Tahap: <span className="font-semibold text-ink">{item.giver_role ? `${item.giver_role} → Distributor` : HANDOVER_STAGE_LABELS[item.stage] || item.stage}</span>
                     {kind && (
                       <span className="ml-2">
                         &bull; Sidang berikutnya: <span className="font-semibold text-ink">{kind.sidang}</span>

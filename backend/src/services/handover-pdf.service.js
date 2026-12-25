@@ -169,8 +169,8 @@ export async function renderHandoverPdf(handover) {
     y -= 13;
   };
 
-  // Naskah perbaikan/dumi diserahkan Helper Admin; master awal oleh verifikator.
-  const giverRole = handover.stage === 'ADMIN_TO_DISTRIBUTION' ? 'Helper Admin' : 'Verifikator';
+  // Peran akun yang menyerahkan (diisi attachHandoverKind).
+  const giverRole = handover.giver_role || (handover.stage === 'ADMIN_TO_DISTRIBUTION' ? 'Helper Admin' : 'Verifikator');
   const giver = officer(handover.from_user) || { name: 'Petugas LPMQ', nip: '-' };
   const receiver = officer(handover.to_user) || { name: 'Petugas LPMQ', nip: '-' };
   drawParty('1', `${giverRole} Pentashihan Mushaf Al-Qur'an`, giver.name, giver.nip, 'PIHAK PERTAMA (yang menyerahkan)');

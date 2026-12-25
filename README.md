@@ -17,7 +17,7 @@ Sistem menerapkan kendali akses berbasis peran (*Role-Based Access Control / RBA
 | **Penerbit Terverifikasi** | `PENERBIT` | Mendaftarkan badan hukum (PT, CV, Yayasan, Lembaga, Koperasi), mengajukan permohonan naskah baru, mengunggah sampel digital, memantau estimasi SLA, membayar tagihan PNBP SIMPONI, mengunggah naskah revisi/dumi, dan mengunduh STT resmi. |
 | **Helper Admin Loket** | `ADMIN_INTERNAL` | Melayani *intake* master fisik di loket LPMQ, memverifikasi nomor resi ekspedisi, menerbitkan tanda terima fisik, serta melakukan verifikasi administratif akun pendaftaran penerbit. |
 | **Verifikator Dokumen** | `VERIFIKATOR` | Menerima disposisi penugasan (Nota Dinas), memeriksa checklist administrasi dan rasm mushaf, menyusun draf Berita Acara Verifikasi (BAV), menerbitkan surat lolos/tolak berkas berkode `TL.01`, serta menyerahkan master fisik ke distributor. |
-| **Koordinator Distribusi** | `DISTRIBUTOR` | Menerima serah-terima fisik master mushaf (BAST), membentuk formatur tim sidang pentashihan, membagi rentang juz penugasan tanpa tumpang tindih, mereviu putusan pentashih, dan menerbitkan Surat Pengembalian Naskah Perbaikan resmi. |
+| **Distributor** | `DISTRIBUTOR` | Menerima serah-terima fisik master mushaf (BAST), membentuk formatur tim sidang pentashihan, membagi rentang juz penugasan tanpa tumpang tindih, mereviu putusan pentashih, dan menerbitkan Surat Pengembalian Naskah Perbaikan resmi. |
 | **Pentashih Naskah** | `PENTASHIH` | Meneliti keabsahan lafazh ayat suci, rasm usmani, harakat, dan tanda waqaf per rentang juz yang ditugaskan, memberikan rekomendasi kelulusan (`PASSED` / `REVISION_REQUIRED`), dan mengunggah berkas rekapan koreksi internal. |
 | **Administrator Dokumen** | `DOKUMENTATOR` | Mengelola arsip dokumen resmi negara, memproses penomoran STT, menyusun Berita Acara Pentashihan (BAT), serta mencatat pemenuhan deposit 5 eksemplar cetak fisik mushaf dari penerbit. |
 | **Kepala LPMQ** | `KEPALA_LPMQ` | Mengesahkan Nota Dinas penugasan verifikator, menyetujui draf surat hasil verifikasi naskah, menandatangani Surat Tanda Tashih (STT) digital ber-QR, dan mengawasi kepatuhan SLA layanan. |
@@ -133,7 +133,7 @@ Gunakan kata sandi standar untuk seluruh akun demo lokal: `Password123!`
 | **Super Admin** | `superadmin@lpmq.kemenag.go.id` | Super Admin LPMQ |
 | **Helper Admin Loket** | `admin.internal@lpmq.kemenag.go.id` | Muhammad Zamroni Ahbab, S.S.I., M.Ag. |
 | **Verifikator Dokumen** | `verifikator@lpmq.kemenag.go.id` | Shera Diya Zahiyah, S.Hum. |
-| **Koordinator Distribusi** | `distributor@lpmq.kemenag.go.id` | H. Fahrur Rozi, M.A. |
+| **Distributor** | `distributor@lpmq.kemenag.go.id` | H. Fahrur Rozi, M.A. |
 | **Pentashih Naskah** | `pentashih@lpmq.kemenag.go.id` | Dr. H. Ahmad Jaeni, M.A. |
 | **Administrator Dokumen** | `dokumentator@lpmq.kemenag.go.id` | Ahmad Khotib, S.Sos. |
 | **Kepala LPMQ** | `kepala@lpmq.kemenag.go.id` | H. Abdul Aziz Sidqi, M.A. |

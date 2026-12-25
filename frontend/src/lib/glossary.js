@@ -143,7 +143,7 @@ export const ROLE_LABELS = {
   ADMIN_INTERNAL: 'Helper Admin',
   VERIFIKATOR: 'Verifikator Dokumen',
   VERIFICATOR: 'Verifikator Dokumen',
-  DISTRIBUTOR: 'Koordinator Distribusi',
+  DISTRIBUTOR: 'Distributor',
   PENTASHIH: 'Pentashih Naskah',
   TASHIH_MEMBER: 'Pentashih Naskah',
   DOKUMENTATOR: 'Administrator Dokumen',

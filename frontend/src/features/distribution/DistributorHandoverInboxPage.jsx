@@ -35,7 +35,7 @@ export const TAB_HEADER_CONFIG = {
   HANDOVER: {
     breadcrumbLabel: 'Serah-Terima Master Fisik',
     title: 'Antrean Serah-Terima Master Fisik',
-    description: 'Pemeriksaan dan penerimaan master mushaf cetak A4 (per juz) dari Verifikator di ruang penerimaan pentashihan (Langkah 7 & 8 SOP)',
+    description: 'Pemeriksaan dan penerimaan master mushaf cetak A4 (per juz) di ruang penerimaan pentashihan (Langkah 7 & 8 SOP)',
     sopBadge: 'SOP Pentashihan LPMQ • Langkah 8',
   },
   MONITORING: {
@@ -470,7 +470,7 @@ export const DistributorHandoverInboxPage = ({ initialStage }) => {
           )}
         >
           <PackageCheck className="w-4 h-4" />
-          <span>1. Serah-Terima Fisik dari Verifikator</span>
+          <span>1. Serah-Terima Fisik</span>
           <span className="px-2 py-0.5 rounded-full bg-surface-strong text-ink text-xs">
             {pendingCount}
           </span>

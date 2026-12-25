@@ -283,7 +283,7 @@ export function getWorkflowViewModel(registration, currentUser) {
   } else if (def.ownerRole === 'KEPALA_LPMQ') {
     ownerName = 'Kepala LPMQ Kemenag RI';
   } else if (def.ownerRole === 'DISTRIBUTOR') {
-    ownerName = 'Koordinator Distribusi Naskah';
+    ownerName = 'Distributor';
   } else if (def.ownerRole === 'PENTASHIH') {
     ownerName = registration.distribution_team?.name || 'Tim Pentashih';
   }
