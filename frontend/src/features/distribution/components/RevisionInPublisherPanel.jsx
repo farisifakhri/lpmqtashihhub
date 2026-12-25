@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { registrationApi } from '@/api/registration.api';
 import { reminderState, cooldownLabel } from '../reminder-cooldown';
 import { layananLabel } from '@/lib/glossary';
+import { courierLabel } from '@/lib/couriers';
 
 const EMPTY_PAGINATION = { total: 0, page: 1, limit: 10, totalPages: 1 };
 
@@ -57,7 +58,7 @@ export const resolveDispatchState = (reg) => {
     return {
       key: 'SENT',
       label: 'Sudah dikirim penerbit',
-      detail: `${reg.dispatch_courier || 'Kurir'} · Resi ${trackingNo}${reg.dispatch_date ? ` · ${formatDate(reg.dispatch_date)}` : ''}`,
+      detail: `${courierLabel(reg.dispatch_courier || 'Kurir')} · Resi ${trackingNo}${reg.dispatch_date ? ` · ${formatDate(reg.dispatch_date)}` : ''}`,
       tone: 'info',
     };
   }

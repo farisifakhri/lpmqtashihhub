@@ -147,8 +147,8 @@ export function getRomanMonth(month1to12) {
  * @returns {string}
  */
 export function formatOfficialDocumentNumber(documentType, sequence, date = new Date()) {
-  const year = date.getFullYear();
-  const romanMonth = getRomanMonth(date.getMonth() + 1);
+  const { year, month, day } = getJakartaDateParts(date);
+  const romanMonth = getRomanMonth(month);
   const pad4 = String(sequence).padStart(4, '0');
 
   switch (documentType) {
@@ -172,12 +172,16 @@ export function formatOfficialDocumentNumber(documentType, sequence, date = new 
     case 'SURAT_PERSETUJUAN_MASTER':
       return `B-${pad4}/LPMQ.01/HM.01/${romanMonth}/${year}`;
 
+    case 'BERITA_ACARA_SERAH_TERIMA':
+      return `BAST-${pad4}/LPMQ.01/TL.01/${romanMonth}/${year}`;
+
+    case 'SURAT_TANDA_TASHIH':
+      return `STT/LPMQ/${year}/${pad4}`;
+
     case 'SERTIFIKAT_PENERBIT': {
       const yy = String(year).slice(-2);
-      const mm = String(date.getMonth() + 1).padStart(2, '0');
-      const dd = String(date.getDate()).padStart(2, '0');
       const pad3 = String(sequence).padStart(3, '0');
-      return `31.74.${yy}.${mm}.${dd}.${pad3}`;
+      return `31.74.${yy}.${month}.${day}.${pad3}`;
     }
 
     case 'KEGIATAN_PEMBINAAN':
@@ -202,7 +206,7 @@ export function formatOfficialDocumentNumber(documentType, sequence, date = new 
  * @returns {Promise<string>}
  */
 export async function getNextDocumentNumber(tx, documentType, date = new Date()) {
-  const year = date.getFullYear();
+  const { year } = getJakartaDateParts(date);
   const isLetter = OUTGOING_LETTER_TYPES.includes(documentType);
   const sequenceKey = isLetter ? `${OUTGOING_LETTER_SEQUENCE}_${year}` : `${documentType}_${year}`;
 

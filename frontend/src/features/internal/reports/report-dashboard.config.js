@@ -70,7 +70,7 @@ export const REPORTS = [
     label: 'Pengajuan STT',
     exportFileSlug: 'laporan-permohonan-stt',
     dateBasis: 'Tanggal pengajuan',
-    limitation: 'Satu baris mewakili satu Registration. StatusHistory hanya menampilkan waktu perubahan terakhir.',
+    limitation: 'Satu baris mewakili satu permohonan. Riwayat status hanya menampilkan waktu perubahan terakhir.',
     statuses: [
       'DRAFT', 'READY_FOR_VERIFICATION', 'VERIFICATION_ASSIGNED', 'IN_VERIFICATION',
       'REVISION_REQUIRED', 'WAITING_VERIFICATION_APPROVAL', 'VERIFICATION_APPROVED',
@@ -94,7 +94,7 @@ export const REPORTS = [
     label: 'Hasil Verifikasi Naskah',
     exportFileSlug: 'laporan-verifikasi-naskah',
     dateBasis: 'Tanggal penugasan',
-    limitation: 'Satu baris mewakili satu penugasan, termasuk penugasan lama/dicabut. Hasil ditampilkan dari record saat ini.',
+    limitation: 'Satu baris mewakili satu penugasan, termasuk penugasan lama/dicabut. Hasil yang ditampilkan adalah data saat ini.',
     statuses: ['ASSIGNED', 'IN_PROGRESS', 'WAITING_APPROVAL', 'WAITING_SIGNATURE', 'READY_TO_SEND', 'COMPLETED', 'REVOKED'],
     columns: [
       column('registration_no', 'Kode registrasi'),
@@ -131,7 +131,7 @@ export const REPORTS = [
     label: 'Sidang Naskah Awal',
     exportFileSlug: 'laporan-sidang-awal',
     dateBasis: 'Tanggal penugasan',
-    limitation: 'Tanggal sidang aktual tidak tersimpan. Penyelesaian reviu menggunakan TashihReview.completed_at terbaru.',
+    limitation: 'Tanggal sidang aktual tidak tersimpan. Penyelesaian reviu memakai waktu selesai reviu terbaru.',
     statuses: ['ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'OVERDUE', 'REVOKED'],
     columns: [
       column('registration_no', 'Kode registrasi'),
@@ -149,7 +149,7 @@ export const REPORTS = [
     label: 'Sidang Naskah Perbaikan',
     exportFileSlug: 'laporan-sidang-revisi',
     dateBasis: 'Tanggal penugasan perbaikan',
-    limitation: 'Tanggal permintaan diambil dari transisi REVISION_REQUIRED terakhir sebelum penugasan. Tanggal sidang ulang tidak tersedia.',
+    limitation: 'Tanggal permintaan diambil dari permintaan perbaikan terakhir sebelum penugasan. Tanggal sidang ulang tidak tersedia.',
     statuses: ['ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'OVERDUE', 'REVOKED'],
     columns: [
       column('registration_no', 'Kode registrasi'),
@@ -217,7 +217,7 @@ export const REPORTS = [
     label: 'Penerbitan STT',
     exportFileSlug: 'laporan-penerbitan-stt',
     dateBasis: 'Tanggal pembuatan atau penerbitan dokumen (yang tercatat)',
-    limitation: 'Hanya STT SURAT_TANDA_TASHIH ditampilkan. Satu registrasi dapat memiliki beberapa versi; hanya penanda tangan dengan status SIGNED ditampilkan.',
+    limitation: 'Hanya Surat Tanda Tashih yang ditampilkan. Satu registrasi dapat memiliki beberapa versi; hanya pejabat yang sudah menandatangani yang ditampilkan.',
     statuses: ['DRAFT', 'SIGNED', 'ISSUED', 'REVOKED', 'EXPIRED'],
     columns: [
       column('document_no', 'Nomor STT'),

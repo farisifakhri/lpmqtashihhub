@@ -4,6 +4,9 @@ import { writeFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { markOverdue, jakartaDate } from '../../src/services/sla.service.js';
 import { allocateCoreTeam } from '../../src/services/core-team.service.js';
+import { letterToken, masterReceiptLetterId } from '../../src/services/letter-link.service.js';
+import { openOriginalLetter } from '../../src/services/letter-original.service.js';
+import { pdfTextLines } from '../unit/pdf-text.js';
 
 export async function runWorkflowTests({ test, prisma, base, loginAs, publisherToken, publisherBToken, verifikatorToken, dokumentatorToken, adminToken, serviceId }) {
   const call = async (path, token, method = 'GET', body) => {
@@ -255,16 +258,17 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     assert.deepEqual(unchanged.fee_sla_snapshot, before.fee_sla_snapshot);
 
     // Penerbit mengirim fisik naskah, Helper Admin menerima, Distributor konfirmasi serah-terima
+    const receipts = [];
     const sendPhysicalRound = async (trackingNo, kind, round) => {
       // Lewat kurir tanpa nomor resi ditolak
       await expect(`/registrations/${reg.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'JNE', recap_file_id: file.id }, 400);
       await expect(`/registrations/${reg.id}/dispatch-physical`, publisherToken, 'POST', { courier: 'JNE', tracking_no: trackingNo, recap_file_id: file.id });
-      await expect(`/registrations/${reg.id}/physical-master/receive`, adminToken, 'POST', {
+      receipts.push({ trackingNo, ...await expect(`/registrations/${reg.id}/physical-master/receive`, adminToken, 'POST', {
         decision: 'RECEIVED',
         receipt_no: `TT-${trackingNo}`,
         condition: 'BAIK',
         volume_count: 30,
-      });
+      }) });
       assert.equal((await prisma.registration.findUnique({ where: { id: reg.id } })).status, 'WAITING_DISTRIBUTOR_RECEIPT');
       const handovers = await expect(`/registrations/${reg.id}/physical-master/handovers`, distributor);
       const pending = handovers.find(h => h.status === 'PENDING' && h.stage === 'ADMIN_TO_DISTRIBUTION');
@@ -334,6 +338,15 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
       notes: 'Rekomendasi STT disetujui',
     });
     assert.equal((await prisma.registration.findUnique({ where: { id: reg.id } })).status, 'READY_FOR_STT');
+
+    // QR tiap tanda terima membuka surat itu sendiri, walau data master sudah ditimpa putaran berikutnya.
+    const letterText = async id => (await pdfTextLines((await openOriginalLetter(letterToken('tanda-terima-fisik', id))).bytes)).join('\n');
+    for (const receipt of receipts) {
+      const text = await letterText(masterReceiptLetterId(reg.id, receipt.received_at));
+      assert.ok(text.includes(receipt.receipt_no) && text.includes(receipt.trackingNo), receipt.receipt_no);
+    }
+    assert.ok((await letterText(reg.id)).includes(receipts.at(-1).receipt_no), 'QR lama tanpa waktu terima membuka tanda terima terakhir');
+    await assert.rejects(letterText(`${reg.id}~1`), { statusCode: 404 });
   });
 
   await test('Workflow: versi draf dokumen, PDF privat, dan larangan penetapan tanpa SOP', async () => {

@@ -1,5 +1,7 @@
 import { fail, requireRole } from './workflow-utils.js';
 import { decisionLabel, documentTypeLabel } from '../utils/user-messages.js';
+import { auditActionLabel } from '../utils/audit-labels.js';
+import { conditionText } from './physical-master-receipt-pdf.service.js';
 
 const STAGE_TITLES = { INITIAL: 'naskah awal', REVISION: 'naskah perbaikan', DUMMY: 'naskah dumi' };
 const PARAF_SUBJECTS = { VERIFICATION_RESULT: 'hasil verifikasi', MASTER_LETTER: 'surat persetujuan master', DISTRIBUTOR_REVIEW: 'keputusan sidang distributor' };
@@ -101,6 +103,22 @@ const makeActivity = ({
 };
 
 const userMapFor = (users) => new Map(users.map((user) => [user.id, user.name]));
+
+// ID objek menjadi nomor registrasi/surat yang bisa dibaca; objek tanpa nomor tampil "-".
+async function referenceNumbers(db, ids) {
+  const id = { in: [...new Set(ids.filter(Boolean))] };
+  if (id.in.length === 0) return new Map();
+  const numbers = await Promise.all([
+    db.registration.findMany({ where: { id }, select: { id: true, registration_no: true } }),
+    db.officialDocument.findMany({ where: { id }, select: { id: true, document_no: true } }),
+    db.verificationDocument.findMany({ where: { id }, select: { id: true, document_no: true } }),
+    db.verificationAssignment.findMany({ where: { id }, select: { id: true, registration: { select: { registration_no: true } } } }),
+    db.masterMushafRequest.findMany({ where: { id }, select: { id: true, letter_number: true } }),
+  ]);
+  return new Map(numbers.flat().map((row) => [
+    row.id, row.registration_no || row.document_no || row.registration?.registration_no || row.letter_number || null,
+  ]));
+}
 
 export async function getUserActivityRoles(user) {
   requireRole(user, REPORT_ACCESS);
@@ -356,6 +374,8 @@ export async function collectUserActivities(db, query, user) {
       }),
     ]);
 
+  const references = await referenceNumbers(db, [...parafs, ...auditLogs].map((row) => row.subject_id));
+
   for (const row of verification) {
     const actorId = row.verifier_id;
     activities.push(makeActivity({
@@ -386,7 +406,7 @@ export async function collectUserActivities(db, query, user) {
       completed_by: row.status === 'RECEIVED' ? userName(actorId) : null,
       action_at: row.received_at,
       completed_at: row.status === 'RECEIVED' ? row.received_at : null,
-      status: row.status, notes: row.notes || row.condition,
+      status: row.status, notes: row.notes || conditionText(row.condition),
       source_table: 'physical_master_intakes',
     }));
   }
@@ -506,7 +526,7 @@ export async function collectUserActivities(db, query, user) {
         user_id: signer.id, user_name: userName(signer.id),
         role: roleFor(signer.id), activity_type: 'PARAF',
         activity_title: `Paraf ${PARAF_SUBJECTS[row.subject_type] || row.subject_type}`,
-        reference_number: row.subject_id,
+        reference_number: references.get(row.subject_id) || null,
         assigned_to: (Array.isArray(row.assigned_ids) ? row.assigned_ids : [])
           .map((id) => userName(id)).filter(Boolean).join(', ') || null,
         performed_by: userName(signer.id),
@@ -523,7 +543,7 @@ export async function collectUserActivities(db, query, user) {
         user_name: userName(actorId), role: roleFor(actorId),
         activity_type: 'Kepala_LPMQ_APPROVAL',
         activity_title: `Persetujuan Kepala LPMQ: ${PARAF_SUBJECTS[row.subject_type] || row.subject_type}`,
-        reference_number: row.subject_id,
+        reference_number: references.get(row.subject_id) || null,
         performed_by: userName(actorId),
         completed_by: userName(actorId),
         action_at: row.head_approved_at,
@@ -540,8 +560,8 @@ export async function collectUserActivities(db, query, user) {
       activity_id: `audit:${row.id}`, user_id: row.actor_id,
       user_name: userName(row.actor_id), role,
       activity_type: 'AUDIT_ACTION',
-      activity_title: row.action,
-      reference_number: row.subject_id,
+      activity_title: auditActionLabel(row.action),
+      reference_number: references.get(row.subject_id) || null,
       performed_by: userName(row.actor_id),
       action_at: row.created_at,
       status: 'COMPLETED',

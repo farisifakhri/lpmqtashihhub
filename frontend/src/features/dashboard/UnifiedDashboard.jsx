@@ -41,7 +41,7 @@ import { RegistrationDetailDialog } from '@/components/common/RegistrationDetail
 import { ManualTeamAssignmentDialog } from '@/features/distribution/ManualTeamAssignmentDialog';
 import { AssignVerificationDialog } from '@/features/verification/AssignVerificationDialog';
 import { registrationNoLabel } from '@/lib/registration-number';
-import { layananLabel } from '@/lib/glossary';
+import { formatRole, layananLabel } from '@/lib/glossary';
 
 export const UnifiedDashboard = () => {
   const { currentUser } = useAuth();
@@ -317,9 +317,9 @@ export const UnifiedDashboard = () => {
     ? 'Super Admin LPMQ'
     : (userRoles.includes('ADMIN_INTERNAL') || currentUser?.role === 'ADMIN_INTERNAL')
     ? 'Helper Admin LPMQ'
-    : `Petugas LPMQ — ${currentUser?.role || 'Staff'}`;
+    : `Petugas LPMQ — ${formatRole(currentUser?.role)}`;
   const greetingExtra = isPublisher
-    ? (currentUser?.publisherId ? `ID: ${currentUser.publisherId.slice(0, 8)}` : 'Verifikasi Kemenag')
+    ? (currentUser?.publisher?.nomor_induk_penerbit || 'Verifikasi Kemenag')
     : (currentUser?.nip ? `NIP: ${currentUser.nip}` : 'LPMQ Kemenag RI');
 
   const showOperationalCards = !isPublisher || (isSuperAdmin && adminViewMode === 'OPERATIONAL');

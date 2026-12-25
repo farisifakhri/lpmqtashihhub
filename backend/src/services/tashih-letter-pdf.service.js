@@ -6,14 +6,12 @@ import { prisma } from '../config/database.js';
 import { ENV } from '../config/env.js';
 import { fail, sidangFindings } from './workflow-utils.js';
 import { drawLetterQr } from './letter-link.service.js';
+import { KEPALA_NAME, KEPALA_TITLE, officer } from '../utils/officials.js';
 
 // Surat dinas hasil tashih, mengikuti template "PENERBITAN TANDA TASHIH 2026":
 // - DUMMY_RESULT_LETTER  : Penerbitan Surat Tanda Tashih (dumi lulus -> paraf -> terbit bersama STT).
 // - REVISION_RETURN_LETTER: Hasil sidang ke penerbit (naskah perbaikan / naskah dumi).
 const letterheadLogo = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
-const KEPALA_TITLE = "Kepala Lajnah Pentashihan Mushaf Al-Qur'an";
-const KEPALA_NAME = 'Dr. H. Abdul Aziz Sidqi, M.Ag.';
-const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const UNSUPPORTED = 'PDF draf belum dapat dibuat karena ada karakter, misalnya huruf Arab, yang belum didukung. Data draf tetap tersimpan. Hubungi administrator untuk dukungan huruf pada dokumen; jangan mengubah isi naskah hanya untuk mengatasi kendala ini.';
 
 const PAGE_W = 595;
@@ -27,7 +25,7 @@ const ink = rgb(0.08, 0.08, 0.08);
 
 const dateLabel = (value) => {
   const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}` : '';
+  return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) : '';
 };
 const appUrl = () => (ENV.PUBLIC_APP_URL || 'https://tashih.kemenag.go.id').replace(/\/$/, '');
 
@@ -238,7 +236,7 @@ export async function renderTashihLetter(document, snap) {
     page.drawText('(Tanda Tangan Draf)', { x: sigX, y: qrY + 26, font: italic, size: 8.5, color: rgb(0.5, 0.5, 0.5) });
   }
   y = qrY - 16;
-  const signer = byHead ? (facts.kepala_name || KEPALA_NAME) : (facts.distributor_name || 'Koordinator Distribusi LPMQ');
+  const signer = byHead ? (facts.kepala_name || KEPALA_NAME) : (officer({ name: facts.distributor_name })?.name || 'Koordinator Distribusi LPMQ');
   page.drawText(check(signer), { x: sigX, y, font: bold, size: SIZE, color: ink });
 
   return Buffer.from(await pdf.save());

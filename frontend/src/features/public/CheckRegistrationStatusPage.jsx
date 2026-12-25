@@ -480,7 +480,7 @@ export const CheckRegistrationStatusPage = () => {
                                     <Clock className="w-4 h-4 mt-px shrink-0 text-brand-700" />
                                     <span>
                                         SLA verifikasi akun penerbit: <strong className="text-ink">maksimal 2 hari kerja</strong> sejak pendaftaran diajukan. Hari Sabtu, Minggu, dan libur nasional tidak dihitung.
-                                        {statusResult.sla?.due_at && !statusResult.sla.paused && !statusResult.sla.completed_at && <> Batas: <strong className="text-ink">{formatJakartaDateTime(statusResult.sla.due_at, { month: 'short' })} WIB</strong>.</>}
+                                        {statusResult.sla?.due_at && !statusResult.sla.paused && !statusResult.sla.completed_at && <> Batas: <strong className="text-ink">{formatJakartaDateTime(statusResult.sla.due_at, { month: 'short' })}</strong>.</>}
                                     </span>
                                 </p>
                                 {statusResult.sla && (

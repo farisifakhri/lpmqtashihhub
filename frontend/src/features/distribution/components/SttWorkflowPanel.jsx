@@ -89,7 +89,7 @@ export const SttWorkflowPanel = ({
             Monitoring Penetapan STT & Alur Pengesahan
           </h3>
           <p className="text-xs text-ink-muted mt-0.5">
-            Pantau status penetapan Surat Tanda Tashih (STT) naskah lolos sidang: penyusunan draf oleh Dokumentator, paraf oleh Pemaraf, dan pengesahan TTE Kepala LPMQ.
+            Pantau status penetapan Surat Tanda Tashih (STT) naskah lolos sidang: penyusunan draf oleh Distributor, paraf oleh Pemaraf, dan pengesahan TTE Kepala LPMQ.
           </p>
         </div>
         <div className="flex w-full sm:w-auto items-center gap-2">
@@ -97,7 +97,7 @@ export const SttWorkflowPanel = ({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" aria-hidden="true" />
             <input
               type="search"
-              aria-label="Cari pengajuan STT dan TU"
+              aria-label="Cari pengajuan STT"
               placeholder="Cari nomor registrasi, STT, judul, atau penerbit..."
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}

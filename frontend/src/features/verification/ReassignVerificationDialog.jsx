@@ -168,7 +168,7 @@ export const ReassignVerificationDialog = ({ assignment, onClose, onSuccess }) =
           <div>
             <strong>Ketentuan Alur Reassignment:</strong>
             <p className="mt-0.5 text-civic-info">
-              Penugasan lama akan dicabut secara audit (<code>REVOKED</code>). Verifikator pengganti akan menerima penugasan baru dengan Disposisi baru dan target SLA 2 hari kerja dihitung tepat sejak waktu penugasan ulang ({formatJakartaDateTime(previewIssuedAt || Date.now(), { month: 'long' })}).
+              Penugasan lama akan dicabut dan tetap tercatat di riwayat. Verifikator pengganti akan menerima penugasan baru dengan Disposisi baru dan target SLA 2 hari kerja dihitung tepat sejak waktu penugasan ulang ({formatJakartaDateTime(previewIssuedAt || Date.now(), { month: 'long' })}).
             </p>
           </div>
         </div>

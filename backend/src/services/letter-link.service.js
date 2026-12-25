@@ -22,6 +22,9 @@ export function parseLetterToken(token) {
   return expected.length === given.length && timingSafeEqual(expected, given) ? { kind, id } : null;
 }
 
+/** Satu pengajuan punya beberapa tanda terima master (awal, perbaikan, dumi); waktu terima menunjuk surat yang tercetak. */
+export const masterReceiptLetterId = (registrationId, receivedAt) => `${registrationId}~${new Date(receivedAt).getTime()}`;
+
 const publicBaseUrl = () => (ENV.PUBLIC_APP_URL || 'https://tashih.kemenag.go.id').replace(/\/$/, '');
 
 export const letterUrl = (kind, id) => `${publicBaseUrl()}/surat/${letterToken(kind, id)}`;

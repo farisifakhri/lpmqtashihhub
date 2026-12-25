@@ -114,7 +114,7 @@ export function PublisherStatusAlerts({
                   ? 'bg-brand-50 text-brand-800 border-brand-100'
                   : 'bg-civic-warningSoft text-civic-warning border-civic-warningLine'
               }`}>
-                {data.manuscript_files?.some((f) => f.type === 'SAMPLE_PAGE_1_5') ? '✓ Sampel Hal 1–5 Terunggah' : '⚠️ Sampel Hal 1–5 Belum Diunggah'}
+                {data.manuscript_files?.some((f) => f.type === 'SAMPLE_PAGE_1_5') ? '✓ Sampel Hal 1–3 Terunggah' : '⚠️ Sampel Hal 1–3 Belum Diunggah'}
               </span>
             </div>
 

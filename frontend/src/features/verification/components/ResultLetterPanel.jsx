@@ -521,7 +521,7 @@ export const ResultLetterPanel = ({
                 <p>Hal: {decision === 'PASSED' ? 'Hasil verifikasi dan pemberitahuan PNBP' : 'Penolakan permohonan naskah berdasarkan hasil verifikasi'}</p>
               </div>
               <p>Yth. Pimpinan {publisher?.legal_name || 'Penerbit'}</p>
-              <p>di {publisher?.address || 'alamat terdaftar'}</p>
+              <p>di {publisher?.address || 'Tempat'}</p>
               <p className="mt-6">Assalamu'alaikum wr. wb.</p>
               <p className="mt-4 whitespace-pre-wrap">{letterText || 'Isi surat belum diisi.'}</p>
               {decision === 'PASSED' && billingNo && <p className="mt-4 font-bold">Kode billing PNBP: {billingNo}</p>}

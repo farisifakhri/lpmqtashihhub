@@ -66,7 +66,7 @@ describe('RevisionInPublisherPanel', () => {
     render(<RevisionInPublisherPanel />);
 
     expect(await screen.findByText('Sudah dikirim penerbit')).toBeInTheDocument();
-    expect(screen.getByText(/Resi JNE123/)).toBeInTheDocument();
+    expect(screen.getByText(/JNE Express · Resi JNE123/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Kirim Pengingat/ })).toBeNull();
   });
 });

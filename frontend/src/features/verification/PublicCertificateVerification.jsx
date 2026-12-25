@@ -312,7 +312,7 @@ export const PublicCertificateVerification = () => {
               <div className="mt-4 pt-4 border-t border-line flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="text-center sm:text-left">
                   <p className="text-xs text-ink-muted">Diterbitkan secara elektronik oleh:</p>
-                  <p className="text-sm font-bold text-ink mt-1">H. Abdul Aziz Sidqi, M.Ag.</p>
+                  <p className="text-sm font-bold text-ink mt-1">Dr. H. Abdul Aziz Sidqi, M.Ag.</p>
                   <p className="text-xs text-ink-muted">
                     Kepala Lajnah Pentashihan Mushaf Al-Qur'an
                   </p>

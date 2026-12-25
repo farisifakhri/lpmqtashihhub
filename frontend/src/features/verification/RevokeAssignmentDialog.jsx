@@ -97,7 +97,7 @@ export const RevokeAssignmentDialog = ({ assignment, onClose, onSuccess }) => {
           <div>
             <strong>Peringatan Audit & Workflow:</strong>
             <p className="mt-0.5 text-civic-warning">
-              Penugasan verifikator akan dicabut (status <code>REVOKED</code>). Berkas pendaftaran akan dikembalikan ke status <em>Siap Ditugaskan</em> agar dapat ditugaskan kembali kepada verifikator lain.
+              Penugasan verifikator akan dicabut. Berkas pendaftaran akan dikembalikan ke status <em>Siap Ditugaskan</em> agar dapat ditugaskan kembali kepada verifikator lain.
             </p>
           </div>
         </div>

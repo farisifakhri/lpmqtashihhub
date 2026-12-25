@@ -19,7 +19,7 @@ import { ConfirmationSummaryDialog } from '@/components/common/ConfirmationSumma
 import { showToast } from '@/components/ui/toast';
 import { sttParafProgress } from '@/lib/stt-paraf';
 import { latestManuscriptFiles } from '@/lib/manuscript-files';
-import { formatDocumentType, formatDocumentStatus, formatFileType } from '@/lib/glossary';
+import { formatDocumentType, formatDocumentStatus, formatFileType, formatPhysicalCondition } from '@/lib/glossary';
 
 const DOC_STATUS_CLASS = {
   ISSUED: 'bg-civic-successSoft text-civic-success border-civic-successLine',
@@ -147,7 +147,7 @@ export const DokumentatorDocumentsPanel = ({ detail, onRevoked = null }) => {
               <span className="font-mono text-ink-muted">{detail.physical_intake.receipt_no}</span>
             </div>
             <div className="text-ink-muted flex flex-wrap gap-x-4 gap-y-1">
-              <span>Kondisi: <strong className="text-ink">{detail.physical_intake.condition || 'BAIK'}</strong></span>
+              <span>Kondisi: <strong className="text-ink">{formatPhysicalCondition(detail.physical_intake.condition)}</strong></span>
               <span>Jumlah Jilid: <strong className="text-ink">{detail.physical_intake.volume_count}</strong></span>
               <span>Diterima: <strong className="text-ink">{new Date(detail.physical_intake.received_at).toLocaleDateString('id-ID')}</strong></span>
             </div>

@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/Button';
 import { formatRegistrationStatus } from '@/lib/glossary';
 import { registrationNoLabel } from '@/lib/registration-number';
 import { storedFileName } from '@/lib/stored-file-name';
-import { COURIER_OPTIONS } from '@/lib/couriers';
+import { COURIER_OPTIONS, courierLabel } from '@/lib/couriers';
 
 // Koreksi resi keluar setelah tercatat: nomor resi kerap salah ketik atau diganti kurir,
 // dan tetap dapat diperbaiki meski tahapannya sudah selesai.
@@ -481,7 +481,7 @@ export function PublisherPhysicalMasterTab({
                   Konfirmasi Pengiriman Tercatat di Sistem
                 </p>
                 <div className="text-xs text-ink space-y-1">
-                  <p>Metode Pengantaran: <strong>{data.dispatch_courier || 'Antar Langsung ke LPMQ'}</strong></p>
+                  <p>Metode Pengantaran: <strong>{courierLabel(data.dispatch_courier || 'LOKET_LPMQ')}</strong></p>
                   {data.dispatch_tracking_no && (
                     <p>Nomor Resi / Keterangan: <strong className="font-mono text-brand-800">{data.dispatch_tracking_no}</strong></p>
                   )}

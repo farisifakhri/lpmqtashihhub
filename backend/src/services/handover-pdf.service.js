@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { drawLetterQr } from './letter-link.service.js';
+import { conditionText } from './physical-master-receipt-pdf.service.js';
+import { officer } from '../utils/officials.js';
 
 const logoPath = fileURLToPath(new URL('../assets/lpmq-letterhead.png', import.meta.url));
 
@@ -169,8 +171,10 @@ export async function renderHandoverPdf(handover) {
 
   // Naskah perbaikan/dumi diserahkan Helper Admin; master awal oleh verifikator.
   const giverRole = handover.stage === 'ADMIN_TO_DISTRIBUTION' ? 'Helper Admin' : 'Verifikator';
-  drawParty('1', `${giverRole} Pentashihan Mushaf Al-Qur'an`, handover.from_user?.name || giverRole, handover.from_user?.nip, 'PIHAK PERTAMA (yang menyerahkan)');
-  drawParty('2', 'Distributor Naskah Pentashihan', handover.to_user?.name || 'Distributor', handover.to_user?.nip, 'PIHAK KEDUA (yang menerima)');
+  const giver = officer(handover.from_user) || { name: 'Petugas LPMQ', nip: '-' };
+  const receiver = officer(handover.to_user) || { name: 'Petugas LPMQ', nip: '-' };
+  drawParty('1', `${giverRole} Pentashihan Mushaf Al-Qur'an`, giver.name, giver.nip, 'PIHAK PERTAMA (yang menyerahkan)');
+  drawParty('2', 'Distributor Naskah Pentashihan', receiver.name, receiver.nip, 'PIHAK KEDUA (yang menerima)');
 
   drawWrapped(
     'PIHAK PERTAMA menyerahkan kepada PIHAK KEDUA, dan PIHAK KEDUA menyatakan telah menerima dari PIHAK PERTAMA naskah master fisik mushaf Al-Qur\'an dengan rincian sebagai berikut:',
@@ -192,7 +196,7 @@ export async function renderHandoverPdf(handover) {
     ['4', 'Jenis Layanan', handover.registration?.service_type?.name || 'Pentashihan'],
     ...(handover.manuscript_kind ? [['5', 'Jenis Naskah Fisik', handoverKindText(handover)]] : []),
     ['5', 'Jumlah Master Fisik', `${handover.volume_count ?? '-'} jilid`],
-    ['6', 'Kondisi Naskah Fisik', handover.condition || 'Baik dan Lengkap'],
+    ['6', 'Kondisi Naskah Fisik', conditionText(handover.condition)],
     ['7', 'Status Serah Terima', statusLabel],
     ['8', 'Waktu Penyerahan', dateTime(handover.handed_over_at)],
   ];
@@ -342,7 +346,7 @@ export async function renderHandoverPdf(handover) {
 
   y -= 45;
 
-  const giverName = printable(handover.from_user?.name || giverRole);
+  const giverName = printable(giver.name);
   page.drawText(`( ${giverName} )`, {
     x: colLeftX,
     y,
@@ -352,7 +356,7 @@ export async function renderHandoverPdf(handover) {
   });
 
   const receiverName = printable(
-    handover.status === 'RECEIVED' ? handover.to_user?.name || 'Distributor' : 'Menunggu Konfirmasi Penerimaan'
+    handover.status === 'RECEIVED' ? receiver.name : 'Menunggu Konfirmasi Penerimaan'
   );
   page.drawText(`( ${receiverName} )`, {
     x: colRightX,
@@ -363,7 +367,7 @@ export async function renderHandoverPdf(handover) {
   });
   y -= 10;
 
-  page.drawText(`NIP. ${printable(handover.from_user?.nip || '-')}`, {
+  page.drawText(`NIP. ${printable(giver.nip)}`, {
     x: colLeftX,
     y,
     size: 7.5,
@@ -371,7 +375,7 @@ export async function renderHandoverPdf(handover) {
     color: darkGray,
   });
   page.drawText(
-    handover.status === 'RECEIVED' ? `NIP. ${printable(handover.to_user?.nip || '-')}` : 'Belum konfirmasi',
+    handover.status === 'RECEIVED' ? `NIP. ${printable(receiver.nip)}` : 'Belum konfirmasi',
     {
       x: colRightX,
       y,

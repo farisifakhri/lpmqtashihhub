@@ -1,5 +1,6 @@
 // Kegiatan pembinaan pentashihan & pengawasan mushaf: rencana, persetujuan, pelaksanaan, laporan.
 import { prisma } from '../config/database.js';
+import { kepalaSigner } from '../utils/officials.js';
 import { forbidPemaraf } from '../utils/pemaraf.js';
 import { getNextDocumentNumber } from './document-number.service.js';
 import { linkCoaching } from './supervision-finding.service.js';
@@ -394,7 +395,7 @@ const letterSnapshot = (activity, approver) => ({
   letter_no: activity.assignment_letter_no, activity_no: activity.activity_no, title: activity.title, object_type: activity.object_type,
   location: activity.location, province: activity.province, starts_on: dayOf(activity.starts_on), ends_on: dayOf(activity.ends_on),
   members: activity.members.map(member => ({ ...person(member.user), role: member.role })),
-  approver: approver && person(approver), approved_on: activity.approved_at && todayWib(activity.approved_at),
+  approver: approver && kepalaSigner(approver), approved_on: activity.approved_at && todayWib(activity.approved_at),
 });
 
 const reportSnapshot = activity => ({
@@ -452,7 +453,7 @@ export async function runActivityAction(id, name, { note }, user, req) {
     }
     if (name === 'sahkan') {
       Object.assign(data, { ratified_by_id: user.id, ratified_at: now });
-      data.report_snapshot = { ...reportSnapshot(activity), ratifier: person(user), ratified_on: todayWib(now) };
+      data.report_snapshot = { ...reportSnapshot(activity), ratifier: kepalaSigner(user), ratified_on: todayWib(now) };
     }
     await tx.supervisionActivity.update({ where: { id }, data });
     await audit(tx, user, 'STATUS_TRANSITION', SUBJECT, id, { status: rule.to, action: name, note: note || null }, req, { status: activity.status });

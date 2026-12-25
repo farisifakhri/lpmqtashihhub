@@ -106,6 +106,13 @@ test('B-03 / U-04: getNextDocumentNumber menghasilkan nomor berurutan secara tra
   assert.equal(docNo2, 'B-0002/LPMQ.01/TL.01/X/2026');
 });
 
+test('STT dan BAST memakai nomor urut dinas, bulan dan tahunnya mengikuti WIB', () => {
+  const newYearInJakarta = new Date('2026-12-31T17:30:00.000Z'); // 1 Januari 2027 pukul 00.30 WIB
+  assert.equal(formatOfficialDocumentNumber('SURAT_TANDA_TASHIH', 7, newYearInJakarta), 'STT/LPMQ/2027/0007');
+  assert.equal(formatOfficialDocumentNumber('BERITA_ACARA_SERAH_TERIMA', 12, newYearInJakarta), 'BAST-0012/LPMQ.01/TL.01/I/2027');
+  assert.equal(formatOfficialDocumentNumber('SERTIFIKAT_PENERBIT', 3, newYearInJakarta), '31.74.27.01.01.003');
+});
+
 test('nomor disposisi memakai waktu Asia/Jakarta dan format nomor dinas yang disepakati', () => {
   const utcLateNight = new Date('2026-11-26T17:30:00.000Z');
   assert.deepEqual(getJakartaDateParts(utcLateNight), { year: 2026, month: '11', day: '27' });

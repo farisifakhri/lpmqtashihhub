@@ -750,7 +750,7 @@ export const requestPasswordResetForUser = async (id, currentUser, req) => {
         payload: {
           resetUrl,
           expiresMinutes: 30,
-          actorName: currentUser.name || 'Administrator',
+          message: `Halo ${user.name},\n\nAdministrator LPMQ membuat tautan untuk mengatur ulang kata sandi akun Layanan Tashih LPMQ Anda.\n\nBuka tautan berikut untuk membuat kata sandi baru:\n${resetUrl}`,
         },
       });
       sentEmail = true;
@@ -761,7 +761,8 @@ export const requestPasswordResetForUser = async (id, currentUser, req) => {
 
   let sentWa = false;
   try {
-    if (user.whatsapp_number) {
+    // Qontak hanya menerima templat yang disetujui dan belum ada templat tautan reset, jadi jangan dicatat terkirim.
+    if (user.whatsapp_number && ENV.WHATSAPP_DRIVER !== 'qontak') {
       await whatsAppProvider.sendWhatsApp({
         to: user.whatsapp_number,
         message: `Halo ${user.name},\n\nTautan pemulihan kata sandi akun LPMQ Anda telah dibuat oleh ${currentUser.name || 'Administrator'}.\n\nSilakan klik tautan berikut untuk membuat kata sandi baru:\n${resetUrl}\n\nTautan berlaku selama 30 menit.`,

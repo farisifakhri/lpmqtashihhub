@@ -216,7 +216,7 @@ export async function runHandoverTests({
     assert.equal(created.handover.status, 'PENDING');
     assert.equal(created.handover.to_user_id, distributorUser.id);
     assert.equal(created.handover.volume_count, 30);
-    assert.ok(created.handover.receipt_no.startsWith('BAST-VER-DIST-'));
+    assert.match(created.handover.receipt_no, /^BAST-\d{4}\/LPMQ\.01\/TL\.01\/[IVX]+\/\d{4}$/);
     handover = created.handover;
     const afterHandoverQueue = await expect('/verification-assignments?handover_ready=true', verifikatorToken);
     assert.ok(!afterHandoverQueue.items.some(item => item.id === assignment.id));

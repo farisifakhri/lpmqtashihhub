@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderSttPdf, renderDraft } from '../../src/services/official-document.service.js';
+import { visualWord } from '../../src/services/stt-pegon-pdf.service.js';
 
 test('U-15 / B-09: renderSttPdf generates valid PDF with dynamic placeholders and official clauses', async () => {
   const document = {
@@ -88,6 +89,14 @@ test('STT Pegon: satu halaman per volume dengan huruf Arab tersematkan', async (
   const text = pdfBytes.toString('latin1');
   assert.equal(text.match(/\/Type \/Page\b/g)?.length, 3);
   assert.match(text, /\/FontFile2/); // font Arab (Amiri atau STT_PEGON_FONT) tersemat sebagai TrueType
+});
+
+test('STT Pegon: titik penutup angka jatuh di ujung kiri, pemisah desimal dan kurung tetap di tempatnya', () => {
+  // fontkit menampilkan kata angka terbalik, jadi hasil di bawah tampil sebagai ".٢٠", "١٤،٨", dan "(١٤)".
+  assert.equal(visualWord('٢٠.'), '٠٢.');
+  assert.equal(visualWord('١٤،٨'), '٨،٤١');
+  assert.equal(visualWord('(١٤)'), ')٤١(');
+  assert.equal(visualWord('اوليه:'), 'اوليه:');
 });
 
 test('renderDraft: Surat Penerbitan Surat Tanda Tashih terbit menjadi PDF valid', async () => {

@@ -6,6 +6,7 @@ import { QueueOverview, QueueItemMeta } from '@/components/common/QueueOverview'
 import { RegistrationTypeBadge } from '@/components/ui/RegistrationTypeBadge';
 import { PackageCheck, Search, RefreshCw, Clock, AlertCircle, CheckCircle2, AlertTriangle, FileText, Copy, Check, Building2, Calendar, Eye, Layers, ShieldCheck, ArrowRight, Inbox, RotateCcw, CheckSquare, Users, BookOpen, X, Download } from 'lucide-react';
 import { clsx } from 'clsx';
+import { formatPhysicalCondition } from '@/lib/glossary';
 
 const HANDOVER_STAGE_LABELS = {
   VERIFICATION_TO_DISTRIBUTION: 'Verifikator → Distributor',
@@ -271,7 +272,7 @@ export const HandoverPanel = ({
                       {item.volume_count} Jilid &bull; Ukuran A4 (Per Juz)
                     </p>
                     <p className="text-ink-muted">
-                      Kondisi: <span className="font-semibold text-ink">{item.condition || 'BAIK'}</span>
+                      Kondisi: <span className="font-semibold text-ink">{formatPhysicalCondition(item.condition)}</span>
                     </p>
                   </div>
 

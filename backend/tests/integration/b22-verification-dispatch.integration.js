@@ -242,7 +242,7 @@ export async function runVerificationDispatchTests({
       }
     );
     assert.equal(res.status, 409, 'Harus ditolak 409 bila tagihan sudah terbit');
-    assert.match(res.json.message || '', /(tagihan PNBP sudah diterbitkan|IN_PROGRESS)/i);
+    assert.match(res.json.message || '', /(tagihan PNBP sudah diterbitkan|pemeriksaan sedang berjalan)/i);
   });
 
   await test('B22-T8: Pengiriman ulang surat yang sudah SENT ditolak idempoten (409 Conflict)', async () => {

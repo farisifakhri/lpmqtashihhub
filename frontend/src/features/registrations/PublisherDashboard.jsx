@@ -112,7 +112,7 @@ export const PublisherDashboard = () => {
       <GreetingHeroCard
         userName={currentUser?.publisherName || currentUser?.name || 'Penerbit Mushaf'}
         roleLabel="Penerbit Mushaf Terdaftar"
-        badgeExtra={currentUser?.publisherId ? `ID: ${currentUser.publisherId.slice(0, 8)}` : 'Terdaftar Kemenag'}
+        badgeExtra={currentUser?.publisher?.nomor_induk_penerbit || 'Terdaftar Kemenag'}
         subtext="Layanan Mandiri Pendaftaran, Pemantauan Pentashihan, dan Pengunduhan Dokumen STT Resmi LPMQ Kemenag RI"
       />
 

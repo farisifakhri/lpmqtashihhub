@@ -267,7 +267,7 @@ describe('DistributorHandoverInboxPage Component', () => {
     expect(screen.queryByText(/mengalihkan naskah ke tahap dumi/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Penugasan Dumi/i }));
     expect(await screen.findByText(/Penetapan Penugasan Pentashihan/i)).toBeInTheDocument();
-    expect(await screen.findByText('DUMMY')).toBeInTheDocument();
+    expect(await screen.findByText('Tashih Tahap Dumi (Pra-Cetak)')).toBeInTheDocument();
   });
 
   it('membuka dialog reviu dari panel monitoring', async () => {
@@ -363,7 +363,7 @@ describe('DistributorHandoverInboxPage Component', () => {
     });
 
     // Tab 3
-    fireEvent.click(screen.getByRole('button', { name: /3\. Pengajuan STT & TU/i }));
+    fireEvent.click(screen.getByRole('button', { name: /3\. Pengajuan STT/i }));
     await waitFor(() => assertHeaderMatches('STT_LIFECYCLE'));
 
     // Tab 4

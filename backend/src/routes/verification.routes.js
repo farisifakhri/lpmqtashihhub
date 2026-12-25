@@ -102,7 +102,7 @@ router.get('/verification-documents/:id/pdf', authenticate, validate(documentIdS
       bytes = await renderVerificationPdf(doc, { draft: true });
     }
     res.set('Content-Type', 'application/pdf');
-    res.set('Content-Disposition', `inline; filename="verifikasi-${doc.id}.pdf"`);
+    res.set('Content-Disposition', `inline; filename="${String(doc.document_no || 'draf-surat-verifikasi').replace(/[^A-Za-z0-9._-]/g, '-')}.pdf"`);
     res.set('Cache-Control', 'private, no-store');
     res.send(bytes);
   } catch (error) { next(error); }

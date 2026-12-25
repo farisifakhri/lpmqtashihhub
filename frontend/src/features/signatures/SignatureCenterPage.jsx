@@ -208,7 +208,7 @@ export const SignatureCenterPage = () => {
 
           list.push({
             id: doc.id,
-            document_no: doc.document_no || `DOC-${doc.id.slice(0, 8).toUpperCase()}`,
+            document_no: doc.document_no || 'Belum bernomor',
             document_type: doc.document_type || 'SURAT_HASIL_VERIFIKASI',
             version: doc.version || 1,
             status: docStatus,
@@ -267,7 +267,7 @@ export const SignatureCenterPage = () => {
 
         list.push({
           id: doc.id,
-          document_no: doc.document_no || `DRAFT-STT-${doc.id.slice(0, 6)}`,
+          document_no: doc.document_no || 'Draf STT belum bernomor',
           document_type: 'SURAT_TANDA_TASHIH',
           version: doc.version || 1,
           status: isCompleted ? 'SIGNED' : (isSubmittedToTu ? 'WAITING_SIGNATURE' : 'DRAFT'),
@@ -1003,7 +1003,7 @@ export const SignatureCenterPage = () => {
           description="Surat ini disusun Admin untuk menyetujui permohonan master mushaf dari penerbit. Pratinjau isi surat sebelum menandatangani."
           objectName={`Surat Persetujuan Master: ${signDialogDoc.document_no}`}
           nextActor="Penerbit (surat langsung terkirim)"
-          statusChange="MENUNGGU_TTE -> DIKIRIM"
+          statusChange="Menunggu tanda tangan → Terkirim ke penerbit"
           irreversibleConsequence="Tanda tangan elektronik dibubuhkan beserta kode verifikasi isi surat dan tercatat dalam jejak audit; isi surat tidak dapat diubah lagi dan surat langsung dapat diunduh penerbit."
           summaryItems={[
             { label: 'Nomor Surat', value: signDialogDoc.document_no },
@@ -1029,7 +1029,7 @@ export const SignatureCenterPage = () => {
             : 'Pastikan dokumen telah sesuai sebelum mencatat konfirmasi internal.'}
           objectName={`${signDialogDoc.document_type === 'SURAT_TANDA_TASHIH' ? 'Surat Tanda Tashih' : signDialogDoc.document_type === 'BERITA_ACARA_VERIFIKASI' ? 'Berita Acara' : 'Surat Pemberitahuan'}: ${signDialogDoc.document_no}`}
           nextActor={signDialogDoc.document_type === 'SURAT_TANDA_TASHIH' ? 'Penerbit & Dokumentator' : 'Penandatangan Selanjutnya / Penerbit'}
-          statusChange={signDialogDoc.document_type === 'SURAT_TANDA_TASHIH' ? 'WAITING_SIGNATURE -> STT_ISSUED' : 'SIGNING -> SIGNED'}
+          statusChange={signDialogDoc.document_type === 'SURAT_TANDA_TASHIH' ? 'Menunggu tanda tangan → STT diterbitkan' : 'Proses tanda tangan → Ditandatangani'}
           irreversibleConsequence={signDialogDoc.document_type === 'SURAT_TANDA_TASHIH'
             ? 'Penerbitan STT definitif memiliki kekuatan hukum resmi dan dapat diunduh langsung oleh pemohon.'
             : 'Konfirmasi ini tercatat dalam jejak audit sistem LPMQ dan bukan tanda tangan elektronik tersertifikasi.'}
@@ -1118,7 +1118,7 @@ export const SignatureCenterPage = () => {
           description="Anda akan mencatat konfirmasi internal pada seluruh dokumen yang dipilih."
           objectName={`${selectedDocIds.length} Dokumen Hasil Verifikasi`}
           nextActor="Tahap Selanjutnya / Penerbit"
-          statusChange="SIGNING -> SIGNED (Massal)"
+          statusChange="Proses tanda tangan → Ditandatangani"
           irreversibleConsequence="Setiap konfirmasi dicatat dalam jejak audit. Pastikan seluruh dokumen telah ditelaah."
           confirmLabel={`Konfirmasi Semua (${selectedDocIds.length})`}
           confirmVariant="primary"

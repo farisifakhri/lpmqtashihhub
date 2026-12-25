@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/Button';
+import { PHYSICAL_CONDITION_LABELS } from '@/lib/glossary';
 import { X, AlertCircle, AlertTriangle, PackageCheck, CheckCircle2, Building2, FileText, Info } from 'lucide-react';
 
 export const InspectionDialogs = ({
@@ -130,9 +131,7 @@ export const InspectionDialogs = ({
                     className="w-full p-2.5 rounded-lg border border-line-strong focus:outline-none focus:ring-2 focus:ring-brand-700/20 font-medium"
                     required
                   >
-                    <option value="BAIK">BAIK (Rapi & Lengkap)</option>
-                    <option value="LENGKAP">LENGKAP (30 Juz A4)</option>
-                    <option value="CUKUP">CUKUP</option>
+                    {Object.entries(PHYSICAL_CONDITION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </div>
 

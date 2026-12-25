@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inflateSync } from 'node:zlib';
 import { PDFDocument } from 'pdf-lib';
 import { renderShippingLabelPdf } from '../../src/services/registration-receipt-pdf.service.js';
+import { pdfTextLines } from './pdf-text.js';
 
 const baseReg = {
   registration_no: 'REG-2026-0099',
@@ -18,28 +18,6 @@ const baseReg = {
     penanggung_jawab_wa: '081234567890',
   },
 };
-
-// pdf-lib tidak punya ekstraktor teks; baca stream konten halaman dan ambil argumen operator Tj.
-async function labelTextLines(bytes) {
-  const pdf = await PDFDocument.load(bytes);
-  const contents = pdf.getPage(0).node.normalizedEntries().Contents;
-  const raw = contents
-    .asArray()
-    .map((ref) => {
-      const bytes = Buffer.from(pdf.context.lookup(ref).getContents());
-      // pdf-lib menulis stream halaman terkompresi Flate.
-      try {
-        return inflateSync(bytes).toString('latin1');
-      } catch {
-        return bytes.toString('latin1');
-      }
-    })
-    .join('\n');
-  // pdf-lib menulis teks sebagai string heksadesimal satu byte per huruf: <50656e...> Tj
-  return [...raw.matchAll(/<([0-9A-Fa-f\s]*)>\s*Tj/g)].map((match) =>
-    Buffer.from(match[1].replace(/\s+/g, ''), 'hex').toString('latin1'),
-  );
-}
 
 const indexOfLine = (lines, needle) => lines.findIndex((line) => line.includes(needle));
 // Judul 'Pengiriman Naskah ...' juga memuat 'Pengirim', jadi label baris dicocokkan persis.
@@ -78,7 +56,7 @@ test('renderShippingLabelPdf generates authentic A4 PDF shipping label with corr
 
 test('label naskah perbaikan memulangkan paket: pengirim LPMQ, penerima penerbit', async () => {
   const bytes = await renderShippingLabelPdf({ ...baseReg, status: 'REVISION_REQUIRED' }, { variant: 'perbaikan' });
-  const lines = await labelTextLines(bytes);
+  const lines = await pdfTextLines(bytes);
 
   const penerima = indexOfLabel(lines, 'Penerima');
   const pengirim = indexOfLabel(lines, 'Pengirim');
@@ -92,7 +70,7 @@ test('label naskah perbaikan memulangkan paket: pengirim LPMQ, penerima penerbit
 
 test('label dumi memakai arah yang sama dengan label perbaikan', async () => {
   const bytes = await renderShippingLabelPdf(baseReg, { variant: 'dumi' });
-  const lines = await labelTextLines(bytes);
+  const lines = await pdfTextLines(bytes);
 
   const pengirim = indexOfLabel(lines, 'Pengirim');
   assert.ok(indexOfLine(lines, 'PT PERCETAKAN MENARA KUDUS') < pengirim);
@@ -101,7 +79,7 @@ test('label dumi memakai arah yang sama dengan label perbaikan', async () => {
 
 test('label pendaftaran perdana tetap penerbit mengirim ke LPMQ', async () => {
   const bytes = await renderShippingLabelPdf(baseReg, { variant: 'perdana' });
-  const lines = await labelTextLines(bytes);
+  const lines = await pdfTextLines(bytes);
 
   const pengirim = indexOfLabel(lines, 'Pengirim');
   assert.ok(indexOfLine(lines, 'Lajnah Pentashihan Mushaf') < pengirim, 'LPMQ di blok Penerima');
@@ -114,7 +92,7 @@ test('alamat yang diisi petugas dipakai pada label tanpa mengubah data penerbit'
     variant: 'perbaikan',
     publisherAddress: 'Jl. Menara No. 25, Kauman, Kudus',
   });
-  const lines = await labelTextLines(bytes);
+  const lines = await pdfTextLines(bytes);
 
   assert.ok(indexOfLine(lines, 'Jl. Menara No. 25') >= 0, 'alamat manual harus tercetak');
   assert.equal(indexOfLine(lines, 'ALAMAT PENERBIT BELUM TERDATA'), -1);
@@ -126,14 +104,14 @@ test('alamat penerbit kosong ditandai agar petugas mengisinya manual', async () 
     { ...baseReg, publisher: { legal_name: 'PT Percetakan Menara Kudus' } },
     { variant: 'perbaikan' },
   );
-  const lines = await labelTextLines(bytes);
+  const lines = await pdfTextLines(bytes);
 
   assert.ok(indexOfLine(lines, 'ALAMAT PENERBIT BELUM TERDATA') >= 0);
 });
 
 test('label perbaikan yang diunduh penerbit (toPublisher=false) dialamatkan ke LPMQ', async () => {
   const bytes = await renderShippingLabelPdf({ ...baseReg, status: 'REVISION_REQUIRED' }, { variant: 'perbaikan', toPublisher: false });
-  const lines = await labelTextLines(bytes);
+  const lines = await pdfTextLines(bytes);
 
   const pengirim = indexOfLabel(lines, 'Pengirim');
   assert.ok(indexOfLine(lines, 'Lajnah Pentashihan Mushaf') < pengirim, 'LPMQ di blok Penerima');

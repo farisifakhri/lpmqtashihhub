@@ -3,7 +3,8 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { drawLetterQr } from './letter-link.service.js';
-import { formatOfficialDocumentNumber } from './document-number.service.js';
+import { getJakartaDateParts } from './document-number.service.js';
+import { KEPALA_NAME, KEPALA_NIP } from '../utils/officials.js';
 import { ENV } from '../config/env.js';
 
 // Alamat yang dikodekan QR sertifikat penerbit (PDF maupun halaman verifikasi).
@@ -24,10 +25,8 @@ export const INDONESIAN_MONTHS = [
  */
 export function formatIndonesianDate(dateInput) {
   const d = dateInput ? new Date(dateInput) : new Date();
-  const day = d.getDate();
-  const month = INDONESIAN_MONTHS[d.getMonth()] || 'Oktober';
-  const year = d.getFullYear();
-  return `${day} ${month} ${year}`;
+  const { year, month, day } = getJakartaDateParts(d);
+  return `${Number(day)} ${INDONESIAN_MONTHS[month - 1]} ${year}`;
 }
 
 /**
@@ -95,7 +94,7 @@ export async function renderPublisherCertificatePdf(publisherData) {
   y -= 2;
 
   const dateObj = publisherData.decided_at ? new Date(publisherData.decided_at) : (publisherData.created_at ? new Date(publisherData.created_at) : new Date());
-  const nomorInduk = publisherData.nomor_induk_penerbit || formatOfficialDocumentNumber('SERTIFIKAT_PENERBIT', 1, dateObj);
+  const nomorInduk = publisherData.nomor_induk_penerbit || '-';
 
   drawCenteredText(`Nomor Induk Penerbit: ${nomorInduk}`, 10.5, bold, rgb(0.2, 0.2, 0.2));
   y -= 14;
@@ -225,10 +224,7 @@ export async function renderPublisherCertificatePdf(publisherData) {
 
   signY -= 54;
 
-  const defaultSignerName = 'Dr. H. Abdul Aziz Sidqi, M.Ag.';
-  const defaultSignerNip = '197106061998031006';
-
-  page.drawText(defaultSignerName, {
+  page.drawText(KEPALA_NAME, {
     x: signRightX,
     y: signY,
     font: bold,
@@ -237,7 +233,7 @@ export async function renderPublisherCertificatePdf(publisherData) {
   });
   signY -= 10;
 
-  page.drawText(`NIP. ${defaultSignerNip}`, {
+  page.drawText(`NIP. ${KEPALA_NIP}`, {
     x: signRightX,
     y: signY,
     font,

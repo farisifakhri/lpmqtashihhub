@@ -366,7 +366,6 @@ export const MasterCatalogManagement = () => {
                 <td className="px-4 py-3 font-mono text-ink-muted">{item.display_order}</td>
                 <td className="px-4 py-3">
                   <p className={`font-semibold ${item.is_active ? 'text-ink' : 'text-ink-muted'}`}>{item.name}</p>
-                  <p className="font-mono text-2xs text-ink-muted">{item.code}</p>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3">{masterCategoryLabel(item.category)}</td>
                 <td className="max-w-[280px] px-4 py-3">

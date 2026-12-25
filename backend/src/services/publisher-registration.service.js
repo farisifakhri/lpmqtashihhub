@@ -1073,7 +1073,7 @@ export async function resendPublisherRegistrationRevisionToken(id, currentUser, 
   }
 
   if (reg.status !== 'PERLU_PERBAIKAN') {
-    const err = new Error('Penerbitan ulang token perbaikan hanya dapat dilakukan untuk permohonan yang berstatus PERLU_PERBAIKAN.');
+    const err = new Error('Penerbitan ulang token perbaikan hanya dapat dilakukan untuk permohonan yang berstatus Perlu Perbaikan.');
     err.statusCode = 400;
     throw err;
   }
@@ -1167,7 +1167,8 @@ export async function getPublisherCertificatePdf(idOrCode, user = null) {
     throw error;
   }
 
-  const nipNumber = reg.nomor_induk_penerbit || reg.publisher?.nomor_induk_penerbit || '31.74.26.10.19.001';
+  const nipNumber = reg.nomor_induk_penerbit || reg.publisher?.nomor_induk_penerbit;
+  if (!nipNumber) fail(409, 'Nomor Induk Penerbit belum diterbitkan, jadi sertifikat belum dapat dibuat. Hubungi Sekretariat LPMQ.');
 
   const pdfBytes = await renderPublisherCertificatePdf({
     id: reg.id,

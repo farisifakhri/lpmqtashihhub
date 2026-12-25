@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { prisma } from '../config/database.js';
 import { fail, requireRole, registration, requireStatus, move, audit } from './workflow-utils.js';
 import { queueItems, queuePagination } from './queue-utils.js';
 import { calculateDueAt } from './sla.service.js';
+import { getNextDocumentNumber } from './document-number.service.js';
 import { normalizeSearch } from '../utils/search.js';
 
 /**
@@ -106,8 +106,7 @@ export const createHandover = (registrationId, data, user, req) =>
     }
 
     // Nomor Berita Acara Serah Terima (BAST) Fisik
-    const cleanRegNo = reg.registration_no.replace(/[^A-Za-z0-9]/g, '');
-    const receiptNo = `BAST-VER-DIST-${cleanRegNo}-${randomUUID().slice(0, 6).toUpperCase()}`;
+    const receiptNo = await getNextDocumentNumber(tx, 'BERITA_ACARA_SERAH_TERIMA');
 
     const handover = await tx.physicalManuscriptHandover.create({
       data: {
@@ -180,7 +179,7 @@ export const receiveHandover = (handoverId, data, user, req) =>
     if (handover.status !== 'PENDING') {
       fail(
         409,
-        `Serah-terima master fisik ini sudah berstatus "${handover.status}". Tidak dapat diproses ulang.`
+        'Serah-terima master fisik ini sudah diproses sebelumnya. Muat ulang halaman untuk melihat status terbaru.'
       );
     }
 

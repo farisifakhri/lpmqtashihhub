@@ -97,7 +97,7 @@ export const RevokePentashihAssignmentDialog = ({ assignment, registration, onCl
           <div>
             <strong>Peringatan Integritas Cakupan Juz:</strong>
             <p className="mt-0.5 text-civic-warning">
-              Penugasan pentashih ini akan berstatus <code>REVOKED</code>. Putusan sidang distributor tidak dapat disahkan sebelum ada pentashih pengganti yang menyelesaikan telaah untuk juz yang dilepas.
+              Penugasan pentashih ini akan dicabut. Putusan sidang distributor tidak dapat disahkan sebelum ada pentashih pengganti yang menyelesaikan telaah untuk juz yang dilepas.
             </p>
           </div>
         </div>

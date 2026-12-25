@@ -38,7 +38,10 @@ export const wordsWidth = (doc, words) => words.reduce((sum, w) => sum + doc.wid
 // Angka Arab (١٤،٨) tanpa huruf ikut dibalik fontkit sebagai teks RTL; dibalik dulu agar tampil berurutan.
 const ARABIC_LETTER = /[ء-يٱ-ۓ]/;
 const ARABIC_DIGIT = /[٠-٩]/;
-const visualWord = (word) => (ARABIC_DIGIT.test(word) && !ARABIC_LETTER.test(word) ? [...word].reverse().join('') : word);
+// Tanda baca penutup tidak ikut dibalik: tempatnya di ujung kiri kalimat ("٢٩ x ٢٠."), bukan di antara angka.
+export const visualWord = (word) => (ARABIC_DIGIT.test(word) && !ARABIC_LETTER.test(word)
+  ? word.replace(/^(.*?)([.،؛:]*)$/, (_, digits, mark) => [...digits].reverse().join('') + mark)
+  : word);
 
 export const drawRtlWords = (doc, rawWords, right, y) => {
   let x = right;

@@ -30,7 +30,7 @@ export function ReportDataTable({ columns, items, loading, rowOffset = 0 }) {
     return (
       <EmptyState
         title="Belum ada data"
-        description="Tidak ada record yang sesuai dengan periode dan filter saat ini."
+        description="Tidak ada data yang sesuai dengan periode dan filter saat ini."
       />
     );
   }

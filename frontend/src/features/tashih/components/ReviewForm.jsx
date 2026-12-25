@@ -290,7 +290,7 @@ export const ReviewForm = ({
               ) : (
                 <div className="p-3 rounded-xl border border-line bg-canvas text-xs text-ink-muted flex items-center justify-between">
                   <span>Penugasan Sidang Mandiri (Individu)</span>
-                  <span className="font-semibold text-brand-800">Rekapan Perorangan (SELF)</span>
+                  <span className="font-semibold text-brand-800">Rekapan Perorangan</span>
                 </div>
               )}
 

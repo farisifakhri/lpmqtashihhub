@@ -65,7 +65,7 @@ export const IntakeQueueList = ({ items, loading, pagination, onRefresh, onOpen,
                   <div className="min-w-0 text-xs">
                     <p className="truncate font-semibold text-ink">{courierLabel(item.dispatch_courier)}</p>
                     <p className="truncate font-mono text-ink-muted">
-                      {item.dispatch_tracking_no || (loket ? 'Antar langsung' : '-')} · {formatDate(item.dispatch_date, 'short')}
+                      {item.dispatch_tracking_no || (item.dispatch_courier && loket ? 'Antar langsung' : '-')} · {formatDate(item.dispatch_date, 'short')}
                     </p>
                   </div>
                 </div>
