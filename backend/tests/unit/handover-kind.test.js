@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
 import { attachHandoverKind } from '../../src/services/handover.service.js';
 import { handoverKindText, renderHandoverPdf } from '../../src/services/handover-pdf.service.js';
+import { pdfTextLines } from './pdf-text.js';
 
 const letter = (registration_id, created_at, revision_kind, revision_round) => ({
   registration_id, version: revision_round, created_at: new Date(created_at), content_snapshot: { revision_kind, revision_round },
@@ -70,4 +71,21 @@ test('Teks jenis naskah pada PDF BAST', async () => {
     registration: { registration_no: 'REG-001', title: 'Mushaf Uji', publisher: { legal_name: 'Penerbit Uji' }, service_type: { name: 'Pentashihan' } },
   });
   assert.ok((await PDFDocument.load(bytes)).getPageCount() >= 1);
+});
+
+test('BAST menyebut Super Admin yang mewakili petugas tahapnya, di data dan di PDF', async () => {
+  const roles = { sa: ['SUPERADMIN'], ha: ['ADMIN_INTERNAL'], ganda: ['SUPERADMIN', 'ADMIN_INTERNAL'] };
+  const db = {
+    ...fakeDb([]),
+    userRole: { findMany: async ({ where }) => where.user_id.in.flatMap(id => roles[id].map(code => ({ user_id: id, role: { code } }))) },
+  };
+  const make = (from_user_id, stage) => ({ from_user_id, stage, registration_id: 'r1', created_at: new Date() });
+  const items = [make('sa', 'ADMIN_TO_DISTRIBUTION'), make('sa', 'VERIFICATION_TO_DISTRIBUTION'), make('ha', 'ADMIN_TO_DISTRIBUTION'), make('ganda', 'ADMIN_TO_DISTRIBUTION')];
+  await attachHandoverKind(items, db);
+  assert.deepEqual(items.map(h => h.acting_for), ['Helper Admin', 'Verifikator', null, null]);
+
+  const base = { handed_over_at: new Date(), status: 'PENDING', from_user: { name: 'Super Admin LPMQ', nip: '1' }, to_user: { name: 'Rina', nip: '2' }, registration: {} };
+  const text = async (h) => (await pdfTextLines(await renderHandoverPdf({ ...base, ...h }))).join('\n');
+  assert.match(await text(items[0]), /Super Admin, mewakili Helper Admin Pentashihan/);
+  assert.doesNotMatch(await text(items[2]), /mewakili/);
 });

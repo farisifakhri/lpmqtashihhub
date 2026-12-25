@@ -573,8 +573,8 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                         <Info className="w-3.5 h-3.5 shrink-0" />
                         <span>
                           {currentAssignments[0]?.stage === 'DUMMY'
-                            ? 'Terdapat catatan perbaikan dari pentashih; Koordinator Distribusi/Distributor tetap dapat merekomendasikan penetapan STT jika catatan bersifat minor.'
-                            : 'Terdapat catatan perbaikan dari pentashih; Koordinator Distribusi/Distributor tetap dapat meloloskan telaah ke tahap dumi jika catatan bersifat minor.'}
+                            ? 'Terdapat catatan perbaikan dari pentashih; Distributor tetap dapat merekomendasikan penetapan STT jika catatan bersifat minor.'
+                            : 'Terdapat catatan perbaikan dari pentashih; Distributor tetap dapat meloloskan telaah ke tahap dumi jika catatan bersifat minor.'}
                         </span>
                       </p>
                     )}
@@ -622,7 +622,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
                 <div className="p-3 rounded-xl bg-civic-warningSoft border border-civic-warningLine text-civic-warning text-xs flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-civic-warning shrink-0" />
                   <span>
-                    Sebagian pentashih belum mengirim hasil telaah. Sebagai Koordinator Distribusi, Anda tetap berhak menyimpan keputusan sidang.
+                    Sebagian pentashih belum mengirim hasil telaah. Sebagai Distributor, Anda tetap berhak menyimpan keputusan sidang.
                   </span>
                 </div>
               )}
@@ -981,7 +981,7 @@ export const DistributorReviewDialog = ({ registrationId, onClose, onSuccess, on
               {!canDecide && (
                 <div className="p-3.5 rounded-xl bg-canvas border border-line text-ink text-xs flex items-center gap-2 mt-2">
                   <ShieldCheck className="w-4 h-4 text-brand-700 shrink-0" />
-                  <span>Mode Pratinjau: Pengambilan keputusan reviu merupakan wewenang Koordinator Distribusi.</span>
+                  <span>Mode Pratinjau: Pengambilan keputusan reviu merupakan wewenang Distributor.</span>
                 </div>
               )}
             </>

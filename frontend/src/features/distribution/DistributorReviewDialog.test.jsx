@@ -327,7 +327,7 @@ describe('DistributorReviewDialog Component (B-17)', () => {
     expect(revisionRadio).toBeChecked();
 
     // 2. Pesan informatif ditampilkan, bukan teks pengunci
-    expect(screen.getByText(/Terdapat catatan perbaikan dari pentashih; Koordinator Distribusi\/Distributor tetap dapat meloloskan telaah ke tahap dumi jika catatan bersifat minor\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Terdapat catatan perbaikan dari pentashih; Distributor tetap dapat meloloskan telaah ke tahap dumi jika catatan bersifat minor\./i)).toBeInTheDocument();
     expect(screen.queryByText(/Rekomendasi STT terkunci/i)).not.toBeInTheDocument();
 
     // 3. Opsi "Loloskan Telaah & Alihkan ke Tahap Dumi" TIDAK terkunci / disabled

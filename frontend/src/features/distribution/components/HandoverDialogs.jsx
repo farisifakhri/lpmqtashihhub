@@ -241,7 +241,7 @@ export const HandoverDialogs = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 border border-line rounded-xl space-y-1">
                   <p className="font-bold text-ink">Pihak Pertama (Menyerahkan)</p>
-                  <p className="text-ink-muted">Nama: {detailHandover.from_user?.name || '-'}</p>
+                  <p className="text-ink-muted">Nama: {detailHandover.from_user?.name || '-'}{detailHandover.acting_for && ` (mewakili ${detailHandover.acting_for})`}</p>
                   <p className="text-ink-muted">NIP: {detailHandover.from_user?.nip || '-'}</p>
                   <p className="text-ink-muted">Waktu: {formatDate(detailHandover.handed_over_at)}</p>
                 </div>

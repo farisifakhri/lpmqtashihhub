@@ -102,7 +102,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
       case 'VERIFICATOR':
         return { label: 'Verifikator Dokumen', color: 'bg-brand-50 text-brand-900 border-brand-200' };
       case 'DISTRIBUTOR':
-        return { label: 'Koordinator Distribusi', color: 'bg-civic-infoSoft text-civic-info border-civic-infoLine' };
+        return { label: 'Distributor', color: 'bg-civic-infoSoft text-civic-info border-civic-infoLine' };
       case 'PENTASHIH':
       case 'TASHIH_MEMBER':
         return { label: 'Pentashih Naskah', color: 'bg-civic-infoSoft text-civic-info border-civic-infoLine' };

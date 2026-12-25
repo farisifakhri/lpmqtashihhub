@@ -13,7 +13,7 @@ Tujuan utama dokumen ini adalah memastikan konsistensi istilah di seluruh antarm
 | **Penerbit Terverifikasi** | `PENERBIT` / `PUBLISHER` | Badan hukum berbadan usaha (PT, CV, Yayasan, Lembaga, Koperasi) yang telah lolos verifikasi legalitas resmi oleh LPMQ untuk mengajukan permohonan tanda tashih mushaf Al-Qur'an. |
 | **Helper Admin Loket** | `ADMIN_INTERNAL` | Petugas loket fisik LPMQ yang berwenang melayani *intake* master fisik naskah, memeriksa nomor resi pengiriman, menerbitkan tanda terima fisik, serta melakukan verifikasi awal akun pendaftaran badan hukum penerbit. |
 | **Verifikator Dokumen** | `VERIFIKATOR` / `VERIFICATOR` | Petugas fungsional yang ditugaskan melalui Nota Dinas untuk memeriksa kelengkapan administratif, kelayakan sampel berkas digital, rasm usmani, tanda baca, serta kesesuaian fisik mushaf. |
-| **Koordinator Distribusi** | `DISTRIBUTOR` | Petugas pengelola alur sidang pentashihan yang menerima serah-terima master fisik dari verifikator (BAST), membentuk formatur tim pentashih (SK Tim), membagi rentang juz penugasan, dan menerbitkan surat pengembalian naskah perbaikan. |
+| **Distributor** | `DISTRIBUTOR` | Petugas pengelola alur sidang pentashihan yang menerima serah-terima master fisik dari verifikator (BAST), membentuk formatur tim pentashih (SK Tim), membagi rentang juz penugasan, dan menerbitkan surat pengembalian naskah perbaikan. |
 | **Pentashih Naskah** | `PENTASHIH` / `TASHIH_MEMBER` | Anggota fungsional pentashih mushaf Al-Qur'an yang meneliti teks ayat suci per rentang juz yang ditugaskan, memberikan rekomendasi perbaikan, serta mengunggah berkas rekapitulasi koreksi sidang. |
 | **Administrator Dokumen** | `DOKUMENTATOR` / `DOCUMENTATOR` | Petugas kearsipan dan dokumentasi yang mengelola penomoran Surat Tanda Tashih (STT), penerbitan Berita Acara Pentashihan, serta memverifikasi penyerahan 5 eksemplar cetak fisik mushaf dari penerbit. |
 | **Kepala LPMQ** | `KEPALA_LPMQ` / `HEAD_OF_LPMQ` | Pejabat pimpinan tinggi pratama yang berwenang mengesahkan Nota Dinas penugasan, menyetujui surat hasil verifikasi, menandatangani Surat Tanda Tashih (STT) resmi, dan menetapkan kebijakan layanan. |
@@ -31,7 +31,7 @@ Tujuan utama dokumen ini adalah memastikan konsistensi istilah di seluruh antarm
 | **Disposisi / Nota Dinas Verifikasi** | `NOTA_DINAS_VERIFIKASI` | Surat penugasan resmi dari Kepala LPMQ kepada verifikator yang ditunjuk untuk memeriksa permohonan naskah tertentu. |
 | **Berita Acara Verifikasi (BAV)** | `BERITA_ACARA_VERIFIKASI` | Berita acara resmi hasil pemeriksaan administrasi, rasm, harakat, dan fisik mushaf yang ditandatangani digital oleh Verifikator dan disetujui Kepala LPMQ. |
 | **Surat Hasil Verifikasi** | `SURAT_HASIL_VERIFIKASI` | Surat kedinasan resmi berkode `TL.01` yang diterbitkan LPMQ kepada penerbit, memuat putusan lolos verifikasi berkas (disertai lampiran billing SIMPONI) atau naskah tidak lolos. |
-| **Berita Acara Serah Terima Fisik (BAST)** | `BAST_HANDOVER` | Bukti serah-terima master fisik mushaf dari Verifikator ke Koordinator Distribusi setelah pembayaran PNBP tervalidasi lunas. |
+| **Berita Acara Serah Terima Fisik (BAST)** | `BAST_HANDOVER` | Bukti serah-terima master fisik mushaf dari Verifikator ke Distributor setelah pembayaran PNBP tervalidasi lunas. |
 | **Surat Penugasan Tim Pentashih** | `DECREE_OF_ASSIGNMENT` | Surat penetapan pembagian tugas sidang pentashihan mushaf Al-Qur'an kepada anggota kelompok pentashih berdasarkan rentang juz. |
 | **Surat Pengembalian Naskah Perbaikan** | `REVISION_RETURN_LETTER` | Surat resmi yang memuat catatan koreksi sidang pentashihan dan memerintahkan penerbit melakukan perbaikan naskah (*Iterasi Revisi*). |
 | **Berita Acara Pentashihan (BAT)** | `BERITA_ACARA_TASHIH` | Berita acara paripurna sidang pentashihan mushaf Al-Qur'an yang menjadi dasar hukum penerbitan Surat Tanda Tashih (STT). |
@@ -56,7 +56,7 @@ Sistem mengadopsi 8 fase alur proses manusiawi yang terhubung dari awal permohon
 3. **Fase 3: Pembayaran PNBP (*Payment*)**
    Setelah naskah lolos verifikasi, kode billing SIMPONI diterbitkan. Penerbit melakukan pembayaran ke kas negara dan mengonfirmasi bukti setor (NTPN).
 4. **Fase 4: Serah-Terima Fisik (*Handover*)**
-   Verifikator menyerahkan master cetak fisik kepada Koordinator Distribusi melalui Berita Acara Serah Terima (BAST).
+   Verifikator menyerahkan master cetak fisik kepada Distributor melalui Berita Acara Serah Terima (BAST).
 5. **Fase 5: Sidang Pentashihan (*Tashih*)**
    Distributor menetapkan penugasan pentashih rentang juz. Pentashih meneliti keabsahan lafazh, harakat, dan waqaf. Jika ditemukan kesalahan, naskah dikembalikan ke penerbit untuk siklus perbaikan (*Iterasi Revisi*) hingga naskah bersih dan mencapai tahap Dumi (*pra-cetak*).
 6. **Fase 6: Penerbitan STT (*STT Issuance*)**
@@ -116,5 +116,5 @@ Gunakan tabel ini untuk memastikan tidak ada kode sistem (*developer enum*) yang
 4. **Pemberitahuan Waktu Layanan (SLA):**
    SLA resmi adalah dalam satuan **Hari Kerja (HK)** (bukan hari kalender). Hitungan SLA naskah resmi dimulai pada **H+1 setelah verifikasi pembayaran PNBP disahkan**.
 5. **Kerahasiaan Sidang Pentashihan:**
-   Identitas pentashih personal dan berkas rekapitulasi koreksi internal bersifat **rahasia dinas LPMQ**. Antarmuka penerbit hanya menerima Surat Pengembalian Naskah Perbaikan resmi yang disahkan Koordinator Distribusi.
+   Identitas pentashih personal dan berkas rekapitulasi koreksi internal bersifat **rahasia dinas LPMQ**. Antarmuka penerbit hanya menerima Surat Pengembalian Naskah Perbaikan resmi yang disahkan Distributor.
 

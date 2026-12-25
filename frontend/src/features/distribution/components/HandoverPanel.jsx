@@ -276,14 +276,15 @@ export const HandoverPanel = ({
                     </p>
                   </div>
 
-                  {/* Col 3: Actors (From Verifier to Distributor) */}
+                  {/* Col 3: Actors */}
                   <div className="space-y-1">
                     <p className="text-ink-muted font-medium">Petugas Serah-Terima</p>
                     <p className="text-ink">
                       Dari:{' '}
                       <span className="font-bold text-ink">
-                        {fromUser.name || 'Verifikator'}
+                        {fromUser.name || 'Petugas LPMQ'}
                       </span>
+                      {item.acting_for && ` (mewakili ${item.acting_for})`}
                     </p>
                     <p className="text-ink">
                       Kepada:{' '}
