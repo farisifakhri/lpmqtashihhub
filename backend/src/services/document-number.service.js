@@ -246,8 +246,10 @@ export async function getNextDocumentNumber(tx, documentType, date = new Date())
     } else {
       throw new Error('documentNumberSequence model not yet loaded');
     }
-  } catch (_err) {
-    // 2. Fallback jika tabel/model belum siap: hitung dokumen bertipe sama pada tahun ini
+  } catch (err) {
+    // Galat basis data diteruskan: pengesahan gagal lalu diulang, bukan memakai nomor tebakan.
+    if (tx.documentNumberSequence) throw err;
+    // 2. Fallback jika model belum dimuat: hitung dokumen bertipe sama pada tahun ini
     if (tx.verificationDocument) {
       const count = await tx.verificationDocument.count({
         where: {

@@ -197,3 +197,11 @@ test('surat keluar: semua jenis surat berbagi satu nomor urut, mulai setelah cou
   assert.equal(await next(tx, 'SURAT_PENERBITAN_STT', date), 'B-0011/LPMQ.01/TL.01/XII/2026');
   assert.equal(await next(tx, 'BERITA_ACARA_VERIFIKASI', date), 'BA-0051/LPMQ.01/TL.01/XII/2026', 'berita acara tetap urutan sendiri');
 });
+
+test('galat basis data saat mengambil nomor diteruskan, nomor surat tidak ditebak', async () => {
+  const tx = {
+    documentNumberSequence: { upsert: async () => { throw new Error('deadlock'); } },
+    verificationDocument: { count: async () => 4, findFirst: async () => null },
+  };
+  await assert.rejects(getNextDocumentNumber(tx, 'SURAT_TANDA_TASHIH'), /deadlock/);
+});
