@@ -338,6 +338,7 @@ export async function runSupervisionTests({ test, prisma, base, loginAs, adminTo
   await test('Rekap pentashih: hanya memuat penugasan sendiri dan dapat diekspor', async () => {
     const mine = await ok('/my-tashih-recap?search=Mushaf%20Uji%20Pengawasan', lead);
     assert.deepEqual(mine.items.map(item => item.id), [assignment.id]);
+    assert.equal(mine.items[0].juz_count, 2);
     assert.deepEqual({ juz: mine.summary.juz, on_time: mine.summary.on_time, completed: mine.summary.completed }, { juz: 2, on_time: 1, completed: 1 });
     assert.equal((await ok('/my-tashih-recap?search=Mushaf%20Uji%20Pengawasan', member)).items.length, 0);
     await denied(403, '/my-tashih-recap', publisherToken);

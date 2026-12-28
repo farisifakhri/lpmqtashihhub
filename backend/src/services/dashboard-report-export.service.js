@@ -314,6 +314,7 @@ const myRecapReport = {
       column('stage', 'Tahap', 'status'),
       column('iteration', 'Putaran', 'number'),
       column('juz', 'Juz'),
+      column('juz_count', 'Jumlah juz', 'number'),
       column('assigned_at', 'Tanggal penugasan', 'date'),
       column('due_at', 'Batas waktu', 'date'),
       column('completed_at', 'Selesai telaah', 'date'),
