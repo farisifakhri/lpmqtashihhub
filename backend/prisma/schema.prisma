@@ -33,7 +33,6 @@ model User {
   roles                            UserRole[]
   publisher                        Publisher?
   password_reset_tokens            PasswordResetToken[]
-  two_factor                       UserTwoFactor?
   verification_assignments         VerificationAssignment[]
   verification_assignments_made    VerificationAssignment[]        @relation("VerificationAssignmentIssuer")
   verification_assignments_revoked VerificationAssignment[]        @relation("VerificationAssignmentRevoker")
@@ -138,18 +137,6 @@ model PasswordResetToken {
 
   @@index([user_id])
   @@map("password_reset_tokens")
-}
-
-// Verifikasi dua langkah (TOTP). Tabel terpisah agar rahasianya tidak ikut terbaca saat akun dimuat.
-model UserTwoFactor {
-  user_id    String    @id
-  secret     String    @db.Text // dienkripsi AES-256-GCM
-  enabled_at DateTime? // kosong = belum dikonfirmasi dengan kode pertama
-  last_step  Int       @default(0) // kode terakhir yang dipakai, agar satu kode tidak bisa dipakai dua kali
-
-  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
-
-  @@map("user_two_factors")
 }
 
 // Tim inti berbeda dari DistributionTeam (kelompok pentashih).
