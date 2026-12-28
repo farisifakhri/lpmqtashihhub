@@ -75,7 +75,7 @@ test('direktori: hanya penerbit terverifikasi, urut nama, filter huruf/provinsi/
   }
 });
 
-test('direktori publik menampilkan kontak PJ tetapi tetap menyembunyikan NPWP dan NIB', async () => {
+test('direktori publik menampilkan nama PJ tetapi menyembunyikan telepon, email, NPWP, dan NIB', async () => {
   const original = prisma.publisher.findMany;
   prisma.publisher.findMany = async () => [
     { id: 'p1', legal_name: 'abyan', entity_type: 'PT', address: 'Solo Jawa Tengah', phone: '0813', nomor_induk_penerbit: '01', npwp: '012345678901000', nib: '9120001234567', created_at: new Date(), user: { name: 'Edy', email: 'a@b.id' }, registration_submission: { address: 'Solo', pic_name: 'Edy Sutarto', pic_phone: '0813', email: 'edy@b.id', decided_at: null } },
@@ -87,10 +87,13 @@ test('direktori publik menampilkan kontak PJ tetapi tetap menyembunyikan NPWP da
     // Identitas pajak & izin usaha tetap dirahasiakan:
     assert.equal('npwp' in item, false, 'NPWP tidak boleh ada di direktori publik');
     assert.equal('nib' in item, false, 'NIB tidak boleh ada di direktori publik');
-    // Kontak penanggung jawab ditampilkan atas keputusan pemilik layanan:
+    assert.equal('phone' in item, false, 'Telepon tidak boleh ada di direktori publik');
+    assert.equal('email' in item, false, 'Email tidak boleh ada di direktori publik');
     assert.equal(item.pic_name, 'Edy Sutarto');
-    assert.equal(item.phone, '0813');
-    assert.equal(item.email, 'a@b.id');
+    // Direktori internal tetap memuat kontak:
+    const internal = (await getPublisherDirectory({ page: 1, limit: 20 })).items[0];
+    assert.equal(internal.phone, '0813');
+    assert.equal(internal.email, 'a@b.id');
     // Field identitas penerbit:
     assert.equal(item.name, 'abyan');
     assert.equal(item.nomor_induk_penerbit, '01');

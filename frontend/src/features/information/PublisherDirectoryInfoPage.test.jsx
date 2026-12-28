@@ -46,18 +46,21 @@ describe('PublisherDirectoryInfoPage', () => {
 
     const row = (await screen.findByText('Agna Media Indokarya')).closest('tr');
     expect(within(row).getByText('Nur Hayati')).toBeInTheDocument();
-    expect(within(row).getByText('quranagna@gmail.com')).toBeInTheDocument();
+    expect(within(row).queryByText('quranagna@gmail.com')).not.toBeInTheDocument();
+    expect(within(row).queryByText('083856670965')).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /Telepon|Email/ })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /1 Penerbit/ })).toBeInTheDocument();
     expect(publicApi.publisherDirectory).toHaveBeenLastCalledWith({ page: 1, limit: 20 });
   });
 
-  it('detail publik tidak menampilkan NPWP dan NIB', async () => {
+  it('detail publik tidak menampilkan telepon, email, NPWP, dan NIB', async () => {
     render(<MemoryRouter><PublisherDirectoryInfoPage /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Lihat detail Agna Media Indokarya' }));
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('01.02.03.05')).toBeInTheDocument();
-    expect(within(dialog).queryByText('NPWP')).not.toBeInTheDocument();
-    expect(within(dialog).queryByText('NIB')).not.toBeInTheDocument();
+    ['Telepon', 'Email', 'NPWP', 'NIB'].forEach((label) => {
+      expect(within(dialog).queryByText(label)).not.toBeInTheDocument();
+    });
   });
 });
