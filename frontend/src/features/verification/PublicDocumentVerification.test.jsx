@@ -5,7 +5,8 @@ import { PublicDocumentVerification } from './PublicDocumentVerification';
 import { publicApi } from '@/api/public.api';
 
 const renderPdfPreview = vi.fn();
-vi.mock('@/lib/pdf-qr', () => ({ renderPdfPreview: (...args) => renderPdfPreview(...args) }));
+const readLabelPages = vi.fn();
+vi.mock('@/lib/pdf-qr', () => ({ renderPdfPreview: (...args) => renderPdfPreview(...args), readLabelPages: (...args) => readLabelPages(...args) }));
 
 // jsdom belum menyediakan Blob#arrayBuffer (peramban sudah).
 if (!Blob.prototype.arrayBuffer) {
@@ -63,6 +64,16 @@ describe('PublicDocumentVerification (tujuan QR STT)', () => {
     expect(screen.getByRole('link', { name: /Unduh/ })).toHaveAttribute('download', 'STT_LPMQ_2026_6C3E0E.pdf');
     expect(screen.getByLabelText('Unggah PDF surat untuk dibandingkan')).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it('label tashih yang diunggah diperiksa sebagai label, bukan dibandingkan dengan surat', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sttPdf()));
+    renderPdfPreview.mockResolvedValue(['data:image/png;base64,STT']);
+    readLabelPages.mockResolvedValue([{ qr: `https://tashihv2.lpmqkemenag.id/verify-documents/${TOKEN}`, lines: ['STT/LPMQ/2026/6C3E0E'], image: 'data:image/png;base64,LABEL' }]);
+    show();
+    fireEvent.change(await screen.findByLabelText('Unggah PDF surat untuk dibandingkan'), { target: { files: [new File(['%PDF-label'], 'label.pdf', { type: 'application/pdf' })] } });
+    expect(await screen.findByText('Label cocok dengan STT ini')).toBeInTheDocument();
+    expect(screen.queryByText(/BERBEDA dari surat asli/)).not.toBeInTheDocument();
   });
 
   it('jatuh ke iframe bila halaman PDF gagal dirender menjadi gambar', async () => {
