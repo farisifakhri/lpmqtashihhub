@@ -25,7 +25,7 @@ describe('B-22: PnbpBreakdown Component', () => {
     expect(screen.getByTestId('pnbp-breakdown')).toBeInTheDocument();
     expect(screen.getByTestId('pnbp-breakdown-total')).toHaveTextContent('Rp 0 (Bebas Tarif)');
     expect(
-      screen.getByText(/Tarif PNBP dikalikan dengan jumlah ukuran naskah sesuai PP No\. 59 Tahun 2020/i)
+      screen.getByText(/Tarif PNBP dikalikan dengan jumlah ukuran naskah sesuai PP No\. 59 Tahun 2018/i)
     ).toBeInTheDocument();
   });
 
