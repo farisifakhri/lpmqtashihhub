@@ -9,10 +9,12 @@ import { emailProvider, sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppOtp } from './whatsapp-provider.service.js';
 import { withPemaraf } from '../utils/pemaraf.js';
 import { getPhoneSearchVariants } from '../utils/search.js';
+import { consumeTwoFactorCode } from './two-factor.service.js';
 
 const USER_AUTH_INCLUDE = {
   roles: { include: { role: true } },
   publisher: true,
+  two_factor: true,
   // Login only needs the review status. Selecting the full relation couples
   // authentication to every registration column and can block all roles
   // while an additive registration migration is still being applied.
@@ -89,7 +91,7 @@ async function issueAuthSession(user, req, auditAfterJson = undefined) {
   };
 }
 
-export const login = async ({ email, password, req }) => {
+export const login = async ({ email, password, code, req }) => {
   const normalizedEmail = email ? email.trim().toLowerCase() : '';
   const user = await prisma.user.findFirst({
     where: { email: normalizedEmail },
@@ -105,6 +107,18 @@ export const login = async ({ email, password, req }) => {
     const error = new Error('Email atau password tidak sesuai.');
     error.statusCode = 401;
     throw error;
+  }
+
+  // Diperiksa setelah kata sandi benar, supaya status verifikasi dua langkah tidak bisa ditebak dari luar.
+  if (user.two_factor?.enabled_at) {
+    if (!code) return { two_factor_required: true };
+    if (!(await consumeTwoFactorCode(user.two_factor, code))) {
+      await logAudit({ actorId: user.id, action: 'LOGIN_2FA_FAILED', subjectType: 'User', subjectId: user.id, req });
+      const error = new Error('Kode verifikasi salah atau sudah dipakai. Masukkan kode terbaru dari aplikasi autentikator.');
+      error.statusCode = 401;
+      error.code = 'TWO_FACTOR_INVALID';
+      throw error;
+    }
   }
 
   return issueAuthSession(user, req);

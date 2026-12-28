@@ -26,6 +26,7 @@ import { CommandSearchDialog } from './CommandSearchDialog';
 import { NotificationCenter } from './NotificationCenter';
 import { PublisherProfileModal } from '@/features/registrations/PublisherProfileModal';
 import { ChangePasswordModal } from '@/features/auth/ChangePasswordModal';
+import { TwoFactorModal } from '@/features/auth/TwoFactorModal';
 import { UserProfileModal } from '@/features/auth/UserProfileModal';
 import Switcher from '@/features/darkmode/Switcher';
 import { publisherApi } from '@/api/publisher.api';
@@ -47,6 +48,7 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [commandSearchOpen, setCommandSearchOpen] = useState(false);
   const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false);
+  const [twoFactorModalOpen, setTwoFactorModalOpen] = useState(false);
   const dropdownRef = useRef(null);
 
   // Global shortcut handler for Ctrl/Cmd + K and "/"
@@ -660,6 +662,18 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
                           <span>Ganti Kata Sandi</span>
                         </button>
 
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileDropdownOpen(false);
+                            setTwoFactorModalOpen(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-ink hover:bg-brand-50/80 rounded-lg transition-colors text-left cursor-pointer"
+                        >
+                          <ShieldCheck className="w-4 h-4 text-ink-muted" />
+                          <span>Verifikasi Dua Langkah</span>
+                        </button>
+
                         <div className="pt-1 mt-1 border-t border-line/60">
                           <button
                             type="button"
@@ -718,6 +732,8 @@ export const Navbar = ({ sidebarOpen, onToggleSidebar }) => {
         isOpen={changePasswordModalOpen}
         onClose={() => setChangePasswordModalOpen(false)}
       />
+
+      <TwoFactorModal isOpen={twoFactorModalOpen} onClose={() => setTwoFactorModalOpen(false)} />
     </>
   );
 };

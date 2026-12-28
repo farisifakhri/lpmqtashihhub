@@ -1,18 +1,20 @@
 import jwt from 'jsonwebtoken';
 import { ENV } from '../config/env.js';
 import authService from '../services/auth.service.js';
+import * as twoFactorService from '../services/two-factor.service.js';
 
 export const login = async (req, res, next) => {
   try {
     const result = await authService.login({
       email: req.body.email,
       password: req.body.password,
+      code: req.body.code,
       req,
     });
 
     res.status(200).json({
       success: true,
-      message: 'Login berhasil.',
+      message: result.two_factor_required ? 'Masukkan kode dari aplikasi autentikator.' : 'Login berhasil.',
       data: result,
     });
   } catch (error) {
@@ -113,4 +115,17 @@ export const changePassword = async (req, res, next) => {
   }
 };
 
-export default { login, getMe, refreshSession, updateProfileImage, forgotPassword, resetPassword, changePassword };
+const twoFactorAction = (fn) => async (req, res, next) => {
+  try {
+    res.status(200).json({ success: true, data: await fn(req) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getTwoFactor = twoFactorAction((req) => twoFactorService.getTwoFactorStatus(req.user));
+export const setupTwoFactor = twoFactorAction((req) => twoFactorService.setupTwoFactor(req.user));
+export const enableTwoFactor = twoFactorAction((req) => twoFactorService.enableTwoFactor(req.user, req.body.code, req));
+export const disableTwoFactor = twoFactorAction((req) => twoFactorService.disableTwoFactor(req.user, req.body, req));
+
+export default { getTwoFactor, setupTwoFactor, enableTwoFactor, disableTwoFactor, login, getMe, refreshSession, updateProfileImage, forgotPassword, resetPassword, changePassword };

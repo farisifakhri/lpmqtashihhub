@@ -440,6 +440,9 @@ export const updateUser = async (id, data, currentUser, req) => {
       });
     }
 
+    // Kata sandi baru dari admin sekaligus melepas verifikasi dua langkah: jalan masuk bila ponsel petugas hilang.
+    if (data.password && id !== currentUser.id) await tx.userTwoFactor.deleteMany({ where: { user_id: id } });
+
     if (Array.isArray(data.roles)) {
       const rolesInDb = await tx.role.findMany({
         where: { code: { in: data.roles } },
