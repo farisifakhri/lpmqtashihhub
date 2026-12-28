@@ -24,10 +24,14 @@ async function downloadFile(id, fileName, admin = false) {
   );
   if (!response.ok) throw new Error('Dokumen tidak dapat diunduh. Silakan coba kembali.');
 
+  const contentType = String(response.headers?.get?.('content-type') || '').toLowerCase();
+  const defaultExt = contentType.includes('wordprocessingml') ? 'docx' : 'pdf';
+  const resolvedName = fileName || `dokumen.${defaultExt}`;
+
   const blobUrl = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = blobUrl;
-  link.download = (fileName || 'dokumen.pdf').replace(/[\\/:*?"<>|]/g, '-');
+  link.download = resolvedName.replace(/[\\/:*?"<>|]/g, '-');
   document.body.appendChild(link);
   link.click();
   link.remove();

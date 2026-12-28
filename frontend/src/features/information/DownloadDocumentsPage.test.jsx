@@ -81,4 +81,27 @@ describe('DownloadDocumentsPage', () => {
     expect(await screen.findByText('Belum ada dokumen yang tersedia.')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Judul Dokumen' })).toBeInTheDocument();
   });
+
+  it('shows dynamic PDF and DOCX format badges and downloads DOCX with original filename', async () => {
+    const docxDoc = {
+      id: '28a35d15-a003-48f1-bf2a-18296ec3cbe4',
+      title: 'Format Surat Permohonan Word',
+      category: 'Produk LPMQ',
+      file_name: 'format-permohonan.docx',
+      mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    };
+    serviceDocumentApi.listPublic.mockResolvedValue({
+      success: true,
+      data: [document, docxDoc],
+      pagination: { page: 1, limit: 10, total: 2, totalPages: 1 },
+    });
+    render(<MemoryRouter><DownloadDocumentsPage /></MemoryRouter>);
+
+    expect(await screen.findByText(docxDoc.title)).toBeInTheDocument();
+    expect(screen.getByText('PDF')).toBeInTheDocument();
+    expect(screen.getByText('DOCX')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: `Unduh ${docxDoc.title}` }));
+    await waitFor(() => expect(serviceDocumentApi.download).toHaveBeenCalledWith(docxDoc.id, 'format-permohonan.docx'));
+  });
 });

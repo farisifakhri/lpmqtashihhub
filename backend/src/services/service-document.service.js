@@ -1,12 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import yauzl from 'yauzl';
 import { prisma } from '../config/database.js';
 import { fail, audit } from './workflow-utils.js';
 import { executeAntivirusScan } from './clamav.service.js';
 
-export const MAX_SERVICE_DOCUMENT_SIZE = 15 * 1024 * 1024;
-const STORAGE_FILE_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.pdf$/i;
+export const MAX_SERVICE_DOCUMENT_SIZE = 2 * 1024 * 1024;
+export const MIME_PDF = 'application/pdf';
+export const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const MAX_DOCX_ENTRIES = 10000;
+const STORAGE_FILE_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(pdf|docx)$/i;
 
 export function getServiceDocumentStorageDirectory() {
   return process.env.SERVICE_DOCUMENTS_STORAGE_DIR
@@ -14,34 +18,94 @@ export function getServiceDocumentStorageDirectory() {
     : path.resolve('storage/service-documents');
 }
 
-export async function validateServiceDocumentPdf(file) {
+async function validateDocxBuffer(buffer) {
+  if (
+    buffer.length < 4
+    || buffer[0] !== 0x50
+    || buffer[1] !== 0x4b
+    || buffer[2] !== 0x03
+    || buffer[3] !== 0x04
+  ) {
+    fail(400, 'Format berkas tidak valid. Berkas wajib berupa dokumen DOCX yang sah.');
+  }
+
+  return new Promise((resolve, reject) => {
+    yauzl.fromBuffer(buffer, { lazyEntries: true, validateEntrySizes: true }, (err, zipfile) => {
+      if (err) {
+        return reject(Object.assign(new Error('Struktur berkas DOCX rusak atau tidak dapat dibaca.'), { statusCode: 400 }));
+      }
+      let entryCount = 0;
+      let hasContentTypes = false;
+      let hasWordDocument = false;
+
+      zipfile.readEntry();
+      zipfile.on('entry', (entry) => {
+        entryCount += 1;
+        if (entryCount > MAX_DOCX_ENTRIES) {
+          zipfile.close();
+          return reject(Object.assign(new Error('Struktur berkas DOCX melebihi batas entri yang diizinkan.'), { statusCode: 400 }));
+        }
+        const entryName = entry.fileName || '';
+        if (entryName.includes('..') || entryName.startsWith('/') || entryName.startsWith('\\')) {
+          zipfile.close();
+          return reject(Object.assign(new Error('Berkas DOCX mengandung jalur arsip tidak aman dan ditolak.'), { statusCode: 400 }));
+        }
+        if (entryName === '[Content_Types].xml') hasContentTypes = true;
+        if (entryName === 'word/document.xml') hasWordDocument = true;
+        zipfile.readEntry();
+      });
+      zipfile.on('end', () => {
+        if (!hasContentTypes || !hasWordDocument) {
+          return reject(Object.assign(new Error('Format berkas tidak valid. Arsip DOCX harus berupa dokumen Word (.docx) yang sah.'), { statusCode: 400 }));
+        }
+        return resolve();
+      });
+      zipfile.on('error', () => {
+        reject(Object.assign(new Error('Struktur berkas DOCX rusak atau tidak valid.'), { statusCode: 400 }));
+      });
+    });
+  });
+}
+
+export async function validateServiceDocumentFile(file) {
   const buffer = file?.buffer;
-  if (!Buffer.isBuffer(buffer) || buffer.length === 0) fail(400, 'Berkas dokumen PDF wajib diunggah.');
-  if (buffer.length > MAX_SERVICE_DOCUMENT_SIZE) fail(413, 'Ukuran berkas PDF melebihi batas maksimum 15 MB.');
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) fail(400, 'Berkas dokumen PDF atau DOCX wajib diunggah.');
+  if (buffer.length > MAX_SERVICE_DOCUMENT_SIZE) fail(413, 'Ukuran berkas melebihi batas maksimum 2 MB.');
 
   const originalName = String(file.originalname || '')
     .replace(/\\/g, '/')
     .split('/')
     .pop()
     .replace(/[\\:*?"<>\u0000-\u001f\u007f]/g, '_');
-  if (!originalName || !originalName.toLowerCase().endsWith('.pdf') || originalName.length > 255) {
-    fail(400, 'Nama berkas tidak valid. Unggah dokumen PDF.');
+  const ext = path.extname(originalName).toLowerCase();
+  if (!originalName || !['.pdf', '.docx'].includes(ext) || originalName.length > 255) {
+    fail(400, 'Nama berkas tidak valid. Unggah dokumen PDF atau DOCX.');
   }
-  if (buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
-    fail(400, 'Format berkas tidak valid. Berkas wajib berupa dokumen PDF.');
-  }
-  if (!buffer.subarray(Math.max(0, buffer.length - 1024)).includes(Buffer.from('%%EOF'))) {
-    fail(400, 'Struktur berkas PDF rusak atau tidak lengkap.');
+
+  let mimeType;
+  if (ext === '.pdf') {
+    if (buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      fail(400, 'Format berkas tidak valid. Berkas wajib berupa dokumen PDF.');
+    }
+    if (!buffer.subarray(Math.max(0, buffer.length - 1024)).includes(Buffer.from('%%EOF'))) {
+      fail(400, 'Struktur berkas PDF rusak atau tidak lengkap.');
+    }
+    mimeType = MIME_PDF;
+  } else {
+    await validateDocxBuffer(buffer);
+    mimeType = MIME_DOCX;
   }
 
   const scan = await executeAntivirusScan(buffer);
   if (!scan.clean) fail(400, 'Berkas dokumen terdeteksi mengandung ancaman malware dan ditolak.');
 
-  return { fileName: originalName };
+  return { fileName: originalName, mimeType, ext };
 }
 
-async function saveServiceDocumentFile(file, fileName) {
-  const storagePath = `${randomUUID()}.pdf`;
+export const validateServiceDocumentPdf = validateServiceDocumentFile;
+
+async function saveServiceDocumentFile(file, { fileName, mimeType, ext }) {
+  const storagePath = `${randomUUID()}${ext}`;
   const directory = getServiceDocumentStorageDirectory();
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(directory, storagePath), file.buffer, { flag: 'wx', mode: 0o600 });
@@ -49,7 +113,7 @@ async function saveServiceDocumentFile(file, fileName) {
     storage_path: storagePath,
     file_name: fileName,
     file_size: file.buffer.length,
-    mime_type: 'application/pdf',
+    mime_type: mimeType,
   };
 }
 
@@ -120,6 +184,7 @@ export async function listPublicServiceDocuments({ page = 1, limit = 10, categor
         title: true,
         category: true,
         file_name: true,
+        mime_type: true,
         created_at: true,
       },
     }),
@@ -155,8 +220,8 @@ export async function getServiceDocumentFile(id, allowDraft = false) {
 }
 
 export async function createServiceDocument({ data, file, user, req }) {
-  const { fileName } = await validateServiceDocumentPdf(file);
-  const fileInfo = await saveServiceDocumentFile(file, fileName);
+  const validated = await validateServiceDocumentFile(file);
+  const fileInfo = await saveServiceDocumentFile(file, validated);
   try {
     return await prisma.$transaction(async (tx) => {
       const created = await tx.serviceDocument.create({
@@ -183,8 +248,8 @@ export async function updateServiceDocument({ id, data, file, user, req }) {
 
   let newFileInfo;
   if (file) {
-    const { fileName } = await validateServiceDocumentPdf(file);
-    newFileInfo = await saveServiceDocumentFile(file, fileName);
+    const validated = await validateServiceDocumentFile(file);
+    newFileInfo = await saveServiceDocumentFile(file, validated);
   }
 
   try {

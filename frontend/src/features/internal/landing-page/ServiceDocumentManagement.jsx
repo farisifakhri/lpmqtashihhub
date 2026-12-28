@@ -14,7 +14,14 @@ import {
   X,
 } from 'lucide-react';
 import { serviceDocumentApi } from '@/api/service-document.api';
-import { SERVICE_DOCUMENT_CATEGORIES } from '@/features/information/service-document.constants';
+import {
+  getServiceDocumentDownloadName,
+  getServiceDocumentFormat,
+  isAllowedServiceDocumentFile,
+  SERVICE_DOCUMENT_ACCEPT,
+  SERVICE_DOCUMENT_CATEGORIES,
+  SERVICE_DOCUMENT_MAX_BYTES,
+} from '@/features/information/service-document.constants';
 
 const EMPTY_FORM = {
   title: '',
@@ -99,13 +106,13 @@ export const ServiceDocumentManagement = () => {
   const handleFileChange = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.pdf')) {
-      setFormError('Hanya berkas PDF yang dapat diunggah.');
+    if (!isAllowedServiceDocumentFile(file)) {
+      setFormError('Hanya berkas PDF atau DOCX yang dapat diunggah.');
       event.target.value = '';
       return;
     }
-    if (file.size > 15 * 1024 * 1024) {
-      setFormError('Ukuran berkas PDF melebihi batas 15 MB.');
+    if (file.size > SERVICE_DOCUMENT_MAX_BYTES) {
+      setFormError('Ukuran berkas melebihi batas maksimal 2 MB.');
       event.target.value = '';
       return;
     }
@@ -125,7 +132,7 @@ export const ServiceDocumentManagement = () => {
       return;
     }
     if (!editTarget && !form.file) {
-      setFormError('Berkas dokumen PDF wajib diunggah.');
+      setFormError('Berkas dokumen (PDF atau DOCX) wajib diunggah.');
       return;
     }
 
@@ -174,7 +181,7 @@ export const ServiceDocumentManagement = () => {
   const handleDownload = async (document) => {
     setBusyDownloadId(document.id);
     try {
-      await serviceDocumentApi.downloadAdmin(document.id, document.file_name || `${document.title}.pdf`);
+      await serviceDocumentApi.downloadAdmin(document.id, getServiceDocumentDownloadName(document));
     } catch (downloadError) {
       console.error('Gagal mengunduh dokumen pelayanan:', downloadError);
       showToast(getErrorMessage(downloadError, 'Dokumen gagal diunduh.'), 'error');
@@ -293,12 +300,27 @@ export const ServiceDocumentManagement = () => {
               {!loading && !error && documents.length === 0 && (
                 <tr><td colSpan="5" className="px-4 py-12 text-center text-ink-muted">Belum ada dokumen. Tambahkan dokumen pertama untuk memulai.</td></tr>
               )}
-              {!loading && !error && documents.map((document, index) => (
+              {!loading && !error && documents.map((document, index) => {
+                const formatLabel = getServiceDocumentFormat(document);
+                return (
                 <tr key={document.id} className="hover:bg-surface-subtle/70">
                   <td className="px-4 py-3 text-center font-semibold text-ink-muted">
                     {(pagination.page - 1) * pagination.limit + index + 1}
                   </td>
-                  <td className="px-4 py-3 font-semibold text-ink">{document.title}</td>
+                  <td className="px-4 py-3 font-semibold text-ink">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>{document.title}</span>
+                      <span
+                        className={`inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${
+                          formatLabel === 'DOCX'
+                            ? 'border-brand-200 bg-brand-50 text-brand-800'
+                            : 'border-line bg-surface-subtle text-ink'
+                        }`}
+                      >
+                        {formatLabel}
+                      </span>
+                    </div>
+                  </td>
                   <td className="px-4 py-3">{document.category}</td>
                   <td className="px-4 py-3">
                     <span className={`inline-flex rounded-lg border px-2 py-1 text-2xs font-semibold ${
@@ -339,7 +361,8 @@ export const ServiceDocumentManagement = () => {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -369,7 +392,7 @@ export const ServiceDocumentManagement = () => {
                   <h3 id="service-document-form-title" className="text-base font-bold text-ink">
                     {editTarget ? 'Edit Dokumen Unduhan' : 'Tambah Dokumen Unduhan'}
                   </h3>
-                  <p className="text-xs text-ink-muted">Unggah berkas PDF dan lengkapi informasi dokumen.</p>
+                  <p className="text-xs text-ink-muted">Unggah berkas PDF atau DOCX dan lengkapi informasi dokumen.</p>
                 </div>
               </div>
               <button type="button" onClick={() => setFormOpen(false)} aria-label="Tutup form" className="rounded-lg p-1 text-ink-muted hover:bg-surface-subtle">
@@ -380,12 +403,12 @@ export const ServiceDocumentManagement = () => {
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div>
                 <label htmlFor="service-document-file" className="mb-1 block font-semibold text-ink">
-                  Dokumen PDF {!editTarget && <span className="text-civic-danger">*</span>}
+                  Berkas Dokumen {!editTarget && <span className="text-civic-danger">*</span>}
                 </label>
                 <div className="rounded-xl border-2 border-dashed border-line bg-surface-subtle p-4">
-                  <input id="service-document-file" type="file" accept=".pdf,application/pdf" onChange={handleFileChange} className="block w-full text-xs text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700" />
+                  <input id="service-document-file" type="file" accept={SERVICE_DOCUMENT_ACCEPT} onChange={handleFileChange} className="block w-full text-xs text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700" />
                   <p className="mt-2 text-2xs text-ink-muted">
-                    {form.file?.name || (editTarget ? `Berkas tersimpan: ${editTarget.file_name}. Pilih file baru jika ingin menggantinya.` : 'Format PDF, ukuran maksimal 15 MB.')}
+                    {form.file?.name || (editTarget ? `Berkas tersimpan: ${editTarget.file_name}. Pilih berkas PDF atau DOCX baru (maks. 2 MB) jika ingin menggantinya.` : 'Format PDF atau DOCX, ukuran maksimal 2 MB.')}
                   </p>
                 </div>
               </div>

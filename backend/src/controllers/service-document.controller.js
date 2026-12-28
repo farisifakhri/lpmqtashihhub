@@ -1,7 +1,12 @@
 import * as serviceDocumentService from '../services/service-document.service.js';
 
-function safeHeaderFilename(fileName) {
-  const normalizedName = (fileName || 'dokumen.pdf').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_');
+const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+function safeHeaderFilename(fileName, mimeType) {
+  const fallbackExt = mimeType === MIME_DOCX ? '.docx' : '.pdf';
+  const baseName = fileName || `dokumen${fallbackExt}`;
+  const normalizedBase = baseName.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_');
+  const normalizedName = /\.(pdf|docx)$/i.test(normalizedBase) ? normalizedBase : `${normalizedBase}${fallbackExt}`;
   const safeName = normalizedName.replace(/[^\x20-\x7E]/g, '_');
   const encodedName = encodeURIComponent(normalizedName).replace(/['()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
   return { safeName, encodedName };
@@ -10,8 +15,9 @@ function safeHeaderFilename(fileName) {
 async function sendDocument(req, res, next, allowDraft) {
   try {
     const { bytes, document } = await serviceDocumentService.getServiceDocumentFile(req.params.id, allowDraft);
-    const { safeName, encodedName } = safeHeaderFilename(document.file_name);
-    res.setHeader('Content-Type', 'application/pdf');
+    const mimeType = document.mime_type || 'application/pdf';
+    const { safeName, encodedName } = safeHeaderFilename(document.file_name, mimeType);
+    res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${safeName}"; filename*=UTF-8''${encodedName}`);
     res.setHeader('Content-Length', bytes.length);
     res.setHeader('X-Content-Type-Options', 'nosniff');
