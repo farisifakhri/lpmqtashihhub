@@ -89,7 +89,7 @@ export async function renderTashihLetter(document, snap) {
       ['KEMENTERIAN AGAMA REPUBLIK INDONESIA', bold, 13, 15],
       ["LAJNAH PENTASHIHAN MUSHAF AL-QUR'AN", bold, 11, 13],
       ["Gedung Bayt Al-Qur'an & Museum Istiqlal Jl. Raya TMII Pintu I Jakarta Timur 13560", font, 8.5, 10.5],
-      ['Telp. : (021) 87798807, 8416466, 8416467, 8416468, Fax. (021) 87798807', font, 8.5, 10.5],
+      ['Telp. : (021) 87798807, 8416466, 8416467, 8416468, Fax. (021) 8416468', font, 8.5, 10.5],
       ['Website: http://lajnah.kemenag.go.id  Email: lajnah@kemenag.go.id', font, 8.5, 10.5],
     ];
     let ky = 788;
