@@ -8,8 +8,6 @@ import {
   resetPasswordSchema,
   changePasswordSchema,
   profileImageSchema,
-  enableTwoFactorSchema,
-  disableTwoFactorSchema,
 } from '../validators/auth.validator.js';
 import {
   authRateLimiter,
@@ -26,10 +24,6 @@ router.post('/login', authIpRateLimiter, authRateLimiter, authAccountRateLimiter
 router.post('/forgot-password', forgotPasswordRateLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
 router.post('/reset-password', resetPasswordIpRateLimiter, resetPasswordGlobalRateLimiter, validate(resetPasswordSchema), authController.resetPassword);
 router.post('/change-password', authenticate, validate(changePasswordSchema), authController.changePassword);
-router.get('/2fa', authenticate, authController.getTwoFactor);
-router.post('/2fa/setup', authenticate, authController.setupTwoFactor);
-router.post('/2fa/enable', authenticate, authRateLimiter, validate(enableTwoFactorSchema), authController.enableTwoFactor);
-router.post('/2fa/disable', authenticate, authRateLimiter, validate(disableTwoFactorSchema), authController.disableTwoFactor);
 router.get('/me', authenticate, authController.getMe);
 // Memperpanjang sesi selama pengguna masih aktif (logout otomatis saat diam).
 router.post('/refresh', authenticate, authController.refreshSession);

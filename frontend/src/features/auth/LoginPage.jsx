@@ -21,8 +21,6 @@ export const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [needsCode, setNeedsCode] = useState(false);
-  const [code, setCode] = useState('');
   const [error, setError] = useState(location.state?.error || '');
   const [showForgotModal, setShowForgotModal] = useState(() => Boolean(resetToken));
   const [isPublisherNotApproved, setIsPublisherNotApproved] = useState(false);
@@ -54,12 +52,7 @@ export const LoginPage = () => {
       return;
     }
 
-    const res = await (needsCode ? login(email, password, code) : login(email, password));
-    if (res?.twoFactorRequired) {
-      setNeedsCode(true);
-      return;
-    }
-    if (needsCode) setCode('');
+    const res = await login(email, password);
     handleAuthResult(res, 'Autentikasi gagal. Periksa email atau kata sandi Anda.');
   };
 
@@ -204,7 +197,7 @@ export const LoginPage = () => {
                     id="email"
                     type="email"
                     value={email}
-                    onChange={(e) => { setEmail(e.target.value); setNeedsCode(false); setCode(''); }}
+                    onChange={(e) => setEmail(e.target.value)}
                     placeholder="nama@instansi.go.id"
                     autoComplete="email"
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-canvas focus:bg-surface border border-line-strong rounded-lg outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink placeholder:text-ink-muted"
@@ -237,31 +230,6 @@ export const LoginPage = () => {
                     </button>
                   </div>
                 </div>
-
-                {needsCode && (
-                  <div>
-                    <label htmlFor="two-factor-code" className="mb-1.5 block text-xs font-bold text-ink">
-                      Kode verifikasi
-                    </label>
-                    <input
-                      id="two-factor-code"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      pattern="[0-9]{6}"
-                      maxLength={6}
-                      value={code}
-                      onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                      aria-describedby="two-factor-help"
-                      autoFocus
-                      className="w-full px-3.5 py-2.5 text-base tracking-widest bg-canvas focus:bg-surface border border-line-strong rounded-lg outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-fg transition-all text-ink"
-                      required
-                    />
-                    <p id="two-factor-help" className="mt-1.5 text-xs text-ink-muted">
-                      Buka aplikasi autentikator di ponsel, lalu masukkan 6 angka yang tampil. Bila ponsel hilang, hubungi Super Admin.
-                    </p>
-                  </div>
-                )}
 
                 <div className="flex items-center justify-between pt-0.5">
                   <button

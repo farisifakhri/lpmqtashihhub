@@ -38,11 +38,6 @@ export const authApi = {
     });
   },
 
-  getTwoFactor: async () => apiClient('/auth/2fa', { method: 'GET' }),
-  setupTwoFactor: async () => apiClient('/auth/2fa/setup', { method: 'POST' }),
-  enableTwoFactor: async (code) => apiClient('/auth/2fa/enable', { method: 'POST', body: { code } }),
-  disableTwoFactor: async ({ password, code }) => apiClient('/auth/2fa/disable', { method: 'POST', body: { password, code } }),
-
   changePassword: async ({ current_password, new_password }) => {
     return apiClient('/auth/change-password', {
       method: 'POST',

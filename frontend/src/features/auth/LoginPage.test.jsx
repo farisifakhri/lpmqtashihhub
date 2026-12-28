@@ -57,28 +57,6 @@ describe('LoginPage Protected Area Verification', () => {
     expect(localStorage.getItem('lpmq-theme')).toBe('light');
   });
 
-  it('meminta kode autentikator setelah kata sandi benar, lalu mengirimnya bersama kredensial', async () => {
-    mockLogin
-      .mockResolvedValueOnce({ success: false, twoFactorRequired: true })
-      .mockResolvedValueOnce({ success: false, code: 'TWO_FACTOR_INVALID', error: 'Kode verifikasi salah atau sudah dipakai.' });
-    render(<MemoryRouter><LoginPage /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText('Alamat email'), { target: { value: 'petugas@lpmq.test' } });
-    fireEvent.change(screen.getByLabelText('Kata sandi'), { target: { value: 'Rahasia123' } });
-    expect(screen.queryByLabelText('Kode verifikasi')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Sistem/i }));
-
-    const code = await screen.findByLabelText('Kode verifikasi');
-    expect(mockLogin).toHaveBeenLastCalledWith('petugas@lpmq.test', 'Rahasia123');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    fireEvent.change(code, { target: { value: '12a3456' } });
-    expect(code).toHaveValue('123456');
-    fireEvent.click(screen.getByRole('button', { name: /Masuk ke Sistem/i }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Kode verifikasi salah');
-    expect(mockLogin).toHaveBeenLastCalledWith('petugas@lpmq.test', 'Rahasia123', '123456');
-    expect(code).toHaveValue('');
-  });
-
   it('renders all key elements of the protected login screen intact', () => {
     render(
       <MemoryRouter>

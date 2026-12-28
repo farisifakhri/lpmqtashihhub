@@ -1,19 +1,10 @@
 import { z } from 'zod';
 
-const twoFactorCode = z.string().trim().regex(/^\d{6}$/, 'Kode verifikasi terdiri dari 6 angka');
-
 export const loginSchema = {
   body: z.object({
     email: z.string().trim().toLowerCase().email('Format email tidak valid'),
     password: z.string().min(1, 'Password wajib diisi'),
-    code: twoFactorCode.optional(),
   }),
-};
-
-export const enableTwoFactorSchema = { body: z.object({ code: twoFactorCode }) };
-
-export const disableTwoFactorSchema = {
-  body: z.object({ password: z.string().min(1, 'Kata sandi wajib diisi'), code: twoFactorCode }),
 };
 
 export const forgotPasswordSchema = {

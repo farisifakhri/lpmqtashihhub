@@ -135,7 +135,6 @@ export const AuthProvider = ({ children }) => {
     setAuthError(null);
     try {
       const response = await requestFn();
-      if (response.data?.two_factor_required) return { success: false, twoFactorRequired: true };
       if (response.success && response.data) {
         const { token: receivedToken, user: u } = response.data;
         setIdleMinutes(response.data.idle_minutes ?? null);
@@ -186,8 +185,8 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const login = (email, password, code) =>
-    authenticateWith(() => authApi.login({ email, password, ...(code && { code }) }), 'Gagal login ke server');
+  const login = (email, password) =>
+    authenticateWith(() => authApi.login({ email, password }), 'Gagal login ke server');
 
   const updateProfileImage = async (profileImageFileId) => {
     const response = await authApi.updateProfileImage(profileImageFileId);
