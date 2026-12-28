@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { RegisterPublisherPage } from './RegisterPublisherPage';
 import { publisherRegistrationApi } from '@/api/publisher-registration.api';
+import { POLICY_VERSION } from '@/lib/policy-version';
 
 describe('RegisterPublisherPage (T-S01 Form Pendaftaran Penerbit)', () => {
   beforeEach(() => {
@@ -203,6 +204,7 @@ describe('RegisterPublisherPage (T-S01 Form Pendaftaran Penerbit)', () => {
 
     await waitFor(() => {
       expect(registerSpy).toHaveBeenCalled();
+      expect(registerSpy.mock.calls[0][0].get('versi_kebijakan')).toBe(POLICY_VERSION);
       expect(screen.getByText('Pendaftaran Berhasil Diajukan!')).toBeInTheDocument();
       expect(screen.getByTestId('success-registration-code')).toHaveTextContent('REG-PUB-7K9M2X4F');
       const statusLinks = screen.getAllByRole('link', { name: /Cek Status Pendaftaran/i });

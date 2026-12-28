@@ -42,6 +42,7 @@ const subjects = {
 };
 // Kode yang tidak mengikuti pola kata kerja + objek.
 const phrases = {
+  ACCEPT_POLICY: 'Menyetujui syarat dan kebijakan privasi',
   ADMIN_EDIT_PUBLISHER: 'Memperbarui data penerbit', ADMIN_EDIT_REGISTRATION: 'Memperbarui pendaftaran akun penerbit', ADMIN_RESET_PASSWORD: 'Mengatur ulang kata sandi pengguna',
   ALLOCATE_CORE_TEAM_SKIPPED: 'Melewati penetapan tim inti', CANCEL_DISTRIBUTOR_REVIEW_PARAF: 'Membatalkan paraf keputusan sidang',
   COMPLAINT_LINKED_TO_FINDING: 'Menautkan pengaduan ke temuan', CORE_TEAM_MEMBER_LEAVE: 'Mencatat cuti anggota tim inti',

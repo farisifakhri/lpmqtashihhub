@@ -120,6 +120,7 @@ try {
   validForm.append('password', testPassword);
   validForm.append('npwp', testNpwp1);
   validForm.append('nib', testNib1);
+  validForm.append('versi_kebijakan', '2026-12-28');
 
   validForm.append('dokumen_surat_pendaftaran', new Blob([createValidDummyPdf()], { type: 'application/pdf' }), 'surat-pendaftaran.pdf');
   validForm.append('dokumen_akta_notaris', new Blob([createValidDummyPdf()], { type: 'application/pdf' }), 'akta-notaris.pdf');
@@ -229,6 +230,10 @@ try {
   const regDetail = await callJson(`/admin/publisher-registrations/${regId}`, adminToken, 'GET', undefined, 200);
   assert.equal(regDetail.data.id, regId);
   assert.equal(regDetail.data.dokumen.length, 6);
+  assert.equal(regDetail.data.persetujuan_kebijakan.versi, '2026-12-28');
+  const consent = await prisma.auditLog.findFirst({ where: { subject_id: regId, action: 'ACCEPT_POLICY' } });
+  assert.ok(consent.ip_address, 'Alamat IP persetujuan harus tercatat');
+  assert.equal(consent.actor_id, null);
   console.log('   ✓ Admin berhasil mengakses daftar dan rincian pendaftaran');
 
   // Unduh dokumen dan periksa audit log akses KTP sensitif

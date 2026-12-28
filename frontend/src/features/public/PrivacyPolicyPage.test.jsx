@@ -18,7 +18,7 @@ describe('PrivacyPolicyPage', () => {
         name: /Kebijakan Privasi Layanan Pentashihan Mushaf Al-Qur'an/i,
       })
     ).toBeInTheDocument();
-    expect(screen.getByText(/Terakhir diperbarui: Desember 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/Terakhir diperbarui: \d{1,2} \S+ \d{4}/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Kembali ke Beranda/i })).toHaveAttribute('href', '/');
 
     expect(screen.getByRole('heading', { level: 2, name: /1\. Pendahuluan & Pengelola Layanan/i })).toBeInTheDocument();

@@ -21,6 +21,8 @@ import { buildAdminPublisherRegistrationWhere } from './queue-filters.js';
 import { computeAccountSla } from './sla.service.js';
 import { KEPALA_NAME } from '../utils/officials.js';
 
+const CONSENT_ACTION = 'ACCEPT_POLICY';
+
 const STATUS_LABELS = {
   DIAJUKAN: 'Menunggu Verifikasi Petugas',
   PERLU_PERBAIKAN: 'Perlu Perbaikan',
@@ -152,7 +154,7 @@ export async function sendPublisherRegistrationEmail(event, { email, name, code,
 // 1. PENDAFTARAN PUBLIK
 // ---------------------------------------------------------------------------
 
-export async function registerPublisher(body, files = {}) {
+export async function registerPublisher(body, files = {}, req = null) {
   // 1. Validasi skema isian formulir teks
   const validated = createPublisherRegistrationSchema.body.parse(body);
 
@@ -281,6 +283,11 @@ export async function registerPublisher(body, files = {}) {
         },
       },
     });
+
+    // Bukti persetujuan syarat dan kebijakan privasi. Tanpa aktor: akun dengan jejak audit tidak dapat dihapus permanen.
+    if (validated.versi_kebijakan) {
+      await audit(tx, { id: null }, CONSENT_ACTION, 'PublisherRegistration', registration.id, { version: validated.versi_kebijakan }, req);
+    }
 
     return registration;
   });
@@ -805,9 +812,13 @@ export async function getAdminPublisherRegistrationDetail(id) {
   }
 
   const latestRevisionToken = reg.revision_tokens?.[0] || null;
+  const consent = await prisma.auditLog.findFirst({
+    where: { subject_type: 'PublisherRegistration', subject_id: reg.id, action: CONSENT_ACTION },
+  });
 
   return {
     id: reg.id,
+    persetujuan_kebijakan: consent ? { versi: consent.after_json.version, waktu: consent.created_at } : null,
     kode_pendaftaran: reg.registration_code,
     nama_penerbit: reg.name,
     jenis_penerbit: reg.publisher_type,

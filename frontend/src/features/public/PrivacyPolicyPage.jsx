@@ -82,7 +82,7 @@ const PRIVACY_SECTIONS = [
           </li>
           <li>Kata sandi disimpan dalam bentuk acak satu arah, sehingga petugas tidak dapat membacanya. Identitas pengadu disimpan dalam bentuk terenkripsi.</li>
           <li>
-            Nama, alamat, lokasi, penanggung jawab, dan kontak penerbit terverifikasi ditampilkan pada Direktori Penerbit agar masyarakat dapat menghubungi penerbit. NPWP dan NIB tidak ditampilkan.
+            Nama, alamat, lokasi, dan nama penanggung jawab penerbit terverifikasi ditampilkan pada Direktori Penerbit agar masyarakat dapat memeriksa penerbit yang terdaftar. Nomor telepon, email, NPWP, dan NIB tidak ditampilkan.
           </li>
           <li>Data dapat diberikan kepada instansi yang berwenang bila diwajibkan oleh peraturan perundang-undangan.</li>
         </ul>

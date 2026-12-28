@@ -7,7 +7,7 @@ import * as publisherRegistrationService from '../services/publisher-registratio
 
 export async function registerPublisher(req, res, next) {
   try {
-    const result = await publisherRegistrationService.registerPublisher(req.body, req.files);
+    const result = await publisherRegistrationService.registerPublisher(req.body, req.files, req);
     return res.status(201).json({
       success: true,
       message: 'Pendaftaran akun penerbit berhasil diajukan. Simpan kode pendaftaran Anda untuk memantau status.',

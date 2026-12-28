@@ -84,6 +84,8 @@ export const createPublisherRegistrationSchema = {
     password: z.string().optional().nullable(),
     npwp: z.string().trim().min(15, 'NPWP minimal 15 digit').max(20, 'NPWP maksimal 20 karakter'),
     nib: z.string().trim().min(13, 'NIB minimal 13 karakter').max(20, 'NIB maksimal 20 karakter').optional().nullable(),
+    // Versi kebijakan yang tampil saat formulir dikirim. Opsional: halaman yang dibuka sebelum pembaruan belum mengirimnya.
+    versi_kebijakan: z.string().date('Versi kebijakan tidak valid').optional(),
   }).superRefine((data, ctx) => {
     if ((data.latitude === undefined) !== (data.longitude === undefined)) {
       ctx.addIssue({
