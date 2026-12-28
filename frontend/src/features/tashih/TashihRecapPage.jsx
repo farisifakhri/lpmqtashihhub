@@ -66,10 +66,16 @@ export function TashihRecapPage() {
                 ['Naskah', item => <><span className="font-semibold">{item.title}</span><span className="block text-xs text-ink-muted">{item.registration_no} · {item.publisher_name}</span></>],
                 ['Tahap', item => <>{STAGES[item.stage] || item.stage}<span className="block text-xs text-ink-muted">Putaran {item.iteration}{item.team_name && ` · ${item.team_name}`}</span></>],
                 ['Juz', item => <>{item.juz || '-'}{item.juz_revision_count > 0 && <span className="block text-xs text-ink-muted">{item.juz_revision_count} perlu perbaikan</span>}</>],
+                ['Jumlah Juz', item => item.juz_count],
                 ['Waktu', item => <span className="text-xs">Ditugaskan {formatTime(item.assigned_at)}<br />Batas {formatTime(item.due_at)}<br />Selesai {formatTime(item.completed_at)}</span>],
                 ['Ketepatan', item => (item.timeliness ? <Status map={TIMELINESS} value={item.timeliness} /> : '-')],
                 ['Hasil', item => <><Status map={STATUSES} value={item.status} />{item.result && <span className="mt-1 block text-xs text-ink-muted">{RESULTS[item.result] || item.result}</span>}</>],
-              ]} />
+              ]} footer={items.length > 0 && (
+                <tr>
+                  <th scope="row" colSpan={3} className="px-4 py-3 text-left">Jumlah Total Juz Yang Ditashih{pagination.totalPages > 1 && <span className="block text-xs font-normal text-ink-muted">Dari semua halaman pada saringan ini</span>}</th>
+                  <td colSpan={4} className="px-4 py-3">{summary.juz}</td>
+                </tr>
+              )} />
               <Pager pagination={pagination} onPage={setPage} />
             </div>
           )}

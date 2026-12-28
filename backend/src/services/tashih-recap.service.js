@@ -40,7 +40,8 @@ async function loadRows(query, user) {
     const item = {
       id: row.id, registration_no: row.registration.registration_no, title: row.registration.title, publisher_name: row.registration.publisher.legal_name,
       stage: row.stage, iteration: row.iteration, team_name: row.team?.name || null, juz: row.juz_items.map(juz => juz.juz_number).join(', ') || null,
-      juz_count: row.juz_items.length, juz_revision_count: row.juz_items.filter(juz => juz.result === 'REVISION_REQUIRED').length,
+      // Penugasan yang dibatalkan tidak ditashih, jadi tidak ikut terhitung.
+      juz_count: row.status === 'REVOKED' ? 0 : row.juz_items.length, juz_revision_count: row.juz_items.filter(juz => juz.result === 'REVISION_REQUIRED').length,
       assigned_at: row.created_at, due_at: row.sla_due_at, completed_at: row.reviews[0]?.completed_at || null,
       status: row.status, result: row.reviews[0]?.result || null, notes: row.reviews[0]?.notes || null,
     };
@@ -57,7 +58,7 @@ export async function getMyTashihRecap(query, user) {
     summary: {
       total: rows.length, active: count(row => ACTIVE.includes(row.status)), completed: count(row => row.status === 'COMPLETED'),
       on_time: count(row => row.timeliness === 'Tepat Waktu'), late: count(row => row.timeliness === 'Terlambat'),
-      juz: rows.filter(row => row.status !== 'REVOKED').reduce((sum, row) => sum + row.juz_count, 0),
+      juz: rows.reduce((sum, row) => sum + row.juz_count, 0),
     },
     ...slice(rows, query),
   };

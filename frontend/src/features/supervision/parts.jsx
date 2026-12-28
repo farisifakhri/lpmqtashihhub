@@ -49,8 +49,8 @@ export const Select = ({ options, placeholder, ...props }) => (
   </select>
 );
 
-/** Tabel yang dapat digulir ke samping pada layar kecil. columns: [label, render, className?] */
-export const DataTable = ({ caption, columns, rows, empty = 'Belum ada data.' }) => (
+/** Tabel yang dapat digulir ke samping pada layar kecil. columns: [label, render, className?]; footer: baris <tr> untuk total */
+export const DataTable = ({ caption, columns, rows, empty = 'Belum ada data.', footer }) => (
   <div className="overflow-x-auto rounded-xl border border-line bg-surface">
     <table className="w-full min-w-[640px] text-left text-sm">
       <caption className="sr-only">{caption}</caption>
@@ -65,6 +65,7 @@ export const DataTable = ({ caption, columns, rows, empty = 'Belum ada data.' })
         ))}
         {!rows.length && <tr><td colSpan={columns.length} className="px-4 py-10 text-center text-sm text-ink-muted">{empty}</td></tr>}
       </tbody>
+      {footer && <tfoot className="border-t border-line bg-surface-subtle font-bold text-ink">{footer}</tfoot>}
     </table>
   </div>
 );
