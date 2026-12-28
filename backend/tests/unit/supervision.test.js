@@ -15,6 +15,12 @@ test('rencana tidak dapat disetujui pembuatnya sendiri maupun Pemaraf', () => {
   assert.equal(canRunAction('setujui', { ...activity, created_by_id: 'a' }, { ...kepala, isPemaraf: true }), false);
 });
 
+test('rencana pembinaan wajib memiliki ketua tim dan peserta di tab Peserta sebelum diajukan', () => {
+  assert.throws(() => assertActionReady('ajukan', { ...activity, members: [] }), { statusCode: 422, message: /ketua tim/ });
+  assert.throws(() => assertActionReady('ajukan', activity), { statusCode: 422, message: /tab Peserta/ });
+  assert.doesNotThrow(() => assertActionReady('ajukan', { ...activity, participants: [{ id: 'p1' }] }));
+});
+
 test('kegiatan tidak dapat dimulai sebelum tanggal mulai', () => {
   assert.throws(() => assertActionReady('mulai', activity, '2026-12-24'), { statusCode: 422 });
   assert.doesNotThrow(() => assertActionReady('mulai', activity, '2026-12-25'));

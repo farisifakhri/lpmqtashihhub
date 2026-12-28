@@ -11,14 +11,14 @@ import { FindingsPage } from './FindingsPage';
 import { PublisherFindingsPage } from './PublisherPages';
 import { sendQueuedInspection } from './inspection-queue';
 
-vi.mock('@/api/supervision.api', () => ({ supervisionApi: { getActivity: vi.fn(), runActivity: vi.fn(), listPublisherFindings: vi.fn(), respondFinding: vi.fn(), listFindings: vi.fn(), provinces: vi.fn(), getCompliance: vi.fn(), coachingHistory: vi.fn() } }));
+vi.mock('@/api/supervision.api', () => ({ supervisionApi: { getActivity: vi.fn(), runActivity: vi.fn(), options: vi.fn(), addParticipants: vi.fn(), listPublisherFindings: vi.fn(), respondFinding: vi.fn(), listFindings: vi.fn(), provinces: vi.fn(), getCompliance: vi.fn(), coachingHistory: vi.fn() } }));
 
 const activity = {
   id: 'k1', activity_no: 'PW-1', title: 'Pengawasan Pasar', kind: 'PENGAWASAN', status: 'DIAJUKAN', scale: 'WILAYAH', province: 'DKI Jakarta', location: 'Pasar', object_type: 'PEREDARAN',
   starts_on: '2026-12-01T00:00:00.000Z', ends_on: '2026-12-02T00:00:00.000Z', created_by: { name: 'Tashih A' }, members: [{ user_id: 'u1', role: 'KETUA', user: { name: 'Tashih A' } }],
   participants: [], materials: [], files: [], findings: [], inspections: [], timeline: [], report_complete: false, allowed_actions: [], permissions: {},
 };
-const renderDetail = () => render(<MemoryRouter initialEntries={['/k/k1']}><Routes><Route path="/k/:id" element={<ActivityDetailPage kind="PENGAWASAN" />} /></Routes></MemoryRouter>);
+const renderDetail = (kind = 'PENGAWASAN') => render(<MemoryRouter initialEntries={['/k/k1']}><Routes><Route path="/k/:id" element={<ActivityDetailPage kind={kind} />} /></Routes></MemoryRouter>);
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -75,6 +75,52 @@ describe('rincian kegiatan', () => {
     renderDetail();
     expect(await screen.findByText(/Laporan belum lengkap/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sahkan Laporan' })).toBeNull();
+  });
+  it('mengarahkan pengisi pembinaan ke tab Peserta sebelum mengajukan dan mengizinkan pengajuan setelah peserta ditambahkan', async () => {
+    const draftCoaching = {
+      ...activity,
+      id: 'k1',
+      activity_no: 'PB-1',
+      title: 'Pembinaan Penerbit',
+      kind: 'PEMBINAAN',
+      status: 'DRAF',
+      coaching_type: 'PELAKU_USAHA',
+      method: 'LURING',
+      allowed_actions: ['ajukan'],
+      permissions: { edit_plan: true, edit_participants: true },
+    };
+    const withParticipant = {
+      ...draftCoaching,
+      participants: [{ id: 'part-1', name: 'PT Mushaf Jaya', publisher_id: 'pub-1', publisher: { id: 'pub-1', legal_name: 'PT Mushaf Jaya', user_id: 'u-pub' }, attendance: 'DIUNDANG' }],
+    };
+    supervisionApi.getActivity.mockResolvedValue(draftCoaching);
+    supervisionApi.options.mockResolvedValue({ publishers: [{ id: 'pub-1', legal_name: 'PT Mushaf Jaya' }], pentashih: [], instruments: [], materials: [] });
+    supervisionApi.addParticipants.mockResolvedValue(withParticipant);
+    supervisionApi.runActivity.mockResolvedValue({ ...withParticipant, status: 'DIAJUKAN', allowed_actions: ['setujui'] });
+
+    renderDetail('PEMBINAAN');
+    expect(await screen.findByText(/Syarat pengajuan belum lengkap/)).toBeInTheDocument();
+    expect(screen.getByText(/Tambahkan minimal satu peserta di tab Peserta sebelum mengajukan rencana/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ajukan' }));
+    expect(screen.getByText('Ajukan rencana ke Kepala LPMQ?')).toBeInTheDocument();
+    const ajukanButtons = screen.getAllByRole('button', { name: 'Ajukan' });
+    expect(ajukanButtons[ajukanButtons.length - 1]).toBeDisabled();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Buka Tab Peserta' }).at(-1));
+    expect(screen.queryByText('Ajukan rencana ke Kepala LPMQ?')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Peserta' }));
+    fireEvent.click(await screen.findByLabelText(/PT Mushaf Jaya/));
+    fireEvent.click(screen.getByRole('button', { name: 'Tambahkan (1)' }));
+
+    await waitFor(() => expect(supervisionApi.addParticipants).toHaveBeenCalledWith('k1', { publisher_ids: ['pub-1'], user_ids: [] }));
+    await waitFor(() => expect(screen.queryByText(/Syarat pengajuan belum lengkap/)).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ajukan' }));
+    const confirmButton = screen.getAllByRole('button', { name: 'Ajukan' }).at(-1);
+    expect(confirmButton).toBeEnabled();
+    fireEvent.click(confirmButton);
+    await waitFor(() => expect(supervisionApi.runActivity).toHaveBeenCalledWith('k1', 'ajukan', {}));
   });
 });
 

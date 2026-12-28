@@ -416,9 +416,9 @@ const reportSnapshot = activity => ({
 /** Syarat isi tiap aksi; hak pelaku dan status asal sudah diperiksa sebelumnya. */
 export function assertActionReady(name, activity, today = todayWib()) {
   if (name === 'ajukan') {
-    if (!activity.members.some(member => member.role === 'KETUA')) fail(422, 'Tentukan ketua tim sebelum mengajukan.');
-    if (activity.kind === 'PEMBINAAN' && !activity.participants.length) fail(422, 'Isi sasaran (peserta pembinaan) sebelum mengajukan.');
-    if (activity.kind === 'PENGAWASAN' && !(activity.location && activity.instrument_id)) fail(422, 'Isi lokasi dan instrumen pengawasan sebelum mengajukan.');
+    if (!activity.members.some(member => member.role === 'KETUA')) fail(422, 'Tentukan ketua tim di form Ubah Rencana sebelum mengajukan.');
+    if (activity.kind === 'PEMBINAAN' && !activity.participants.length) fail(422, 'Tambahkan minimal satu peserta di tab Peserta sebelum mengajukan rencana.');
+    if (activity.kind === 'PENGAWASAN' && !(activity.location && activity.instrument_id)) fail(422, 'Isi lokasi dan instrumen pengawasan di form Ubah Rencana sebelum mengajukan.');
   }
   if (name === 'mulai' && dayOf(activity.starts_on) > today) fail(422, `Kegiatan baru dapat dimulai pada ${dayOf(activity.starts_on)}.`);
   if (name === 'akhiri') {

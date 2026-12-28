@@ -162,18 +162,37 @@ export const Timeline = ({ items, statusMap }) => (
  * Dialog konfirmasi aksi dengan isian seperlunya.
  * config: { title, message?, confirmLabel, danger?, note?: { label, required }, due?: boolean, severity?: string }
  */
-export function ActionDialog({ config, busy, onClose, onSubmit }) {
+export function ActionDialog({ config, blockers = [], busy, onClose, onResolveBlocker, onSubmit }) {
   const [note, setNote] = useState('');
   const [due, setDue] = useState('');
   const [severity, setSeverity] = useState(config.severity || '');
+  const hasBlockers = blockers.length > 0;
   const submit = event => {
     event.preventDefault();
+    if (hasBlockers) return;
     onSubmit({ ...(note.trim() && { note: note.trim() }), ...(config.due && { due_on: due }), ...(config.severity && { severity }) });
   };
   return (
     <Modal isOpen onClose={onClose} title={config.title}>
       <form onSubmit={submit} className="space-y-4">
         {config.message && <p className="text-sm leading-relaxed text-ink-muted">{config.message}</p>}
+        {hasBlockers && (
+          <div role="alert" className="space-y-2.5 rounded-xl border border-civic-warningLine bg-civic-warningSoft p-3.5 text-sm text-civic-warning">
+            <p className="font-semibold">Rencana belum dapat diajukan:</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {blockers.map(item => <li key={item.key}>{item.message}</li>)}
+            </ul>
+            {onResolveBlocker && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {blockers.map(item => (
+                  <Button key={item.key} type="button" variant="outline" size="sm" onClick={() => onResolveBlocker(item)}>
+                    {item.actionLabel}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {config.severity && (
           <FormField label="Tingkat temuan" required><Select options={Object.entries(SEVERITY).map(([key, [label]]) => [key, label])} value={severity} onChange={event => setSeverity(event.target.value)} /></FormField>
         )}
@@ -185,7 +204,7 @@ export function ActionDialog({ config, busy, onClose, onSubmit }) {
         )}
         <div className="flex justify-end gap-2.5">
           <Button type="button" variant="outline" onClick={onClose}>Batal</Button>
-          <Button type="submit" variant={config.danger ? 'danger' : 'primary'} disabled={busy}>{config.confirmLabel}</Button>
+          <Button type="submit" variant={config.danger ? 'danger' : 'primary'} disabled={busy || hasBlockers}>{config.confirmLabel}</Button>
         </div>
       </form>
     </Modal>

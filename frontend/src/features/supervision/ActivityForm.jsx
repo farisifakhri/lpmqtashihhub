@@ -83,6 +83,11 @@ export function ActivityForm({ kind, activity, findingId, initialTitle, onClose,
                 ))}
               </div>
             </fieldset>
+            {kind === 'PEMBINAAN' && (
+              <p className="text-xs text-ink-muted">
+                Sasaran/peserta pembinaan ditambahkan melalui tab <strong>Peserta</strong> setelah draf rencana tersimpan.
+              </p>
+            )}
             <div className="flex justify-end gap-2.5">
               <Button type="button" variant="outline" onClick={onClose}>Batal</Button>
               <Button type="submit" disabled={busy}>{activity ? 'Simpan Perubahan' : 'Simpan Draf'}</Button>
