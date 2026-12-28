@@ -206,12 +206,12 @@ describe('LandingPage sections and navigation', () => {
     );
 
     let contactLinks = screen.getAllByRole('link', {
-      name: 'Hubungi Layanan Tashih Online melalui WhatsApp',
+      name: 'Kontak Kami: Hubungi Layanan Tashih Online melalui WhatsApp',
     });
     expect(contactLinks).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Buka menu' }));
     contactLinks = screen.getAllByRole('link', {
-      name: 'Hubungi Layanan Tashih Online melalui WhatsApp',
+      name: 'Kontak Kami: Hubungi Layanan Tashih Online melalui WhatsApp',
     });
     expect(contactLinks).toHaveLength(2);
     contactLinks.forEach((contactLink) => {

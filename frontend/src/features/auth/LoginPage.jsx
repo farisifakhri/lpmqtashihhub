@@ -100,7 +100,7 @@ export const LoginPage = () => {
             {/* Caption Bawah - Glassmorphism Elegan & Bersih */}
             <div className="relative z-10 p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent pt-8">
               <div className="bg-black/40 backdrop-blur-md p-3.5 rounded-xl border border-white/15 text-white shadow-2xs">
-                <p className="text-2xs font-bold text-brand-fg mb-0.5">
+                <p className="text-2xs font-bold text-brand-300 mb-0.5">
                   {BRAND.SYSTEM_NAME}
                 </p>
                 <h3 className="text-xs font-semibold text-white/90 leading-snug">

@@ -27,8 +27,8 @@
   --brand-900-rgb: 49 87 44;
   --brand-800: #396633;
   --brand-800-rgb: 57 102 51;
-  --brand-700: #40916C;
-  --brand-700-rgb: 64 145 108;
+  --brand-700: #347858;
+  --brand-700-rgb: 52 120 88;
   --brand-600: #499e76;
   --brand-600-rgb: 73 158 118;
   --brand-500: #90A955;
@@ -116,12 +116,12 @@
   --success-line-rgb: 187 240 200;
 
   /* LPMQ logo palette (public landing page) */
-  --lpmq-green: #60960A;
-  --lpmq-green-rgb: 96 150 10;
+  --lpmq-green: #4A7507;
+  --lpmq-green-rgb: 74 117 7;
   --lpmq-accent: #88DA00;
   --lpmq-accent-rgb: 136 218 0;
-  --lpmq-green-dark: #4E7B08;
-  --lpmq-green-dark-rgb: 78 123 8;
+  --lpmq-green-dark: #3F6406;
+  --lpmq-green-dark-rgb: 63 100 6;
   --lpmq-green-soft: #F2F8E9;
   --lpmq-green-soft-rgb: 242 248 233;
   --lpmq-green-soft-hover: #E5F2D0;
@@ -168,8 +168,8 @@
   --brand-950: #0a190e;
   --brand-900: #132d1c;
   --brand-800: #1b3d27;
-  --brand-700: #40916C;
-  --brand-700-rgb: 64 145 108;
+  --brand-700: #54a680;
+  --brand-700-rgb: 84 166 128;
   --brand-800-rgb: 27 61 39;
   --brand-600: #54a680;
   --brand-600-rgb: 84 166 128;
@@ -183,6 +183,14 @@
   --brand-100-rgb: 236 243 158;
   --brand-50: #142a1b;
   --brand-50-rgb: 20 42 27;
+
+  /* Hijau halaman publik: tetap terang agar terbaca di latar gelap */
+  --lpmq-green: #60960A;
+  --lpmq-green-rgb: 96 150 10;
+  --lpmq-green-dark: #4E7B08;
+  --lpmq-green-dark-rgb: 78 123 8;
+  --lpmq-nav-text: #9cb3a8;
+  --lpmq-nav-text-rgb: 156 179 168;
 
   /* Brand Role Tokens for Dark Mode */
   --brand-fg: #90A955;
