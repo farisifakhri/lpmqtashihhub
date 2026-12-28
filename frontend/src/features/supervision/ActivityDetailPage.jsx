@@ -59,27 +59,36 @@ function getSubmissionBlockers(activity, kind) {
     blockers.push({
       key: 'lead',
       message: 'Tentukan ketua tim di form Ubah Rencana sebelum mengajukan.',
-      actionLabel: 'Ubah Rencana',
-      target: 'edit',
+      actions: [{ label: 'Ubah Rencana', target: 'edit' }],
     });
   }
   if (kind === 'PEMBINAAN' && !activity.participants?.length) {
     blockers.push({
       key: 'participants',
-      message: 'Tambahkan minimal satu peserta di tab Peserta sebelum mengajukan rencana.',
-      actionLabel: 'Buka Tab Peserta',
-      target: 'peserta',
+      message: 'Pilih minimal satu sasaran (peserta pembinaan) di form Ubah Rencana atau tab Peserta sebelum mengajukan rencana.',
+      actions: [
+        { label: 'Ubah Rencana', target: 'edit' },
+        { label: 'Buka Tab Peserta', target: 'peserta' },
+      ],
     });
   }
   if (kind === 'PENGAWASAN' && !(activity.location && activity.instrument_id)) {
     blockers.push({
       key: 'inspection-setup',
       message: 'Isi lokasi dan instrumen pengawasan di form Ubah Rencana sebelum mengajukan.',
-      actionLabel: 'Ubah Rencana',
-      target: 'edit',
+      actions: [{ label: 'Ubah Rencana', target: 'edit' }],
     });
   }
   return blockers;
+}
+
+function getBlockerActions(blockers) {
+  const seen = new Set();
+  return blockers.flatMap(item => item.actions || []).filter(action => {
+    if (seen.has(action.target)) return false;
+    seen.add(action.target);
+    return true;
+  });
 }
 
 function PlanTab({ activity, kind, update }) {
@@ -360,6 +369,7 @@ export function ActivityDetailPage({ kind }) {
         {activity => {
           const findings = activity.inspections.flatMap(item => item.findings);
           const submissionBlockers = getSubmissionBlockers(activity, kind);
+          const blockerActions = getBlockerActions(submissionBlockers);
           const resolveBlocker = blocker => {
             setDialog(null);
             if (blocker.target === 'edit') {
@@ -390,9 +400,9 @@ export function ActivityDetailPage({ kind }) {
                     </ul>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    {submissionBlockers.map(item => (
-                      <Button key={item.key} type="button" variant="outline" size="sm" onClick={() => resolveBlocker(item)}>
-                        {item.actionLabel}
+                    {blockerActions.map(action => (
+                      <Button key={action.target} type="button" variant="outline" size="sm" onClick={() => resolveBlocker(action)}>
+                        {action.label}
                       </Button>
                     ))}
                   </div>
@@ -424,6 +434,7 @@ export function ActivityDetailPage({ kind }) {
                 <ActionDialog
                   config={ACTIONS[dialog]}
                   blockers={dialog === 'ajukan' ? submissionBlockers : []}
+                  blockerActions={dialog === 'ajukan' ? blockerActions : []}
                   busy={busy}
                   onClose={() => setDialog(null)}
                   onResolveBlocker={resolveBlocker}

@@ -162,11 +162,12 @@ export const Timeline = ({ items, statusMap }) => (
  * Dialog konfirmasi aksi dengan isian seperlunya.
  * config: { title, message?, confirmLabel, danger?, note?: { label, required }, due?: boolean, severity?: string }
  */
-export function ActionDialog({ config, blockers = [], busy, onClose, onResolveBlocker, onSubmit }) {
+export function ActionDialog({ config, blockers = [], blockerActions = [], busy, onClose, onResolveBlocker, onSubmit }) {
   const [note, setNote] = useState('');
   const [due, setDue] = useState('');
   const [severity, setSeverity] = useState(config.severity || '');
   const hasBlockers = blockers.length > 0;
+  const actions = blockerActions.length ? blockerActions : blockers.map(item => ({ label: item.actionLabel, target: item.target }));
   const submit = event => {
     event.preventDefault();
     if (hasBlockers) return;
@@ -182,11 +183,11 @@ export function ActionDialog({ config, blockers = [], busy, onClose, onResolveBl
             <ul className="list-disc space-y-1 pl-5">
               {blockers.map(item => <li key={item.key}>{item.message}</li>)}
             </ul>
-            {onResolveBlocker && (
+            {onResolveBlocker && actions.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {blockers.map(item => (
-                  <Button key={item.key} type="button" variant="outline" size="sm" onClick={() => onResolveBlocker(item)}>
-                    {item.actionLabel}
+                {actions.map(action => (
+                  <Button key={action.target} type="button" variant="outline" size="sm" onClick={() => onResolveBlocker(action)}>
+                    {action.label}
                   </Button>
                 ))}
               </div>

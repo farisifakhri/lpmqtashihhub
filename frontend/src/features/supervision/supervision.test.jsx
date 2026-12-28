@@ -5,13 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { supervisionApi } from '@/api/supervision.api';
 import { SURAHS, formatVerse } from '@/lib/surah';
 import { ActivityDetailPage } from './ActivityDetailPage';
+import { ActivityForm } from './ActivityForm';
 import { ComplianceDetailPage } from './CompliancePages';
 import { FindingForm } from './FindingForm';
 import { FindingsPage } from './FindingsPage';
 import { PublisherFindingsPage } from './PublisherPages';
 import { sendQueuedInspection } from './inspection-queue';
 
-vi.mock('@/api/supervision.api', () => ({ supervisionApi: { getActivity: vi.fn(), runActivity: vi.fn(), options: vi.fn(), addParticipants: vi.fn(), listPublisherFindings: vi.fn(), respondFinding: vi.fn(), listFindings: vi.fn(), provinces: vi.fn(), getCompliance: vi.fn(), coachingHistory: vi.fn() } }));
+vi.mock('@/api/supervision.api', () => ({ supervisionApi: { getActivity: vi.fn(), createActivity: vi.fn(), updateActivity: vi.fn(), runActivity: vi.fn(), options: vi.fn(), provinces: vi.fn(), addParticipants: vi.fn(), listPublisherFindings: vi.fn(), respondFinding: vi.fn(), listFindings: vi.fn(), getCompliance: vi.fn(), coachingHistory: vi.fn() } }));
 
 const activity = {
   id: 'k1', activity_no: 'PW-1', title: 'Pengawasan Pasar', kind: 'PENGAWASAN', status: 'DIAJUKAN', scale: 'WILAYAH', province: 'DKI Jakarta', location: 'Pasar', object_type: 'PEREDARAN',
@@ -100,7 +101,7 @@ describe('rincian kegiatan', () => {
 
     renderDetail('PEMBINAAN');
     expect(await screen.findByText(/Syarat pengajuan belum lengkap/)).toBeInTheDocument();
-    expect(screen.getByText(/Tambahkan minimal satu peserta di tab Peserta sebelum mengajukan rencana/)).toBeInTheDocument();
+    expect(screen.getByText(/Pilih minimal satu sasaran \(peserta pembinaan\) di form Ubah Rencana atau tab Peserta sebelum mengajukan rencana/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Ajukan' }));
     expect(screen.getByText('Ajukan rencana ke Kepala LPMQ?')).toBeInTheDocument();
@@ -121,6 +122,111 @@ describe('rincian kegiatan', () => {
     expect(confirmButton).toBeEnabled();
     fireEvent.click(confirmButton);
     await waitFor(() => expect(supervisionApi.runActivity).toHaveBeenCalledWith('k1', 'ajukan', {}));
+  });
+  it('menyediakan pilihan Sasaran (Peserta Pembinaan) terfilter di form Buat Rencana dan mengirim ID penerbit terverifikasi', async () => {
+    supervisionApi.options.mockResolvedValue({
+      pentashih: [{ id: 'u1', name: 'Tashih A' }],
+      publishers: [
+        { id: 'pub-1', legal_name: 'PT Mushaf Nusantara' },
+        { id: 'pub-2', legal_name: 'CV Cahaya Quran' },
+      ],
+      instruments: [],
+      materials: [],
+    });
+    supervisionApi.provinces.mockResolvedValue([{ kode: '31', nama: 'DKI Jakarta' }]);
+    const onSaved = vi.fn();
+    supervisionApi.createActivity.mockResolvedValue({ id: 'pb-new', kind: 'PEMBINAAN', participants: [{ id: 'part-1', publisher_id: 'pub-2', name: 'CV Cahaya Quran' }] });
+
+    const { container } = render(<ActivityForm kind="PEMBINAAN" onClose={vi.fn()} onSaved={onSaved} />);
+    expect(await screen.findByText('Sasaran (Peserta Pembinaan)')).toBeInTheDocument();
+    expect(screen.getByText(/Wajib dipilih minimal satu sebelum rencana diajukan/)).toBeInTheDocument();
+    expect(screen.getByText('0 penerbit dipilih')).toBeInTheDocument();
+
+    const searchInput = screen.getByLabelText('Cari penerbit sasaran');
+    fireEvent.change(searchInput, { target: { value: 'Cahaya' } });
+    expect(screen.queryByLabelText('PT Mushaf Nusantara')).toBeNull();
+    fireEvent.click(screen.getByLabelText('CV Cahaya Quran'));
+    expect(screen.getByText('1 penerbit dipilih')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Judul kegiatan/), { target: { value: 'Pembinaan Wilayah Barat' } });
+    fireEvent.change(screen.getByLabelText(/Jenis pembinaan/), { target: { value: 'PELAKU_USAHA' } });
+    fireEvent.change(screen.getByLabelText(/Provinsi/), { target: { value: 'DKI Jakarta' } });
+    fireEvent.change(screen.getByLabelText(/Tanggal mulai/), { target: { value: '2026-12-28' } });
+    fireEvent.change(screen.getByLabelText(/Tanggal selesai/), { target: { value: '2026-12-29' } });
+    fireEvent.change(screen.getByLabelText(/Ketua tim/), { target: { value: 'u1' } });
+
+    fireEvent.submit(container.ownerDocument.querySelector('form'));
+    await waitFor(() => expect(supervisionApi.createActivity).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'PEMBINAAN',
+      title: 'Pembinaan Wilayah Barat',
+      target_publisher_ids: ['pub-2'],
+    })));
+    expect(onSaved).toHaveBeenCalled();
+  });
+  it('menyinkronkan dua arah pilihan Sasaran di Ubah Rencana dengan tab Peserta dan langsung menghilangkan blocker pengajuan', async () => {
+    const baseCoaching = {
+      ...activity,
+      id: 'k1',
+      activity_no: 'PB-1',
+      title: 'Pembinaan Penerbit',
+      kind: 'PEMBINAAN',
+      status: 'DRAF',
+      coaching_type: 'PELAKU_USAHA',
+      method: 'LURING',
+      allowed_actions: ['ajukan'],
+      permissions: { edit_plan: true, edit_participants: true },
+    };
+    const withOldPublisher = {
+      ...baseCoaching,
+      participants: [{ id: 'part-1', publisher_id: 'pub-1', name: 'PT Mushaf Nusantara', publisher: { id: 'pub-1', legal_name: 'PT Mushaf Nusantara', user_id: 'u-pub-1' }, attendance: 'DIUNDANG' }],
+    };
+    const updatedCoaching = {
+      ...baseCoaching,
+      participants: [{ id: 'part-2', publisher_id: 'pub-2', name: 'CV Cahaya Quran', publisher: { id: 'pub-2', legal_name: 'CV Cahaya Quran', user_id: 'u-pub-2' }, attendance: 'DIUNDANG' }],
+    };
+    supervisionApi.getActivity.mockResolvedValue(baseCoaching);
+    supervisionApi.options.mockResolvedValue({
+      pentashih: [{ id: 'u1', name: 'Tashih A' }],
+      publishers: [
+        { id: 'pub-1', legal_name: 'PT Mushaf Nusantara' },
+        { id: 'pub-2', legal_name: 'CV Cahaya Quran' },
+      ],
+      instruments: [],
+      materials: [],
+    });
+    supervisionApi.provinces.mockResolvedValue([{ kode: '31', nama: 'DKI Jakarta' }]);
+    supervisionApi.updateActivity
+      .mockResolvedValueOnce(withOldPublisher)
+      .mockResolvedValueOnce(updatedCoaching);
+
+    renderDetail('PEMBINAAN');
+    expect(await screen.findByText(/Syarat pengajuan belum lengkap/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Peserta (0)' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ubah Rencana' })[0]);
+    fireEvent.click(await screen.findByLabelText('PT Mushaf Nusantara'));
+    expect(screen.getByText('1 penerbit dipilih')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+
+    await waitFor(() => expect(supervisionApi.updateActivity).toHaveBeenCalledWith('k1', expect.objectContaining({
+      target_publisher_ids: ['pub-1'],
+    })));
+    await waitFor(() => expect(screen.queryByText(/Syarat pengajuan belum lengkap/)).toBeNull());
+    expect(screen.getByRole('button', { name: 'Peserta (1)' })).toBeInTheDocument();
+
+    // Buka Ubah Rencana lagi: PT Mushaf Nusantara otomatis tercentang; ganti ke CV Cahaya Quran
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ubah Rencana' })[0]);
+    const oldCheckbox = await screen.findByLabelText('PT Mushaf Nusantara');
+    expect(oldCheckbox).toBeChecked();
+    fireEvent.click(oldCheckbox);
+    fireEvent.click(screen.getByLabelText('CV Cahaya Quran'));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+
+    await waitFor(() => expect(supervisionApi.updateActivity).toHaveBeenLastCalledWith('k1', expect.objectContaining({
+      target_publisher_ids: ['pub-2'],
+    })));
+    fireEvent.click(screen.getByRole('button', { name: 'Peserta (1)' }));
+    expect(await screen.findByText('CV Cahaya Quran')).toBeInTheDocument();
   });
 });
 

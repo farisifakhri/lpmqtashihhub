@@ -207,30 +207,82 @@ async function planData(tx, data, kind) {
   };
 }
 
-export async function createActivity({ finding_id: findingId, ...data }, user, req) {
+async function resolveVerifiedPublishers(tx, publisherIds) {
+  const uniqueIds = [...new Set((publisherIds || []).filter(Boolean))];
+  if (!uniqueIds.length) return [];
+  const publishers = await tx.publisher.findMany({
+    where: { id: { in: uniqueIds }, verification_status: 'VERIFIED' },
+    select: { id: true, legal_name: true },
+  });
+  if (publishers.length !== uniqueIds.length) {
+    fail(400, 'Sebagian penerbit sasaran tidak ditemukan atau belum berstatus terverifikasi.');
+  }
+  return publishers;
+}
+
+export async function createActivity({ finding_id: findingId, target_publisher_ids: targetPublisherIds, ...data }, user, req) {
   if (!isStaff(user)) fail(403, 'Kegiatan hanya dapat dibuat oleh pentashih atau Kepala LPMQ.');
+  if (data.kind !== 'PEMBINAAN' && targetPublisherIds?.length) {
+    fail(422, 'Sasaran penerbit hanya berlaku untuk kegiatan pembinaan.');
+  }
   const id = await prisma.$transaction(async tx => {
+    const verifiedPublishers = data.kind === 'PEMBINAAN' && targetPublisherIds?.length
+      ? await resolveVerifiedPublishers(tx, targetPublisherIds)
+      : [];
     const activity = await tx.supervisionActivity.create({ data: {
       ...await planData(tx, data, data.kind),
       kind: data.kind,
       activity_no: await getNextDocumentNumber(tx, `KEGIATAN_${data.kind}`),
       created_by_id: user.id,
       members: { create: data.members },
+      ...(verifiedPublishers.length && {
+        participants: { create: verifiedPublishers.map(item => ({ publisher_id: item.id, name: item.legal_name })) },
+      }),
     } });
-    await audit(tx, user, 'SUPERVISION_CREATED', SUBJECT, activity.id, { status: 'DRAF', title: activity.title }, req);
+    await audit(tx, user, 'SUPERVISION_CREATED', SUBJECT, activity.id, {
+      status: 'DRAF',
+      title: activity.title,
+      ...(targetPublisherIds !== undefined && { target_publisher_ids: verifiedPublishers.map(item => item.id) }),
+    }, req);
     if (findingId) await linkCoaching(tx, findingId, activity, user, req);
     return activity.id;
   });
   return getActivity(id, user);
 }
 
-export async function updateActivity(id, data, user, req) {
+export async function updateActivity(id, { target_publisher_ids: targetPublisherIds, ...data }, user, req) {
   await withActivity(id, async (tx, activity) => {
     if (!canPlan(activity, user)) fail(403, 'Rencana hanya dapat diubah oleh pembuat atau ketua tim.');
     requireStatus(activity, EDITABLE, 'Rencana hanya dapat diubah saat berstatus Draf atau Dikembalikan.');
+    if (activity.kind !== 'PEMBINAAN' && targetPublisherIds?.length) {
+      fail(422, 'Sasaran penerbit hanya berlaku untuk kegiatan pembinaan.');
+    }
+    const verifiedPublishers = activity.kind === 'PEMBINAAN' && targetPublisherIds !== undefined
+      ? await resolveVerifiedPublishers(tx, targetPublisherIds)
+      : null;
     await tx.supervisionMember.deleteMany({ where: { activity_id: id } });
     await tx.supervisionActivity.update({ where: { id }, data: { ...await planData(tx, data, activity.kind), members: { create: data.members } } });
-    await audit(tx, user, 'SUPERVISION_UPDATED', SUBJECT, id, { title: data.title, members: data.members }, req);
+    if (verifiedPublishers !== null) {
+      const desiredIds = new Set(verifiedPublishers.map(item => item.id));
+      const existingPublisherIds = new Set(activity.participants.map(item => item.publisher_id).filter(Boolean));
+      const removedIds = activity.participants
+        .filter(item => item.publisher_id && !desiredIds.has(item.publisher_id))
+        .map(item => item.id);
+      if (removedIds.length) {
+        await tx.supervisionParticipant.deleteMany({ where: { id: { in: removedIds }, activity_id: id } });
+      }
+      const addedRows = verifiedPublishers
+        .filter(item => !existingPublisherIds.has(item.id))
+        .map(item => ({ activity_id: id, publisher_id: item.id, name: item.legal_name }));
+      if (addedRows.length) {
+        await tx.supervisionParticipant.createMany({ data: addedRows, skipDuplicates: true });
+      }
+    }
+    await audit(tx, user, 'SUPERVISION_UPDATED', SUBJECT, id, {
+      title: data.title,
+      members: data.members,
+      ...(verifiedPublishers !== null && { target_publisher_ids: verifiedPublishers.map(item => item.id) }),
+    }, req);
   });
   return getActivity(id, user);
 }
@@ -417,7 +469,7 @@ const reportSnapshot = activity => ({
 export function assertActionReady(name, activity, today = todayWib()) {
   if (name === 'ajukan') {
     if (!activity.members.some(member => member.role === 'KETUA')) fail(422, 'Tentukan ketua tim di form Ubah Rencana sebelum mengajukan.');
-    if (activity.kind === 'PEMBINAAN' && !activity.participants.length) fail(422, 'Tambahkan minimal satu peserta di tab Peserta sebelum mengajukan rencana.');
+    if (activity.kind === 'PEMBINAAN' && !activity.participants.length) fail(422, 'Pilih minimal satu sasaran (peserta pembinaan) di form Ubah Rencana atau tab Peserta sebelum mengajukan.');
     if (activity.kind === 'PENGAWASAN' && !(activity.location && activity.instrument_id)) fail(422, 'Isi lokasi dan instrumen pengawasan di form Ubah Rencana sebelum mengajukan.');
   }
   if (name === 'mulai' && dayOf(activity.starts_on) > today) fail(422, `Kegiatan baru dapat dimulai pada ${dayOf(activity.starts_on)}.`);
