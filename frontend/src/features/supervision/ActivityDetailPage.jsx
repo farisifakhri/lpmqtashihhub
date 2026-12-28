@@ -52,6 +52,45 @@ function PickDialog({ title, items, selected: initial, busy, confirmLabel, onClo
   );
 }
 
+function getSubmissionBlockers(activity, kind) {
+  if (!activity?.allowed_actions?.includes('ajukan')) return [];
+  const blockers = [];
+  if (!activity.members?.some(item => item.role === 'KETUA')) {
+    blockers.push({
+      key: 'lead',
+      message: 'Tentukan ketua tim di form Ubah Rencana sebelum mengajukan.',
+      actions: [{ label: 'Ubah Rencana', target: 'edit' }],
+    });
+  }
+  if (kind === 'PEMBINAAN' && !activity.participants?.length) {
+    blockers.push({
+      key: 'participants',
+      message: 'Pilih minimal satu sasaran (peserta pembinaan) di form Ubah Rencana atau tab Peserta sebelum mengajukan rencana.',
+      actions: [
+        { label: 'Ubah Rencana', target: 'edit' },
+        { label: 'Buka Tab Peserta', target: 'peserta' },
+      ],
+    });
+  }
+  if (kind === 'PENGAWASAN' && !(activity.location && activity.instrument_id)) {
+    blockers.push({
+      key: 'inspection-setup',
+      message: 'Isi lokasi dan instrumen pengawasan di form Ubah Rencana sebelum mengajukan.',
+      actions: [{ label: 'Ubah Rencana', target: 'edit' }],
+    });
+  }
+  return blockers;
+}
+
+function getBlockerActions(blockers) {
+  const seen = new Set();
+  return blockers.flatMap(item => item.actions || []).filter(action => {
+    if (seen.has(action.target)) return false;
+    seen.add(action.target);
+    return true;
+  });
+}
+
 function PlanTab({ activity, kind, update }) {
   const config = KINDS[kind];
   const lead = activity.members.find(item => item.role === 'KETUA');
@@ -63,6 +102,7 @@ function PlanTab({ activity, kind, update }) {
           kind === 'PEMBINAAN' ? ['Metode', METHODS[activity.method]] : ['Instrumen', activity.instrument && `${activity.instrument.name} (versi ${activity.instrument.version})`],
           ['Skala', SCALES[activity.scale]], ['Provinsi', activity.province], ['Waktu', formatPeriod(activity)], ['Tempat', activity.location],
           ['Ketua tim', lead?.user.name], ['Anggota', activity.members.filter(item => item !== lead).map(item => item.user.name).join(', ')],
+          kind === 'PEMBINAAN' && ['Peserta pembinaan', activity.participants.length ? `${activity.participants.length} peserta` : 'Belum ada peserta (tambahkan di tab Peserta)'],
           ['Pembuat', activity.created_by.name], ['Disetujui oleh', activity.approved_by && `${activity.approved_by.name}, ${formatTime(activity.approved_at)}`],
           kind === 'PENGAWASAN' && ['Surat tugas', activity.assignment_letter_no || 'Terbit setelah rencana disetujui'],
           ['Tujuan', activity.objective, true],
@@ -109,13 +149,17 @@ function ParticipantsTab({ activity, update, onEditing }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-muted">{activity.participants.length} peserta{record && '. Catat kehadiran dan nilai tes, lalu simpan.'}</p>
+        <p className="text-sm text-ink-muted">
+          {activity.participants.length} peserta
+          {record && '. Catat kehadiran dan nilai tes, lalu simpan.'}
+          {!record && canEdit && !activity.participants.length && ' · Tambahkan minimal satu peserta agar rencana dapat diajukan.'}
+        </p>
         <div className="flex gap-2">
           {canEdit && <Button variant="outline" size="sm" onClick={() => setAdding(true)}>Tambah Peserta</Button>}
           {record && <Button size="sm" disabled={!dirty || update.busy} onClick={save}>Simpan Kehadiran dan Nilai</Button>}
         </div>
       </div>
-      <DataTable caption="Peserta pembinaan" rows={activity.participants} empty="Belum ada peserta." columns={[
+      <DataTable caption="Peserta pembinaan" rows={activity.participants} empty="Belum ada peserta. Klik Tambah Peserta untuk memilih penerbit atau pentashih sebagai sasaran pembinaan." columns={[
         ['Peserta', item => <>{item.name}<span className="block text-xs text-ink-muted">{item.publisher ? 'Penerbit' : 'Pentashih'}{item.publisher && !item.publisher.user_id && ' · belum punya akun, undang manual'}</span></>],
         ['Kehadiran', item => (record ? (
           <select aria-label={`Kehadiran ${item.name}`} className={inputClass} value={value(item, 'attendance')} onChange={event => edit(item, 'attendance', event.target.value)}>
@@ -324,6 +368,16 @@ export function ActivityDetailPage({ kind }) {
       <Loaded state={state}>
         {activity => {
           const findings = activity.inspections.flatMap(item => item.findings);
+          const submissionBlockers = getSubmissionBlockers(activity, kind);
+          const blockerActions = getBlockerActions(submissionBlockers);
+          const resolveBlocker = blocker => {
+            setDialog(null);
+            if (blocker.target === 'edit') {
+              setEditing(true);
+              return;
+            }
+            changeTab(blocker.target);
+          };
           return (
             <>
               <PageHeader title={activity.title} subtitle={`${activity.activity_no} · ${formatPeriod(activity)}`} badges={<Status map={ACTIVITY_STATUS} value={activity.status} />}
@@ -337,6 +391,23 @@ export function ActivityDetailPage({ kind }) {
               {activity.decision_note && ['DIKEMBALIKAN', 'DIBATALKAN'].includes(activity.status) && (
                 <p role="note" className="rounded-xl border border-civic-warningLine bg-civic-warningSoft p-4 text-sm text-civic-warning"><strong>Catatan:</strong> {activity.decision_note}</p>
               )}
+              {submissionBlockers.length > 0 && (
+                <div role="note" className="flex flex-col gap-3 rounded-xl border border-civic-warningLine bg-civic-warningSoft p-4 text-sm text-civic-warning sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <p className="font-semibold">Syarat pengajuan belum lengkap:</p>
+                    <ul className="list-disc space-y-0.5 pl-5">
+                      {submissionBlockers.map(item => <li key={item.key}>{item.message}</li>)}
+                    </ul>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    {blockerActions.map(action => (
+                      <Button key={action.target} type="button" variant="outline" size="sm" onClick={() => resolveBlocker(action)}>
+                        {action.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {activity.status === 'MENUNGGU_LAPORAN' && !activity.report_complete && (
                 <p role="note" className="rounded-xl border border-civic-warningLine bg-civic-warningSoft p-4 text-sm text-civic-warning">Laporan belum lengkap. Isi ringkasan, rekomendasi, dan dokumentasi agar dapat disahkan.</p>
               )}
@@ -344,7 +415,9 @@ export function ActivityDetailPage({ kind }) {
               <nav aria-label="Bagian kegiatan" className="flex gap-1 overflow-x-auto border-b border-line">
                 {TABS[kind].map(([key, label]) => (
                   <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => changeTab(key)}
-                    className={`min-h-[44px] whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${tab === key ? 'border-brand-700 text-brand-fg' : 'border-transparent text-ink-muted hover:text-ink'}`}>{label}</button>
+                    className={`min-h-[44px] whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${tab === key ? 'border-brand-700 text-brand-fg' : 'border-transparent text-ink-muted hover:text-ink'}`}>
+                    {label}{kind === 'PEMBINAAN' && key === 'peserta' ? ` (${activity.participants.length})` : ''}
+                  </button>
                 ))}
               </nav>
               {tab === 'rencana' && <PlanTab activity={activity} kind={kind} update={update} />}
@@ -358,8 +431,15 @@ export function ActivityDetailPage({ kind }) {
 
               {editing && <ActivityForm kind={kind} activity={activity} onClose={() => setEditing(false)} onSaved={fresh => { state.setData(fresh); setEditing(false); }} />}
               {dialog && (
-                <ActionDialog config={ACTIONS[dialog]} busy={busy} onClose={() => setDialog(null)}
-                  onSubmit={async data => { if (await update(() => supervisionApi.runActivity(id, dialog, data), 'Status kegiatan diperbarui.')) setDialog(null); }} />
+                <ActionDialog
+                  config={ACTIONS[dialog]}
+                  blockers={dialog === 'ajukan' ? submissionBlockers : []}
+                  blockerActions={dialog === 'ajukan' ? blockerActions : []}
+                  busy={busy}
+                  onClose={() => setDialog(null)}
+                  onResolveBlocker={resolveBlocker}
+                  onSubmit={async data => { if (await update(() => supervisionApi.runActivity(id, dialog, data), 'Status kegiatan diperbarui.')) setDialog(null); }}
+                />
               )}
             </>
           );

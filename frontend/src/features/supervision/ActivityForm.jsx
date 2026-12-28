@@ -3,6 +3,7 @@ import { supervisionApi } from '@/api/supervision.api';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Modal } from '@/components/ui/Modal';
+import { SearchField } from '@/components/ui/SearchField';
 import { KINDS, METHODS, SCALES, inputClass } from './supervision.constants';
 import { useAction, useLoad } from './useSupervision';
 import { Loaded, Select } from './parts';
@@ -27,6 +28,8 @@ export function ActivityForm({ kind, activity, findingId, initialTitle, onClose,
   const [form, setForm] = useState(() => ({ ...initialForm(kind, activity), ...(initialTitle && { title: initialTitle }) }));
   const [lead, setLead] = useState(activity?.members.find(item => item.role === 'KETUA')?.user_id || '');
   const [team, setTeam] = useState(() => (activity?.members || []).filter(item => item.role === 'ANGGOTA').map(item => item.user_id));
+  const [targetPublishers, setTargetPublishers] = useState(() => (activity?.participants || []).map(item => item.publisher_id).filter(Boolean));
+  const [publisherSearch, setPublisherSearch] = useState('');
   const { busy, run } = useAction();
   const set = key => event => setForm(current => ({ ...current, [key]: event.target.value }));
 
@@ -35,6 +38,7 @@ export function ActivityForm({ kind, activity, findingId, initialTitle, onClose,
     const data = {
       ...form,
       members: [...(lead ? [{ user_id: lead, role: 'KETUA' }] : []), ...team.filter(id => id !== lead).map(user_id => ({ user_id, role: 'ANGGOTA' }))],
+      ...(kind === 'PEMBINAAN' && { target_publisher_ids: targetPublishers }),
     };
     const saved = await run(
       () => (activity ? supervisionApi.updateActivity(activity.id, data) : supervisionApi.createActivity({ ...data, kind, ...(findingId && { finding_id: findingId }) })),
@@ -46,7 +50,13 @@ export function ActivityForm({ kind, activity, findingId, initialTitle, onClose,
   return (
     <Modal isOpen onClose={onClose} size="lg" closeOnOverlayClick={false} title={activity ? 'Ubah Rencana' : `Rencana ${config.title}`}>
       <Loaded state={choices}>
-        {({ pentashih, provinces, instruments }) => (
+        {({ pentashih, publishers = [], provinces, instruments }) => {
+          const publisherTerm = publisherSearch.trim().toLowerCase();
+          const shownPublishers = publishers.filter(item => item.legal_name.toLowerCase().includes(publisherTerm));
+          const togglePublisher = (id, checked) => setTargetPublishers(current => (
+            checked ? (current.includes(id) ? current : [...current, id]) : current.filter(item => item !== id)
+          ));
+          return (
           <form onSubmit={submit} className="space-y-4">
             <FormField label="Judul kegiatan" required><input required maxLength={255} className={inputClass} value={form.title} onChange={set('title')} /></FormField>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -83,12 +93,52 @@ export function ActivityForm({ kind, activity, findingId, initialTitle, onClose,
                 ))}
               </div>
             </fieldset>
+            {kind === 'PEMBINAAN' && (
+              <fieldset className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <legend className="text-[13px] font-semibold text-ink">Sasaran (Peserta Pembinaan)</legend>
+                  <span className="text-xs font-semibold text-brand-fg">{targetPublishers.length} penerbit dipilih</span>
+                </div>
+                <p className="text-xs text-ink-muted">
+                  Wajib dipilih minimal satu sebelum rencana diajukan (diambil dari penerbit terverifikasi).
+                </p>
+                <SearchField
+                  id="coaching-target-publisher-search"
+                  aria-label="Cari penerbit sasaran"
+                  placeholder="Cari nama penerbit terverifikasi..."
+                  value={publisherSearch}
+                  onChange={event => setPublisherSearch(event.target.value)}
+                  onClear={() => setPublisherSearch('')}
+                />
+                <div className="grid max-h-48 gap-1 overflow-y-auto rounded-lg border border-line p-2 sm:grid-cols-2">
+                  {shownPublishers.map(item => (
+                    <label key={item.id} className="flex min-h-[36px] items-center gap-2 rounded px-2 text-sm text-ink hover:bg-surface-subtle">
+                      <input
+                        type="checkbox"
+                        checked={targetPublishers.includes(item.id)}
+                        onChange={event => togglePublisher(item.id, event.target.checked)}
+                      />
+                      <span>{item.legal_name}</span>
+                    </label>
+                  ))}
+                  {!shownPublishers.length && (
+                    <p className="col-span-full py-3 text-center text-xs text-ink-muted">
+                      {publishers.length ? 'Tidak ada penerbit yang cocok.' : 'Belum ada penerbit terverifikasi.'}
+                    </p>
+                  )}
+                </div>
+                <p className="text-xs text-ink-muted">
+                  Peserta tambahan (termasuk pentashih) juga dapat dikelola melalui tab <strong>Peserta</strong>.
+                </p>
+              </fieldset>
+            )}
             <div className="flex justify-end gap-2.5">
               <Button type="button" variant="outline" onClick={onClose}>Batal</Button>
               <Button type="submit" disabled={busy}>{activity ? 'Simpan Perubahan' : 'Simpan Draf'}</Button>
             </div>
           </form>
-        )}
+          );
+        }}
       </Loaded>
     </Modal>
   );

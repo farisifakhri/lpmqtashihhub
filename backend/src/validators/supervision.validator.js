@@ -37,6 +37,7 @@ const plan = z.object({
   object_type: optional(z.enum(['PENTASHIHAN', 'PENERBITAN_PENCETAKAN', 'PEREDARAN'])),
   instrument_id: optional(id),
   members: z.array(z.object({ user_id: id, role: z.enum(['KETUA', 'ANGGOTA']) })).max(30, 'Tim maksimal 30 orang.').default([]),
+  target_publisher_ids: z.array(id).max(200, 'Maksimal 200 penerbit sasaran.').transform(ids => [...new Set(ids)]).optional(),
 });
 const planRules = schema => schema
   .refine(data => data.starts_on <= data.ends_on, { message: 'Tanggal selesai tidak boleh sebelum tanggal mulai.', path: ['ends_on'] })
