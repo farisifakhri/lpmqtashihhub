@@ -700,6 +700,23 @@ export const revokeAssignment = (id, data, user, req = null) => prisma.$transact
   };
 }, { isolationLevel: 'ReadCommitted' });
 
+// Hasil pentashih terakhir masuk: giliran distributor tim inti memeriksa hasil dan mengambil keputusan.
+async function notifyTashihCompleted(tx, reg, iteration) {
+  if (!reg.core_distributor_id) return;
+  const assignments = await tx.assignment.findMany({ where: { registration_id: reg.id, iteration }, include: { reviews: true, juz_items: true } });
+  try {
+    assertDistributionReviewCompleteness(assignments);
+  } catch (error) {
+    if (error.statusCode === 409) return;
+    throw error;
+  }
+  await tx.notification.create({ data: {
+    user_id: reg.core_distributor_id, registration_id: reg.id, type: 'TASHIH_COMPLETED',
+    title: `Semua pentashih selesai, periksa hasil sidang: ${reg.registration_no || reg.title}`,
+    payload: { link: `/internal/distributions/monitoring?review=${reg.id}` },
+  } });
+}
+
 export const recordReview = (id, data, user) => prisma.$transaction(async tx => {
   const isSuperAdmin = user.roles?.includes('SUPERADMIN') || user.role === 'SUPERADMIN';
   if (!isSuperAdmin) {
@@ -852,6 +869,7 @@ export const recordReview = (id, data, user) => prisma.$transaction(async tx => 
     });
   }
 
+  if (assignment.status !== 'COMPLETED' && reg.status === 'TASHIH_IN_PROGRESS') await notifyTashihCompleted(tx, reg, assignment.iteration);
   return finalReview;
 }, { isolationLevel: 'ReadCommitted' });
 

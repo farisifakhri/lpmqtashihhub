@@ -47,8 +47,12 @@ export async function markNotificationRead(id, user) {
 }
 
 const WHATSAPP_DISPATCH_WINDOW_MS = 60 * 60 * 1000;
-// Hanya peran ini yang menerima WhatsApp untuk tugas baru; notifikasi peran lain tetap di panel aplikasi.
-export const WHATSAPP_TASK_ROLES = ['VERIFIKATOR', 'DISTRIBUTOR', 'DOKUMENTATOR'];
+// Hanya notifikasi yang berarti tugas sampai ke peran ini yang dikirim ke WhatsApp; selebihnya tetap di panel aplikasi.
+export const WHATSAPP_TASK_TYPES = {
+  VERIFIKATOR: ['ASSIGNMENT', 'HANDOVER_RETURNED', 'DRAFT_RETURNED', 'DOCUMENT_APPROVED', 'READY_TO_SEND'],
+  DISTRIBUTOR: ['HANDOVER_PENDING', 'TASHIH_COMPLETED', 'STATUS_UPDATE', 'READY_FOR_STT'],
+  DOKUMENTATOR: ['STT_ISSUED', 'PRINTING_REPORT_SUBMITTED'],
+};
 
 /**
  * Worker: kirim WhatsApp untuk notifikasi baru yang sudah ter-commit.
@@ -63,8 +67,8 @@ export async function dispatchPendingWhatsAppNotifications({ limit = 50 } = {}) 
     take: limit,
     select: {
       id: true,
+      type: true,
       title: true,
-      payload: true,
       registration: { select: { registration_no: true, title: true } },
       user: { select: { name: true, whatsapp_number: true, status: true, roles: { select: { role: { select: { code: true } } } } } },
     },
@@ -76,8 +80,8 @@ export async function dispatchPendingWhatsAppNotifications({ limit = 50 } = {}) 
       data: { wa_sent_at: new Date() },
     });
     const user = notification.user;
-    const isTaskRole = user?.roles?.some(({ role }) => WHATSAPP_TASK_ROLES.includes(role.code));
-    if (!count || !isTaskRole || user.status !== 'ACTIVE' || !user.whatsapp_number?.trim()) continue;
+    const isTask = user?.roles?.some(({ role }) => WHATSAPP_TASK_TYPES[role.code]?.includes(notification.type));
+    if (!count || !isTask || user.status !== 'ACTIVE' || !user.whatsapp_number?.trim()) continue;
     try {
       // shortcut: gagal kirim tidak diulang (at-most-once), tambah kolom percobaan bila butuh retry.
       const reg = notification.registration;
@@ -86,7 +90,6 @@ export async function dispatchPendingWhatsAppNotifications({ limit = 50 } = {}) 
         recipientName: user.name,
         title: notification.title,
         manuscript: reg ? [reg.registration_no, reg.title].filter(Boolean).join(' – ') : null,
-        link: notification.payload?.link,
       });
       sent += 1;
     } catch (error) {
