@@ -117,6 +117,7 @@
 | `password` | String (min 8) | Ya | Kata sandi akun |
 | `npwp` | String (15–20) | Ya | Nomor Pokok Wajib Pajak (angka & format standar) |
 | `nib` | String (13–20) | Kondisional | Wajib untuk `PERUSAHAAN`, diabaikan untuk lainnya |
+| `versi_kebijakan` | Tanggal (`YYYY-MM-DD`) | Tidak | Versi syarat dan kebijakan privasi yang disetujui; dicatat di jejak audit (`ACCEPT_POLICY`) beserta waktu dan alamat IP |
 | `dokumen_surat_pendaftaran` | File PDF | Ya | Berkas PDF maks 500 KB |
 | `dokumen_akta_notaris` | File PDF | Kondisional | Wajib untuk `PERUSAHAAN` dan `YAYASAN` (maks 2 MB) |
 | `dokumen_profil` | File PDF | Ya | Berkas PDF maks 500 KB |

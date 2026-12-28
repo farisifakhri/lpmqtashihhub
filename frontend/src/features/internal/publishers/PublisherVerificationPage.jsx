@@ -34,6 +34,7 @@ import { showToast } from "@/components/ui/toast";
 import { PrivateFileViewer } from "@/components/common/PrivateFileViewer";
 import { ConfirmationSummaryDialog } from "@/components/common/ConfirmationSummaryDialog";
 import { invalidateQueueCounts } from "@/api/queue.api";
+import { formatJakartaDateTime } from "@/lib/jakarta-time";
 
 const STATUS_TABS = [
     { id: "SEMUA", label: "Semua Permohonan" },
@@ -907,6 +908,16 @@ export const PublisherVerificationPage = () => {
                                                 </span>
                                                 <span className="text-ink">
                                                     {detailData.email}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted block">
+                                                    Persetujuan Syarat & Kebijakan Privasi
+                                                </span>
+                                                <span className="text-ink">
+                                                    {detailData.persetujuan_kebijakan
+                                                        ? `Versi ${detailData.persetujuan_kebijakan.versi}, disetujui ${formatJakartaDateTime(detailData.persetujuan_kebijakan.waktu)}`
+                                                        : "Tidak tercatat"}
                                                 </span>
                                             </div>
                                         </div>

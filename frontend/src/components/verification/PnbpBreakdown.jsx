@@ -73,7 +73,7 @@ export const PnbpBreakdown = ({
             </span>
           </div>
           <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-brand-100/70 text-brand-800 border border-brand-200">
-            PP No. 59 Tahun 2020
+            PP No. 59 Tahun 2018
           </span>
         </div>
       )}
@@ -211,7 +211,7 @@ export const PnbpBreakdown = ({
               <span>Total Kewajiban Pembayaran PNBP (Simponi)</span>
             </div>
             <p className="text-2xs text-ink-muted">
-              Tarif PNBP dikalikan dengan jumlah ukuran naskah sesuai PP No. 59 Tahun 2020.
+              Tarif PNBP dikalikan dengan jumlah ukuran naskah sesuai PP No. 59 Tahun 2018.
             </p>
             <p className="text-2xs text-ink-muted">
               Acuan waktu layanan mengikuti mode{' '}

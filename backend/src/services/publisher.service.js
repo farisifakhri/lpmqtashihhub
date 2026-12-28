@@ -260,17 +260,15 @@ export const getPublisherDirectory = async ({ letter, province, search, page = 1
   };
 };
 
-// Versi publik (halaman Informasi): identitas penerbit + kontak penanggung jawab.
-// Kontak (nama PIC, telepon, email) ditampilkan atas keputusan pemilik layanan agar penerbit
-// dapat dihubungi langsung dari direktori.
-// TETAP dirahasiakan: NPWP dan NIB (identitas pajak & izin usaha, bukan kontak).
-// Pencarian publik tetap TIDAK mencocokkan email/telepon — lihat getPublisherDirectory,
+// Versi publik (halaman Informasi): identitas penerbit + nama penanggung jawab.
+// Dirahasiakan: telepon, email, NPWP, dan NIB (keputusan pemilik layanan, 28 Desember 2026).
+// Pencarian publik juga TIDAK mencocokkan email/telepon — lihat getPublisherDirectory,
 // agar direktori tidak bisa dipakai membalik data (cari penerbit dari nomor/email). Anti-enumerasi.
 export const getPublicPublisherDirectory = async (params) => {
   const result = await getPublisherDirectory(params, { isPublic: true });
   return {
     ...result,
-    items: result.items.map(({ npwp: _npwp, nib: _nib, ...row }) => row),
+    items: result.items.map(({ npwp: _npwp, nib: _nib, phone: _phone, email: _email, ...row }) => row),
   };
 };
 

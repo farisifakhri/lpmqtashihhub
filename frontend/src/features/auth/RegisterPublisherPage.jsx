@@ -33,6 +33,7 @@ import Switcher from "../darkmode/Switcher";
 import { publisherRegistrationApi } from "@/api/publisher-registration.api";
 import { AccountSlaSummary } from "@/components/common/AccountSlaSummary";
 import { formatJakartaDateTime } from "@/lib/jakarta-time";
+import { POLICY_VERSION } from "@/lib/policy-version";
 import { SuratPendaftaranTemplateModal } from "./components/SuratPendaftaranTemplateModal";
 import { AddressAutocomplete } from "./components/AddressAutocomplete";
 import { UPLOAD_RESPONSE_LOST } from "@/api/client";
@@ -353,6 +354,7 @@ export const RegisterPublisherPage = () => {
         payload.append("email", formData.email.trim().toLowerCase());
         payload.append("password", formData.password);
         payload.append("npwp", formData.npwp.trim());
+        payload.append("versi_kebijakan", POLICY_VERSION);
         if (officeLocation) {
             payload.append("latitude", String(officeLocation.lat));
             payload.append("longitude", String(officeLocation.lon));

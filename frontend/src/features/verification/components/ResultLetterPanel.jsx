@@ -509,7 +509,7 @@ export const ResultLetterPanel = ({
                   <p className="font-bold text-xs uppercase tracking-wider">LAJNAH PENTASHIHAN MUSHAF AL-QUR'AN</p>
                   <p className="text-xs text-ink leading-tight">
                     Gedung Bayt Al-Qur'an & Museum Istiqlal, Jalan Raya TMII Pintu I Jakarta Timur 13560<br />
-                    Telp: (021) 87798807, 8416466, 8416467, 8416468 Fax: (021) 87798807<br />
+                    Telp: (021) 87798807, 8416466, 8416467, 8416468 Fax: (021) 8416468<br />
                     Website: http://lajnah.kemenag.go.id Email : lajnah@kemenag.go.id
                   </p>
                 </div>

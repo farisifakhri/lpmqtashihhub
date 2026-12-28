@@ -5,6 +5,7 @@ import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { PublicHeader, PUBLIC_INFORMATION_NAV_ITEMS } from '@/components/public/PublicHeader';
 import { CONTACT } from '@/lib/contact';
+import { POLICY_VERSION } from '@/lib/policy-version';
 
 /** Kontak resmi, dipakai di bagian akhir Kebijakan Privasi serta Syarat dan Ketentuan. */
 export const LEGAL_CONTACT_SECTION = {
@@ -92,7 +93,7 @@ export function LegalPage({ path, breadcrumb, title, sections }) {
               {title}
             </h1>
             <p className="text-xs font-medium text-ink-muted sm:text-sm">
-              Terakhir diperbarui: Desember 2026
+              Terakhir diperbarui: {new Date(POLICY_VERSION).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}
             </p>
           </div>
         </div>

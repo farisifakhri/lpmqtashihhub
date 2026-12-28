@@ -9,7 +9,7 @@ import { PublisherDirectory } from '@/features/publisher-directory/PublisherDire
 const BASE_PATH = '/informasi/direktori-penerbit-mushaf';
 const TITLE = "Direktori Penerbit Mushaf Al-Qur'an";
 
-// Halaman Informasi publik: direktori yang sama dengan Super Admin, tanpa NPWP/NIB.
+// Halaman Informasi publik: direktori yang sama dengan Super Admin, tanpa telepon, email, NPWP, dan NIB.
 export function PublisherDirectoryInfoPage() {
   const navigate = useNavigate();
   const handleNavigate = (path, event) => {
