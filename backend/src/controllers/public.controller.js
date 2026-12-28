@@ -3,6 +3,7 @@ import { prisma } from '../config/database.js';
 import { COVER_IMAGE_MIMES, readStoredFile } from '../services/storage.service.js';
 import { pendingSurveysForRegistration, registrationsWithPendingSurveys } from '../services/survey.service.js';
 import { getPublicLandingStatistics } from '../services/landing-statistics.service.js';
+import { kepalaSigner } from '../utils/officials.js';
 
 export const getLandingStatistics = async (req, res, next) => {
   try {
@@ -115,6 +116,8 @@ const toPublicData = (doc) => {
     valid_until: doc.valid_until,
     is_valid: doc.status === 'ISSUED' && !isExpired,
     signatories: doc.signatories,
+    // Daftar signatories juga memuat Pemaraf; yang menetapkan STT hanya Kepala LPMQ.
+    signed_by: isStt(doc) ? kepalaSigner(parsed(doc.content_snapshot).final_signature?.signed_by).name : null,
     original_file_available: doc.document_type === 'SURAT_TANDA_TASHIH' && Boolean(doc.file_id),
     // Pembanding mushaf di tangan pembaca dengan mushaf yang ditashih: QR di cover bisa saja disalin.
     volumes: (parsed(doc.content_snapshot).stt_volumes || []).map(({ kode, ukuran }) => ({ kode, ukuran })),

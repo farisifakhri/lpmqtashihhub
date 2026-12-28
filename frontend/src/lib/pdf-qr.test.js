@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { diffLines } from './letter-diff';
+import { checkLabel } from './stt-label';
 
 const require = createRequire(import.meta.url);
 let createCanvas = null;
@@ -35,6 +36,19 @@ describe.skipIf(!createCanvas)('pdf-qr (PDF STT sungguhan)', () => {
 
   it('mengembalikan null untuk PDF tanpa QR STT', async () => {
     expect(await lib.findSttTokenInPdf(blankPdf())).toBeNull();
+  });
+
+  // label-*.pdf dibuat renderSttLabelPdf backend: dua ukuran, QR ke domain produksi.
+  it.each(['portrait', 'landscape'])('label tashih %s: QR dan kode tiap ukuran terbaca', async (shape) => {
+    const bytes = new Uint8Array(await readFile(new URL(`./__fixtures__/label-${shape}.pdf`, import.meta.url)));
+    const pages = await lib.readLabelPages(bytes);
+    const codes = ['1l111', 'I1IA42026001'];
+    expect(checkLabel(pages, { token: TOKEN, codes })).toMatchObject({ verdict: 'same', items: [{ code: '1l111' }, { code: 'I1IA42026001' }] });
+    expect(checkLabel(pages, { token: TOKEN, codes: ['1I111', codes[1]] }).verdict).toBe('changed');
+  });
+
+  it('STT bukan label', async () => {
+    expect(await lib.readLabelPages(await sttPdf())).toBeNull();
   });
 
   it('merender pratinjau setiap halaman sebagai gambar PNG', async () => {

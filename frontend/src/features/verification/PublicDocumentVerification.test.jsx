@@ -5,7 +5,8 @@ import { PublicDocumentVerification } from './PublicDocumentVerification';
 import { publicApi } from '@/api/public.api';
 
 const renderPdfPreview = vi.fn();
-vi.mock('@/lib/pdf-qr', () => ({ renderPdfPreview: (...args) => renderPdfPreview(...args) }));
+const readLabelPages = vi.fn();
+vi.mock('@/lib/pdf-qr', () => ({ renderPdfPreview: (...args) => renderPdfPreview(...args), readLabelPages: (...args) => readLabelPages(...args) }));
 
 // jsdom belum menyediakan Blob#arrayBuffer (peramban sudah).
 if (!Blob.prototype.arrayBuffer) {
@@ -40,11 +41,17 @@ describe('PublicDocumentVerification (tujuan QR STT)', () => {
       data: {
         document_type: 'SURAT_TANDA_TASHIH', document_no: 'STT/LPMQ/2026/6C3E0E', title: "Mushaf Al-qur'an",
         publisher_name: 'Afdhal final test', service_name: "Mushaf Al-Qur'an 30 Juz", status: 'ISSUED', is_valid: true,
-        issued_at: '2026-11-27T12:13:46Z', valid_until: '2028-11-26T12:13:46Z', signatories: [], original_file_available: true,
+        issued_at: '2026-11-27T12:13:46Z', valid_until: '2028-11-26T12:13:46Z', signatories: [{ name_position_snapshot: 'Budi (Pemaraf)' }], signed_by: 'Dr. H. Abdul Aziz Sidqi, M.Ag.', original_file_available: true,
       },
     });
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('menyebut Kepala LPMQ sebagai penetap, bukan Pemaraf', async () => {
+    show();
+    expect(await screen.findByText('Dr. H. Abdul Aziz Sidqi, M.Ag.')).toBeInTheDocument();
+    expect(screen.queryByText(/Pemaraf/)).not.toBeInTheDocument();
+  });
 
   it('menampilkan STT asli langsung di halaman sebagai gambar (tidak putih di ponsel)', async () => {
     const fetchMock = vi.fn().mockResolvedValue(sttPdf());
@@ -57,6 +64,16 @@ describe('PublicDocumentVerification (tujuan QR STT)', () => {
     expect(screen.getByRole('link', { name: /Unduh/ })).toHaveAttribute('download', 'STT_LPMQ_2026_6C3E0E.pdf');
     expect(screen.getByLabelText('Unggah PDF surat untuk dibandingkan')).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it('label tashih yang diunggah diperiksa sebagai label, bukan dibandingkan dengan surat', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sttPdf()));
+    renderPdfPreview.mockResolvedValue(['data:image/png;base64,STT']);
+    readLabelPages.mockResolvedValue([{ qr: `https://tashihv2.lpmqkemenag.id/verify-documents/${TOKEN}`, lines: ['STT/LPMQ/2026/6C3E0E'], image: 'data:image/png;base64,LABEL' }]);
+    show();
+    fireEvent.change(await screen.findByLabelText('Unggah PDF surat untuk dibandingkan'), { target: { files: [new File(['%PDF-label'], 'label.pdf', { type: 'application/pdf' })] } });
+    expect(await screen.findByText('Label cocok dengan STT ini')).toBeInTheDocument();
+    expect(screen.queryByText(/BERBEDA dari surat asli/)).not.toBeInTheDocument();
   });
 
   it('jatuh ke iframe bila halaman PDF gagal dirender menjadi gambar', async () => {

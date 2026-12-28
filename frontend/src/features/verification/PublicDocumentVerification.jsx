@@ -101,13 +101,15 @@ export const PublicDocumentVerification = () => {
         setDoc({
           isStt: d.document_type === 'SURAT_TANDA_TASHIH',
           volumes: d.volumes || [],
+          // Kode yang tercetak di label: per ukuran, atau nomor STT pada STT lama.
+          label: { token: token.toLowerCase(), codes: d.volumes?.length ? d.volumes.map(({ kode }) => kode) : [d.document_no] },
           coverAvailable: Boolean(d.cover_available),
           documentNumber: d.document_no,
           documentTitle: d.document_type === 'BERITA_ACARA_TASHIH' ? 'BERITA ACARA TASHIH' : "SURAT TANDA TASHIH MUSHAF AL-QUR'AN",
           mushafTitle: d.title,
           publisherName: d.publisher_name,
           mushafCategory: d.service_name,
-          signedBy: d.signatories?.[0]?.name_position_snapshot || 'Kepala LPMQ Kemenag RI',
+          signedBy: d.signed_by || 'Kepala LPMQ Kemenag RI',
           signedTitle: 'Kepala Lajnah Pentashihan Mushaf Al-Qur’an',
           signedDate: d.issued_at ? new Date(d.issued_at).toLocaleDateString('id-ID') : '—',
           validUntil: d.valid_until ? new Date(d.valid_until).toLocaleDateString('id-ID') : null,
@@ -274,9 +276,9 @@ export const PublicDocumentVerification = () => {
         {doc?.originalAvailable && (
           <div className="bg-white rounded-xl shadow-lg border border-line p-5 sm:p-6 space-y-6">
             <p className="text-sm text-ink-muted">
-              Di bawah ini STT asli dari arsip LPMQ. Yang berlaku adalah isi STT asli; unggah surat yang Anda pegang untuk melihat bagian yang berbeda.
+              Di bawah ini STT asli dari arsip LPMQ. Yang berlaku adalah isi STT asli; unggah surat atau label tashih yang Anda pegang untuk mencocokkannya.
             </p>
-            {original && <LetterCompare original={original} />}
+            {original && <LetterCompare original={original} stt={doc.label} />}
             <OriginalLetterViewer
               src={`${API_BASE}/public/verify-document/${encodeURIComponent(token)}/file`}
               title="STT asli dari arsip LPMQ"

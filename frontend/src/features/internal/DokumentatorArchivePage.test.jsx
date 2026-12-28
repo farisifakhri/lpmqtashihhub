@@ -118,7 +118,7 @@ describe('DokumentatorArchivePage Component', () => {
       const draf = { id: 'stt-1', document_type: 'SURAT_TANDA_TASHIH', document_no: 'B-0001', status: 'DRAFT', content_snapshot: {} };
       const berdraf = { ...mockRegistration, official_documents: [draf] };
       RegistrationApiModule.registrationApi.listRegistrations.mockImplementation(async ({ stage }) => ({
-        data: [stage === 'WAITING_TU' ? berdraf : mockRegistration], pagination: { total: 1, page: 1, limit: 20 },
+        data: [stage === 'WAITING_TU' ? berdraf : mockRegistration], pagination: { total: 1, page: 1, limit: 20 }, stage_counts: { READY_FOR_STT: 1, WAITING_TU: 1 },
       }));
       const buat = vi.spyOn(DocumentationApiModule.documentationApi, 'createOfficialDocument').mockResolvedValue({ success: true });
       buka('/internal/documents');

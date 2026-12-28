@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
-import { searchPublicTashih, getPublicSamplePage } from '../../src/controllers/public.controller.js';
+import { searchPublicTashih, getPublicSamplePage, verifyDocumentByQrToken } from '../../src/controllers/public.controller.js';
 
 // Pencarian publik Cek Tanda Tashih memperlihatkan contoh halaman kiriman penerbit.
 // Berkas STT tidak boleh ikut terbuka dari sini, agar penerbit tetap mengunduhnya
@@ -137,4 +137,23 @@ test('getPublicSamplePage: mencari berkas contoh halaman milik registrasi, bukan
     if (origFindFirst) prisma.manuscriptFile.findFirst = origFindFirst;
     prisma.storedFile.findUnique = origFindUniqueFile;
   }
+});
+
+test('verifyDocumentByQrToken: penetap STT adalah Kepala LPMQ walau Pemaraf tercatat lebih dulu', async (t) => {
+  const original = prisma.officialDocument.findUnique;
+  t.after(() => { prisma.officialDocument.findUnique = original; });
+  const verify = async (overrides) => {
+    prisma.officialDocument.findUnique = async () => ({
+      ...STT_DOC,
+      registration: { title: 'Mushaf', publisher: { legal_name: 'PT Jaya' }, service_type: { name: 'Mushaf', service_kind: 'BARU' } },
+      signatories: [{ name_position_snapshot: 'Budi (Pemaraf)' }, { name_position_snapshot: "Siti (Kepala Lajnah Pentashihan Mushaf Al-Qur'an)" }],
+      ...overrides,
+    });
+    const res = mockRes();
+    await verifyDocumentByQrToken({ params: { token: 'token-abc' } }, res, (error) => { throw error; });
+    return res.body.data.signed_by;
+  };
+  assert.equal(await verify({ content_snapshot: { final_signature: { signed_by: { name: 'Siti', nip: '1' } } } }), 'Siti');
+  assert.equal(await verify({}), 'Dr. H. Abdul Aziz Sidqi, M.Ag.');
+  assert.equal(await verify({ document_type: 'REVISION_RETURN_LETTER' }), null);
 });

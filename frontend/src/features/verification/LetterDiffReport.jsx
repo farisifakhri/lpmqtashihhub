@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CloudUpload, FileText, Minus, Plus, RefreshCw, Replace, ScanLine, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
 import { diffLines, compareVerdict } from '@/lib/letter-diff';
+import { checkLabel } from '@/lib/stt-label';
 
 export const MAX_LETTER_BYTES = 10 * 1024 * 1024;
 export const isPdfFile = (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
@@ -29,14 +30,58 @@ const VERDICTS = {
   },
 };
 
+const LABEL_VERDICTS = {
+  same: {
+    ...VERDICTS.same, heading: 'Label cocok dengan STT ini',
+    text: 'QR dan kode pada label sama dengan data LPMQ. Label bisa disalin, jadi cocokkan juga judul, penerbit, dan status di bagian atas halaman ini dengan mushafnya.',
+  },
+  changed: {
+    ...VERDICTS.changed, heading: 'Label TIDAK COCOK dengan STT ini',
+    text: 'QR atau kode pada label berbeda dari data LPMQ. Periksa label yang bertanda di bawah.',
+  },
+  unreadable: {
+    ...VERDICTS.scan, heading: 'Label belum dapat dipastikan',
+    text: 'Ada QR atau kode yang tidak terbaca. Gunakan PDF label asli yang diunduh dari sistem, atau pindai QR label dengan kamera ponsel.',
+  },
+};
+
 const CHANGE_STYLES = {
   changed: { Icon: Replace, label: 'Diubah', tone: 'text-civic-warning' },
   removed: { Icon: Minus, label: 'Dihapus', tone: 'text-civic-danger' },
   added: { Icon: Plus, label: 'Ditambahkan', tone: 'text-civic-info' },
 };
 
-/** Membandingkan surat unggahan dengan surat asli: perubahan teks per baris dan area tampilan yang berbeda. */
-export function LetterDiffReport({ original, uploaded, autoFocus = true }) {
+function LabelReport({ label, headingRef }) {
+  const { Icon, box, icon, title, heading, text } = LABEL_VERDICTS[label.verdict];
+  return (
+    <section className="space-y-4" aria-label="Hasil pemeriksaan label tashih">
+      <div className={`flex items-start gap-4 rounded-2xl border p-5 ${box}`}>
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${icon}`}><Icon className="h-6 w-6" aria-hidden="true" /></span>
+        <div className="min-w-0">
+          <h3 ref={headingRef} tabIndex={-1} className={`text-lg font-bold outline-none ${title}`}>{heading}</h3>
+          <p className="mt-1 text-sm text-ink-muted">{text}</p>
+        </div>
+      </div>
+      <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+        {label.items.map(({ code, image, problem, danger }, index) => (
+          <li key={index} className="flex items-center gap-4 p-4 text-sm">
+            <img src={image} alt={`Label ${index + 1}`} className="h-32 max-w-[50%] shrink-0 object-contain" />
+            <div className="min-w-0">
+              <p className="break-words font-mono font-semibold text-ink">{code || 'Tanpa kode'}</p>
+              <p className={problem ? `font-semibold ${danger ? 'text-civic-danger' : 'text-civic-warning'}` : 'text-ink-muted'}>{problem || 'QR dan kode cocok.'}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Membandingkan surat unggahan dengan surat asli: perubahan teks per baris dan area tampilan yang berbeda.
+ * Bila `stt` ({ token, codes }) diisi, PDF label tashih dikenali dan diperiksa sebagai label.
+ */
+export function LetterDiffReport({ original, uploaded, stt, autoFocus = true }) {
   const [state, setState] = useState({ status: 'loading' });
   const headingRef = useRef(null);
 
@@ -47,6 +92,8 @@ export function LetterDiffReport({ original, uploaded, autoFocus = true }) {
       const lib = await import('@/lib/pdf-qr');
       const [originalBytes, uploadedBytes] = await Promise.all([bytesOf(original), bytesOf(uploaded)]);
       // pdfjs memindahkan buffer ke worker, jadi tiap pemanggilan diberi salinan sendiri.
+      const labelPages = stt && await lib.readLabelPages(uploadedBytes.slice());
+      if (labelPages) return { label: checkLabel(labelPages, stt) };
       const [originalLines, uploadedLines, visual] = await Promise.all([
         lib.extractPdfLines(originalBytes.slice()),
         lib.extractPdfLines(uploadedBytes.slice()),
@@ -58,7 +105,7 @@ export function LetterDiffReport({ original, uploaded, autoFocus = true }) {
       .then((result) => { if (!cancelled) setState({ status: 'done', ...result }); })
       .catch(() => { if (!cancelled) setState({ status: 'error' }); });
     return () => { cancelled = true; };
-  }, [original, uploaded]);
+  }, [original, uploaded, stt]);
 
   // Fokus ke kesimpulan agar hasil langsung terbaca (juga oleh pembaca layar).
   useEffect(() => { if (autoFocus && state.status === 'done') headingRef.current?.focus(); }, [autoFocus, state.status]);
@@ -77,6 +124,8 @@ export function LetterDiffReport({ original, uploaded, autoFocus = true }) {
       </p>
     );
   }
+
+  if (state.label) return <LabelReport label={state.label} headingRef={headingRef} />;
 
   const verdict = VERDICTS[state.verdict];
   const { Icon } = verdict;
@@ -151,7 +200,7 @@ export function LetterDiffReport({ original, uploaded, autoFocus = true }) {
 }
 
 /** Area unggah surat yang dipegang pengguna + laporan perbandingannya. `original` wajib sudah dimuat. */
-export function LetterCompare({ original }) {
+export function LetterCompare({ original, stt }) {
   const inputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
@@ -180,9 +229,9 @@ export function LetterCompare({ original }) {
           <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-brand-100">
             <CloudUpload className="h-6 w-6" aria-hidden="true" />
           </span>
-          <h2 className="text-base font-semibold">Bandingkan surat yang Anda pegang</h2>
+          <h2 className="text-base font-semibold">{stt ? 'Bandingkan surat atau label yang Anda pegang' : 'Bandingkan surat yang Anda pegang'}</h2>
           <p className="max-w-lg text-xs text-ink-muted">
-            Unggah PDF surat (asli maupun yang sudah diedit). Berkas dibandingkan langsung di peramban Anda dan tidak dikirim ke server.
+            Unggah PDF surat{stt && ' atau label tashih'} (asli maupun yang sudah diedit). Berkas dibandingkan langsung di peramban Anda dan tidak dikirim ke server.
           </p>
         </div>
         <div className="mx-auto mt-4 flex max-w-lg flex-col gap-2 sm:flex-row">
@@ -209,7 +258,7 @@ export function LetterCompare({ original }) {
         />
       </div>
       {error && <p role="alert" className="rounded-lg border border-civic-dangerLine bg-civic-dangerSoft p-3 text-sm text-civic-danger">{error}</p>}
-      {file && <LetterDiffReport original={original} uploaded={file} />}
+      {file && <LetterDiffReport original={original} uploaded={file} stt={stt} />}
     </section>
   );
 }

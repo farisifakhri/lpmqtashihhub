@@ -164,7 +164,6 @@ async function present(db, activity, user) {
       record: isStaff(user) && isMember(activity, user) && activity.status === 'BERLANGSUNG',
       report: isStaff(user) && isMember(activity, user) && RUNNING.includes(activity.status),
       confirm: Boolean(mine) && activity.status === 'DISETUJUI',
-      feedback: mine?.attendance === 'HADIR',
     },
   };
 }
@@ -355,7 +354,7 @@ export async function listMyInvitations(query, user) {
     prisma.supervisionParticipant.findMany({
       where, orderBy: [{ activity: { starts_on: 'desc' } }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit,
       select: {
-        id: true, attendance: true, pre_score: true, post_score: true, feedback: true,
+        id: true, attendance: true, pre_score: true, post_score: true,
         activity: { select: {
           id: true, activity_no: true, title: true, status: true, coaching_type: true, method: true, objective: true, location: true, province: true, starts_on: true, ends_on: true,
           materials: { select: { material: { select: { id: true, title: true, version: true, file_id: true } } } },
@@ -370,13 +369,8 @@ export async function respondInvitation(id, data, user, req) {
   await withActivity(id, async (tx, activity) => {
     const mine = await tx.supervisionParticipant.findFirst({ where: { activity_id: id, ...myParticipation(user) } });
     if (!mine) fail(404, 'Undangan tidak ditemukan.');
-    if (data.feedback !== undefined) {
-      if (mine.attendance !== 'HADIR') fail(409, 'Umpan balik dapat diisi setelah kehadiran Anda dicatat.');
-      await tx.supervisionParticipant.update({ where: { id: mine.id }, data: { feedback: data.feedback } });
-    } else {
-      requireStatus(activity, ['DISETUJUI'], 'Konfirmasi hanya dapat diubah sebelum kegiatan dimulai.');
-      await tx.supervisionParticipant.update({ where: { id: mine.id }, data: { attendance: data.hadir ? 'KONFIRMASI' : 'BERHALANGAN', confirmed_at: new Date() } });
-    }
+    requireStatus(activity, ['DISETUJUI'], 'Konfirmasi hanya dapat diubah sebelum kegiatan dimulai.');
+    await tx.supervisionParticipant.update({ where: { id: mine.id }, data: { attendance: data.hadir ? 'KONFIRMASI' : 'BERHALANGAN', confirmed_at: new Date() } });
     await audit(tx, user, 'SUPERVISION_INVITATION_ANSWERED', SUBJECT, id, { participant_id: mine.id, ...data }, req);
   });
   return { ok: true };

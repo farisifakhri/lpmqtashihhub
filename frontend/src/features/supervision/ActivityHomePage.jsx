@@ -152,7 +152,7 @@ export function ActivityHomePage({ kind }) {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader title={config.title}
-        subtitle={kind === 'PEMBINAAN' ? 'Rencana, undangan, materi, evaluasi, dan laporan pembinaan.' : 'Pemeriksaan mushaf di penerbit, percetakan, dan peredaran.'}
+        subtitle={kind === 'PEMBINAAN' ? 'Rencana, undangan, materi, dan laporan pembinaan.' : 'Pemeriksaan mushaf di penerbit, percetakan, dan peredaran.'}
         actions={['PENTASHIH', 'KEPALA_LPMQ'].includes(role) && <>
           {kind === 'PENGAWASAN' && role === 'PENTASHIH' && <Button variant="outline" onClick={() => navigate('/internal/instrumen-pengawasan')}>Usulkan Instrumen</Button>}
           <Button icon={Plus} onClick={() => setCreating(true)}>Buat Rencana</Button>
