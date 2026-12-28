@@ -45,6 +45,7 @@ try {
     await run(process.execPath, ['tests/integration/publisher-registration.integration.js']);
     await run(process.execPath, ['tests/integration/publisher-dashboard.integration.js']);
     await run(process.execPath, ['tests/integration/core-team.integration.js']);
+    await run(process.execPath, ['tests/integration/two-factor.integration.js']);
   }
 } catch (error) {
   console.error(error.message);
