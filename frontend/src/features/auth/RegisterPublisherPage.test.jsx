@@ -81,6 +81,11 @@ describe('RegisterPublisherPage (T-S01 Form Pendaftaran Penerbit)', () => {
     expect(screen.getByText(/Salinan NIB \(OSS\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Akta Notaris & SK Kemenkumham/i)).toBeInTheDocument();
 
+    // Setiap isian berkas punya label untuk pembaca layar
+    const fileInputs = [...document.querySelectorAll('input[type="file"]')];
+    expect(fileInputs).toHaveLength(6);
+    fileInputs.forEach((input) => expect(input).toHaveAccessibleName());
+
     // Switch to YAYASAN -> NIB disappears, Akta remains
     fireEvent.click(screen.getByText('Yayasan'));
     expect(screen.queryByLabelText(/Nomor Induk Berusaha \(NIB\)/i)).not.toBeInTheDocument();

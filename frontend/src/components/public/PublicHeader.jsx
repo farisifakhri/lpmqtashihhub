@@ -190,7 +190,7 @@ export const PublicHeader = ({
             href={CONTACT.WHATSAPP_LINK}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Hubungi Layanan Tashih Online melalui WhatsApp"
+            aria-label="Kontak Kami: Hubungi Layanan Tashih Online melalui WhatsApp"
             className="inline-flex h-10 items-center gap-2 rounded-full bg-lpmq-green px-6 text-[12px] font-medium text-white transition hover:bg-lpmq-dark"
           >
             <Phone className="h-3.5 w-3.5" />
@@ -302,7 +302,7 @@ export const PublicHeader = ({
                 href={CONTACT.WHATSAPP_LINK}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Hubungi Layanan Tashih Online melalui WhatsApp"
+                aria-label="Kontak Kami: Hubungi Layanan Tashih Online melalui WhatsApp"
                 className="flex flex-1 items-center justify-center gap-2 rounded-full bg-lpmq-green px-4 py-3 text-sm font-medium text-white transition hover:bg-lpmq-dark"
               >
                 <Phone className="h-4 w-4" />

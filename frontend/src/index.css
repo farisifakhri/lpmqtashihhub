@@ -350,24 +350,25 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   margin: 0 !important;
 }
 
+/* Kontras WCAG AA (4.5:1): nilai sama dengan brandFg, brandFill, brandFillHover di app/tokens.js */
 @layer utilities {
   .bg-brand-fill {
-    background-color: #579b0a;
-  }
-  .hover\:bg-brand-fill-hover:hover {
     background-color: #478300;
   }
+  .hover\:bg-brand-fill-hover:hover {
+    background-color: #396a06;
+  }
   .text-brand-fg {
-    color: #4e9508;
+    color: #3b7305;
   }
   .hover\:text-brand-fill-hover:hover {
     color: #396a06;
   }
   .border-brand-fg {
-    border-color: #4e9508;
+    border-color: #3b7305;
   }
   .border-brand-fill {
-    border-color: #579b0a;
+    border-color: #478300;
   }
 }
 
@@ -429,6 +430,15 @@ html.dark .bg-brand-100 {
   background-color: #1e3f2b !important;
   color: #ECF39E !important;
   border-color: #2e593d !important;
+}
+
+html.dark .text-brand-fg,
+html.dark .hover\:text-brand-fill-hover:hover {
+  color: var(--brand-fg);
+}
+
+html.dark .bg-lpmq-green {
+  background-color: #4a7507;
 }
 
 html.dark .text-brand-900,

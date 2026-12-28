@@ -533,6 +533,7 @@ export const PublisherRevisionPage = () => {
                                                         </label>
                                                         <input
                                                             type="file"
+                                                            aria-label={`Berkas pengganti ${label}`}
                                                             accept=".pdf,application/pdf"
                                                             required={needsReplacement}
                                                             onChange={(e) => handleFileChange(doc.tipe, e)}

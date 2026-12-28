@@ -1013,9 +1013,9 @@ export const RegisterPublisherPage = () => {
                                         <div className="p-3.5 rounded-xl border border-line bg-surface-subtle flex flex-col justify-between space-y-2">
                                             <div>
                                                 <div className="flex items-center justify-between">
-                                                    <span className="text-xs font-bold text-ink">
+                                                    <label htmlFor="file-surat-pendaftaran" className="text-xs font-bold text-ink">
                                                         Surat Permohonan <span className="text-civic-danger">*</span>
-                                                    </span>
+                                                    </label>
                                                     <span className="text-2xs text-ink-muted font-mono">
                                                         Maks 500 KB
                                                     </span>
@@ -1057,9 +1057,9 @@ export const RegisterPublisherPage = () => {
                                             <div className="p-3.5 rounded-xl border border-line bg-surface-subtle flex flex-col justify-between space-y-2">
                                                 <div>
                                                     <div className="flex items-center justify-between">
-                                                        <span className="text-xs font-bold text-ink">
+                                                        <label htmlFor="file-akta-notaris" className="text-xs font-bold text-ink">
                                                             Akta Notaris & SK Kemenkumham <span className="text-civic-danger">*</span>
-                                                        </span>
+                                                        </label>
                                                         <span className="text-2xs text-ink-muted font-mono">
                                                             Maks 2 MB
                                                         </span>
@@ -1101,9 +1101,9 @@ export const RegisterPublisherPage = () => {
                                         <div className="p-3.5 rounded-xl border border-line bg-surface-subtle flex flex-col justify-between space-y-2">
                                             <div>
                                                 <div className="flex items-center justify-between">
-                                                    <span className="text-xs font-bold text-ink">
+                                                    <label htmlFor="file-profil" className="text-xs font-bold text-ink">
                                                         Profil Lembaga / Instansi <span className="text-civic-danger">*</span>
-                                                    </span>
+                                                    </label>
                                                     <span className="text-2xs text-ink-muted font-mono">
                                                         Maks 500 KB
                                                     </span>
@@ -1144,9 +1144,9 @@ export const RegisterPublisherPage = () => {
                                         <div className="p-3.5 rounded-xl border border-line bg-surface-subtle flex flex-col justify-between space-y-2">
                                             <div>
                                                 <div className="flex items-center justify-between">
-                                                    <span className="text-xs font-bold text-ink">
+                                                    <label htmlFor="file-npwp" className="text-xs font-bold text-ink">
                                                         Salinan NPWP <span className="text-civic-danger">*</span>
-                                                    </span>
+                                                    </label>
                                                     <span className="text-2xs text-ink-muted font-mono">
                                                         Maks 500 KB
                                                     </span>
@@ -1188,9 +1188,9 @@ export const RegisterPublisherPage = () => {
                                             <div className="p-3.5 rounded-xl border border-line bg-surface-subtle flex flex-col justify-between space-y-2">
                                                 <div>
                                                     <div className="flex items-center justify-between">
-                                                        <span className="text-xs font-bold text-ink">
+                                                        <label htmlFor="file-nib" className="text-xs font-bold text-ink">
                                                             Salinan NIB (OSS) <span className="text-civic-danger">*</span>
-                                                        </span>
+                                                        </label>
                                                         <span className="text-2xs text-ink-muted font-mono">
                                                             Maks 500 KB
                                                         </span>
@@ -1232,9 +1232,9 @@ export const RegisterPublisherPage = () => {
                                         <div className="p-3.5 rounded-xl border border-line bg-surface-subtle flex flex-col justify-between space-y-2">
                                             <div>
                                                 <div className="flex items-center justify-between">
-                                                    <span className="text-xs font-bold text-ink">
+                                                    <label htmlFor="file-ktp" className="text-xs font-bold text-ink">
                                                         KTP Pimpinan / Penanggung Jawab <span className="text-civic-danger">*</span>
-                                                    </span>
+                                                    </label>
                                                     <span className="text-2xs text-ink-muted font-mono">
                                                         Maks 500 KB
                                                     </span>
