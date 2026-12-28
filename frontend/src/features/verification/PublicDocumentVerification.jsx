@@ -107,7 +107,7 @@ export const PublicDocumentVerification = () => {
           mushafTitle: d.title,
           publisherName: d.publisher_name,
           mushafCategory: d.service_name,
-          signedBy: d.signatories?.[0]?.name_position_snapshot || 'Kepala LPMQ Kemenag RI',
+          signedBy: d.signed_by || 'Kepala LPMQ Kemenag RI',
           signedTitle: 'Kepala Lajnah Pentashihan Mushaf Al-Qur’an',
           signedDate: d.issued_at ? new Date(d.issued_at).toLocaleDateString('id-ID') : '—',
           validUntil: d.valid_until ? new Date(d.valid_until).toLocaleDateString('id-ID') : null,
