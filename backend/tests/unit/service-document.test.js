@@ -1,9 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { prisma } from '../../src/config/database.js';
 import {
+  downloadAdminServiceDocument,
+  downloadPublicServiceDocument,
+} from '../../src/controllers/service-document.controller.js';
+import {
+  createServiceDocument,
   getServiceDocumentFile,
   listPublicServiceDocuments,
+  MAX_SERVICE_DOCUMENT_SIZE,
+  MIME_DOCX,
+  MIME_PDF,
+  validateServiceDocumentFile,
   validateServiceDocumentPdf,
 } from '../../src/services/service-document.service.js';
 import {
@@ -12,6 +24,49 @@ import {
   SERVICE_DOCUMENT_CATEGORIES,
   updateServiceDocumentSchema,
 } from '../../src/validators/service-document.validator.js';
+
+function createZipBuffer(entries) {
+  const fileRecords = [];
+  const cdRecords = [];
+  let offset = 0;
+  for (const { name, content } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const contentBuf = Buffer.from(content || '');
+    const lfh = Buffer.alloc(30 + nameBuf.length);
+    lfh.writeUInt32LE(0x04034b50, 0);
+    lfh.writeUInt16LE(20, 4);
+    lfh.writeUInt32LE(contentBuf.length, 18);
+    lfh.writeUInt32LE(contentBuf.length, 22);
+    lfh.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(lfh, 30);
+    const cdh = Buffer.alloc(46 + nameBuf.length);
+    cdh.writeUInt32LE(0x02014b50, 0);
+    cdh.writeUInt16LE(20, 4);
+    cdh.writeUInt16LE(20, 6);
+    cdh.writeUInt32LE(contentBuf.length, 20);
+    cdh.writeUInt32LE(contentBuf.length, 24);
+    cdh.writeUInt16LE(nameBuf.length, 28);
+    cdh.writeUInt32LE(offset, 42);
+    nameBuf.copy(cdh, 46);
+    fileRecords.push(lfh, contentBuf);
+    cdRecords.push(cdh);
+    offset += lfh.length + contentBuf.length;
+  }
+  const cdBuf = Buffer.concat(cdRecords);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...fileRecords, cdBuf, eocd]);
+}
+
+const validPdfBytes = () => Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
+const validDocxBytes = () => createZipBuffer([
+  { name: '[Content_Types].xml', content: '<Types/>' },
+  { name: 'word/document.xml', content: '<w:document/>' },
+]);
 
 test('service document schemas allow only the six requested categories', () => {
   assert.equal(SERVICE_DOCUMENT_CATEGORIES.length, 6);
@@ -90,4 +145,120 @@ test('service document upload rejects a spoofed PDF before antivirus processing'
     }),
     (error) => error.statusCode === 400 && /PDF/.test(error.message)
   );
+});
+
+test('service document validation accepts valid DOCX and rejects spoofed ZIP or oversized files', async () => {
+  const prevAv = process.env.AV_SCAN_MODE;
+  process.env.AV_SCAN_MODE = 'off';
+  try {
+    const validatedDocx = await validateServiceDocumentFile({
+      originalname: 'template-surat.docx',
+      buffer: validDocxBytes(),
+    });
+    assert.equal(validatedDocx.fileName, 'template-surat.docx');
+    assert.equal(validatedDocx.mimeType, MIME_DOCX);
+    assert.equal(validatedDocx.ext, '.docx');
+
+    const plainZip = createZipBuffer([{ name: 'readme.txt', content: 'bukan docx' }]);
+    await assert.rejects(
+      validateServiceDocumentFile({ originalname: 'palsu.docx', buffer: plainZip }),
+      (error) => error.statusCode === 400 && /DOCX/i.test(error.message)
+    );
+
+    await assert.rejects(
+      validateServiceDocumentFile({ originalname: 'catatan.txt', buffer: Buffer.from('plain text') }),
+      (error) => error.statusCode === 400 && /PDF atau DOCX/.test(error.message)
+    );
+
+    await assert.rejects(
+      validateServiceDocumentFile({
+        originalname: 'besar.docx',
+        buffer: Buffer.alloc(MAX_SERVICE_DOCUMENT_SIZE + 1),
+      }),
+      (error) => error.statusCode === 413 && /15 MB/.test(error.message)
+    );
+  } finally {
+    if (prevAv === undefined) delete process.env.AV_SCAN_MODE;
+    else process.env.AV_SCAN_MODE = prevAv;
+  }
+});
+
+test('create and download service document preserves Content-Type and attachment filename for PDF and DOCX', async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), 'lpmq-svc-doc-'));
+  const prevDir = process.env.SERVICE_DOCUMENTS_STORAGE_DIR;
+  const prevAv = process.env.AV_SCAN_MODE;
+  process.env.SERVICE_DOCUMENTS_STORAGE_DIR = tempDir;
+  process.env.AV_SCAN_MODE = 'off';
+
+  const origTx = prisma.$transaction;
+  const origDelegate = Object.getOwnPropertyDescriptor(prisma, 'serviceDocument');
+  const savedDocs = new Map();
+
+  try {
+    prisma.$transaction = async (fn) => fn({
+      serviceDocument: {
+        create: async ({ data }) => {
+          const row = { id: `doc-${savedDocs.size + 1}`, ...data };
+          savedDocs.set(row.id, row);
+          return row;
+        },
+      },
+      auditLog: { create: async () => ({}) },
+    });
+    Object.defineProperty(prisma, 'serviceDocument', {
+      configurable: true,
+      value: { findUnique: async ({ where }) => savedDocs.get(where.id) || null },
+    });
+
+    const user = { id: 'admin-1' };
+    const createdPdf = await createServiceDocument({
+      data: { title: 'Panduan PDF', category: 'Produk LPMQ', is_published: true },
+      file: { originalname: 'panduan.pdf', buffer: validPdfBytes() },
+      user,
+    });
+    const createdDocx = await createServiceDocument({
+      data: { title: 'Format Surat DOCX', category: 'Produk LPMQ', is_published: true },
+      file: { originalname: 'format-surat.docx', buffer: validDocxBytes() },
+      user,
+    });
+
+    assert.equal(createdPdf.mime_type, MIME_PDF);
+    assert.match(createdPdf.storage_path, /\.pdf$/);
+    assert.equal(createdDocx.mime_type, MIME_DOCX);
+    assert.match(createdDocx.storage_path, /\.docx$/);
+
+    const mockRes = () => {
+      const headers = {};
+      return {
+        headers,
+        statusCode: null,
+        body: null,
+        setHeader(k, v) { headers[k.toLowerCase()] = v; },
+        status(code) { this.statusCode = code; return this; },
+        send(payload) { this.body = payload; return this; },
+      };
+    };
+
+    const resDocx = mockRes();
+    await downloadPublicServiceDocument({ params: { id: createdDocx.id } }, resDocx, (err) => { throw err; });
+    assert.equal(resDocx.statusCode, 200);
+    assert.equal(resDocx.headers['content-type'], MIME_DOCX);
+    assert.match(resDocx.headers['content-disposition'], /^attachment; filename="format-surat\.docx"/);
+    assert.deepEqual(resDocx.body, validDocxBytes());
+
+    const resPdf = mockRes();
+    await downloadAdminServiceDocument({ params: { id: createdPdf.id } }, resPdf, (err) => { throw err; });
+    assert.equal(resPdf.statusCode, 200);
+    assert.equal(resPdf.headers['content-type'], MIME_PDF);
+    assert.match(resPdf.headers['content-disposition'], /^attachment; filename="panduan\.pdf"/);
+  } finally {
+    prisma.$transaction = origTx;
+    if (origDelegate) Object.defineProperty(prisma, 'serviceDocument', origDelegate);
+    else delete prisma.serviceDocument;
+    if (prevDir === undefined) delete process.env.SERVICE_DOCUMENTS_STORAGE_DIR;
+    else process.env.SERVICE_DOCUMENTS_STORAGE_DIR = prevDir;
+    if (prevAv === undefined) delete process.env.AV_SCAN_MODE;
+    else process.env.AV_SCAN_MODE = prevAv;
+    await rm(tempDir, { recursive: true, force: true });
+  }
 });

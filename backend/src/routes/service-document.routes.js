@@ -13,15 +13,17 @@ import {
 
 const router = Router();
 const adminAuth = [authenticate, authorize('ADMIN_INTERNAL', 'SUPERADMIN')];
-const uploadPdf = multer({
+const ALLOWED_EXTENSIONS = ['.pdf', '.docx'];
+const uploadDocument = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024 },
   fileFilter: (req, file, callback) => {
-    if (file.originalname.toLowerCase().endsWith('.pdf')) {
+    const lowerName = String(file.originalname || '').toLowerCase();
+    if (ALLOWED_EXTENSIONS.some((ext) => lowerName.endsWith(ext))) {
       callback(null, true);
       return;
     }
-    callback(Object.assign(new Error('Hanya dokumen PDF yang dapat diunggah.'), { statusCode: 400 }));
+    callback(Object.assign(new Error('Hanya dokumen PDF atau DOCX yang dapat diunggah.'), { statusCode: 400 }));
   },
 });
 
@@ -46,7 +48,7 @@ router.get(
 router.post(
   '/admin/service-documents',
   ...adminAuth,
-  uploadPdf.single('file'),
+  uploadDocument.single('file'),
   validate(createServiceDocumentSchema),
   controller.createServiceDocument
 );
@@ -54,7 +56,7 @@ router.put(
   '/admin/service-documents/:id',
   ...adminAuth,
   validate(serviceDocumentIdSchema),
-  uploadPdf.single('file'),
+  uploadDocument.single('file'),
   validate(updateServiceDocumentSchema),
   controller.updateServiceDocument
 );
