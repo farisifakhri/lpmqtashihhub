@@ -86,7 +86,7 @@ export async function runSupervisionTests({ test, prisma, base, loginAs, adminTo
     const detail = await ok(`/kegiatan/${coaching.id}`, member);
     assert.equal(detail.participants[0].attendance, 'KONFIRMASI');
     await ok(`/kegiatan/${coaching.id}/peserta`, member, 'PATCH', { items: [{ id: detail.participants[0].id, attendance: 'HADIR', pre_score: 60, post_score: 85 }] });
-    await ok(`/kegiatan/${coaching.id}/undangan`, publisherToken, 'POST', { feedback: 'Materi jelas.' });
+    await denied(400, `/kegiatan/${coaching.id}/undangan`, publisherToken, 'POST', { feedback: 'Materi jelas.' });
     const ended = await ok(`/kegiatan/${coaching.id}/aksi/akhiri`, lead, 'POST', {});
     assert.match(ended.report_draft, /tes awal 60\.0 dan tes akhir 85\.0/);
     assert.match(await denied(422, `/kegiatan/${coaching.id}/aksi/sahkan`, head, 'POST', {}), /Laporan belum lengkap/);

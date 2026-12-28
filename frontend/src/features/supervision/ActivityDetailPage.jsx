@@ -155,21 +155,6 @@ function MaterialsTab({ activity, update }) {
   );
 }
 
-function EvaluationTab({ activity }) {
-  const scored = activity.participants.filter(item => item.pre_score !== null && item.post_score !== null);
-  const mean = key => (scored.length ? (scored.reduce((sum, item) => sum + item[key], 0) / scored.length).toFixed(1) : '-');
-  const feedback = activity.participants.filter(item => item.feedback);
-  return (
-    <div className="space-y-4">
-      <Card title="Hasil Tes"><Facts items={[['Peserta dengan nilai lengkap', String(scored.length)], ['Rata-rata tes awal', mean('pre_score')], ['Rata-rata tes akhir', mean('post_score')]]} /></Card>
-      <Card title="Umpan Balik Peserta">
-        {feedback.length ? <ul className="space-y-3">{feedback.map(item => <li key={item.id} className="text-sm"><p className="font-semibold text-ink">{item.name}</p><p className="whitespace-pre-line text-ink">{item.feedback}</p></li>)}</ul>
-          : <p className="text-sm text-ink-muted">Belum ada umpan balik.</p>}
-      </Card>
-    </div>
-  );
-}
-
 function InspectionsTab({ activity, update }) {
   const [target, setTarget] = useState(null);
   const canRecord = activity.permissions.report;
@@ -267,31 +252,19 @@ function ReportTab({ activity, update, onEditing }) {
 
 /** Undangan bagi pentashih yang menjadi peserta (penerbit menjawab dari portalnya). */
 function InvitationBanner({ activity, update }) {
-  const [feedback, setFeedback] = useState('');
-  const { confirm, feedback: canFeedback } = activity.permissions;
   const answer = (data, message) => update.run(() => supervisionApi.answerInvitation(activity.id, data), message).then(done => done && update.reload());
-  if (confirm) {
-    return (
-      <Card title="Anda diundang sebagai peserta">
-        <div className="flex flex-wrap gap-2.5">
-          <Button disabled={update.busy} onClick={() => answer({ hadir: true }, 'Konfirmasi hadir tersimpan.')}>Saya Hadir</Button>
-          <Button variant="outline" disabled={update.busy} onClick={() => answer({ hadir: false }, 'Konfirmasi berhalangan tersimpan.')}>Berhalangan</Button>
-        </div>
-      </Card>
-    );
-  }
-  return canFeedback && (
-    <Card title="Umpan balik Anda">
-      <form className="space-y-3" onSubmit={event => { event.preventDefault(); answer({ feedback }, 'Umpan balik tersimpan.'); }}>
-        <textarea required maxLength={2000} rows={3} aria-label="Umpan balik" className={inputClass} value={feedback} onChange={event => setFeedback(event.target.value)} />
-        <Button type="submit" size="sm" disabled={update.busy}>Kirim</Button>
-      </form>
+  return activity.permissions.confirm && (
+    <Card title="Anda diundang sebagai peserta">
+      <div className="flex flex-wrap gap-2.5">
+        <Button disabled={update.busy} onClick={() => answer({ hadir: true }, 'Konfirmasi hadir tersimpan.')}>Saya Hadir</Button>
+        <Button variant="outline" disabled={update.busy} onClick={() => answer({ hadir: false }, 'Konfirmasi berhalangan tersimpan.')}>Berhalangan</Button>
+      </div>
     </Card>
   );
 }
 
 const TABS = {
-  PEMBINAAN: [['rencana', 'Rencana'], ['peserta', 'Peserta'], ['materi', 'Materi'], ['evaluasi', 'Evaluasi'], ['laporan', 'Laporan']],
+  PEMBINAAN: [['rencana', 'Rencana'], ['peserta', 'Peserta'], ['materi', 'Materi'], ['laporan', 'Laporan']],
   PENGAWASAN: [['rencana', 'Penugasan'], ['pemeriksaan', 'Pemeriksaan'], ['temuan', 'Temuan'], ['laporan', 'Laporan']],
 };
 
@@ -350,7 +323,6 @@ export function ActivityDetailPage({ kind }) {
               {tab === 'rencana' && <PlanTab activity={activity} kind={kind} update={update} />}
               {tab === 'peserta' && <ParticipantsTab activity={activity} update={update} onEditing={setUnsaved} />}
               {tab === 'materi' && <MaterialsTab activity={activity} update={update} />}
-              {tab === 'evaluasi' && <EvaluationTab activity={activity} />}
               {tab === 'pemeriksaan' && <InspectionsTab activity={activity} update={update} />}
               {tab === 'temuan' && <Card title="Temuan">{findings.length ? <FindingLinks items={findings} /> : <p className="text-sm text-ink-muted">Belum ada temuan. Catat temuan dari tab Pemeriksaan.</p>}</Card>}
               {tab === 'laporan' && <ReportTab activity={activity} update={update} onEditing={setUnsaved} />}

@@ -12,16 +12,6 @@ import { ACTIVITY_STATUS, ATTENDANCE, COACHING_TYPES, FINDING_STATUS, METHODS, S
 import { useAction, useLoad } from './useSupervision';
 import { Facts, FileList, FilePicker, Loaded, Pager, Select, Status } from './parts';
 
-function FeedbackForm({ saved, busy, onSubmit }) {
-  const [feedback, setFeedback] = useState(saved || '');
-  return (
-    <form className="space-y-2" onSubmit={event => { event.preventDefault(); onSubmit(feedback); }}>
-      <FormField label="Umpan balik"><textarea required maxLength={2000} rows={3} className={inputClass} value={feedback} onChange={event => setFeedback(event.target.value)} /></FormField>
-      <Button type="submit" size="sm" disabled={busy}>{saved ? 'Perbarui' : 'Kirim'}</Button>
-    </form>
-  );
-}
-
 export function PublisherCoachingPage() {
   const [page, setPage] = useState(1);
   const state = useLoad(() => supervisionApi.listInvitations({ page }), page);
@@ -29,7 +19,7 @@ export function PublisherCoachingPage() {
   const answer = async (activity, data, message) => { if (await run(() => supervisionApi.answerInvitation(activity.id, data), message)) state.reload(); };
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <PageHeader title="Undangan Pembinaan" subtitle="Konfirmasi kehadiran, unduh materi, dan isi umpan balik." />
+      <PageHeader title="Undangan Pembinaan" subtitle="Konfirmasi kehadiran dan unduh materi." />
       <Loaded state={state}>
         {({ items, pagination }) => (items.length ? (
           <>
@@ -48,7 +38,6 @@ export function PublisherCoachingPage() {
                       <Button variant="outline" disabled={busy || mine.attendance === 'BERHALANGAN'} onClick={() => answer(activity, { hadir: false }, 'Konfirmasi berhalangan tersimpan.')}>Berhalangan</Button>
                     </div>
                   )}
-                  {mine.attendance === 'HADIR' && <FeedbackForm saved={mine.feedback} busy={busy} onSubmit={feedback => answer(activity, { feedback }, 'Umpan balik tersimpan.')} />}
                 </div>
               </Card>
             ))}

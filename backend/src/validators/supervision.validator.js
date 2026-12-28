@@ -56,9 +56,7 @@ const score = z.number({ error: 'Nilai harus angka 0-100.' }).int('Nilai harus b
 export const attendanceSchema = { params, body: z.object({ items: z.array(z.object({
   id, attendance: z.enum(['HADIR', 'TIDAK_HADIR']).optional(), pre_score: score, post_score: score,
 }).strict()).min(1, 'Isi minimal satu peserta.').max(500) }) };
-export const invitationSchema = { params, body: z.union([
-  z.object({ hadir: z.boolean() }).strict(), z.object({ feedback: text('Umpan balik', 2000) }).strict(),
-]) };
+export const invitationSchema = { params, body: z.object({ hadir: z.boolean() }).strict() };
 export const setMaterialsSchema = { params, body: z.object({ material_ids: z.array(id).max(50).transform(ids => [...new Set(ids)]) }) };
 export const filesSchema = { params, body: z.object({ file_ids: files(1) }) };
 export const reportSchema = { params, body: z.object({ report_summary: printed('Ringkasan laporan', 10000), recommendation: printed('Rekomendasi', 10000) }) };
