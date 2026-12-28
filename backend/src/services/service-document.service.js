@@ -6,7 +6,7 @@ import { prisma } from '../config/database.js';
 import { fail, audit } from './workflow-utils.js';
 import { executeAntivirusScan } from './clamav.service.js';
 
-export const MAX_SERVICE_DOCUMENT_SIZE = 15 * 1024 * 1024;
+export const MAX_SERVICE_DOCUMENT_SIZE = 2 * 1024 * 1024;
 export const MIME_PDF = 'application/pdf';
 export const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const MAX_DOCX_ENTRIES = 10000;
@@ -70,7 +70,7 @@ async function validateDocxBuffer(buffer) {
 export async function validateServiceDocumentFile(file) {
   const buffer = file?.buffer;
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) fail(400, 'Berkas dokumen PDF atau DOCX wajib diunggah.');
-  if (buffer.length > MAX_SERVICE_DOCUMENT_SIZE) fail(413, 'Ukuran berkas melebihi batas maksimum 15 MB.');
+  if (buffer.length > MAX_SERVICE_DOCUMENT_SIZE) fail(413, 'Ukuran berkas melebihi batas maksimum 2 MB.');
 
   const originalName = String(file.originalname || '')
     .replace(/\\/g, '/')

@@ -35,7 +35,7 @@ describe('ServiceDocumentManagement', () => {
     const fileInput = within(dialog).getByLabelText('Berkas Dokumen *');
     expect(fileInput).toBeInTheDocument();
     expect(fileInput).toHaveAttribute('accept', '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    expect(within(dialog).getByText('Format PDF atau DOCX, ukuran maksimal 15 MB.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Format PDF atau DOCX, ukuran maksimal 2 MB.')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Judul Dokumen *')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Kategori *').querySelectorAll('option')).toHaveLength(6);
     expect(within(dialog).getByText('Publikasikan dokumen ke halaman landing page')).toBeInTheDocument();
@@ -94,6 +94,12 @@ describe('ServiceDocumentManagement', () => {
       target: { files: [new File(['hello'], 'catatan.txt', { type: 'text/plain' })] },
     });
     expect(within(dialog).getByText('Hanya berkas PDF atau DOCX yang dapat diunggah.')).toBeInTheDocument();
+
+    const oversizedFile = new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'terlalu-besar.pdf', {
+      type: 'application/pdf',
+    });
+    fireEvent.change(fileInput, { target: { files: [oversizedFile] } });
+    expect(within(dialog).getByText('Ukuran berkas melebihi batas maksimal 2 MB.')).toBeInTheDocument();
 
     const docxFile = new File(['docx'], 'panduan.docx', {
       type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

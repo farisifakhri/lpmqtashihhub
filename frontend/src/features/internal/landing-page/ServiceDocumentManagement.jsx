@@ -112,7 +112,7 @@ export const ServiceDocumentManagement = () => {
       return;
     }
     if (file.size > SERVICE_DOCUMENT_MAX_BYTES) {
-      setFormError('Ukuran berkas melebihi batas 15 MB.');
+      setFormError('Ukuran berkas melebihi batas maksimal 2 MB.');
       event.target.value = '';
       return;
     }
@@ -408,7 +408,7 @@ export const ServiceDocumentManagement = () => {
                 <div className="rounded-xl border-2 border-dashed border-line bg-surface-subtle p-4">
                   <input id="service-document-file" type="file" accept={SERVICE_DOCUMENT_ACCEPT} onChange={handleFileChange} className="block w-full text-xs text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700" />
                   <p className="mt-2 text-2xs text-ink-muted">
-                    {form.file?.name || (editTarget ? `Berkas tersimpan: ${editTarget.file_name}. Pilih berkas PDF atau DOCX baru (maks. 15 MB) jika ingin menggantinya.` : 'Format PDF atau DOCX, ukuran maksimal 15 MB.')}
+                    {form.file?.name || (editTarget ? `Berkas tersimpan: ${editTarget.file_name}. Pilih berkas PDF atau DOCX baru (maks. 2 MB) jika ingin menggantinya.` : 'Format PDF atau DOCX, ukuran maksimal 2 MB.')}
                   </p>
                 </div>
               </div>

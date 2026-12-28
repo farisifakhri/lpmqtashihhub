@@ -10,7 +10,7 @@ export const SERVICE_DOCUMENT_CATEGORIES = [
 export const SERVICE_DOCUMENT_MIME_PDF = 'application/pdf';
 export const SERVICE_DOCUMENT_MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const SERVICE_DOCUMENT_ACCEPT = `.pdf,.docx,${SERVICE_DOCUMENT_MIME_PDF},${SERVICE_DOCUMENT_MIME_DOCX}`;
-export const SERVICE_DOCUMENT_MAX_BYTES = 15 * 1024 * 1024;
+export const SERVICE_DOCUMENT_MAX_BYTES = 2 * 1024 * 1024;
 
 const ALLOWED_MIME_TYPES = new Set([
   SERVICE_DOCUMENT_MIME_PDF,

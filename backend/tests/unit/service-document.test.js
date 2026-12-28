@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { prisma } from '../../src/config/database.js';
 import {
   downloadAdminServiceDocument,
   downloadPublicServiceDocument,
 } from '../../src/controllers/service-document.controller.js';
+import {
+  handleServiceDocumentUpload,
+  SERVICE_DOCUMENT_MAX_BYTES,
+} from '../../src/routes/service-document.routes.js';
 import {
   createServiceDocument,
   getServiceDocumentFile,
@@ -175,12 +180,49 @@ test('service document validation accepts valid DOCX and rejects spoofed ZIP or 
         originalname: 'besar.docx',
         buffer: Buffer.alloc(MAX_SERVICE_DOCUMENT_SIZE + 1),
       }),
-      (error) => error.statusCode === 413 && /15 MB/.test(error.message)
+      (error) => error.statusCode === 413 && /2 MB/.test(error.message)
     );
+
+    // Berkas tepat 2 MB tetap diterima
+    const exactlyMaxPdf = Buffer.concat([
+      Buffer.from('%PDF-1.4\n'),
+      Buffer.alloc(MAX_SERVICE_DOCUMENT_SIZE - '%PDF-1.4\n%%EOF\n'.length, ' '),
+      Buffer.from('%%EOF\n'),
+    ]);
+    assert.equal(exactlyMaxPdf.length, MAX_SERVICE_DOCUMENT_SIZE);
+    const validatedAtLimit = await validateServiceDocumentFile({
+      originalname: 'pas-2mb.pdf',
+      buffer: exactlyMaxPdf,
+    });
+    assert.equal(validatedAtLimit.mimeType, MIME_PDF);
   } finally {
     if (prevAv === undefined) delete process.env.AV_SCAN_MODE;
     else process.env.AV_SCAN_MODE = prevAv;
   }
+});
+
+test('multer middleware enforces 2 MB limit with clear 413 error message', async () => {
+  assert.equal(SERVICE_DOCUMENT_MAX_BYTES, 2 * 1024 * 1024);
+  assert.equal(MAX_SERVICE_DOCUMENT_SIZE, 2 * 1024 * 1024);
+
+  const boundary = '----LpmqTestBoundary';
+  const payload = Buffer.concat([
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="besar.pdf"\r\nContent-Type: application/pdf\r\n\r\n`),
+    Buffer.alloc(SERVICE_DOCUMENT_MAX_BYTES + 1, 0x20),
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  const req = Readable.from([payload]);
+  req.headers = {
+    'content-type': `multipart/form-data; boundary=${boundary}`,
+    'content-length': String(payload.length),
+  };
+
+  const caught = await new Promise((resolve) => {
+    handleServiceDocumentUpload(req, {}, (err) => resolve(err));
+  });
+  assert.equal(caught?.statusCode, 413);
+  assert.equal(caught?.code, 'FILE_TOO_LARGE');
+  assert.match(caught?.message || '', /2 MB/);
 });
 
 test('create and download service document preserves Content-Type and attachment filename for PDF and DOCX', async () => {
