@@ -5,7 +5,11 @@ import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { PUBLIC_INFORMATION_NAV_ITEMS, PublicHeader } from '@/components/public/PublicHeader';
 import { serviceDocumentApi } from '@/api/service-document.api';
-import { SERVICE_DOCUMENT_CATEGORIES } from './service-document.constants';
+import {
+  getServiceDocumentDownloadName,
+  getServiceDocumentFormat,
+  SERVICE_DOCUMENT_CATEGORIES,
+} from './service-document.constants';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 const PAGE_TITLE = 'Unduh Dokumen Seputar Pelayanan Surat Tanda Tashih/Izin Edar';
@@ -53,7 +57,7 @@ export const DownloadDocumentsPage = () => {
   const handleDownload = async (document) => {
     setDownloadingId(document.id);
     try {
-      await serviceDocumentApi.download(document.id, document.file_name || `${document.title}.pdf`);
+      await serviceDocumentApi.download(document.id, getServiceDocumentDownloadName(document));
     } catch (downloadError) {
       console.error('Gagal mengunduh dokumen pelayanan:', downloadError);
       setDownloadError(downloadError.message || 'Dokumen tidak dapat diunduh. Silakan coba kembali.');
@@ -193,12 +197,27 @@ export const DownloadDocumentsPage = () => {
                 {!loading && !error && documents.length === 0 && (
                   <tr><td colSpan="4" className="px-4 py-12 text-center text-ink-muted">Belum ada dokumen yang tersedia.</td></tr>
                 )}
-                {!loading && !error && documents.map((document, index) => (
+                {!loading && !error && documents.map((document, index) => {
+                  const formatLabel = getServiceDocumentFormat(document);
+                  return (
                   <tr key={document.id} className="transition-colors hover:bg-surface-subtle/70">
                     <td className="px-4 py-4 text-center font-semibold text-ink-muted">
                       {(pagination.page - 1) * pagination.limit + index + 1}
                     </td>
-                    <td className="px-4 py-4 font-semibold leading-relaxed text-ink">{document.title}</td>
+                    <td className="px-4 py-4 font-semibold leading-relaxed text-ink">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{document.title}</span>
+                        <span
+                          className={`inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${
+                            formatLabel === 'DOCX'
+                              ? 'border-brand-200 bg-brand-50 text-brand-800'
+                              : 'border-line bg-surface-subtle text-ink'
+                          }`}
+                        >
+                          {formatLabel}
+                        </span>
+                      </div>
+                    </td>
                     <td className="px-4 py-4">
                       <span className="inline-flex whitespace-normal rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-2xs font-semibold text-brand-800">
                         {document.category}
@@ -217,7 +236,8 @@ export const DownloadDocumentsPage = () => {
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
