@@ -4,6 +4,7 @@ import { forbidPemaraf } from '../utils/pemaraf.js';
 import { findStt } from './supervision-finding.service.js';
 import { VIEW_ROLES, dayOf, pageOf, toDate, todayWib, userBrief } from './supervision-shared.js';
 import { ownedFile } from './storage.service.js';
+import { LEGACY_SOURCE } from './survey.service.js';
 import { audit, fail, requireRole } from './workflow-utils.js';
 
 const DAY = 86_400_000;
@@ -175,7 +176,8 @@ export async function supervisionAlerts(user) {
   const now = new Date();
   const stt = { document_type: 'SURAT_TANDA_TASHIH', status: 'ISSUED' };
   const select = { id: true, document_no: true, issued_at: true, valid_until: true, registration: { select: { title: true, publisher: { select: { legal_name: true } } } } };
-  const missingProof = { ...stt, registration: { documentation_items: { none: { item_type: 'PHYSICAL_EXEMPLAR_RECEIVED', status: { in: ['RECEIVED', 'WAIVED', 'NOT_APPLICABLE'] } } } } };
+  // Eksemplar STT lama diserahkan di sistem lama dan tidak tercatat di sini, jadi bukan bukti yang kurang.
+  const missingProof = { ...stt, registration: { submission_source: { not: LEGACY_SOURCE }, documentation_items: { none: { item_type: 'PHYSICAL_EXEMPLAR_RECEIVED', status: { in: ['RECEIVED', 'WAIVED', 'NOT_APPLICABLE'] } } } } };
   const expiring = { ...stt, valid_until: { gte: now, lte: new Date(now.getTime() + 90 * DAY) } };
   const [expiringCount, expiringItems, proofCount, proofItems, complaints, reprints] = await Promise.all([
     prisma.officialDocument.count({ where: expiring }),

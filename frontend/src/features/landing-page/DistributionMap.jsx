@@ -50,7 +50,7 @@ export const DistributionMap = ({ publishers: providedPublishers }) => {
           Peta Persebaran Penerbit Mushaf Al-Qur’an
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-ink-muted sm:text-sm">
-          Lokasi penerbit mushaf Al-Qur’an yang telah terverifikasi LPMQ. Pilih penanda untuk melihat nama dan alamat.
+          Lokasi penerbit mushaf Al-Qur’an yang telah terverifikasi LPMQ. Pilih penanda untuk melihat nama dan alamat. Sebagian titik adalah perkiraan dari kelurahan, kecamatan, atau kota pada alamat (data wilayah: GeoNames).
         </p>
       </div>
 

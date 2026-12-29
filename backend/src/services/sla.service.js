@@ -356,7 +356,8 @@ async function pentashihanTotal(db, assignments, now, item = {}) {
 export const ACCOUNT_SLA_DAYS = 2;
 const GAP_MS = 60000;
 export async function computeAccountSla(db, reg, now = new Date(), preloaded = {}) {
-  if (!reg?.created_at) return null;
+  // Hasil migrasi tidak punya waktu pemeriksaan (tanggal putusan = tanggal daftar); bila dihitung, tampak selesai 0 menit.
+  if (!reg?.created_at || reg.registration_code?.startsWith('REG-PUB-LAMA-')) return null;
   const target = ACCOUNT_SLA_DAYS * MINUTES_PER_WORKDAY;
   const created = new Date(reg.created_at).getTime();
   // shortcut: 2 query per pendaftaran; batch bila daftar admin terasa lambat.

@@ -17,7 +17,7 @@ export function SupervisionMapPage() {
   const state = useLoad(supervisionApi.map);
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <PageHeader title="Peta Pengawasan" subtitle="Lokasi pemeriksaan (500 terbaru yang memiliki koordinat) dan kantor penerbit." breadcrumbs={[{ label: 'Pengawasan', path: '/internal/pengawasan' }, { label: 'Peta' }]} />
+      <PageHeader title="Peta Pengawasan" subtitle="Lokasi pemeriksaan (500 terbaru yang memiliki koordinat) dan kantor penerbit. Sebagian titik penerbit adalah perkiraan; pastikan alamatnya sebelum berkunjung." breadcrumbs={[{ label: 'Pengawasan', path: '/internal/pengawasan' }, { label: 'Peta' }]} />
       <Loaded state={state}>
         {({ inspections, publishers }) => (
           <>

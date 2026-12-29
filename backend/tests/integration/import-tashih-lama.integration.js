@@ -9,6 +9,8 @@ import { PDFDocument } from 'pdf-lib';
 import { prisma } from '../../src/config/database.js';
 import { openIdentity } from '../../src/services/complaint-identity.service.js';
 import { pendingSurveysForRegistration, registrationsWithPendingSurveys } from '../../src/services/survey.service.js';
+import { getSlaDashboardFullReport } from '../../src/services/dashboard-report.service.js';
+import { supervisionAlerts } from '../../src/services/supervision-reference.service.js';
 import { readStoredFile } from '../../src/services/storage.service.js';
 import { getPublisherCertificatePdf } from '../../src/services/publisher-registration.service.js';
 import { assertIsolatedTestDatabase } from '../../src/utils/test-database.js';
@@ -105,6 +107,13 @@ try {
   await prisma.registration.update({ where: { id: ids[1] }, data: { submission_source: 'WEB' } });
   assert.deepEqual([...await registrationsWithPendingSurveys(ids)], [ids[1]], 'Permohonan biasa tetap dikunci survei, STT lama tidak');
   assert.deepEqual(await pendingSurveysForRegistration(ids[0]), []);
+
+  // Data lama tidak punya waktu kerja maupun catatan eksemplar, jadi tidak boleh mengisi laporan SLA dan peringatan pengawasan.
+  const admin = { id: 'uji', roles: ['SUPERADMIN'] };
+  const slaReport = await getSlaDashboardFullReport({}, admin);
+  assert.equal(slaReport.summary.publisher_verification.count, 0, 'Penerbit lama tidak dihitung memenuhi SLA');
+  assert.equal(slaReport.data_quality.publisher_without_sla_data, await prisma.publisherRegistration.count());
+  assert.equal((await supervisionAlerts(admin)).proof_missing.total, 1, 'Hanya STT dari sistem ini yang ditagih bukti eksemplarnya');
 
   const complaints = await prisma.complaint.findMany({ orderBy: { type: 'asc' }, include: { reporter: true, attachments: true, error_items: true } });
   const printed = complaints.find((item) => item.type === 'KESALAHAN_CETAK');
