@@ -33,8 +33,11 @@ BACKUP_DIR="$work" node scripts/backup-db.js
 gzip "$work"/*.sql
 gzip -t "$work"/*.sql.gz
 
-# Berkas yang tidak berubah ditautkan ke cadangan sebelumnya sehingga tidak memakan ruang lagi.
-rsync -a --exclude=/backups --exclude=/quran-cache ${previous:+--link-dest="$previous/storage"} storage/ "$work/storage/"
+# Di disk yang sama, berkas ditautkan ke aslinya sehingga tidak memakan ruang lagi. Aman karena aplikasi tidak pernah menimpa
+# isi berkas unggahan; yang melindungi dari kerusakan disk adalah salinan di luar server. Di disk lain, tautkan ke cadangan sebelumnya.
+link="${previous:+$previous/storage}"
+if [ "$(stat -c %d storage)" = "$(stat -c %d "$work")" ]; then link="$PWD/storage"; fi
+rsync -a --exclude=/backups --exclude=/quran-cache ${link:+--link-dest="$link"} storage/ "$work/storage/"
 
 final="$TARGET/$(date +%F_%H%M%S)"
 mv "$work" "$final"
