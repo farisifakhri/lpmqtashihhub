@@ -3,6 +3,7 @@ import { supervisionApi } from '@/api/supervision.api';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Modal } from '@/components/ui/Modal';
+import { SearchableSelect } from '@/components/ui/SearchableSelect';
 import { SearchField } from '@/components/ui/SearchField';
 import { KINDS, METHODS, SCALES, inputClass } from './supervision.constants';
 import { useAction, useLoad } from './useSupervision';
@@ -80,7 +81,15 @@ export function ActivityForm({ kind, activity, findingId, initialTitle, onClose,
             </FormField>
             <FormField label="Tujuan"><textarea rows={3} maxLength={5000} className={inputClass} value={form.objective} onChange={set('objective')} /></FormField>
             <FormField label="Ketua tim" hint="Wajib terisi sebelum rencana diajukan.">
-              <Select placeholder="Pilih ketua" options={pentashih.map(item => [item.id, item.name])} value={lead} onChange={event => setLead(event.target.value)} />
+              <SearchableSelect
+                placeholder="Pilih ketua"
+                searchPlaceholder="Cari nama ketua tim..."
+                clearLabel="Pilih ketua (kosongkan)"
+                emptyMessage="Pentashih tidak ditemukan."
+                options={pentashih.map(item => [item.id, item.name])}
+                value={lead}
+                onChange={setLead}
+              />
             </FormField>
             <fieldset>
               <legend className="mb-1.5 text-[13px] font-semibold text-ink">Anggota tim</legend>
