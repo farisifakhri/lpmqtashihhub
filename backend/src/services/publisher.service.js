@@ -260,15 +260,15 @@ export const getPublisherDirectory = async ({ letter, province, search, page = 1
   };
 };
 
-// Versi publik (halaman Informasi): identitas penerbit + nama penanggung jawab.
-// Dirahasiakan: telepon, email, NPWP, dan NIB (keputusan pemilik layanan, 28 Desember 2026).
+// Versi publik (halaman Informasi): identitas penerbit, nama penanggung jawab, dan email.
+// Dirahasiakan: telepon, NPWP, dan NIB (keputusan pemilik layanan, 29 Desember 2026).
 // Pencarian publik juga TIDAK mencocokkan email/telepon — lihat getPublisherDirectory,
 // agar direktori tidak bisa dipakai membalik data (cari penerbit dari nomor/email). Anti-enumerasi.
 export const getPublicPublisherDirectory = async (params) => {
   const result = await getPublisherDirectory(params, { isPublic: true });
   return {
     ...result,
-    items: result.items.map(({ npwp: _npwp, nib: _nib, phone: _phone, email: _email, ...row }) => row),
+    items: result.items.map(({ npwp: _npwp, nib: _nib, phone: _phone, ...row }) => row),
   };
 };
 

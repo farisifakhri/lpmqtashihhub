@@ -15,7 +15,7 @@ const formatDate = (value) => (value ? new Date(value).toLocaleDateString('id-ID
 
 // Isi Direktori Penerbit Mushaf Al-Qur'an, meniru struktur direktori lama (tashih.lpmqkemenag.id/info-penerbit):
 // seluruh data, per huruf awal, per provinsi, dan pencarian spesifik. Dipakai halaman Super Admin dan halaman
-// Informasi publik; fetchDirectory menentukan endpoint, showSensitive menampilkan telepon, email, NPWP, dan NIB (internal saja).
+// Informasi publik; fetchDirectory menentukan endpoint, showSensitive menampilkan telepon, NPWP, dan NIB (internal saja).
 export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) => {
   const [tab, setTab] = useState('all');
   const [letter, setLetter] = useState('A');
@@ -63,7 +63,7 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
     setPage(1);
   };
   const summary = state.summary;
-  const columnCount = showSensitive ? 7 : 5;
+  const columnCount = showSensitive ? 7 : 6;
   const pagination = state.pagination;
   const tabLabel = (key, label) => (key === 'all' && summary ? `${label} · ${summary.total} Penerbit` : label);
 
@@ -215,7 +215,7 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
 
         {!state.error && (
           <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm" aria-busy={state.loading}>
-            <table className={`w-full ${showSensitive ? 'min-w-[960px]' : 'min-w-[640px]'} text-left text-sm`}>
+            <table className={`w-full ${showSensitive ? 'min-w-[960px]' : 'min-w-[820px]'} text-left text-sm`}>
               <caption className="sr-only">Daftar penerbit mushaf Al-Qur’an</caption>
               <thead className="border-b border-line bg-surface-subtle text-xs font-bold uppercase tracking-wide text-ink-muted">
                 <tr>
@@ -224,7 +224,7 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
                   <th scope="col" className="px-4 py-3">Alamat Penerbit</th>
                   <th scope="col" className="w-44 px-4 py-3">Penanggung Jawab Penerbit</th>
                   {showSensitive && <th scope="col" className="w-36 px-4 py-3">Telepon Penerbit</th>}
-                  {showSensitive && <th scope="col" className="w-52 px-4 py-3">Email Penerbit</th>}
+                  <th scope="col" className="w-52 px-4 py-3">Email Penerbit</th>
                   <th scope="col" className="w-20 px-4 py-3 text-center">Aksi</th>
                 </tr>
               </thead>
@@ -250,7 +250,7 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
                     </td>
                     <td className="px-4 py-4 text-ink">{item.pic_name || '-'}</td>
                     {showSensitive && <td className="px-4 py-4 text-ink">{item.phone || '-'}</td>}
-                    {showSensitive && <td className="break-all px-4 py-4 text-ink">{item.email || '-'}</td>}
+                    <td className="break-all px-4 py-4 text-ink">{item.email || '-'}</td>
                     <td className="px-4 py-4 text-center">
                       <button
                         type="button"
@@ -291,7 +291,8 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
               ['Provinsi', detail.province],
               ['Disetujui', formatDate(detail.verified_at)],
               ['Penanggung Jawab', detail.pic_name],
-              ...(showSensitive ? [['Telepon', detail.phone], ['Email', detail.email], ['NPWP', detail.npwp], ['NIB', detail.nib]] : []),
+              ['Email', detail.email],
+              ...(showSensitive ? [['Telepon', detail.phone], ['NPWP', detail.npwp], ['NIB', detail.nib]] : []),
             ].map(([label, value, wide]) => (
               <div key={label} className={wide ? 'sm:col-span-2' : ''}>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</dt>
