@@ -108,7 +108,7 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
       publisher: { legal_name: 'PT Pustaka Imam Bonjol' },
       service_type: { name: 'Mushaf Standar Usmani' },
       created_at: '2026-11-05T09:00:00Z',
-      foreign_metadata: { jenis_mushaf: 'Mushaf Al-Quran 30 Juz', sizes: [{ ukuran: '14,8 x 21 cm' }, { ukuran: '21 x 29 cm' }] },
+      foreign_metadata: { jenis_mushaf: 'Mushaf Al-Quran 30 Juz', sizes: [{ ukuran: '14,8 x 21 cm' }, { ukuran: '21x29' }] },
       official_documents: [],
     };
 
@@ -166,7 +166,7 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
     });
     const [, payload] = DocumentationApiModule.documentationApi.createOfficialDocument.mock.calls[0];
     expect(payload.stt_volumes).toHaveLength(2);
-    expect(payload.stt_volumes[1]).toMatchObject({ kode: 'I2IA42024091', ukuran: '21 x 29 cm', jenis_mushaf_pegon: 'مصحف القران 30 جزء', penerbit: 'PT Pustaka Imam Bonjol' });
+    expect(payload.stt_volumes[1]).toMatchObject({ kode: 'I2IA42024091', ukuran: '21 x 29 cm', ukuran_pegon: '٢١ x ٢٩ چ م', jenis_mushaf_pegon: 'مصحف القران 30 جزء', penerbit: 'PT Pustaka Imam Bonjol' });
     expect(payload.stt_volumes[0].hijri_pegon).toMatch(/ ه$/);
   });
 

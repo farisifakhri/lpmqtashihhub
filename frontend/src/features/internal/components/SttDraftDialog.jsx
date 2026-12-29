@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { FileCheck2, Plus, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { toPegon, toArabicDigits, masehiPegon, hijriPegon } from '@/lib/pegon';
+import { toPegon, toArabicDigits, withCm, masehiPegon, hijriPegon } from '@/lib/pegon';
 
 const INPUT = 'w-full h-9 px-2.5 border border-line-strong rounded-lg text-xs text-ink bg-surface focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 outline-none';
 const PEGON_INPUT = `${INPUT} mt-1 text-sm bg-brand-50/40`;
@@ -10,7 +10,7 @@ const PEGON_INPUT = `${INPUT} mt-1 text-sm bg-brand-50/40`;
 const TEXT_FIELDS = [
   { key: 'jenis_mushaf', label: 'Jenis Mushaf', convert: toPegon },
   { key: 'penerbit', label: 'Nama Penerbit', convert: toPegon },
-  { key: 'ukuran', label: 'Ukuran', convert: (value) => toArabicDigits(toPegon(value)) }, // template STT memakai angka Arab
+  { key: 'ukuran', label: 'Ukuran', convert: (value) => toArabicDigits(toPegon(withCm(value))) }, // template STT memakai angka Arab
 ];
 
 const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
@@ -20,7 +20,7 @@ const withDate = (row, iso) => ({ ...row, tanggal_masehi: iso, masehi_pegon: mas
 const newRow = (registration, size = {}) => {
   const meta = registration?.foreign_metadata || {};
   const base = { kode: '' };
-  const values = { jenis_mushaf: meta.jenis_mushaf || '', penerbit: registration?.publisher?.legal_name || '', ukuran: size.ukuran || '' };
+  const values = { jenis_mushaf: meta.jenis_mushaf || '', penerbit: registration?.publisher?.legal_name || '', ukuran: withCm(size.ukuran) };
   for (const { key, convert } of TEXT_FIELDS) Object.assign(base, { [key]: values[key], [`${key}_pegon`]: convert(values[key]) });
   return withDate(base, todayIso());
 };

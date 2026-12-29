@@ -56,6 +56,10 @@ export const toPegon = (text) => String(text || '')
   })
   .join(' ');
 
+// Penerbit mengisi "29,7x20" pada kolom berlabel cm; STT wajib menulis satuannya. Isian selain panjang x lebar (mis. "A4") dibiarkan.
+export const withCm = (size) => String(size || '').trim()
+  .replace(/^(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(?:cm)?$/i, '$1 x $2 cm');
+
 // Angka Latin -> angka Arab (dipakai kolom ukuran: "14,8" -> "١٤،٨")
 export const toArabicDigits = (text) => String(text || '')
   .replace(/(\d),(\d)/g, '$1،$2')
