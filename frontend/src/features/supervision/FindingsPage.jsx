@@ -31,13 +31,15 @@ export function FindingsPage() {
         <Select aria-label="Provinsi" placeholder="Semua provinsi" options={(provinces.data || []).map(item => [item.nama, item.nama])} value={filters.province} onChange={event => set('province', event.target.value)} />
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-ink"><input type="checkbox" checked={filters.mine} onChange={event => set('mine', event.target.checked)} /> Hanya yang melibatkan saya</label>
       </div>
-      {filters.province && <p className="text-xs text-ink-muted">Provinsi mengikuti lokasi pemeriksaan. Temuan dari aduan tidak punya lokasi pemeriksaan, jadi tidak ikut ditampilkan.</p>}
+      {filters.province && <p className="text-xs text-ink-muted">Provinsi mengikuti lokasi pemeriksaan. Untuk temuan dari aduan, provinsi mengikuti domisili pelapor.</p>}
       <Loaded state={state}>
         {({ items, pagination }) => (
           <div className="space-y-3" aria-busy={state.loading}>
             <DataTable caption="Daftar temuan" rows={items} empty="Belum ada temuan yang cocok." columns={[
               ['Temuan', item => <><Link to={`/internal/temuan/${item.id}`} className="font-semibold text-brand-fg hover:underline">{item.finding_no}</Link><span className="block text-xs text-ink-muted">{[item.error_type, formatVerse(item.surah, item.ayah)].filter(Boolean).join(', ')}</span></>],
-              ['Mushaf', item => <>{item.mushaf.title}<span className="block text-xs text-ink-muted">{item.mushaf.publisher_name}</span></>],
+              ['Judul mushaf', item => item.mushaf.title],
+              ['Penerbit', item => item.publisher?.legal_name || item.mushaf.publisher_name],
+              ['Provinsi', item => (item.inspection ? item.inspection.province || '-' : <>{[...new Set(item.complaints.map(({ complaint }) => complaint.province_name))].join(', ') || '-'}<span className="block text-xs text-ink-muted">Domisili pelapor</span></>)],
               ['Tingkat', item => <Status map={SEVERITY} value={item.severity} />],
               ['Tenggat', item => <>{formatDay(item.due_on)}{item.no_response && <Badge variant="danger" className="mt-1">Tidak menanggapi</Badge>}</>],
               ['Status', item => <Status map={FINDING_STATUS} value={item.status} />],

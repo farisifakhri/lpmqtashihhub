@@ -9,6 +9,7 @@ import { ActivityForm } from './ActivityForm';
 import { ComplianceDetailPage } from './CompliancePages';
 import { FindingForm } from './FindingForm';
 import { FindingsPage } from './FindingsPage';
+import { emptyMushaf } from './MushafFields';
 import { PublisherFindingsPage } from './PublisherPages';
 import { sendQueuedInspection } from './inspection-queue';
 
@@ -237,6 +238,17 @@ describe('formulir temuan', () => {
     fireEvent.change(screen.getByLabelText(/^Surah/), { target: { value: '2' } });
     expect(screen.getByLabelText(/^Ayat/)).toHaveAttribute('max', '286');
   });
+  it('menarik nama penerbit dari data terdaftar dan menandai nama yang tidak terdaftar', async () => {
+    supervisionApi.options.mockResolvedValue({ publishers: [{ id: 'p1', legal_name: 'PT Mushaf Satu' }] });
+    const { container } = render(<FindingForm initialMushaf={emptyMushaf} onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    const input = screen.getByLabelText(/^Penerbit/);
+    await waitFor(() => expect(container.querySelector('datalist option')).toHaveValue('PT Mushaf Satu'));
+    expect(input).toHaveAttribute('list', container.querySelector('datalist').id);
+    fireEvent.change(input, { target: { value: 'pt mushaf satu' } });
+    expect(screen.getByText('Penerbit terdaftar.')).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'asdasd' } });
+    expect(screen.getByText(/tidak ada di daftar penerbit terverifikasi/)).toBeInTheDocument();
+  });
 });
 
 describe('analisis pengawasan', () => {
@@ -248,7 +260,19 @@ describe('analisis pengawasan', () => {
     await screen.findByRole('option', { name: 'DKI Jakarta' });
     fireEvent.change(screen.getByLabelText('Provinsi'), { target: { value: 'DKI Jakarta' } });
     await waitFor(() => expect(supervisionApi.listFindings).toHaveBeenLastCalledWith(expect.objectContaining({ province: 'DKI Jakarta', page: 1 })));
-    expect(screen.getByText(/Temuan dari aduan tidak punya lokasi/)).toBeInTheDocument();
+    expect(screen.getByText(/temuan dari aduan, provinsi mengikuti domisili pelapor/)).toBeInTheDocument();
+  });
+  it('menampilkan nama penerbit terkini dan provinsi dari pemeriksaan atau aduan pada daftar temuan', async () => {
+    const finding = { error_type: 'Tanpa STT', severity: 'MAYOR', status: 'BARU' };
+    supervisionApi.provinces.mockResolvedValue([]);
+    supervisionApi.listFindings.mockResolvedValue({ items: [
+      { ...finding, id: 't1', finding_no: 'TM-1', mushaf: { title: 'Mushaf A', publisher_name: 'Nama Lama' }, publisher: { legal_name: 'PT Nama Baru' }, inspection: { province: 'Jawa Barat' } },
+      { ...finding, id: 't2', finding_no: 'TM-2', mushaf: { title: 'Mushaf B', publisher_name: 'Penerbit Tak Terdaftar' }, publisher: null, inspection: null, complaints: ['Banten', 'Banten', 'Bali'].map(province_name => ({ complaint: { province_name } })) },
+    ], pagination: { page: 1, totalPages: 1, total: 2 } });
+    render(<MemoryRouter><FindingsPage /></MemoryRouter>);
+    expect(await screen.findByRole('row', { name: /TM-1.*Mushaf A.*PT Nama Baru.*Jawa Barat/ })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /TM-2.*Mushaf B.*Penerbit Tak Terdaftar.*Banten, Bali.*Domisili pelapor/ })).toBeInTheDocument();
+    expect(screen.queryByText('Nama Lama')).not.toBeInTheDocument();
   });
   it('menampilkan profil kepatuhan beserta sanksi dan riwayat binaan penerbit itu', async () => {
     supervisionApi.coachingHistory.mockResolvedValue(empty);

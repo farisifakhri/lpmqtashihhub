@@ -159,6 +159,9 @@ export async function runSupervisionTests({ test, prisma, base, loginAs, adminTo
     await denied(422, '/temuan', member, 'POST', { ...body, ayah: 287 });
     await denied(400, '/temuan', member, 'POST', { ...body, surah: undefined });
     findingId = (await ok('/temuan', member, 'POST', body, 201)).id;
+    const listed = (await ok(`/temuan?province=${encodeURIComponent('DKI Jakarta')}&search=${encodeURIComponent(publisher.legal_name)}`, head)).items.find(item => item.id === findingId);
+    assert.equal(listed.publisher.legal_name, publisher.legal_name);
+    assert.equal(listed.inspection.province, 'DKI Jakarta');
     assert.ok(await prisma.notification.count({ where: { type: 'FINDING_CRITICAL', user_id: headId } }));
     assert.match(await denied(403, `/temuan/${findingId}/aksi/verifikasi`, lead, 'POST', {}), /pernah mentashih/);
     await denied(403, `/temuan/${findingId}/aksi/verifikasi`, member, 'POST', {});
@@ -233,6 +236,9 @@ export async function runSupervisionTests({ test, prisma, base, loginAs, adminTo
     assert.ok(context.similar_findings.some(item => item.id === created.id));
     const merged = await ok(`/assigned-complaints/${second.id}/temuan/${created.id}/gabung`, member, 'POST', {});
     assert.equal(merged.complaints.length, 2);
+    const byProvince = async name => (await ok(`/temuan?province=${encodeURIComponent(name)}&search=${encodeURIComponent(created.finding_no)}`, head)).items;
+    assert.deepEqual((await byProvince('DKI Jakarta')).map(item => item.complaints), [[first, second].map(() => ({ complaint: { province_name: 'DKI Jakarta' } }))]);
+    assert.deepEqual(await byProvince('Bali'), []);
     await ok(`/temuan/${created.id}/aksi/verifikasi`, member, 'POST', {});
     await ok(`/temuan/${created.id}/aksi/kirim`, member, 'POST', { due_on: tomorrow });
     const seen = JSON.stringify([

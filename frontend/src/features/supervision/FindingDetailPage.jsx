@@ -107,7 +107,7 @@ export function FindingDetailPage() {
                   <Card title="Rincian">
                     <Facts items={[
                       ['Lokasi ayat', formatVerse(finding.surah, finding.ayah)], ['Halaman', finding.page], ['Uraian', finding.description, true],
-                      ['Penerbit', `${mushaf.publisher_name}${finding.publisher?.user_id ? '' : ' (belum punya akun)'}`], ['Nomor STT', mushaf.stt_number || 'Tidak ada'],
+                      ['Penerbit', `${finding.publisher?.legal_name || mushaf.publisher_name}${finding.publisher?.user_id ? '' : ' (belum punya akun)'}`], ['Nomor STT', mushaf.stt_number || 'Tidak ada'],
                       ['Asal mushaf', ORIGINS[mushaf.origin]], ['Tahun cetak', mushaf.print_year], ['Tenggat penerbit', formatDay(finding.due_on)],
                       ['Dicatat oleh', `${finding.recorded_by.name}, ${formatTime(finding.created_at)}`],
                       ['Verifikator', finding.verifiers.map(item => item.name).join(', ')], finding.closing_note && ['Catatan penutupan', finding.closing_note, true],
