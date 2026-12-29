@@ -304,6 +304,7 @@ export async function listFindings(query, user) {
     and.push({ OR: [
       { finding_no: { contains: search } }, { error_type: { contains: search } },
       { mushaf: { title: { contains: search } } }, { mushaf: { publisher_name: { contains: search } } },
+      { publisher: { legal_name: { contains: search } } },
     ] });
   }
   if (mine) {
@@ -320,7 +321,9 @@ export async function listFindings(query, user) {
       where, orderBy: [{ created_at: 'desc' }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit,
       select: {
         id: true, finding_no: true, error_type: true, severity: true, status: true, surah: true, ayah: true, due_on: true, no_response: true, created_at: true,
-        mushaf: { select: { title: true, publisher_name: true } }, inspection: { select: { province: true } },
+        mushaf: { select: { title: true, publisher_name: true } },
+        publisher: { select: { id: true, legal_name: true } },
+        inspection: { select: { province: true } },
       },
     }),
   ]);

@@ -336,6 +336,39 @@ describe('analisis pengawasan', () => {
     await waitFor(() => expect(supervisionApi.listFindings).toHaveBeenLastCalledWith(expect.objectContaining({ province: 'DKI Jakarta', page: 1 })));
     expect(screen.getByText(/Temuan dari aduan tidak punya lokasi/)).toBeInTheDocument();
   });
+  it('menampilkan kolom Nama Penerbit di antara Temuan dan Mushaf', async () => {
+    supervisionApi.provinces.mockResolvedValue([]);
+    supervisionApi.listFindings.mockResolvedValue({
+      items: [
+        {
+          id: 't1',
+          finding_no: 'TM-0002/LPMQ/XII/2026',
+          error_type: 'Desain berubah tanpa tashih baru',
+          severity: 'KRITIS',
+          status: 'BARU',
+          mushaf: { title: 'Mushaf Standar', publisher_name: 'Nama Cadangan' },
+          publisher: { id: 'pub-1', legal_name: 'PT Pustaka Quran' },
+        },
+        {
+          id: 't2',
+          finding_no: 'TM-0001/LPMQ/XII/2026',
+          error_type: 'Ayat hilang atau salah',
+          severity: 'KRITIS',
+          status: 'BARU',
+          mushaf: { title: 'Mushaf Tanpa Akun', publisher_name: 'CV Cahaya Ilahi' },
+        },
+      ],
+      pagination: { page: 1, totalPages: 1, total: 2 },
+    });
+    render(<MemoryRouter><FindingsPage /></MemoryRouter>);
+
+    const headers = (await screen.findAllByRole('columnheader')).map(th => th.textContent);
+    expect(headers).toEqual(['Temuan', 'Nama Penerbit', 'Mushaf', 'Tingkat', 'Tenggat', 'Status']);
+    expect(screen.getByRole('link', { name: 'PT Pustaka Quran' })).toHaveAttribute('href', '/internal/kepatuhan-penerbit/pub-1');
+    expect(screen.getByText('CV Cahaya Ilahi')).toBeInTheDocument();
+    expect(screen.getByText('Mushaf Standar')).toBeInTheDocument();
+    expect(screen.queryByText('Nama Cadangan')).toBeNull();
+  });
   it('menampilkan profil kepatuhan beserta sanksi dan riwayat binaan penerbit itu', async () => {
     supervisionApi.coachingHistory.mockResolvedValue(empty);
     supervisionApi.getCompliance.mockResolvedValue({
