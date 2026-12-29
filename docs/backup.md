@@ -1,6 +1,6 @@
 # Cadangan otomatis
 
-`scripts/backup.sh` mencadangkan database dan berkas unggahan (`backend/storage`) ke `~/backup-lpmq/<tanggal>_<jam>/`. Yang disimpan 14 cadangan terakhir. Berkas yang tidak berubah tidak memakan ruang lagi.
+`scripts/backup.sh` mencadangkan database dan berkas unggahan (`backend/storage`) ke `~/backup-lpmq/<tanggal>_<jam>/`. Yang disimpan 14 cadangan terakhir. Berkas unggahan ditautkan ke aslinya (*hard link*), jadi cadangan di disk yang sama hampir tidak memakan ruang. Berkas yang terhapus tetap bisa dipulihkan, tetapi kerusakan disk mengenai keduanya. Karena itu salinan di luar server wajib berjalan.
 
 Tidak ikut dicadangkan: `backend/.env`. Simpan `COMPLAINT_IDENTITY_KEY` dan `JWT_SECRET` di tempat rahasia di luar server. Tanpa kunci itu, identitas pengadu tidak dapat dibaca lagi walaupun database pulih.
 
