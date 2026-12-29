@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
 import { assertActionReady, canRunAction, createActivity, draftReport, updateActivity } from '../../src/services/supervision-activity.service.js';
 import { stripJpegMetadata } from '../../src/services/supervision-finding.service.js';
-import { printable, renderAssignmentLetter } from '../../src/services/supervision-letter.service.js';
+import { printable, renderActivityReport, renderAssignmentLetter } from '../../src/services/supervision-letter.service.js';
 import { sttThreshold } from '../../src/services/supervision-reminder.service.js';
 import { timeliness } from '../../src/services/tashih-recap.service.js';
 import { createActivitySchema, updateActivitySchema } from '../../src/validators/supervision.validator.js';
+import { pdfTextLines } from './pdf-text.js';
 
 const kepala = { id: 'kepala', roles: ['KEPALA_LPMQ'] };
 const activity = { status: 'DIAJUKAN', kind: 'PEMBINAAN', created_by_id: 'kepala', members: [{ user_id: 'a', role: 'KETUA' }], starts_on: '2026-12-25', participants: [], inspections: [], files: [] };
@@ -210,6 +211,18 @@ test('teks PDF: transliterasi disederhanakan dan surat dengan teks panjang tetap
     members: Array.from({ length: 30 }, (_, index) => ({ name: `Pentashih ${index}`, nip: null, role: index ? 'ANGGOTA' : 'KETUA' })), approver: { name: 'Kepala', nip: null }, approved_on: '2026-12-22',
   });
   assert.equal(Buffer.from(bytes).subarray(0, 5).toString(), '%PDF-');
+});
+
+test('laporan pembinaan menampilkan foto dokumentasi; PDF dan foto rusak disebut namanya', async () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const data = { kind: 'PEMBINAAN', activity_no: 'PB-0001', title: 'Pembinaan', starts_on: '2026-12-22', ends_on: '2026-12-22', members: [], participants: [], materials: [], summary: 'Selesai.', documentation_count: 5 };
+  const photo = { name: 'foto.png', mime_type: 'image/png', bytes: png };
+  const text = (await pdfTextLines(await renderActivityReport('id-1', data, true, [
+    photo, photo, photo, { name: 'daftar-hadir.pdf', mime_type: 'application/pdf', bytes: null }, { name: 'rusak.jpg', mime_type: 'image/jpeg', bytes: Buffer.from('rusak') },
+  ]))).join('\n');
+  assert.match(text, /Foto 3/);
+  assert.doesNotMatch(text, /Foto 4|5 berkas/);
+  assert.match(text, /daftar-hadir\.pdf, rusak\.jpg/);
 });
 
 test('draf laporan memakai tanggal Indonesia', () => {

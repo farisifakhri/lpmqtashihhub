@@ -5,6 +5,7 @@ import { ENV } from '../../src/config/env.js';
 import { encryptLegacyReporters } from '../../src/services/complaint-identity.service.js';
 import { runSupervisionReminders } from '../../src/services/supervision-reminder.service.js';
 import { todayWib, toDate } from '../../src/services/supervision-shared.js';
+import { pdfTextLines } from '../unit/pdf-text.js';
 
 // Kriteria penerimaan konsep "Pembinaan Pentashihan dan Pengawasan Mushaf" serta rekap pelaporan pentashih.
 export async function runSupervisionTests({ test, prisma, base, loginAs, adminToken, publisherToken, publisherBToken, serviceId }) {
@@ -102,7 +103,9 @@ export async function runSupervisionTests({ test, prisma, base, loginAs, adminTo
     assert.equal(done.status, 'SELESAI');
     const pdf = await raw(`/kegiatan/${coaching.id}/laporan.pdf`, lead);
     assert.equal(pdf.headers.get('content-type'), 'application/pdf');
-    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+    const pdfBytes = Buffer.from(await pdf.arrayBuffer());
+    assert.equal(pdfBytes.subarray(0, 5).toString(), '%PDF-');
+    assert.match((await pdfTextLines(pdfBytes)).join('\n'), /Foto 1/, 'foto dokumentasi tampil di laporan');
     assert.equal((await raw(letterPath)).status, 200);
     await denied(409, `/kegiatan/${coaching.id}/dokumentasi/${done.files[0].id}`, lead, 'DELETE');
     assert.deepEqual(done.timeline.filter(item => item.action === 'STATUS_TRANSITION').map(item => item.to),

@@ -15,7 +15,7 @@ import { ActivityForm } from './ActivityForm';
 import { FindingForm } from './FindingForm';
 import { ACTIVITY_STATUS, ATTENDANCE, FINDING_STATUS, KINDS, METHODS, SCALES, SEVERITY, formatPeriod, formatTime, inputClass } from './supervision.constants';
 import { useAction, useLoad } from './useSupervision';
-import { ActionDialog, DataTable, Facts, FileList, Loaded, Status, Timeline, UploadButton } from './parts';
+import { ActionDialog, DataTable, Facts, FileList, Loaded, Status, Timeline, UploadButton, toReportPhoto } from './parts';
 
 const ACTIONS = {
   ajukan: { title: 'Ajukan rencana ke Kepala LPMQ?', message: 'Rencana tidak dapat diubah selama menunggu keputusan.', confirmLabel: 'Ajukan' },
@@ -274,8 +274,8 @@ function ReportTab({ activity, update, onEditing }) {
           </form>
         ) : <Facts items={[['Ringkasan', activity.report_summary, true], ['Rekomendasi', activity.recommendation, true]]} />}
       </Card>
-      <Card title="Dokumentasi" subtitle="Minimal satu berkas agar laporan dapat disahkan."
-        headerAction={editable && <UploadButton label="Unggah" disabled={update.busy} onUploaded={files => update(() => supervisionApi.addDocumentation(activity.id, files.map(file => file.id)), 'Dokumentasi tersimpan.')} />}>
+      <Card title="Dokumentasi" subtitle={`${activity.kind === 'PEMBINAAN' ? 'Foto tampil di laporan PDF. ' : ''}Minimal satu berkas agar laporan dapat disahkan.`}
+        headerAction={editable && <UploadButton label="Unggah" prepare={activity.kind === 'PEMBINAAN' ? toReportPhoto : undefined} disabled={update.busy} onUploaded={files => update(() => supervisionApi.addDocumentation(activity.id, files.map(file => file.id)), 'Dokumentasi tersimpan.')} />}>
         <FileList files={activity.files} onRemove={editable ? async item => {
           if (await confirmAction({ title: 'Hapus dokumentasi?', message: item.file?.file_name, confirmLabel: 'Hapus', variant: 'danger' })) update(() => supervisionApi.removeDocumentation(activity.id, item.id), 'Dokumentasi dihapus.');
         } : undefined} />

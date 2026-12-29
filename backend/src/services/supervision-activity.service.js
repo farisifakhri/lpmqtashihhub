@@ -3,7 +3,8 @@ import { prisma } from '../config/database.js';
 import { kepalaSigner } from '../utils/officials.js';
 import { forbidPemaraf } from '../utils/pemaraf.js';
 import { getNextDocumentNumber } from './document-number.service.js';
-import { linkCoaching } from './supervision-finding.service.js';
+import { readStoredFile } from './storage.service.js';
+import { linkCoaching, stripJpegMetadata } from './supervision-finding.service.js';
 import { period, renderAssignmentLetter, renderActivityReport } from './supervision-letter.service.js';
 import {
   VIEW_ROLES, dayOf, fileInclude, headIds, notify, ownedFileIds, pageOf, timeline, toDate, todayWib, userBrief,
@@ -555,12 +556,19 @@ export async function getAssignmentLetterPdf(id) {
   return { bytes: await renderAssignmentLetter(id, activity.letter_snapshot), filename: pdfName('surat-tugas', activity.assignment_letter_no) };
 }
 
+// Dokumentasi terkunci setelah laporan sah, jadi fotonya aman dibaca langsung. Metadata (lokasi GPS) dibuang karena laporan terbuka lewat QR.
+const documentationFiles = activity => Promise.all(activity.files.map(async ({ file_id: fileId, file }) => {
+  const bytes = file.mime_type.startsWith('image/') ? await readStoredFile(fileId).catch(() => null) : null;
+  return { name: file.file_name, mime_type: file.mime_type, bytes: bytes && file.mime_type === 'image/jpeg' ? stripJpegMetadata(bytes) : bytes };
+}));
+
 /** Laporan sah dari isi beku; sebelum disahkan hanya pratinjau DRAF tanpa QR untuk pihak internal. */
 export async function getReportPdf(id, { draft = false } = {}) {
   const activity = await load(prisma, id);
   if (!activity.report_snapshot && !(draft && RUNNING.includes(activity.status))) fail(404, 'Laporan belum disahkan.');
+  const documentation = activity.kind === 'PEMBINAAN' ? await documentationFiles(activity) : [];
   return {
-    bytes: await renderActivityReport(id, activity.report_snapshot || reportSnapshot(activity), !activity.report_snapshot),
+    bytes: await renderActivityReport(id, activity.report_snapshot || reportSnapshot(activity), !activity.report_snapshot, documentation),
     filename: pdfName('laporan', activity.activity_no),
   };
 }
