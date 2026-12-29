@@ -131,12 +131,9 @@ export function draftReport(activity) {
   const when = period({ starts_on: dayOf(activity.starts_on), ends_on: dayOf(activity.ends_on) });
   if (activity.kind === 'PEMBINAAN') {
     const present = activity.participants.filter(item => item.attendance === 'HADIR');
-    const scored = present.filter(item => item.pre_score !== null && item.post_score !== null);
-    const mean = key => (scored.reduce((sum, item) => sum + item[key], 0) / scored.length).toFixed(1);
     return [
       `Kegiatan "${activity.title}" dilaksanakan pada ${when} dan dihadiri ${present.length} dari ${activity.participants.length} peserta.`,
       activity.materials.length ? `Materi yang disampaikan: ${activity.materials.map(({ material }) => material.title).join(', ')}.` : '',
-      scored.length ? `Rata-rata nilai tes awal ${mean('pre_score')} dan tes akhir ${mean('post_score')} dari ${scored.length} peserta.` : '',
     ].filter(Boolean).join('\n');
   }
   const findings = activity.inspections.flatMap(item => item.findings);
@@ -287,7 +284,7 @@ export async function updateActivity(id, { target_publisher_ids: targetPublisher
 }
 
 // ---------------------------------------------------------------------------
-// Peserta, kehadiran, evaluasi
+// Peserta dan kehadiran
 // ---------------------------------------------------------------------------
 const tellParticipants = (tx, activity, participants, type, title, message) => {
   const send = (items, target) => notify(tx, items.map(participantUser), type, `${title}: ${activity.title}`, target, message);
@@ -335,7 +332,7 @@ export async function removeParticipant(id, participantId, user, req) {
 export async function recordAttendance(id, { items }, user, req) {
   await withActivity(id, async (tx, activity) => {
     requireMember(activity, user);
-    requireStatus(activity, ['BERLANGSUNG'], 'Kehadiran dan nilai hanya dapat diisi saat kegiatan berlangsung.');
+    requireStatus(activity, ['BERLANGSUNG'], 'Kehadiran hanya dapat diisi saat kegiatan berlangsung.');
     const known = new Set(activity.participants.map(item => item.id));
     if (items.some(item => !known.has(item.id))) fail(404, 'Peserta tidak ditemukan pada kegiatan ini.');
     for (const { id: participantId, ...data } of items) await tx.supervisionParticipant.update({ where: { id: participantId }, data });
@@ -354,7 +351,7 @@ export async function listMyInvitations(query, user) {
     prisma.supervisionParticipant.findMany({
       where, orderBy: [{ activity: { starts_on: 'desc' } }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit,
       select: {
-        id: true, attendance: true, pre_score: true, post_score: true,
+        id: true, attendance: true,
         activity: { select: {
           id: true, activity_no: true, title: true, status: true, coaching_type: true, method: true, objective: true, location: true, province: true, starts_on: true, ends_on: true,
           materials: { select: { material: { select: { id: true, title: true, version: true, file_id: true } } } },
@@ -449,7 +446,7 @@ const reportSnapshot = activity => ({
   coaching_type: activity.coaching_type, method: activity.method, object_type: activity.object_type, objective: activity.objective,
   location: activity.location, province: activity.province, starts_on: dayOf(activity.starts_on), ends_on: dayOf(activity.ends_on),
   members: activity.members.map(member => ({ ...person(member.user), role: member.role })),
-  participants: activity.participants.map(item => ({ name: item.name, attendance: ATTENDANCE_LABEL[item.attendance], pre_score: item.pre_score, post_score: item.post_score })),
+  participants: activity.participants.map(item => ({ name: item.name, attendance: ATTENDANCE_LABEL[item.attendance] })),
   materials: activity.materials.map(({ material }) => `${material.title} (versi ${material.version})`),
   inspections: activity.inspections.map(item => ({
     date: todayWib(item.inspected_at), mushaf: item.mushaf.title, publisher: item.mushaf.publisher_name, stt_number: item.mushaf.stt_number, place: item.place,

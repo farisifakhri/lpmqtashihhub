@@ -153,10 +153,10 @@ export async function renderActivityReport(id, data, isDraft) {
   letter.heading('Tim pelaksana');
   teamTable(letter, data.members);
   if (coaching) {
-    letter.heading('Peserta dan evaluasi');
+    letter.heading('Peserta');
     letter.table(
-      [{ label: 'No.', width: 30 }, { label: 'Nama', width: 235 }, { label: 'Kehadiran', width: 100 }, { label: 'Tes awal', width: 55 }, { label: 'Tes akhir', width: 55 }],
-      data.participants.map((item, index) => [index + 1, item.name, item.attendance, item.pre_score, item.post_score]),
+      [{ label: 'No.', width: 30 }, { label: 'Nama', width: 325 }, { label: 'Kehadiran', width: 120 }],
+      data.participants.map((item, index) => [index + 1, item.name, item.attendance]),
     );
     if (data.materials.length) { letter.heading('Materi'); data.materials.forEach(item => letter.text(`- ${item}`)); }
   } else {

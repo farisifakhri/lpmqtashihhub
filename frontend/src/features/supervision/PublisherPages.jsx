@@ -29,7 +29,6 @@ export function PublisherCoachingPage() {
                   <Facts items={[
                     ['Waktu', formatPeriod(activity)], ['Status', ACTIVITY_STATUS[activity.status][0]], ['Metode', METHODS[activity.method]],
                     ['Tempat', [activity.location, activity.province].filter(Boolean).join(', ')], activity.objective && ['Tujuan', activity.objective, true],
-                    mine.pre_score !== null && ['Nilai tes awal', String(mine.pre_score)], mine.post_score !== null && ['Nilai tes akhir', String(mine.post_score)],
                   ]} />
                   {activity.materials.length > 0 && <div><h3 className="mb-2 text-sm font-bold text-ink">Materi</h3><FileList files={activity.materials.map(item => ({ id: item.id, file_id: item.file_id, file: { file_name: `${item.title} (versi ${item.version})` } }))} /></div>}
                   {activity.status === 'DISETUJUI' && (

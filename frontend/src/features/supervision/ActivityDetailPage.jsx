@@ -125,19 +125,11 @@ function ParticipantsTab({ activity, update, onEditing }) {
   const known = new Set(activity.participants.flatMap(item => [item.publisher_id, item.user_id]).filter(Boolean));
   const dirty = Object.keys(edits).length > 0;
   useEffect(() => { onEditing(dirty); return () => onEditing(false); }, [dirty, onEditing]);
-  const value = (item, key) => edits[item.id]?.[key] ?? item[key] ?? '';
-  const edit = (item, key, next) => setEdits(current => ({ ...current, [item.id]: { ...current[item.id], [key]: next } }));
+  const value = item => edits[item.id] ?? item.attendance;
   const save = async () => {
-    const score = input => (input === '' ? null : Number(input));
-    const items = Object.entries(edits).map(([id, data]) => ({
-      id, ...(data.attendance && { attendance: data.attendance }),
-      ...('pre_score' in data && { pre_score: score(data.pre_score) }), ...('post_score' in data && { post_score: score(data.post_score) }),
-    }));
-    if (await update(() => supervisionApi.recordAttendance(activity.id, items), 'Kehadiran dan nilai tersimpan.')) setEdits({});
+    const items = Object.entries(edits).map(([id, attendance]) => ({ id, attendance }));
+    if (await update(() => supervisionApi.recordAttendance(activity.id, items), 'Kehadiran tersimpan.')) setEdits({});
   };
-  const scoreInput = (key, label) => item => (record ? (
-    <input type="number" min={0} max={100} aria-label={`${label} ${item.name}`} className={`${inputClass} w-20`} value={value(item, key)} onChange={event => edit(item, key, event.target.value)} />
-  ) : item[key] ?? '-');
   const participants = options.data && [
     ...options.data.publishers.map(item => ({ id: `p:${item.id}`, raw: item.id, label: item.legal_name, hint: 'Penerbit' })),
     ...options.data.pentashih.map(item => ({ id: `u:${item.id}`, raw: item.id, label: item.name, hint: 'Pentashih' })),
@@ -151,24 +143,22 @@ function ParticipantsTab({ activity, update, onEditing }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ink-muted">
           {activity.participants.length} peserta
-          {record && '. Catat kehadiran dan nilai tes, lalu simpan.'}
+          {record && '. Catat kehadiran, lalu simpan.'}
           {!record && canEdit && !activity.participants.length && ' · Tambahkan minimal satu peserta agar rencana dapat diajukan.'}
         </p>
         <div className="flex gap-2">
           {canEdit && <Button variant="outline" size="sm" onClick={() => setAdding(true)}>Tambah Peserta</Button>}
-          {record && <Button size="sm" disabled={!dirty || update.busy} onClick={save}>Simpan Kehadiran dan Nilai</Button>}
+          {record && <Button size="sm" disabled={!dirty || update.busy} onClick={save}>Simpan Kehadiran</Button>}
         </div>
       </div>
       <DataTable caption="Peserta pembinaan" rows={activity.participants} empty="Belum ada peserta. Klik Tambah Peserta untuk memilih penerbit atau pentashih sebagai sasaran pembinaan." columns={[
         ['Peserta', item => <>{item.name}<span className="block text-xs text-ink-muted">{item.publisher ? 'Penerbit' : 'Pentashih'}{item.publisher && !item.publisher.user_id && ' · belum punya akun, undang manual'}</span></>],
         ['Kehadiran', item => (record ? (
-          <select aria-label={`Kehadiran ${item.name}`} className={inputClass} value={value(item, 'attendance')} onChange={event => edit(item, 'attendance', event.target.value)}>
-            {!['HADIR', 'TIDAK_HADIR'].includes(value(item, 'attendance')) && <option value={item.attendance} disabled>{ATTENDANCE[item.attendance][0]}</option>}
+          <select aria-label={`Kehadiran ${item.name}`} className={inputClass} value={value(item)} onChange={event => setEdits(current => ({ ...current, [item.id]: event.target.value }))}>
+            {!['HADIR', 'TIDAK_HADIR'].includes(value(item)) && <option value={item.attendance} disabled>{ATTENDANCE[item.attendance][0]}</option>}
             <option value="HADIR">Hadir</option><option value="TIDAK_HADIR">Tidak hadir</option>
           </select>
         ) : <Status map={ATTENDANCE} value={item.attendance} />)],
-        ['Nilai tes awal', scoreInput('pre_score', 'Nilai tes awal')],
-        ['Nilai tes akhir', scoreInput('post_score', 'Nilai tes akhir')],
         ...(canRemove ? [['Aksi', item => <Button variant="ghost" size="sm" disabled={update.busy} onClick={() => update(() => supervisionApi.removeParticipant(activity.id, item.id), 'Peserta dihapus.')}>Hapus</Button>]] : []),
       ]} />
       {adding && (participants

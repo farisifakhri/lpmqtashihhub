@@ -138,7 +138,7 @@ export const FilePicker = ({ files, onChange, label }) => (
 
 const AUDIT_LABELS = {
   SUPERVISION_CREATED: 'Rencana dibuat', SUPERVISION_UPDATED: 'Rencana diubah', SUPERVISION_PARTICIPANTS_ADDED: 'Peserta ditambah', SUPERVISION_PARTICIPANT_REMOVED: 'Peserta dihapus',
-  SUPERVISION_ATTENDANCE_RECORDED: 'Kehadiran atau nilai dicatat', SUPERVISION_INVITATION_ANSWERED: 'Undangan ditanggapi', SUPERVISION_MATERIALS_SET: 'Materi diatur',
+  SUPERVISION_ATTENDANCE_RECORDED: 'Kehadiran dicatat', SUPERVISION_INVITATION_ANSWERED: 'Undangan ditanggapi', SUPERVISION_MATERIALS_SET: 'Materi diatur',
   SUPERVISION_DOCUMENTATION_ADDED: 'Dokumentasi diunggah', SUPERVISION_DOCUMENTATION_REMOVED: 'Dokumentasi dihapus', SUPERVISION_REPORT_SAVED: 'Laporan disimpan', INSPECTION_RECORDED: 'Pemeriksaan dicatat',
   FINDING_RECORDED: 'Temuan dicatat', FINDING_EVIDENCE_ADDED: 'Bukti ditambah', COMPLAINT_LINKED_TO_FINDING: 'Aduan ditautkan', FINDING_VERIFIER_APPOINTED: 'Verifikator pengganti ditunjuk',
   FINDING_COACHING_LINKED: 'Pembinaan ditautkan', SANCTION_PROPOSED: 'Sanksi diusulkan', SANCTION_DECIDED: 'Sanksi diputus',
