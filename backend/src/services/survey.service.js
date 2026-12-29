@@ -616,8 +616,12 @@ export async function assertSurveyRegistrationAccess(registrationId, user) {
   if (!user.publisherId || reg.publisher_id !== user.publisherId) fail(403, 'Pengajuan ini bukan milik penerbit Anda.');
 }
 
+// Permohonan dari sistem lama: STT-nya sudah terbit di sana, jadi tidak dikunci oleh survei sistem ini.
+export const LEGACY_SOURCE = 'LEGACY_IMPORT';
+
 // Survei yang wajib diisi penerbit sebelum mencetak STT: seluruh survei AKTIF yang punya pertanyaan.
 export async function listSurveysForRegistration(registrationId) {
+  if (await prisma.registration.count({ where: { id: registrationId, submission_source: LEGACY_SOURCE } })) return [];
   const surveys = await prisma.survey.findMany({
     where: { status: 'AKTIF', items: { some: {} } },
     orderBy: [{ sort_order: 'asc' }, { created_at: 'asc' }],
@@ -653,7 +657,8 @@ export async function registrationsWithPendingSurveys(registrationIds) {
     where: { status: 'AKTIF', items: { some: {} } },
     select: { responses: { where: { registration_id: { in: registrationIds } }, select: { registration_id: true } } },
   });
-  return new Set(registrationIds.filter((id) => surveys.some((s) => !s.responses.some((r) => r.registration_id === id))));
+  const legacy = new Set((await prisma.registration.findMany({ where: { id: { in: registrationIds }, submission_source: LEGACY_SOURCE }, select: { id: true } })).map((r) => r.id));
+  return new Set(registrationIds.filter((id) => !legacy.has(id) && surveys.some((s) => !s.responses.some((r) => r.registration_id === id))));
 }
 
 export async function submitSurveyResponse(surveyId, registrationId, data, user, req) {
