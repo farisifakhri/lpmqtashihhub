@@ -28,6 +28,7 @@
     "test:load": "node scripts/load-test-isolated.js",
     "db:clean-launch": "node scripts/clean-launch-data.js",
     "db:import-lama": "node scripts/import-tashih-lama.js",
+    "db:import-password": "node scripts/import-password-penerbit.js",
     "db:cleanup-preview": "node scripts/cleanup-test-data.js",
     "db:cleanup-perorangan-preview": "node scripts/cleanup-perorangan-publishers.js",
     "db:cleanup-perorangan": "node scripts/cleanup-perorangan-publishers.js --execute",

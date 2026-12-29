@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import bcrypt from 'bcryptjs';
 import { PDFDocument } from 'pdf-lib';
 import { prisma } from '../../src/config/database.js';
 import { openIdentity } from '../../src/services/complaint-identity.service.js';
@@ -16,8 +17,9 @@ const database = assertIsolatedTestDatabase(process.env.DATABASE_URL);
 const legacy = database.replace(/_test$/, '_lama_test');
 const url = new URL(process.env.DATABASE_URL);
 url.pathname = `/${legacy}`;
-const run = (...args) => new Promise((resolve) => {
-  execFile(process.execPath, ['scripts/import-tashih-lama.js', ...args], { env: { ...process.env, LEGACY_DATABASE_URL: url.toString() } }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, output: stdout + stderr }));
+const run = (...args) => runScript('scripts/import-tashih-lama.js', ...args);
+const runScript = (script, ...args) => new Promise((resolve) => {
+  execFile(process.execPath, [script, ...args], { env: { ...process.env, LEGACY_DATABASE_URL: url.toString() } }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, output: stdout + stderr }));
 });
 const sql = (statement) => prisma.$executeRawUnsafe(statement);
 const table = async (name, columns, ...rows) => {
@@ -31,8 +33,8 @@ await sql(`CREATE DATABASE \`${legacy}\` CHARACTER SET utf8mb4`);
 try {
   const now = '2025-05-05 20:00:00';
   await table('cms_privileges', ['name'], { id: 1, name: 'Super Administrator' }, { id: 2, name: 'Penerbit' });
-  await table('cms_users', ['name', 'email', 'password', 'id_cms_privileges', 'status', 'id_m_jenis_lembaga', 'pic', 'pic_phone', 'phone', 'address', 'npwp_value', 'nib_value', 'nomor_induk_penerbit', 'surat_permohonan', 'akte_notaris', 'company_profile', 'npwp', 'nib', 'scan_ktp', time],
-    { id: 5, name: 'PT Lama', email: 'Lama@Contoh.test', password: '$2y$10$abc', id_cms_privileges: 2, status: 'Aktif', id_m_jenis_lembaga: 2, pic: 'Budi', phone: '0812', address: 'Jl. Lama', nomor_induk_penerbit: '33.1', surat_permohonan: 'uploads/surat.jpg', npwp: 'uploads/shell.pdf', created_at: now },
+  await table('cms_users', ['name', 'email', 'password', 'password_value', 'id_cms_privileges', 'status', 'id_m_jenis_lembaga', 'pic', 'pic_phone', 'phone', 'address', 'npwp_value', 'nib_value', 'nomor_induk_penerbit', 'surat_permohonan', 'akte_notaris', 'company_profile', 'npwp', 'nib', 'scan_ktp', time],
+    { id: 5, name: 'PT Lama', email: 'Lama@Contoh.test', password: bcrypt.hashSync('PasswordLama1', 4).replace(/^\$2[ab]\$/, '$2y$'), password_value: 'PasswordLama1', id_cms_privileges: 2, status: 'Aktif', id_m_jenis_lembaga: 2, pic: 'Budi', phone: '0812', address: 'Jl. Lama', nomor_induk_penerbit: '33.1', surat_permohonan: 'uploads/surat.jpg', npwp: 'uploads/shell.pdf', created_at: now },
     { id: 6, name: 'PT Ditolak', email: 'tolak@contoh.test', id_cms_privileges: 2, status: 'Ditolak', created_at: now });
   await table('countries', ['name'], { id: 1, name: 'Mesir' });
   await table('proses_pentashihan', ['nomor_registrasi', 'jenis_permohonan', 'id_cms_users', 'id_m_jenis_naskah', 'id_m_jenis_mushaf', 'nama_produk', 'nama_percetakan', 'penanggung_jawab_produk', 'gambar_cover', 'nama_penerbit_asal', 'nama_lembaga_pentashih_asal', 'id_countries', 'status', time, removed],
@@ -116,6 +118,17 @@ try {
   assert.equal(await prisma.surveyResponse.count({ where: { registration_id: ids[0] } }), 1, 'Hanya kiriman pertama yang tertaut ke permohonan');
   assert.equal((await prisma.documentNumberSequence.findUnique({ where: { sequence_key: 'SURAT_TANDA_TASHIH' } })).last_number, 1234, 'Nomor yang lebih tinggi tidak boleh diturunkan');
   assert.equal((await run(`--berkas=${folder}`, '--execute')).code, 1, 'Pemindahan kedua harus ditolak');
+
+  // Password penerbit: hanya hash yang disalin, dan password baru tidak ditimpa.
+  const script = 'scripts/import-password-penerbit.js';
+  const hashOf = async () => (await prisma.user.findUnique({ where: { id: user.id } })).password_hash;
+  assert.match((await runScript(script)).output, /Yang akan disalin: 1/);
+  assert.equal(await hashOf(), null, 'Pratinjau tidak boleh menulis');
+  assert.match((await runScript(script, '--execute')).output, /SELESAI\. 1 password disalin/);
+  assert.ok(await bcrypt.compare('PasswordLama1', await hashOf()), 'Password lama harus bisa dipakai masuk');
+  await prisma.user.update({ where: { id: user.id }, data: { password_hash: 'password-baru' } });
+  assert.match((await runScript(script, '--execute')).output, /SELESAI\. 0 password disalin/);
+  assert.equal(await hashOf(), 'password-baru');
   console.log('Pemindahan data tashih lama: lolos.');
 } finally {
   await sql(`DROP DATABASE \`${legacy}\``);
