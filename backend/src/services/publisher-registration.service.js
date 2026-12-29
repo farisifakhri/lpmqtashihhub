@@ -1159,6 +1159,9 @@ export async function getPublisherCertificatePdf(idOrCode, user = null) {
       where: { registration_code: idOrCode },
       include: { publisher: true },
     });
+    // Kode hasil migrasi berurutan dan mudah ditebak, sedangkan sertifikat memuat NPWP/NIB. Diperiksa dari data, bukan dari input,
+    // karena MySQL menyamakan huruf besar dan kecil.
+    if (reg?.registration_code.startsWith('REG-PUB-LAMA-')) reg = null;
   }
 
   if (!reg) {
