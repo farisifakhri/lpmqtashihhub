@@ -10,6 +10,7 @@ import { prisma } from '../../src/config/database.js';
 import { openIdentity } from '../../src/services/complaint-identity.service.js';
 import { pendingSurveysForRegistration, registrationsWithPendingSurveys } from '../../src/services/survey.service.js';
 import { readStoredFile } from '../../src/services/storage.service.js';
+import { getPublisherCertificatePdf } from '../../src/services/publisher-registration.service.js';
 import { assertIsolatedTestDatabase } from '../../src/utils/test-database.js';
 
 // Dijalankan setelah clean-launch-data.integration.js: butuh database uji yang sudah dibersihkan.
@@ -118,6 +119,14 @@ try {
   assert.equal(await prisma.surveyResponse.count({ where: { registration_id: ids[0] } }), 1, 'Hanya kiriman pertama yang tertaut ke permohonan');
   assert.equal((await prisma.documentNumberSequence.findUnique({ where: { sequence_key: 'SURAT_TANDA_TASHIH' } })).last_number, 1234, 'Nomor yang lebih tinggi tidak boleh diturunkan');
   assert.equal((await run(`--berkas=${folder}`, '--execute')).code, 1, 'Pemindahan kedua harus ditolak');
+
+  // Kode hasil migrasi berurutan, jadi tidak boleh membuka sertifikat (NPWP/NIB) tanpa login.
+  const legacyRegistration = await prisma.publisherRegistration.findFirst({ where: { user_id: user.id } });
+  assert.match(legacyRegistration.registration_code, /^REG-PUB-LAMA-/);
+  for (const code of [legacyRegistration.registration_code, legacyRegistration.registration_code.toLowerCase()]) {
+    await assert.rejects(getPublisherCertificatePdf(code), { statusCode: 404 });
+  }
+  assert.equal((await getPublisherCertificatePdf(legacyRegistration.id)).content.subarray(0, 5).toString(), '%PDF-', 'Pemilik dan admin memakai ID, tetap bisa membuka');
 
   // Password penerbit: hanya hash yang disalin, dan password baru tidak ditimpa.
   const script = 'scripts/import-password-penerbit.js';
