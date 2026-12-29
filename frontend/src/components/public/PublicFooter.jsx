@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import logoTashih from '@/assets/logo-lpmq1.webp';
+import logoLpmq from '@/assets/logo-lpmq-kemenag-putih.webp';
 import logoyt from '@/assets/logoyt.webp';
 import logox from '@/assets/logox.webp';
 import logoig from '@/assets/logoig.webp';
@@ -48,7 +49,11 @@ export const PublicFooter = ({ handleNavigate }) => (
   <footer className="bg-brand-950 text-white">
     <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-10 px-5 py-10 sm:px-8 md:grid-cols-2 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.7fr)] lg:gap-8 lg:px-12 lg:py-12">
       <div className="space-y-4">
-        <img src={logoTashih} alt="Logo Tashih LPMQ" className="w-32 max-w-full object-contain" />
+        <div className="flex items-center gap-4">
+          <img src={logoTashih} alt="Logo Tashih LPMQ" className="h-12 w-auto object-contain" />
+          <div className="h-10 w-px bg-white/25" />
+          <img src={logoLpmq} alt="Logo LPMQ Kementerian Agama" className="h-10 w-auto object-contain" />
+        </div>
         <address className="space-y-1 text-xs not-italic leading-relaxed text-white/85">
           <p>Gedung Bayt Al-Qur'an &amp; Museum Istiqlal</p>
           <p>Jalan Raya TMII Pintu I Jakarta Timur 13560</p>

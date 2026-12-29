@@ -508,9 +508,9 @@ describe('LandingPage sections and navigation', () => {
     expect(columns).toHaveClass('lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.7fr)]');
     expect(identityColumn.querySelector('img')).toHaveAttribute('alt', 'Logo Tashih LPMQ');
     expect(identityColumn.querySelector('img').src).toContain('logo-lpmq1.webp');
-    expect(identityColumn.querySelector('img').nextElementSibling).toBe(
-      identityColumn.querySelector('address')
-    );
+    const lpmqLogo = within(identityColumn).getByRole('img', { name: 'Logo LPMQ Kementerian Agama' });
+    expect(lpmqLogo.parentElement).toBe(identityColumn.querySelector('img').parentElement);
+    expect(lpmqLogo.parentElement.nextElementSibling).toBe(identityColumn.querySelector('address'));
     expect(identityColumn.querySelector('address').nextElementSibling).toHaveAttribute(
       'class',
       expect.stringContaining('flex')
