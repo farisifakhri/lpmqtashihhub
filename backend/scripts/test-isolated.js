@@ -48,6 +48,7 @@ try {
     // Terakhir: tes ini menghapus semua penerbit dan permohonan di database uji.
     await run(process.execPath, ['tests/integration/clean-launch-data.integration.js']);
     await run(process.execPath, ['tests/integration/import-tashih-lama.integration.js']);
+    await run(process.execPath, ['tests/integration/isi-titik-penerbit.integration.js']);
   }
 } catch (error) {
   console.error(error.message);
