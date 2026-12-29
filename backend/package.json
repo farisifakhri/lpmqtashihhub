@@ -27,6 +27,7 @@
     "db:backup": "node scripts/backup-db.js",
     "test:load": "node scripts/load-test-isolated.js",
     "db:clean-launch": "node scripts/clean-launch-data.js",
+    "db:import-lama": "node scripts/import-tashih-lama.js",
     "db:cleanup-preview": "node scripts/cleanup-test-data.js",
     "db:cleanup-perorangan-preview": "node scripts/cleanup-perorangan-publishers.js",
     "db:cleanup-perorangan": "node scripts/cleanup-perorangan-publishers.js --execute",

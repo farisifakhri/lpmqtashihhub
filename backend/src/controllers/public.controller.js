@@ -117,7 +117,8 @@ const toPublicData = (doc) => {
     is_valid: doc.status === 'ISSUED' && !isExpired,
     signatories: doc.signatories,
     // Daftar signatories juga memuat Pemaraf; yang menetapkan STT hanya Kepala LPMQ.
-    signed_by: isStt(doc) ? kepalaSigner(parsed(doc.content_snapshot).final_signature?.signed_by).name : null,
+    // STT dari sistem lama tidak mencatat penandatangannya, bisa jadi pejabat sebelumnya.
+    signed_by: isStt(doc) && !parsed(doc.content_snapshot).legacy ? kepalaSigner(parsed(doc.content_snapshot).final_signature?.signed_by).name : null,
     original_file_available: doc.document_type === 'SURAT_TANDA_TASHIH' && Boolean(doc.file_id),
     // Pembanding mushaf di tangan pembaca dengan mushaf yang ditashih: QR di cover bisa saja disalin.
     volumes: (parsed(doc.content_snapshot).stt_volumes || []).map(({ kode, ukuran }) => ({ kode, ukuran })),
