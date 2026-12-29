@@ -1,6 +1,6 @@
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { supervisionApi } from '@/api/supervision.api';
 import { SURAHS, formatVerse } from '@/lib/surah';
@@ -153,13 +153,99 @@ describe('rincian kegiatan', () => {
     fireEvent.change(screen.getByLabelText(/Provinsi/), { target: { value: 'DKI Jakarta' } });
     fireEvent.change(screen.getByLabelText(/Tanggal mulai/), { target: { value: '2026-12-28' } });
     fireEvent.change(screen.getByLabelText(/Tanggal selesai/), { target: { value: '2026-12-29' } });
-    fireEvent.change(screen.getByLabelText(/Ketua tim/), { target: { value: 'u1' } });
+    fireEvent.click(screen.getByLabelText(/Ketua tim/));
+    fireEvent.click(screen.getByRole('option', { name: 'Tashih A' }));
 
     fireEvent.submit(container.ownerDocument.querySelector('form'));
     await waitFor(() => expect(supervisionApi.createActivity).toHaveBeenCalledWith(expect.objectContaining({
       kind: 'PEMBINAAN',
       title: 'Pembinaan Wilayah Barat',
+      members: [{ user_id: 'u1', role: 'KETUA' }],
       target_publisher_ids: ['pub-2'],
+    })));
+    expect(onSaved).toHaveBeenCalled();
+  });
+  it('menyediakan dropdown Ketua tim dengan pencarian di atas, keyboard, reset pilihan, dan Escape tanpa menutup modal', async () => {
+    supervisionApi.options.mockResolvedValue({
+      pentashih: [
+        { id: 'u1', name: 'H. Ahmad Fauzi' },
+        { id: 'u2', name: 'Ust. Muhammad Ridwan' },
+        { id: 'u3', name: 'Dr. Siti Aminah' },
+      ],
+      publishers: [],
+      instruments: [{ id: 'ins-1', name: 'Instrumen Peredaran', version: 1 }],
+      materials: [],
+    });
+    supervisionApi.provinces.mockResolvedValue([{ kode: '31', nama: 'DKI Jakarta' }]);
+    const onClose = vi.fn();
+    const onSaved = vi.fn();
+    supervisionApi.createActivity.mockResolvedValue({ id: 'pw-new', kind: 'PENGAWASAN' });
+
+    const { container } = render(<ActivityForm kind="PENGAWASAN" onClose={onClose} onSaved={onSaved} />);
+
+    // 1. Klik field Ketua tim membuka panel dropdown dengan kolom pencarian fokus di bagian atas
+    const leaderTrigger = await screen.findByRole('combobox', { name: /Ketua tim/ });
+    expect(leaderTrigger).toHaveTextContent('Pilih ketua');
+    expect(leaderTrigger).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(leaderTrigger);
+    expect(leaderTrigger).toHaveAttribute('aria-expanded', 'true');
+    const searchBox = screen.getByRole('searchbox', { name: 'Cari nama ketua tim...' });
+    expect(searchBox).toHaveFocus();
+
+    // 2. Ketik kata kunci menyaring daftar pentashih (case-insensitive) & tampilkan state kosong jika tidak cocok
+    fireEvent.change(searchBox, { target: { value: 'tidak-ada' } });
+    const listbox = screen.getByRole('listbox');
+    expect(within(listbox).getByText('Pentashih tidak ditemukan.')).toBeInTheDocument();
+    expect(within(listbox).queryByRole('option')).toBeNull();
+
+    // 3. Menekan Escape menutup dropdown tanpa menutup modal form
+    fireEvent.keyDown(searchBox, { key: 'Escape' });
+    expect(screen.queryByRole('searchbox', { name: 'Cari nama ketua tim...' })).toBeNull();
+    expect(leaderTrigger).toHaveAttribute('aria-expanded', 'false');
+    expect(onClose).not.toHaveBeenCalled();
+
+    // 4. Klik di luar area dropdown menutup panel dan mereset kata kunci pencarian
+    fireEvent.click(leaderTrigger);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Cari nama ketua tim...' }), { target: { value: 'fauzi' } });
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('searchbox', { name: 'Cari nama ketua tim...' })).toBeNull();
+
+    // 5. Buka kembali: kata kunci tereset; cari "ridwan", pilih via Enter, dan verifikasi tersinkron dengan Anggota tim
+    fireEvent.click(leaderTrigger);
+    const searchBoxAgain = screen.getByRole('searchbox', { name: 'Cari nama ketua tim...' });
+    expect(searchBoxAgain).toHaveValue('');
+    fireEvent.change(searchBoxAgain, { target: { value: 'ridwan' } });
+    const filteredListbox = screen.getByRole('listbox');
+    expect(within(filteredListbox).getByRole('option', { name: 'Ust. Muhammad Ridwan' })).toBeInTheDocument();
+    expect(within(filteredListbox).queryByRole('option', { name: 'H. Ahmad Fauzi' })).toBeNull();
+
+    fireEvent.keyDown(searchBoxAgain, { key: 'Enter' });
+    expect(leaderTrigger).toHaveTextContent('Ust. Muhammad Ridwan');
+    expect(screen.queryByLabelText('Ust. Muhammad Ridwan')).toBeNull();
+
+    // 6. Uji opsi kosongkan pilihan, lalu pilih ulang dengan klik untuk submit
+    fireEvent.click(leaderTrigger);
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Pilih ketua (kosongkan)' }));
+    expect(leaderTrigger).toHaveTextContent('Pilih ketua');
+
+    fireEvent.click(leaderTrigger);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Cari nama ketua tim...' }), { target: { value: 'aminah' } });
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Dr. Siti Aminah' }));
+    expect(leaderTrigger).toHaveTextContent('Dr. Siti Aminah');
+
+    // Submit form dan pastikan Ketua tim terkirim benar dalam payload members
+    fireEvent.change(screen.getByLabelText(/Judul kegiatan/), { target: { value: 'Pengawasan Jawa Barat' } });
+    fireEvent.change(screen.getByLabelText(/Objek pengawasan/), { target: { value: 'PEREDARAN' } });
+    fireEvent.change(screen.getByLabelText(/Provinsi/), { target: { value: 'DKI Jakarta' } });
+    fireEvent.change(screen.getByLabelText(/Tanggal mulai/), { target: { value: '2026-12-28' } });
+    fireEvent.change(screen.getByLabelText(/Tanggal selesai/), { target: { value: '2026-12-29' } });
+
+    fireEvent.submit(container.ownerDocument.querySelector('form'));
+    await waitFor(() => expect(supervisionApi.createActivity).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'PENGAWASAN',
+      title: 'Pengawasan Jawa Barat',
+      members: [{ user_id: 'u3', role: 'KETUA' }],
     })));
     expect(onSaved).toHaveBeenCalled();
   });
