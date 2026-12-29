@@ -12,6 +12,9 @@ import { DataTable, Loaded, Pager, Select, Status } from './parts';
 
 const labels = map => Object.entries(map).map(([key, [label]]) => [key, label]);
 const publisherNameOf = item => item.publisher?.legal_name || item.mushaf?.publisher_name || '-';
+const provinceOf = ({ inspection, complaints = [] }) => (inspection || !complaints.length ? inspection?.province || '-' : (
+  <>{[...new Set(complaints.map(({ complaint }) => complaint.province_name))].join(', ')}<span className="block text-xs text-ink-muted">Domisili pelapor</span></>
+));
 
 export function FindingsPage() {
   const [search, setSearch] = useState('');
@@ -32,7 +35,7 @@ export function FindingsPage() {
         <Select aria-label="Provinsi" placeholder="Semua provinsi" options={(provinces.data || []).map(item => [item.nama, item.nama])} value={filters.province} onChange={event => set('province', event.target.value)} />
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-ink"><input type="checkbox" checked={filters.mine} onChange={event => set('mine', event.target.checked)} /> Hanya yang melibatkan saya</label>
       </div>
-      {filters.province && <p className="text-xs text-ink-muted">Provinsi mengikuti lokasi pemeriksaan. Temuan dari aduan tidak punya lokasi pemeriksaan, jadi tidak ikut ditampilkan.</p>}
+      {filters.province && <p className="text-xs text-ink-muted">Provinsi mengikuti lokasi pemeriksaan. Untuk temuan dari aduan, provinsi mengikuti domisili pelapor.</p>}
       <Loaded state={state}>
         {({ items, pagination }) => (
           <div className="space-y-3" aria-busy={state.loading}>
@@ -42,6 +45,7 @@ export function FindingsPage() {
                 ? <Link to={`/internal/kepatuhan-penerbit/${item.publisher.id}`} className="font-medium text-ink hover:text-brand-fg hover:underline">{publisherNameOf(item)}</Link>
                 : <span className="text-ink">{publisherNameOf(item)}</span>)],
               ['Mushaf', item => item.mushaf?.title || '-'],
+              ['Provinsi', provinceOf],
               ['Tingkat', item => <Status map={SEVERITY} value={item.severity} />],
               ['Tenggat', item => <>{formatDay(item.due_on)}{item.no_response && <Badge variant="danger" className="mt-1">Tidak menanggapi</Badge>}</>],
               ['Status', item => <Status map={FINDING_STATUS} value={item.status} />],

@@ -77,7 +77,7 @@ async function createLetter() {
     center(`Nomor: ${printable(number)}`, state.y, font, SIZE);
     state.y -= 26;
   };
-  const heading = value => { room(LEAD * 3); state.y -= 8; text(value, { f: bold, size: 11 }); state.y -= 2; };
+  const heading = (value, keep = LEAD * 3) => { room(keep); state.y -= 8; text(value, { f: bold, size: 11 }); state.y -= 2; };
   const facts = rows => rows.forEach(([name, value]) => {
     room(LEAD);
     state.page.drawText(name, { x: LEFT, y: state.y, font, size: SIZE, color: ink });
@@ -102,6 +102,32 @@ async function createLetter() {
     rows.forEach(cells => drawRow(cells.map(cell => (cell ?? '-')), font));
     state.y -= 8;
   };
+  /** Foto dua kolom dengan proporsi asli; mengembalikan nama berkas yang tidak dapat ditampilkan sebagai gambar. */
+  const photos = async files => {
+    const images = [];
+    const others = [];
+    for (const { name, mime_type: mime, bytes } of files) {
+      try {
+        if (!bytes || !['image/jpeg', 'image/png'].includes(mime)) throw new Error('bukan foto');
+        images.push(mime === 'image/png' ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes));
+      } catch { others.push(name || 'Berkas tanpa nama'); } // satu foto rusak tidak boleh menggagalkan laporan
+    }
+    const width = (RIGHT - LEFT - 15) / 2;
+    for (let index = 0; index < images.length; index += 2) {
+      const row = images.slice(index, index + 2).map(image => ({ image, ...image.scaleToFit(width, 170) }));
+      const height = Math.max(...row.map(item => item.height));
+      room(height + LEAD * 2);
+      const top = state.y + SIZE;
+      row.forEach((item, column) => {
+        const x = LEFT + column * (width + 15);
+        state.page.drawImage(item.image, { x: x + (width - item.width) / 2, y: top - height + (height - item.height) / 2, width: item.width, height: item.height });
+        const caption = `Foto ${index + column + 1}`;
+        state.page.drawText(caption, { x: x + (width - font.widthOfTextAtSize(caption, 8.5)) / 2, y: top - height - 12, font, size: 8.5, color: ink });
+      });
+      state.y -= height + LEAD * 2;
+    }
+    return others;
+  };
   // Pengesahan elektronik: QR membuka surat asli di sistem.
   const sign = async (kind, id, dateText, name, nip) => {
     room(130);
@@ -114,7 +140,7 @@ async function createLetter() {
     text(name, { x, f: bold });
     if (nip) text(`NIP. ${nip}`, { x });
   };
-  return { pdf, state, bold, text, title, heading, facts, table, sign };
+  return { pdf, state, bold, text, title, heading, facts, table, photos, sign };
 }
 
 const teamTable = (letter, members) => letter.table(
@@ -139,7 +165,7 @@ export async function renderAssignmentLetter(id, data) {
   return letter.pdf.save();
 }
 
-export async function renderActivityReport(id, data, isDraft) {
+export async function renderActivityReport(id, data, isDraft, documentation = []) {
   const letter = await createLetter();
   const coaching = data.kind === 'PEMBINAAN';
   if (isDraft) letter.state.page.drawText('DRAF - BELUM DISAHKAN KEPALA LPMQ', { x: LEFT, y: 714, font: letter.bold, size: 8, color: rgb(0.75, 0.1, 0.1) });
@@ -153,10 +179,10 @@ export async function renderActivityReport(id, data, isDraft) {
   letter.heading('Tim pelaksana');
   teamTable(letter, data.members);
   if (coaching) {
-    letter.heading('Peserta dan evaluasi');
+    letter.heading('Peserta');
     letter.table(
-      [{ label: 'No.', width: 30 }, { label: 'Nama', width: 235 }, { label: 'Kehadiran', width: 100 }, { label: 'Tes awal', width: 55 }, { label: 'Tes akhir', width: 55 }],
-      data.participants.map((item, index) => [index + 1, item.name, item.attendance, item.pre_score, item.post_score]),
+      [{ label: 'No.', width: 30 }, { label: 'Nama', width: 325 }, { label: 'Kehadiran', width: 120 }],
+      data.participants.map((item, index) => [index + 1, item.name, item.attendance]),
     );
     if (data.materials.length) { letter.heading('Materi'); data.materials.forEach(item => letter.text(`- ${item}`)); }
   } else {
@@ -171,8 +197,15 @@ export async function renderActivityReport(id, data, isDraft) {
   letter.text(data.summary);
   letter.heading('Rekomendasi');
   letter.text(data.recommendation || 'Belum diisi.');
-  letter.state.y -= 6;
-  letter.text(`Dokumentasi: ${data.documentation_count} berkas tersimpan pada sistem.`);
+  if (coaching) {
+    letter.heading('Dokumentasi', documentation.some(item => item.bytes) ? 230 : undefined); // judul tidak terpisah dari baris foto pertama
+    if (!documentation.length) letter.text('Belum ada dokumentasi.');
+    const others = await letter.photos(documentation);
+    if (others.length) letter.text(`Berkas lain yang tersimpan pada sistem: ${others.join(', ')}.`);
+  } else {
+    letter.state.y -= 6;
+    letter.text(`Dokumentasi: ${data.documentation_count} berkas tersimpan pada sistem.`);
+  }
   if (!isDraft) await letter.sign('laporan-kegiatan', id, dateLabel(data.ratified_on), data.ratifier.name, data.ratifier.nip);
   return letter.pdf.save();
 }

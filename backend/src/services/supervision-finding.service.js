@@ -312,9 +312,9 @@ export async function listFindings(query, user) {
       { recorded_by_id: user.id }, { verifier_id: user.id }, { inspection: { activity: { members: { some: { user_id: user.id } } } } },
     ] });
   }
-  const where = {
-    ...(status && { status }), ...(severity && { severity }), ...(province && { inspection: { province } }), AND: and,
-  };
+  // Temuan dari aduan tidak punya lokasi pemeriksaan; provinsinya memakai domisili pelapor.
+  if (province) and.push({ OR: [{ inspection: { province } }, { inspection_id: null, complaints: { some: { complaint: { province_name: province } } } }] });
+  const where = { ...(status && { status }), ...(severity && { severity }), AND: and };
   const [total, rows] = await Promise.all([
     prisma.finding.count({ where }),
     prisma.finding.findMany({
@@ -324,6 +324,7 @@ export async function listFindings(query, user) {
         mushaf: { select: { title: true, publisher_name: true } },
         publisher: { select: { id: true, legal_name: true } },
         inspection: { select: { province: true } },
+        complaints: { select: { complaint: { select: { province_name: true } } } },
       },
     }),
   ]);

@@ -98,8 +98,24 @@ export const FileList = ({ files, onRemove }) => (files.length ? (
   </ul>
 ) : <p className="text-sm text-ink-muted">Belum ada berkas.</p>);
 
-/** Unggah langsung ke penyimpanan privat; `onUploaded` menerima daftar StoredFile. */
-export function UploadButton({ label = 'Unggah berkas', accept = 'image/jpeg,image/png,image/webp,application/pdf', capture, onUploaded, disabled, multiple = true }) {
+/** Foto untuk laporan PDF: jadikan JPEG tegak maksimal 1600 px, karena PDF tidak mendukung WEBP dan mengabaikan arah foto ponsel. */
+export async function toReportPhoto(file) {
+  if (!file.type.startsWith('image/')) return file;
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error(`Foto ${file.name} tidak dapat dibaca. Pilih foto lain.`); });
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise(resolve => { canvas.toBlob(resolve, 'image/jpeg', 0.85); });
+  if (!blob) throw new Error(`Foto ${file.name} tidak dapat diproses. Pilih foto lain.`);
+  return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+}
+
+/** Unggah langsung ke penyimpanan privat; `prepare` mengolah berkas sebelum dikirim, `onUploaded` menerima daftar StoredFile. */
+export function UploadButton({ label = 'Unggah berkas', accept = 'image/jpeg,image/png,image/webp,application/pdf', capture, prepare = file => file, onUploaded, disabled, multiple = true }) {
   const input = useRef(null);
   const [uploading, setUploading] = useState(false);
   const change = async event => {
@@ -109,7 +125,7 @@ export function UploadButton({ label = 'Unggah berkas', accept = 'image/jpeg,ima
     setUploading(true);
     const uploaded = [];
     try {
-      for (const file of files) uploaded.push(await fileApi.upload(file));
+      for (const file of files) uploaded.push(await fileApi.upload(await prepare(file)));
     } catch (error) {
       showToast(error.message);
     }
@@ -138,7 +154,7 @@ export const FilePicker = ({ files, onChange, label }) => (
 
 const AUDIT_LABELS = {
   SUPERVISION_CREATED: 'Rencana dibuat', SUPERVISION_UPDATED: 'Rencana diubah', SUPERVISION_PARTICIPANTS_ADDED: 'Peserta ditambah', SUPERVISION_PARTICIPANT_REMOVED: 'Peserta dihapus',
-  SUPERVISION_ATTENDANCE_RECORDED: 'Kehadiran atau nilai dicatat', SUPERVISION_INVITATION_ANSWERED: 'Undangan ditanggapi', SUPERVISION_MATERIALS_SET: 'Materi diatur',
+  SUPERVISION_ATTENDANCE_RECORDED: 'Kehadiran dicatat', SUPERVISION_INVITATION_ANSWERED: 'Undangan ditanggapi', SUPERVISION_MATERIALS_SET: 'Materi diatur',
   SUPERVISION_DOCUMENTATION_ADDED: 'Dokumentasi diunggah', SUPERVISION_DOCUMENTATION_REMOVED: 'Dokumentasi dihapus', SUPERVISION_REPORT_SAVED: 'Laporan disimpan', INSPECTION_RECORDED: 'Pemeriksaan dicatat',
   FINDING_RECORDED: 'Temuan dicatat', FINDING_EVIDENCE_ADDED: 'Bukti ditambah', COMPLAINT_LINKED_TO_FINDING: 'Aduan ditautkan', FINDING_VERIFIER_APPOINTED: 'Verifikator pengganti ditunjuk',
   FINDING_COACHING_LINKED: 'Pembinaan ditautkan', SANCTION_PROPOSED: 'Sanksi diusulkan', SANCTION_DECIDED: 'Sanksi diputus',

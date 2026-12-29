@@ -53,9 +53,8 @@ export const updateActivitySchema = { params, body: planRules(plan)
 export const idSchema = { params };
 export const actionSchema = { params: z.object({ id, aksi: z.string().max(20) }), body: z.object({ note: optional(z.string().trim().max(2000)) }).default({}) };
 export const participantsSchema = { params, body: z.object({ publisher_ids: z.array(id).max(200).default([]), user_ids: z.array(id).max(200).default([]) }) };
-const score = z.number({ error: 'Nilai harus angka 0-100.' }).int('Nilai harus bilangan bulat.').min(0, 'Nilai minimal 0.').max(100, 'Nilai maksimal 100.').nullable().optional();
 export const attendanceSchema = { params, body: z.object({ items: z.array(z.object({
-  id, attendance: z.enum(['HADIR', 'TIDAK_HADIR']).optional(), pre_score: score, post_score: score,
+  id, attendance: z.enum(['HADIR', 'TIDAK_HADIR']),
 }).strict()).min(1, 'Isi minimal satu peserta.').max(500) }) };
 export const invitationSchema = { params, body: z.object({ hadir: z.boolean() }).strict() };
 export const setMaterialsSchema = { params, body: z.object({ material_ids: z.array(id).max(50).transform(ids => [...new Set(ids)]) }) };

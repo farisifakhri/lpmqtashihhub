@@ -61,7 +61,6 @@ const coachingColumns = [
   ['Jenis', item => COACHING_TYPES[item.activity.coaching_type] || '-'],
   ['Tanggal', item => formatPeriod(item.activity)],
   ['Kehadiran', item => <Status map={ATTENDANCE} value={item.attendance} />],
-  ['Nilai awal / akhir', item => `${item.pre_score ?? '-'} / ${item.post_score ?? '-'}`],
   ['Status kegiatan', item => <Status map={ACTIVITY_STATUS} value={item.activity.status} />],
 ];
 

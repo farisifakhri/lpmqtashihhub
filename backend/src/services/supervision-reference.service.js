@@ -297,7 +297,7 @@ export async function listCoachingHistory({ search, participant, publisher_id: p
     prisma.supervisionParticipant.findMany({
       where, orderBy: [{ activity: { starts_on: 'desc' } }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit,
       select: {
-        id: true, name: true, publisher_id: true, attendance: true, pre_score: true, post_score: true,
+        id: true, name: true, publisher_id: true, attendance: true,
         activity: { select: { id: true, activity_no: true, title: true, coaching_type: true, starts_on: true, ends_on: true, status: true } },
       },
     }),

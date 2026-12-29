@@ -5,6 +5,7 @@ import { ENV } from '../../src/config/env.js';
 import { encryptLegacyReporters } from '../../src/services/complaint-identity.service.js';
 import { runSupervisionReminders } from '../../src/services/supervision-reminder.service.js';
 import { todayWib, toDate } from '../../src/services/supervision-shared.js';
+import { pdfTextLines } from '../unit/pdf-text.js';
 
 // Kriteria penerimaan konsep "Pembinaan Pentashihan dan Pengawasan Mushaf" serta rekap pelaporan pentashih.
 export async function runSupervisionTests({ test, prisma, base, loginAs, adminToken, publisherToken, publisherBToken, serviceId }) {
@@ -85,10 +86,12 @@ export async function runSupervisionTests({ test, prisma, base, loginAs, adminTo
     await denied(422, `/kegiatan/${coaching.id}/aksi/akhiri`, lead, 'POST', {});
     const detail = await ok(`/kegiatan/${coaching.id}`, member);
     assert.equal(detail.participants[0].attendance, 'KONFIRMASI');
-    await ok(`/kegiatan/${coaching.id}/peserta`, member, 'PATCH', { items: [{ id: detail.participants[0].id, attendance: 'HADIR', pre_score: 60, post_score: 85 }] });
+    await ok(`/kegiatan/${coaching.id}/peserta`, member, 'PATCH', { items: [{ id: detail.participants[0].id, attendance: 'HADIR' }] });
+    await denied(400, `/kegiatan/${coaching.id}/peserta`, member, 'PATCH', { items: [{ id: detail.participants[0].id, attendance: 'HADIR', pre_score: 60 }] });
     await denied(400, `/kegiatan/${coaching.id}/undangan`, publisherToken, 'POST', { feedback: 'Materi jelas.' });
     const ended = await ok(`/kegiatan/${coaching.id}/aksi/akhiri`, lead, 'POST', {});
-    assert.match(ended.report_draft, /tes awal 60\.0 dan tes akhir 85\.0/);
+    assert.match(ended.report_draft, /dihadiri 1 dari 1 peserta/);
+    assert.doesNotMatch(ended.report_draft, /tes awal|tes akhir/);
     assert.match(await denied(422, `/kegiatan/${coaching.id}/aksi/sahkan`, head, 'POST', {}), /Laporan belum lengkap/);
     await denied(400, `/kegiatan/${coaching.id}/laporan`, lead, 'PUT', { report_summary: 'بسم', recommendation: 'x' });
     await ok(`/kegiatan/${coaching.id}/laporan`, lead, 'PUT', { report_summary: ended.report_draft, recommendation: 'Lanjutkan pembinaan berkala.' });
@@ -100,7 +103,9 @@ export async function runSupervisionTests({ test, prisma, base, loginAs, adminTo
     assert.equal(done.status, 'SELESAI');
     const pdf = await raw(`/kegiatan/${coaching.id}/laporan.pdf`, lead);
     assert.equal(pdf.headers.get('content-type'), 'application/pdf');
-    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+    const pdfBytes = Buffer.from(await pdf.arrayBuffer());
+    assert.equal(pdfBytes.subarray(0, 5).toString(), '%PDF-');
+    assert.match((await pdfTextLines(pdfBytes)).join('\n'), /Foto 1/, 'foto dokumentasi tampil di laporan');
     assert.equal((await raw(letterPath)).status, 200);
     await denied(409, `/kegiatan/${coaching.id}/dokumentasi/${done.files[0].id}`, lead, 'DELETE');
     assert.deepEqual(done.timeline.filter(item => item.action === 'STATUS_TRANSITION').map(item => item.to),
@@ -154,6 +159,9 @@ export async function runSupervisionTests({ test, prisma, base, loginAs, adminTo
     await denied(422, '/temuan', member, 'POST', { ...body, ayah: 287 });
     await denied(400, '/temuan', member, 'POST', { ...body, surah: undefined });
     findingId = (await ok('/temuan', member, 'POST', body, 201)).id;
+    const listed = (await ok(`/temuan?province=${encodeURIComponent('DKI Jakarta')}&search=${encodeURIComponent(publisher.legal_name)}`, head)).items.find(item => item.id === findingId);
+    assert.equal(listed.publisher.legal_name, publisher.legal_name);
+    assert.equal(listed.inspection.province, 'DKI Jakarta');
     assert.ok(await prisma.notification.count({ where: { type: 'FINDING_CRITICAL', user_id: headId } }));
     assert.match(await denied(403, `/temuan/${findingId}/aksi/verifikasi`, lead, 'POST', {}), /pernah mentashih/);
     await denied(403, `/temuan/${findingId}/aksi/verifikasi`, member, 'POST', {});
@@ -228,6 +236,9 @@ export async function runSupervisionTests({ test, prisma, base, loginAs, adminTo
     assert.ok(context.similar_findings.some(item => item.id === created.id));
     const merged = await ok(`/assigned-complaints/${second.id}/temuan/${created.id}/gabung`, member, 'POST', {});
     assert.equal(merged.complaints.length, 2);
+    const byProvince = async name => (await ok(`/temuan?province=${encodeURIComponent(name)}&search=${encodeURIComponent(created.finding_no)}`, head)).items;
+    assert.deepEqual((await byProvince('DKI Jakarta')).map(item => item.complaints), [[first, second].map(() => ({ complaint: { province_name: 'DKI Jakarta' } }))]);
+    assert.deepEqual(await byProvince('Bali'), []);
     await ok(`/temuan/${created.id}/aksi/verifikasi`, member, 'POST', {});
     await ok(`/temuan/${created.id}/aksi/kirim`, member, 'POST', { due_on: tomorrow });
     const seen = JSON.stringify([
