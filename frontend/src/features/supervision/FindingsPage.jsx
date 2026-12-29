@@ -11,6 +11,7 @@ import { useLoad } from './useSupervision';
 import { DataTable, Loaded, Pager, Select, Status } from './parts';
 
 const labels = map => Object.entries(map).map(([key, [label]]) => [key, label]);
+const publisherNameOf = item => item.publisher?.legal_name || item.mushaf?.publisher_name || '-';
 
 export function FindingsPage() {
   const [search, setSearch] = useState('');
@@ -37,7 +38,10 @@ export function FindingsPage() {
           <div className="space-y-3" aria-busy={state.loading}>
             <DataTable caption="Daftar temuan" rows={items} empty="Belum ada temuan yang cocok." columns={[
               ['Temuan', item => <><Link to={`/internal/temuan/${item.id}`} className="font-semibold text-brand-fg hover:underline">{item.finding_no}</Link><span className="block text-xs text-ink-muted">{[item.error_type, formatVerse(item.surah, item.ayah)].filter(Boolean).join(', ')}</span></>],
-              ['Mushaf', item => <>{item.mushaf.title}<span className="block text-xs text-ink-muted">{item.mushaf.publisher_name}</span></>],
+              ['Nama Penerbit', item => (item.publisher?.id
+                ? <Link to={`/internal/kepatuhan-penerbit/${item.publisher.id}`} className="font-medium text-ink hover:text-brand-fg hover:underline">{publisherNameOf(item)}</Link>
+                : <span className="text-ink">{publisherNameOf(item)}</span>)],
+              ['Mushaf', item => item.mushaf?.title || '-'],
               ['Tingkat', item => <Status map={SEVERITY} value={item.severity} />],
               ['Tenggat', item => <>{formatDay(item.due_on)}{item.no_response && <Badge variant="danger" className="mt-1">Tidak menanggapi</Badge>}</>],
               ['Status', item => <Status map={FINDING_STATUS} value={item.status} />],
