@@ -67,6 +67,9 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
   const summary = state.summary;
   const columnCount = showSensitive ? 7 : 6;
   const pagination = state.pagination;
+  // Pindah halaman: baris lama tetap tampil sampai halaman baru datang.
+  const moving = state.loading && state.items.length > 0 && page !== pagination?.page;
+  const showLoading = state.loading && !moving;
   const tabLabel = (key, label) => (key === 'all' && summary ? `${label} · ${summary.total} Penerbit` : label);
 
   return (
@@ -216,7 +219,7 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
         )}
 
         {!state.error && (
-          <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm" aria-busy={state.loading}>
+          <div className={`overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm transition-opacity ${moving ? 'opacity-60 delay-200' : ''}`} aria-busy={state.loading}>
             <table className={`w-full ${showSensitive ? 'min-w-[960px]' : 'min-w-[820px]'} text-left text-sm`}>
               <caption className="sr-only">Daftar penerbit mushaf Al-Qur’an</caption>
               <thead className="border-b border-line bg-surface-subtle text-xs font-bold uppercase tracking-wide text-ink-muted">
@@ -231,18 +234,18 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {state.loading && (
+                {showLoading && (
                   <tr><td colSpan={columnCount} className="px-4 py-12 text-center text-sm text-ink-muted">Memuat direktori penerbit…</td></tr>
                 )}
-                {!state.loading && waitingForInput && (
+                {!showLoading && waitingForInput && (
                   <tr><td colSpan={columnCount} className="px-4 py-12 text-center text-sm text-ink-muted">
                     {tab === 'province' ? 'Pilih provinsi untuk menampilkan penerbit.' : 'Masukkan kata kunci lalu tekan Cari.'}
                   </td></tr>
                 )}
-                {!state.loading && !waitingForInput && state.items.length === 0 && (
+                {!showLoading && !waitingForInput && state.items.length === 0 && (
                   <tr><td colSpan={columnCount} className="px-4 py-12 text-center text-sm text-ink-muted">Tidak ada penerbit yang sesuai.</td></tr>
                 )}
-                {!state.loading && !waitingForInput && state.items.map((item) => (
+                {!showLoading && !waitingForInput && state.items.map((item) => (
                   <tr key={item.id} className="align-top hover:bg-surface-subtle/60">
                     <td className="px-4 py-4 text-ink-muted">{item.no}</td>
                     <td className="px-4 py-4 font-semibold text-ink">{item.name}</td>
@@ -267,7 +270,7 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
                 ))}
               </tbody>
             </table>
-            {!state.loading && !waitingForInput && pagination?.total > 0 && (
+            {!showLoading && !waitingForInput && pagination?.total > 0 && (
               <div className="flex flex-col items-center justify-between gap-3 border-t border-line bg-surface-subtle/50 p-4 sm:flex-row">
                 <p className="text-xs text-ink-muted">
                   Menampilkan {(pagination.page - 1) * pagination.limit + 1}–{Math.min(pagination.page * pagination.limit, pagination.total)} dari {pagination.total} penerbit

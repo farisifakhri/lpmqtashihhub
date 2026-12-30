@@ -107,6 +107,10 @@ export function FaqPage() {
     setExpandedId(null);
   };
 
+  // Pindah halaman: baris lama tetap tampil sampai halaman baru datang.
+  const moving = loading && faqs.length > 0 && page !== pagination.page;
+  const showLoading = loading && !moving;
+
   return (
     <div className="min-h-screen bg-canvas font-sans text-ink">
       <PublicHeader
@@ -177,14 +181,14 @@ export function FaqPage() {
             </label>
           </div>
 
-          {loading && (
+          {showLoading && (
             <div className="space-y-3 rounded-2xl border border-line bg-surface p-5" aria-busy="true" aria-label="Memuat daftar FAQ">
               {[1, 2, 3].map((row) => <div key={row} className="h-14 animate-pulse rounded-lg bg-surface-subtle" />)}
             </div>
           )}
 
-          {!loading && (
-            <div ref={listTopRef} className="scroll-mt-24 overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
+          {!showLoading && (
+            <div ref={listTopRef} aria-busy={loading} className={`scroll-mt-24 overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm transition-opacity ${moving ? 'opacity-60 delay-200' : ''}`}>
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="border-b border-line bg-surface-subtle text-xs font-bold uppercase tracking-wide text-ink-muted">
                   <tr>

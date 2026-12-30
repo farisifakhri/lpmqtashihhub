@@ -28,21 +28,25 @@ export const DownloadDocumentsPage = () => {
   const [error, setError] = useState(null);
   const [downloadError, setDownloadError] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
+  const requestId = React.useRef(0);
 
   const fetchDocuments = useCallback(async () => {
+    const req = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
       const response = await serviceDocumentApi.listPublic({ page, limit, category });
+      if (req !== requestId.current) return;
       if (!response?.success) throw new Error('Daftar dokumen belum dapat dimuat.');
       setDocuments(response.data || []);
       setPagination(response.pagination || { page, limit, total: 0, totalPages: 1 });
     } catch (requestError) {
+      if (req !== requestId.current) return;
       console.error('Gagal mengambil daftar dokumen unduhan:', requestError);
       setError(requestError.message || 'Terjadi kendala saat memuat dokumen. Silakan coba kembali.');
       setDocuments([]);
     } finally {
-      setLoading(false);
+      if (req === requestId.current) setLoading(false);
     }
   }, [page, limit, category]);
 
@@ -71,6 +75,10 @@ export const DownloadDocumentsPage = () => {
   const totalPages = pagination.totalPages || 1;
   const startRecord = pagination.total ? (pagination.page - 1) * pagination.limit + 1 : 0;
   const endRecord = Math.min(pagination.page * pagination.limit, pagination.total);
+
+  // Pindah halaman: baris lama tetap tampil sampai halaman baru datang.
+  const moving = loading && documents.length > 0 && page !== pagination.page;
+  const showLoading = loading && !moving;
 
   return (
     <div className="min-h-screen bg-canvas font-sans text-ink">
@@ -163,7 +171,7 @@ export const DownloadDocumentsPage = () => {
           </div>
         </div>
 
-        <div ref={listTopRef} className="scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+        <div ref={listTopRef} aria-busy={loading} className={`scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-opacity ${moving ? 'opacity-60 delay-200' : ''}`}>
           {downloadError && (
             <div role="alert" className="flex items-center justify-between gap-3 border-b border-civic-dangerLine bg-civic-dangerSoft px-4 py-3 text-xs font-medium text-civic-danger">
               <span>{downloadError}</span>
@@ -193,13 +201,13 @@ export const DownloadDocumentsPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line text-xs">
-                {loading && (
+                {showLoading && (
                   <tr><td colSpan="4" className="px-4 py-12 text-center text-ink-muted">Memuat daftar dokumen...</td></tr>
                 )}
-                {!loading && !error && documents.length === 0 && (
+                {!showLoading && !error && documents.length === 0 && (
                   <tr><td colSpan="4" className="px-4 py-12 text-center text-ink-muted">Belum ada dokumen yang tersedia.</td></tr>
                 )}
-                {!loading && !error && documents.map((document, index) => {
+                {!showLoading && !error && documents.map((document, index) => {
                   const formatLabel = getServiceDocumentFormat(document);
                   return (
                   <tr key={document.id} className="transition-colors hover:bg-surface-subtle/70">
@@ -244,7 +252,7 @@ export const DownloadDocumentsPage = () => {
             </table>
           </div>
 
-          {!loading && !error && documents.length > 0 && (
+          {!showLoading && !error && documents.length > 0 && (
             <div className="flex flex-col items-center justify-between gap-3 border-t border-line px-4 py-3 text-xs sm:flex-row">
               <span className="text-ink-muted">Menampilkan {startRecord}-{endRecord} dari {pagination.total} dokumen</span>
               <div className="flex items-center gap-2">

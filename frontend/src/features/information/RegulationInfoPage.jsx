@@ -211,6 +211,10 @@ export const RegulationInfoPage = () => {
   const startRecord = (pagination.page - 1) * pagination.limit + 1;
   const endRecord = Math.min(pagination.page * pagination.limit, pagination.total);
 
+  // Pindah halaman: baris lama tetap tampil sampai halaman baru datang.
+  const moving = loading && regulations.length > 0 && page !== pagination.page;
+  const showLoading = loading && !moving;
+
   return (
     <div className="min-h-screen bg-canvas font-sans text-ink">
       <PublicHeader
@@ -387,7 +391,7 @@ export const RegulationInfoPage = () => {
         </div>
 
         {/* Tabel Regulasi */}
-        <div ref={listTopRef} className="scroll-mt-24 rounded-2xl border border-line bg-surface shadow-sm overflow-hidden">
+        <div ref={listTopRef} aria-busy={loading} className={`scroll-mt-24 rounded-2xl border border-line bg-surface shadow-sm overflow-hidden transition-opacity ${moving ? 'opacity-60 delay-200' : ''}`}>
           {/* Error State */}
           {error && !loading && (
             <div className="p-8 text-center space-y-3">
@@ -407,7 +411,7 @@ export const RegulationInfoPage = () => {
           )}
 
           {/* Loading Skeleton */}
-          {loading && (
+          {showLoading && (
             <div className="p-6 space-y-4">
               <div className="h-5 w-48 rounded bg-surface-subtle animate-pulse" />
               <div className="space-y-3">
@@ -419,7 +423,7 @@ export const RegulationInfoPage = () => {
           )}
 
           {/* Empty State */}
-          {!loading && !error && regulations.length === 0 && (
+          {!showLoading && !error && regulations.length === 0 && (
             <div className="py-16 px-4 text-center space-y-3">
               <div className="inline-flex p-3.5 rounded-full bg-surface-subtle text-ink-muted">
                 <FileText className="h-8 w-8" />
@@ -444,7 +448,7 @@ export const RegulationInfoPage = () => {
           )}
 
           {/* Table Data */}
-          {!loading && !error && regulations.length > 0 && (
+          {!showLoading && !error && regulations.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -538,7 +542,7 @@ export const RegulationInfoPage = () => {
           )}
 
           {/* Pagination Controls */}
-          {!loading && !error && regulations.length > 0 && (
+          {!showLoading && !error && regulations.length > 0 && (
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-line bg-surface">
               <div className="text-xs text-ink-muted font-medium">
                 Menampilkan <span className="font-semibold text-ink">{startRecord}</span> -{' '}

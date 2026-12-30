@@ -99,10 +99,10 @@ export const FileList = ({ files, onRemove }) => (files.length ? (
 ) : <p className="text-sm text-ink-muted">Belum ada berkas.</p>);
 
 /** Foto untuk laporan PDF: jadikan JPEG tegak maksimal 1600 px, karena PDF tidak mendukung WEBP dan mengabaikan arah foto ponsel. */
-export async function toReportPhoto(file) {
+export async function toReportPhoto(file, maxSide = 1600) {
   if (!file.type.startsWith('image/')) return file;
   const bitmap = await createImageBitmap(file).catch(() => { throw new Error(`Foto ${file.name} tidak dapat dibaca. Pilih foto lain.`); });
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
   const context = canvas.getContext('2d');
   context.fillStyle = '#fff';
