@@ -17,7 +17,8 @@ const INSECURE_JWT_SECRETS = [
   'changeme',
 ];
 
-if (!isDevOrTest && (!rawJwtSecret || INSECURE_JWT_SECRETS.includes(rawJwtSecret) || rawJwtSecret.length < 32)) {
+// Awalan "ganti_" = nilai contoh di .env.example, yang terbaca siapa saja di repo publik.
+if (!isDevOrTest && (!rawJwtSecret || INSECURE_JWT_SECRETS.includes(rawJwtSecret) || rawJwtSecret.length < 32 || (isProduction && rawJwtSecret.startsWith('ganti_')))) {
   throw new Error('FATAL SECURITY ERROR: JWT_SECRET environment variable is required, must not use default/example fallback values, and must be at least 32 characters in non-development environments!');
 }
 

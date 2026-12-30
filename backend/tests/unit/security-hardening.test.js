@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertManuscriptAccess } from '../../src/services/file-access.service.js';
@@ -149,4 +150,14 @@ test('T-F07: XSS & Protocol Injection - Validator URL aplikasi hanya mengizinkan
     statement_accepted: true,
   });
   assert.equal(xssData2.success, false, 'Protokol http:// tanpa enkripsi wajib ditolak');
+});
+
+test('produksi menolak berjalan dengan JWT_SECRET contoh dari .env.example', async () => {
+  const example = (await readFile(path.join(backendDir, '.env.example'), 'utf8')).match(/^JWT_SECRET="?([^"\r\n]+)/m)[1];
+  const start = (JWT_SECRET) => spawnSync(process.execPath, ['--input-type=module', '-e', "await import('./src/config/env.js')"], {
+    cwd: backendDir,
+    env: { ...process.env, NODE_ENV: 'production', MAIL_DRIVER: 'internal', WHATSAPP_DRIVER: 'mock', JWT_SECRET }, encoding: 'utf8',
+  });
+  assert.match(start(example).stderr, /FATAL SECURITY ERROR/);
+  assert.equal(start('x'.repeat(48)).status, 0);
 });

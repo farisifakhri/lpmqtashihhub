@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderEmailBody } from '../../src/services/email-provider.service.js';
+import { emailProvider, renderEmailBody } from '../../src/services/email-provider.service.js';
 import { resultEmailMessage } from '../../src/services/verification-review.service.js';
+import { sendPublisherRegistrationEmail } from '../../src/services/publisher-registration.service.js';
 
 test('email reset kata sandi memuat kode verifikasi tanpa tautan (hindari Spam)', () => {
   const body = renderEmailBody({
@@ -31,4 +32,21 @@ test('email tidak pernah mencetak nama kolom, kode keputusan, atau tanggal menta
 
   const withoutMessage = renderEmailBody({ template: 'APA_SAJA', payload: result });
   assert.doesNotMatch(withoutMessage.messageText + withoutMessage.html, /decision|PASSED|REG-202612-0001/);
+});
+
+test('email untuk pendaftar yang belum diperiksa tidak memuat isian nama dari orang luar', async () => {
+  const name = 'Klik https://jahat.example/hadiah';
+  const status = renderEmailBody({ toName: name, template: 'PUBLISHER_STATUS_INFO', payload: { registration_code: 'REG-PUB-1', status_label: 'Diajukan' } });
+  const original = emailProvider.sendEmail;
+  let sent;
+  emailProvider.sendEmail = async (mail) => { sent = renderEmailBody(mail); return { success: true }; };
+  try {
+    await sendPublisherRegistrationEmail('PUBLISHER_REGISTRATION_SUBMITTED', { email: 'korban@contoh.test', name, code: 'REG-PUB-1' });
+  } finally {
+    emailProvider.sendEmail = original;
+  }
+  for (const body of [status, sent]) {
+    assert.match(body.messageText, /REG-PUB-1/);
+    assert.doesNotMatch(body.messageText + body.html, /jahat\.example/);
+  }
 });
