@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { informationGuideApi } from '@/api/information-guide.api';
+import { useGoToPage } from '@/hooks/useGoToPage';
 import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { PublicHeader, PUBLIC_INFORMATION_NAV_ITEMS } from '@/components/public/PublicHeader';
@@ -46,6 +47,7 @@ export function InformationGuidePage({
   const [guide, setGuide] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [page, setPage] = useState(1);
+  const [listTopRef, goToPage] = useGoToPage(setPage);
   const [searchValue, setSearchValue] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -284,7 +286,7 @@ export function InformationGuidePage({
               </div>
             )}
             {!loading && !error && tableLayout && (
-              <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
+              <div ref={listTopRef} className="scroll-mt-24 overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
                 <table className="w-full min-w-[560px] text-left text-sm">
                   <thead className="border-b border-line bg-surface-subtle text-xs font-bold uppercase tracking-wide text-ink-muted">
                     <tr>
@@ -318,15 +320,15 @@ export function InformationGuidePage({
                     Menampilkan {(pagination.page - 1) * pagination.limit + 1}–{Math.min(pagination.page * pagination.limit, pagination.total)} dari {pagination.total} {itemName.toLowerCase()}
                   </p>
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" /> Sebelumnya</button>
+                    <button type="button" onClick={() => goToPage((value) => Math.max(1, value - 1))} disabled={page <= 1} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" /> Sebelumnya</button>
                     <span className="text-xs text-ink-muted">{pagination.page} / {pagination.totalPages || 1}</span>
-                    <button type="button" onClick={() => setPage((value) => Math.min(pagination.totalPages, value + 1))} disabled={page >= pagination.totalPages} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40">Berikutnya <ChevronRight className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => goToPage((value) => Math.min(pagination.totalPages, value + 1))} disabled={page >= pagination.totalPages} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40">Berikutnya <ChevronRight className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>}
               </div>
             )}
             {!loading && !error && guides.length > 0 && !tableLayout && (
-              <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+              <div ref={listTopRef} className="scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
                 <div className="divide-y divide-line">
                   {guides.map((item) => (
                     <article key={item.id} className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:px-5 sm:py-4">
@@ -350,9 +352,9 @@ export function InformationGuidePage({
                 <div className="flex flex-col items-center justify-between gap-3 border-t border-line bg-surface-subtle/50 p-4 sm:flex-row">
                   <p className="text-xs text-ink-muted">Menampilkan {(pagination.page - 1) * pagination.limit + 1}–{Math.min(pagination.page * pagination.limit, pagination.total)} dari {pagination.total} panduan</p>
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" /> Sebelumnya</button>
+                    <button type="button" onClick={() => goToPage((value) => Math.max(1, value - 1))} disabled={page <= 1} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" /> Sebelumnya</button>
                     <span className="text-xs text-ink-muted">{pagination.page} / {pagination.totalPages || 1}</span>
-                    <button type="button" onClick={() => setPage((value) => Math.min(pagination.totalPages, value + 1))} disabled={page >= pagination.totalPages} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40">Berikutnya <ChevronRight className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={() => goToPage((value) => Math.min(pagination.totalPages, value + 1))} disabled={page >= pagination.totalPages} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40">Berikutnya <ChevronRight className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>
               </div>

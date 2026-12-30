@@ -103,6 +103,26 @@ describe('PublisherDirectoryPage', () => {
     expect(publisherApi.directory).toHaveBeenLastCalledWith({ page: 1, limit: 50 });
   });
 
+  it('pindah halaman menggulir ke awal daftar', async () => {
+    const scrollIntoView = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      publisherApi.directory.mockResolvedValue(respond([abyan], 45));
+      renderPage();
+      await screen.findByText('abyan');
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: /Berikutnya/ }));
+      expect(scrollIntoView.mock.contexts[0]).toContainElement(screen.getByLabelText('Tampilkan'));
+
+      fireEvent.click(await screen.findByRole('button', { name: /Sebelumnya/ }));
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+      expect(publisherApi.directory).toHaveBeenLastCalledWith({ page: 1, limit: 20 });
+    } finally {
+      delete window.HTMLElement.prototype.scrollIntoView;
+    }
+  });
+
   it('tombol Lihat membuka detail lengkap termasuk nomor induk dan NPWP', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Lihat detail abyan' }));
