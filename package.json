@@ -22,9 +22,5 @@
     "@playwright/test": "^1.65.0",
     "concurrently": "^9.2.1"
   },
-  "license": "UNLICENSED",
-  "dependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "tailwindcss": "^4.3.3"
-  }
+  "license": "UNLICENSED"
 }

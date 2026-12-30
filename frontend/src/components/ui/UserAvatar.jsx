@@ -15,13 +15,13 @@ import { fileApi } from '@/api/file.api';
 
 /**
  * 6 Pilihan Avatar Islami (3 Pria & 3 Wanita) untuk Sistem Pentashihan Mushaf LPMQ Kemenag RI.
- * Ilustrasi 3D dibaca dari public/avatars/<id>.png (latar transparan); bila berkas belum ada, SVG vektor dipakai sebagai cadangan.
+ * Ilustrasi 3D dibaca dari public/avatars/<id>.webp (latar transparan); bila berkas belum ada, SVG vektor dipakai sebagai cadangan.
  * tag & bg dipakai kartu pemilih avatar (AvatarPickerModal).
  */
 export const AVATAR_OPTIONS = [
   {
     id: 'pria-1',
-    image: '/avatars/pria-1.png',
+    image: '/avatars/pria-1.webp',
     tag: 'Terpopuler',
     bg: 'from-brand-800 to-brand-600',
     gender: 'male',
@@ -30,7 +30,7 @@ export const AVATAR_OPTIONS = [
   },
   {
     id: 'pria-2',
-    image: '/avatars/pria-2.png',
+    image: '/avatars/pria-2.webp',
     tag: 'Bersahaja',
     bg: 'from-brand-200 to-brand-50',
     gender: 'male',
@@ -39,7 +39,7 @@ export const AVATAR_OPTIONS = [
   },
   {
     id: 'pria-3',
-    image: '/avatars/pria-3.png',
+    image: '/avatars/pria-3.webp',
     tag: 'Teliti & Cerdas',
     bg: 'from-civic-infoLine to-civic-infoSoft',
     gender: 'male',
@@ -48,7 +48,7 @@ export const AVATAR_OPTIONS = [
   },
   {
     id: 'wanita-1',
-    image: '/avatars/wanita-1.png',
+    image: '/avatars/wanita-1.webp',
     tag: 'Wibawa & Ramah',
     bg: 'from-civic-successLine to-civic-successSoft',
     gender: 'female',
@@ -57,7 +57,7 @@ export const AVATAR_OPTIONS = [
   },
   {
     id: 'wanita-2',
-    image: '/avatars/wanita-2.png',
+    image: '/avatars/wanita-2.webp',
     tag: 'Teduh & Khidmat',
     bg: 'from-civic-dangerLine to-civic-dangerSoft',
     gender: 'female',
@@ -66,7 +66,7 @@ export const AVATAR_OPTIONS = [
   },
   {
     id: 'wanita-3',
-    image: '/avatars/wanita-3.png',
+    image: '/avatars/wanita-3.webp',
     tag: 'Dinamis & Cermat',
     bg: 'from-brand-100 to-civicGold-100',
     gender: 'female',

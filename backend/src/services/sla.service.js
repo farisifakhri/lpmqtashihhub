@@ -45,6 +45,20 @@ export async function workingCalendar(db, from, to) {
   };
 }
 
+// Daftar menghitung SLA banyak baris sekaligus: kalender kerja dibaca sekali, lalu dijawab dari memori
+// lewat bentuk panggilan yang sama, sehingga bisa dipakai sebagai `db` oleh semua fungsi SLA di atas dan di bawah.
+export async function preloadCalendar(db) {
+  const rows = await db.workingDay.findMany({ orderBy: { date: 'asc' }, select: { date: true, is_working_day: true } });
+  const pick = ({ date: { gte, lte } = {}, is_working_day: working } = {}) => rows.filter(row =>
+    (!gte || row.date >= gte) && (!lte || row.date <= lte) && (working === undefined || row.is_working_day === working));
+  return {
+    workingDay: {
+      findMany: async ({ where, take } = {}) => pick(where).slice(0, take),
+      count: async ({ where } = {}) => pick(where).length,
+    },
+  };
+}
+
 export async function markOverdue(now = new Date()) {
   return prisma.$transaction(async tx => {
     const overdue = await tx.assignment.findMany({ where: { status: { in: ['ASSIGNED', 'IN_PROGRESS'] }, due_at: { lt: now } } });

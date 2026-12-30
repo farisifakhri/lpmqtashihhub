@@ -5,7 +5,7 @@
 // Waktu tunggu sesudahnya (kirim tagihan, pembayaran PNBP, verifikasi pembayaran,
 // serah terima ke distributor) tidak menambah hari kerja dan tidak bisa membuat SLA
 // verifikasi menjadi terlambat. Sebelum TTD, SLA dihitung berjalan sampai saat ini.
-import { countWorkingDays, determineVerificationSlaOutcome, workingCalendar } from './sla.service.js';
+import { countWorkingDays, determineVerificationSlaOutcome, preloadCalendar, workingCalendar } from './sla.service.js';
 import { MINUTES_PER_WORKDAY, slaRatio, workMinutesBetween } from './work-minutes.js';
 
 export const VERIFICATION_SLA_TARGET_DAYS = 2;
@@ -264,10 +264,11 @@ export async function attachVerificationSla(db, registrations, now = new Date())
     : [];
   const parafByAssignment = new Map(parafs.map(p => [p.subject_id, p]));
 
+  const calendar = assignmentIds.length ? await preloadCalendar(db) : db;
   const result = new Map();
   for (const id of ids) {
     const assignment = chosen.get(id);
-    result.set(id, await computeVerificationSla(db, {
+    result.set(id, await computeVerificationSla(calendar, {
       assignment,
       paraf: assignment ? parafByAssignment.get(assignment.id) || null : null,
       payment: pickPayment(paymentsByReg.get(id)),

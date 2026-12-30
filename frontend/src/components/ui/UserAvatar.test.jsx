@@ -22,7 +22,7 @@ describe('UserAvatar Component', () => {
   it('merender avatar pria-1 (peci hitam) sebagai ilustrasi 3D, SVG bila gambar gagal dimuat', () => {
     const { container } = render(<UserAvatar avatarId="pria-1" name="Ahmad" />);
     const img = container.querySelector('img');
-    expect(img.getAttribute('src')).toBe('/avatars/pria-1.png');
+    expect(img.getAttribute('src')).toBe('/avatars/pria-1.webp');
     fireEvent.error(img);
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('#pria1-peci')).toBeTruthy();
@@ -31,7 +31,7 @@ describe('UserAvatar Component', () => {
   it('merender avatar wanita-1 (hijab dinas) sebagai ilustrasi 3D, SVG bila gambar gagal dimuat', () => {
     const { container } = render(<UserAvatar avatarId="wanita-1" name="Fatimah" />);
     const img = container.querySelector('img');
-    expect(img.getAttribute('src')).toBe('/avatars/wanita-1.png');
+    expect(img.getAttribute('src')).toBe('/avatars/wanita-1.webp');
     fireEvent.error(img);
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('#wanita1-hijab')).toBeTruthy();
