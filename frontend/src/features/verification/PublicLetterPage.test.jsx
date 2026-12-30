@@ -66,6 +66,13 @@ describe('PublicLetterPage (tujuan QR surat)', () => {
     expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/public\/surat\/bast\.h1\.sig$/));
   });
 
+  it('jatuh ke iframe bila halaman PDF gagal dirender menjadi gambar', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(pdfResponse()));
+    renderPdfPreview.mockRejectedValue(new Error('canvas tidak tersedia'));
+    show();
+    expect(await screen.findByTitle('Surat asli dari sistem LPMQ')).toHaveAttribute('src', 'blob:surat');
+  });
+
   it('menolak kode QR yang tidak sah dan tidak menawarkan pembandingan', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: 'Surat tidak ditemukan atau kode QR tidak sah.' }), { status: 404 })));
     show();
@@ -85,6 +92,7 @@ describe('PublicLetterPage (tujuan QR surat)', () => {
     expect(screen.getByText('Jumlah: 30 Jilid')).toBeInTheDocument();
     expect(screen.getByText('Jumlah: 3 Jilid')).toBeInTheDocument();
     expect(screen.getByAltText(/Berkas Anda \(area berbeda ditandai merah\), halaman 1/)).toHaveAttribute('src', 'data:image/png;base64,UP');
+    expect(screen.getByAltText('Surat asli dari sistem, halaman 1')).toHaveAttribute('src', 'data:image/png;base64,OR');
   });
 
   it('menyatakan sama bila teks dan tampilan identik', async () => {
