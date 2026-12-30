@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, HelpCircle, Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { faqApi } from '@/api/faq.api';
+import { useGoToPage } from '@/hooks/useGoToPage';
 import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { PublicHeader, PUBLIC_INFORMATION_NAV_ITEMS } from '@/components/public/PublicHeader';
@@ -29,6 +30,7 @@ export function FaqPage() {
   const [faqs, setFaqs] = useState([]);
   const [pagination, setPagination] = useState(EMPTY_PAGINATION);
   const [page, setPage] = useState(1);
+  const [listTopRef, goToPage] = useGoToPage(setPage);
   const [limit, setLimit] = useState(10);
   const [category, setCategory] = useState('');
   const [searchValue, setSearchValue] = useState('');
@@ -182,7 +184,7 @@ export function FaqPage() {
           )}
 
           {!loading && (
-            <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
+            <div ref={listTopRef} className="scroll-mt-24 overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="border-b border-line bg-surface-subtle text-xs font-bold uppercase tracking-wide text-ink-muted">
                   <tr>
@@ -255,7 +257,7 @@ export function FaqPage() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => { setPage((value) => Math.max(1, value - 1)); setExpandedId(null); }}
+                      onClick={() => { goToPage((value) => Math.max(1, value - 1)); setExpandedId(null); }}
                       disabled={page <= 1}
                       className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40"
                     >
@@ -264,7 +266,7 @@ export function FaqPage() {
                     <span className="text-xs text-ink-muted">{pagination.page} / {pagination.totalPages || 1}</span>
                     <button
                       type="button"
-                      onClick={() => { setPage((value) => Math.min(pagination.totalPages, value + 1)); setExpandedId(null); }}
+                      onClick={() => { goToPage((value) => Math.min(pagination.totalPages, value + 1)); setExpandedId(null); }}
                       disabled={page >= pagination.totalPages}
                       className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40"
                     >

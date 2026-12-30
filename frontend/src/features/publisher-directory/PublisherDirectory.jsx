@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight, Eye, MapPin, Search, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
+import { useGoToPage } from '@/hooks/useGoToPage';
 
 const TABS = [
   { key: 'all', label: 'Data Penerbit Al-Qur’an' },
@@ -23,6 +24,7 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [listTopRef, goToPage] = useGoToPage(setPage);
   const [limit, setLimit] = useState(20);
   const [reloadKey, setReloadKey] = useState(0);
   const [state, setState] = useState({ loading: true, error: '', items: [], pagination: null, summary: null });
@@ -193,7 +195,7 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
           </form>
         )}
 
-        <div className="flex items-center gap-2 text-sm text-ink">
+        <div ref={listTopRef} className="flex scroll-mt-24 items-center gap-2 text-sm text-ink">
           <label htmlFor="directory-limit" className="font-semibold">Tampilkan</label>
           <select
             id="directory-limit"
@@ -271,9 +273,9 @@ export const PublisherDirectory = ({ fetchDirectory, showSensitive = false }) =>
                   Menampilkan {(pagination.page - 1) * pagination.limit + 1}–{Math.min(pagination.page * pagination.limit, pagination.total)} dari {pagination.total} penerbit
                 </p>
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Sebelumnya</button>
+                  <button type="button" onClick={() => goToPage((value) => Math.max(1, value - 1))} disabled={page <= 1} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Sebelumnya</button>
                   <span className="text-xs text-ink-muted">{pagination.page} / {pagination.totalPages}</span>
-                  <button type="button" onClick={() => setPage((value) => Math.min(pagination.totalPages, value + 1))} disabled={page >= pagination.totalPages} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40">Berikutnya <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                  <button type="button" onClick={() => goToPage((value) => Math.min(pagination.totalPages, value + 1))} disabled={page >= pagination.totalPages} className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink disabled:opacity-40">Berikutnya <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></button>
                 </div>
               </div>
             )}

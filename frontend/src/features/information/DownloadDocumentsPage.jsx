@@ -5,6 +5,7 @@ import { PublicAppPromotion } from '@/components/public/PublicAppPromotion';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { PUBLIC_INFORMATION_NAV_ITEMS, PublicHeader } from '@/components/public/PublicHeader';
 import { serviceDocumentApi } from '@/api/service-document.api';
+import { useGoToPage } from '@/hooks/useGoToPage';
 import {
   getServiceDocumentDownloadName,
   getServiceDocumentFormat,
@@ -22,6 +23,7 @@ export const DownloadDocumentsPage = () => {
   const [category, setCategory] = useState('ALL');
   const [limit, setLimit] = useState(10);
   const [page, setPage] = useState(1);
+  const [listTopRef, goToPage] = useGoToPage(setPage);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [downloadError, setDownloadError] = useState(null);
@@ -161,7 +163,7 @@ export const DownloadDocumentsPage = () => {
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+        <div ref={listTopRef} className="scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
           {downloadError && (
             <div role="alert" className="flex items-center justify-between gap-3 border-b border-civic-dangerLine bg-civic-dangerSoft px-4 py-3 text-xs font-medium text-civic-danger">
               <span>{downloadError}</span>
@@ -248,7 +250,7 @@ export const DownloadDocumentsPage = () => {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  onClick={() => goToPage((current) => Math.max(1, current - 1))}
                   disabled={pagination.page <= 1}
                   className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 font-medium text-ink hover:bg-surface-subtle disabled:pointer-events-none disabled:opacity-40"
                 >
@@ -257,7 +259,7 @@ export const DownloadDocumentsPage = () => {
                 <span className="font-semibold text-ink">Halaman {pagination.page} dari {totalPages}</span>
                 <button
                   type="button"
-                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                  onClick={() => goToPage((current) => Math.min(totalPages, current + 1))}
                   disabled={pagination.page >= totalPages}
                   className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 font-medium text-ink hover:bg-surface-subtle disabled:pointer-events-none disabled:opacity-40"
                 >

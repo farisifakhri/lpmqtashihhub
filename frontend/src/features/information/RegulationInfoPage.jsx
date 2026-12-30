@@ -18,6 +18,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { regulationApi } from '@/api/regulation.api';
+import { useGoToPage } from '@/hooks/useGoToPage';
 import { showToast } from '@/components/ui/toast';
 
 const CATEGORIES = [
@@ -46,6 +47,7 @@ export const RegulationInfoPage = () => {
   const [activeSearch, setActiveSearch] = useState('');
   const [limit, setLimit] = useState(10);
   const [page, setPage] = useState(1);
+  const [listTopRef, goToPage] = useGoToPage(setPage);
 
   // Preview Modal
   const [previewDoc, setPreviewDoc] = useState(null);
@@ -385,7 +387,7 @@ export const RegulationInfoPage = () => {
         </div>
 
         {/* Tabel Regulasi */}
-        <div className="rounded-2xl border border-line bg-surface shadow-sm overflow-hidden">
+        <div ref={listTopRef} className="scroll-mt-24 rounded-2xl border border-line bg-surface shadow-sm overflow-hidden">
           {/* Error State */}
           {error && !loading && (
             <div className="p-8 text-center space-y-3">
@@ -548,7 +550,7 @@ export const RegulationInfoPage = () => {
                 {/* Previous Button */}
                 <button
                   type="button"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => goToPage((p) => Math.max(1, p - 1))}
                   disabled={pagination.page <= 1}
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface-subtle transition-colors disabled:opacity-40 disabled:pointer-events-none"
                   aria-label="Halaman sebelumnya"
@@ -573,7 +575,7 @@ export const RegulationInfoPage = () => {
                       <button
                         key={item}
                         type="button"
-                        onClick={() => setPage(item)}
+                        onClick={() => goToPage(item)}
                         className={`min-w-[32px] h-8 rounded-lg text-xs font-semibold transition-colors ${
                           isCurrent
                             ? 'bg-brand-700 text-white shadow-sm'
@@ -589,7 +591,7 @@ export const RegulationInfoPage = () => {
                 {/* Next Button */}
                 <button
                   type="button"
-                  onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                  onClick={() => goToPage((p) => Math.min(pagination.totalPages, p + 1))}
                   disabled={pagination.page >= pagination.totalPages}
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface-subtle transition-colors disabled:opacity-40 disabled:pointer-events-none"
                   aria-label="Halaman berikutnya"
