@@ -90,7 +90,8 @@ export async function sendPublisherRegistrationEmail(event, { email, name, code,
   switch (event) {
     case 'PUBLISHER_REGISTRATION_SUBMITTED':
       subject = `[LPMQ] Pendaftaran Akun Penerbit Diterima - ${code}`;
-      payload.message = `Permohonan pendaftaran akun penerbit untuk ${name} telah berhasil diterima dengan kode ${code}. Petugas LPMQ akan memverifikasi kelengkapan dokumen Anda.`;
+      // Tanpa nama penerbit: email ini terkirim sebelum diperiksa petugas, jadi isian orang luar bisa menitipkan tautan.
+      payload.message = `Permohonan pendaftaran akun penerbit Anda telah berhasil diterima dengan kode ${code}. Petugas LPMQ akan memverifikasi kelengkapan dokumen Anda.`;
       break;
 
     case 'PUBLISHER_REGISTRATION_NEEDS_REVISION':

@@ -265,3 +265,16 @@ test('P1-1: EICAR test string check is labeled as standard test string, not malw
   );
 });
 
+test('AV_SCAN_MODE=required tidak bisa dilewati oleh sisa ENABLE_CLAMAV=false', async () => {
+  const previous = process.env.ENABLE_CLAMAV;
+  process.env.ENABLE_CLAMAV = 'false';
+  try {
+    await assert.rejects(
+      executeAntivirusScan(Buffer.from('test data'), { mode: 'required', host: '127.0.0.1', port: 59125, timeoutMs: 1000 }),
+      (err) => err.statusCode === 503,
+    );
+  } finally {
+    if (previous === undefined) delete process.env.ENABLE_CLAMAV;
+    else process.env.ENABLE_CLAMAV = previous;
+  }
+});

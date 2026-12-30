@@ -79,7 +79,8 @@ function LabelReport({ label, headingRef }) {
 
 /**
  * Membandingkan surat unggahan dengan surat asli: perubahan teks per baris dan area tampilan yang berbeda.
- * Bila `stt` ({ token, codes }) diisi, PDF label tashih dikenali dan diperiksa sebagai label.
+ * Bila `stt` ({ token, codes }) diisi (halaman tujuan QR STT), PDF label tashih dikenali dan diperiksa sebagai label,
+ * dan gambar STT asli tidak ditampilkan.
  */
 export function LetterDiffReport({ original, uploaded, stt, autoFocus = true }) {
   const [state, setState] = useState({ status: 'loading' });
@@ -176,10 +177,10 @@ export function LetterDiffReport({ original, uploaded, stt, autoFocus = true }) 
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={`grid gap-4 ${stt ? '' : 'lg:grid-cols-2'}`}>
         {[
           ['Berkas Anda (area berbeda ditandai merah)', 'uploaded'],
-          ['Surat asli dari sistem', 'original'],
+          ...(stt ? [] : [['Surat asli dari sistem', 'original']]),
         ].map(([title, key]) => (
           <figure key={key} className="space-y-2 rounded-2xl border border-line bg-surface p-3">
             <figcaption className="text-sm font-semibold">{title}</figcaption>

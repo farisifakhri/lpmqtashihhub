@@ -144,8 +144,10 @@ test('Tanpa penugasan verifikasi: Belum Dimulai; penugasan dicabut diabaikan', a
 });
 
 test('attachVerificationSla memetakan data batch per permohonan', async () => {
+  let calendarReads = 0;
   const db = {
-    workingDay,
+    // Kalender hanya boleh dibaca sekali per daftar, bukan sekali per permohonan.
+    workingDay: { findMany: async () => { calendarReads++; return calendar; } },
     verificationAssignment: { findMany: async () => [{ ...baseAssignment, registration_id: 'reg-1' }] },
     paymentRecord: { findMany: async () => [] },
     physicalManuscriptHandover: { findMany: async () => [] },
@@ -154,4 +156,5 @@ test('attachVerificationSla memetakan data batch per permohonan', async () => {
   const map = await attachVerificationSla(db, [{ id: 'reg-1' }, { id: 'reg-2' }], new Date('2026-09-14T05:00:00Z'));
   assert.equal(map.get('reg-1').status, 'IN_PROGRESS');
   assert.equal(map.get('reg-2').status, 'NOT_STARTED');
+  assert.equal(calendarReads, 1);
 });

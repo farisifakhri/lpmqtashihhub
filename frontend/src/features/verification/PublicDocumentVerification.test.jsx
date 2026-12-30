@@ -4,9 +4,14 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { PublicDocumentVerification } from './PublicDocumentVerification';
 import { publicApi } from '@/api/public.api';
 
-const renderPdfPreview = vi.fn();
 const readLabelPages = vi.fn();
-vi.mock('@/lib/pdf-qr', () => ({ renderPdfPreview: (...args) => renderPdfPreview(...args), readLabelPages: (...args) => readLabelPages(...args) }));
+const extractPdfLines = vi.fn();
+const comparePdfVisual = vi.fn();
+vi.mock('@/lib/pdf-qr', () => ({
+  readLabelPages: (...args) => readLabelPages(...args),
+  extractPdfLines: (...args) => extractPdfLines(...args),
+  comparePdfVisual: (...args) => comparePdfVisual(...args),
+}));
 
 // jsdom belum menyediakan Blob#arrayBuffer (peramban sudah).
 if (!Blob.prototype.arrayBuffer) {
@@ -35,8 +40,6 @@ const sttPdf = () => new Response('%PDF-stt', {
 describe('PublicDocumentVerification (tujuan QR STT)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    URL.createObjectURL = vi.fn(() => 'blob:stt');
-    URL.revokeObjectURL = vi.fn();
     vi.spyOn(publicApi, 'verifyDocument').mockResolvedValue({
       data: {
         document_type: 'SURAT_TANDA_TASHIH', document_no: 'STT/LPMQ/2026/6C3E0E', title: "Mushaf Al-qur'an",
@@ -53,34 +56,36 @@ describe('PublicDocumentVerification (tujuan QR STT)', () => {
     expect(screen.queryByText(/Pemaraf/)).not.toBeInTheDocument();
   });
 
-  it('menampilkan STT asli langsung di halaman sebagai gambar (tidak putih di ponsel)', async () => {
+  it('tidak menampilkan atau menawarkan unduhan STT asli, pembandingan tetap tersedia', async () => {
     const fetchMock = vi.fn().mockResolvedValue(sttPdf());
     vi.stubGlobal('fetch', fetchMock);
-    renderPdfPreview.mockResolvedValue(['data:image/png;base64,STT']);
-    const open = vi.spyOn(window, 'open');
-    show();
-    expect(await screen.findByAltText('STT asli dari arsip LPMQ, halaman 1')).toHaveAttribute('src', 'data:image/png;base64,STT');
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/public/verify-document/${TOKEN}/file$`)));
-    expect(screen.getByRole('link', { name: /Unduh/ })).toHaveAttribute('download', 'STT_LPMQ_2026_6C3E0E.pdf');
-    expect(screen.getByLabelText('Unggah PDF surat untuk dibandingkan')).toBeInTheDocument();
-    expect(open).not.toHaveBeenCalled();
+    const { container } = show();
+    expect(await screen.findByLabelText('Unggah PDF surat untuk dibandingkan')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/public/verify-document/${TOKEN}/file$`)), undefined);
+    expect(screen.queryByRole('link', { name: /Buka|Unduh/ })).not.toBeInTheDocument();
+    expect(container.querySelector('img, iframe, a[download]')).toBeNull();
+  });
+
+  it('hasil pembandingan menunjukkan bagian yang diubah tanpa menampilkan gambar STT asli', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sttPdf()));
+    readLabelPages.mockResolvedValue(null);
+    extractPdfLines.mockResolvedValueOnce(['Kode: I1AFIB1']).mockResolvedValueOnce(['Kode: PALSU']);
+    comparePdfVisual.mockResolvedValue({ pages: [{ uploaded: 'data:image/png;base64,UP', original: 'data:image/png;base64,OR', changed: true }], visualRatio: 0.01, pageCountDiffers: false });
+    const { container } = show();
+    fireEvent.change(await screen.findByLabelText('Unggah PDF surat untuk dibandingkan'), { target: { files: [new File(['%PDF-edit'], 'stt.pdf', { type: 'application/pdf' })] } });
+    expect(await screen.findByText('Berkas BERBEDA dari surat asli')).toBeInTheDocument();
+    expect(screen.getByText('Kode: PALSU')).toBeInTheDocument();
+    expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(['data:image/png;base64,UP']);
+    expect(screen.queryByText('Surat asli dari sistem')).not.toBeInTheDocument();
   });
 
   it('label tashih yang diunggah diperiksa sebagai label, bukan dibandingkan dengan surat', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sttPdf()));
-    renderPdfPreview.mockResolvedValue(['data:image/png;base64,STT']);
     readLabelPages.mockResolvedValue([{ qr: `https://tashihv2.lpmqkemenag.id/verify-documents/${TOKEN}`, lines: ['STT/LPMQ/2026/6C3E0E'], image: 'data:image/png;base64,LABEL' }]);
     show();
     fireEvent.change(await screen.findByLabelText('Unggah PDF surat untuk dibandingkan'), { target: { files: [new File(['%PDF-label'], 'label.pdf', { type: 'application/pdf' })] } });
     expect(await screen.findByText('Label cocok dengan STT ini')).toBeInTheDocument();
     expect(screen.queryByText(/BERBEDA dari surat asli/)).not.toBeInTheDocument();
-  });
-
-  it('jatuh ke iframe bila halaman PDF gagal dirender menjadi gambar', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sttPdf()));
-    renderPdfPreview.mockRejectedValue(new Error('canvas tidak tersedia'));
-    show();
-    expect(await screen.findByTitle('STT asli dari arsip LPMQ')).toHaveAttribute('src', 'blob:stt');
   });
 
   it('menampilkan alasan bila berkas asli belum dibuka untuk publik', async () => {

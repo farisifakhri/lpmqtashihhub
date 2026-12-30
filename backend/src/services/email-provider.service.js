@@ -142,9 +142,9 @@ export function renderEmailBody({ toName, template, payload }) {
         html = `<div style="font-family:Arial,sans-serif;white-space:pre-wrap;line-height:1.6">${escapeHtml(messageText)}</div>`;
       }
     } else if (template === 'PUBLISHER_STATUS_INFO') {
-      const name = toName ? ` ${escapeHtml(toName)}` : '';
+      // Tanpa nama: pendaftar yang belum diperiksa bisa menitipkan tautan lewat isian nama.
       messageText = [
-        `Halo${toName ? ` ${toName}` : ''},`,
+        'Halo,',
         '',
         'Berikut adalah ringkasan status permohonan pendaftaran akun penerbit mushaf Al-Qur\'an Anda di Layanan Tashih LPMQ:',
         `Kode Pendaftaran: ${payload?.registration_code || '-'}`,
@@ -154,7 +154,7 @@ export function renderEmailBody({ toName, template, payload }) {
         'Lajnah Pentashihan Mushaf Al-Qur\'an (LPMQ) Kementerian Agama RI',
       ].join('\n');
       html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#1f2937">
-        <p>Halo${name},</p>
+        <p>Halo,</p>
         <p>Berikut adalah ringkasan status permohonan pendaftaran akun penerbit mushaf Al-Qur'an Anda di Layanan Tashih LPMQ:</p>
         <div style="background:#f0fdf4;border:1px solid #bbf7d0;padding:16px;border-radius:10px;margin:16px 0;">
           <p style="margin:4px 0;font-size:13px;color:#4b5563;">Kode Pendaftaran Resmi:</p>

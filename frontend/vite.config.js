@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { scriptPolicyPlugin } from './script-policy.js';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), scriptPolicyPlugin()],
   // Server E2E (Playwright) memakai folder cache sendiri agar tidak bentrok dengan server dev harian.
   cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
   resolve: {

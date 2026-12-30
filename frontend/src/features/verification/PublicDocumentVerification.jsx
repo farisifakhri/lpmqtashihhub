@@ -3,7 +3,6 @@ import { useParams, Link } from 'react-router-dom';
 import { ShieldCheck, CheckCircle2, Award, Calendar, Building2, ArrowLeft, AlertTriangle, Clock, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { publicApi } from '@/api/public.api';
-import { OriginalLetterViewer } from './OriginalLetterViewer';
 import { LetterCompare } from './LetterDiffReport';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
@@ -86,6 +85,7 @@ export const PublicDocumentVerification = () => {
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState(null);
   const [original, setOriginal] = useState(null);
+  const [originalError, setOriginalError] = useState('');
   const [coverFailed, setCoverFailed] = useState(false);
 
   useEffect(() => {
@@ -127,6 +127,18 @@ export const PublicDocumentVerification = () => {
 
     checkToken();
   }, [token]);
+
+  // STT asli hanya dimuat sebagai pembanding unggahan; halaman ini tidak menampilkan atau menawarkan unduhannya.
+  useEffect(() => {
+    setOriginal(null);
+    setOriginalError('');
+    if (!doc?.originalAvailable) return undefined;
+    let cancelled = false;
+    publicApi.getOriginalSttFile(token)
+      .then((blob) => { if (!cancelled) setOriginal(blob); })
+      .catch((err) => { if (!cancelled) setOriginalError(err.message); });
+    return () => { cancelled = true; };
+  }, [token, doc?.originalAvailable]);
 
   const showCover = doc?.coverAvailable && !coverFailed;
   const banner = doc && statusBanner(doc, showCover);
@@ -272,20 +284,15 @@ export const PublicDocumentVerification = () => {
           </>
         )}
 
-        {/* STT asli langsung di halaman tujuan QR (bukan tab blob yang tampil putih di ponsel). */}
-        {doc?.originalAvailable && (
+        {original && (
           <div className="bg-white rounded-xl shadow-lg border border-line p-5 sm:p-6 space-y-6">
             <p className="text-sm text-ink-muted">
-              Di bawah ini STT asli dari arsip LPMQ. Yang berlaku adalah isi STT asli; unggah surat atau label tashih yang Anda pegang untuk mencocokkannya.
+              Yang berlaku adalah isi STT asli di arsip LPMQ. Unggah surat atau label tashih yang Anda pegang untuk mencocokkannya.
             </p>
-            {original && <LetterCompare original={original} stt={doc.label} />}
-            <OriginalLetterViewer
-              src={`${API_BASE}/public/verify-document/${encodeURIComponent(token)}/file`}
-              title="STT asli dari arsip LPMQ"
-              onLoad={setOriginal}
-            />
+            <LetterCompare original={original} stt={doc.label} />
           </div>
         )}
+        {originalError && <p role="alert" className="rounded-lg border border-civic-dangerLine bg-civic-dangerSoft p-3 text-sm text-civic-danger">{originalError}</p>}
 
         {/* Footer info */}
         <p className="text-center text-xs text-ink-muted">

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateDueAt, jakartaDate, computeRegistrationSla } from '../../src/services/sla.service.js';
+import { calculateDueAt, jakartaDate, computeRegistrationSla, preloadCalendar } from '../../src/services/sla.service.js';
 
 test('SLA calculateDueAt: Monday 17:00 WIB with 2 business days lands on Wednesday 16:00 (after hours counts from next day)', async () => {
   // Calendar covering Monday 2026-09-14 to Thursday 2026-09-17
@@ -208,6 +208,22 @@ const fullCalendarDb = () => {
     },
   };
 };
+
+test('preloadCalendar: hasil SLA sama persis dengan baca langsung, kalender dibaca sekali untuk semua baris', async () => {
+  const direct = fullCalendarDb();
+  let reads = 0;
+  const cached = await preloadCalendar({ workingDay: { findMany: async () => { reads++; return direct.workingDay.findMany({ where: {} }); } } });
+  const now = new Date('2026-12-14T05:00:00Z');
+  const start = new Date('2026-12-01T02:00:00Z');
+  const rows = [
+    { status: 'WAITING_DISTRIBUTION', stage_entered_at: start },
+    { status: 'READY_FOR_STT', stage_entered_at: new Date('2026-11-07T10:00:00Z') }, // Sabtu lewat jam kerja
+    { status: 'COMPLETED', stage_entered_at: new Date('2020-01-02T02:00:00Z') }, // sebelum kalender tercatat
+    { status: 'TASHIH_IN_PROGRESS', assignments: [{ iteration: 1, stage: 'INITIAL', status: 'IN_PROGRESS', created_at: start, due_at: new Date('2026-12-08T09:00:00Z'), due_meta: { start: start.toISOString(), sla_days: 5 } }] },
+  ];
+  for (const row of rows) assert.deepEqual(await computeRegistrationSla(cached, row, now), await computeRegistrationSla(direct, row, now));
+  assert.equal(reads, 1);
+});
 
 test('computeRegistrationSla: penugasan tak berurutan tetap memakai iterasi terbaru dan SLA due_meta', async () => {
   const reg = {

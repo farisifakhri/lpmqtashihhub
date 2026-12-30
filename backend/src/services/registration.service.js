@@ -12,7 +12,7 @@ import { sendOutboxEmail } from './email-provider.service.js';
 import { sendWhatsAppNotification } from './whatsapp-provider.service.js';
 import { renderRegistrationReceiptPdf, renderShippingLabelPdf } from './registration-receipt-pdf.service.js';
 import { resolvePublisherShippingAddress } from './publisher-address.service.js';
-import { computeRegistrationSla } from './sla.service.js';
+import { computeRegistrationSla, preloadCalendar } from './sla.service.js';
 import { normalizeSearch } from '../utils/search.js';
 import { attachVerificationSla } from './verification-sla.service.js';
 export {
@@ -2727,6 +2727,7 @@ export const listRegistrations = async ({
   // Portal Penerbit: SLA verifikasi (terkunci saat TTD Kepala LPMQ) + progres sampai serah terima distributor.
   const verificationSlaById = publisherScope ? await attachVerificationSla(prisma, items) : new Map();
 
+  const calendar = items.length > 0 ? await preloadCalendar(prisma) : null;
   const enrichedItems = await Promise.all(items.map(async item => {
     const assignedVerifier = item.verification_assignments?.[0]?.verifier || teamUserMap.get(item.core_verifier_id) || null;
     const coreDistributor = teamUserMap.get(item.core_distributor_id) || null;
@@ -2745,7 +2746,7 @@ export const listRegistrations = async ({
       email: resolvedDistributor?.email || null,
     };
 
-    const slaInfo = await computeRegistrationSla(prisma, item);
+    const slaInfo = await computeRegistrationSla(calendar, item);
 
     return {
       ...item,

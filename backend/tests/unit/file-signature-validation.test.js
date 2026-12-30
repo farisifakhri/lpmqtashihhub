@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
-import { writeFile, unlink } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { prisma } from '../../src/config/database.js';
 import { detectMime, upload } from '../../src/services/storage.service.js';
+import { validateRegulationFile } from '../../src/services/regulation.service.js';
+import { validateServiceDocumentFile } from '../../src/services/service-document.service.js';
 
 const storageRoot = fileURLToPath(new URL('../../storage/private/', import.meta.url));
 const dummyUser = { id: 'usr-upload-test', roles: ['PENERBIT'] };
@@ -213,4 +216,40 @@ test('cover dibatasi 5 MB, berkas pendaftaran lain tetap 2 MB', async () => {
   const bigPdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(2 * 1024 * 1024), Buffer.from('\n%%EOF')]);
   await assert.rejects(upload(bigPdf, 'application/pdf', dummyUser, 's.pdf', 'Surat Permohonan'),
     (err) => err.statusCode === 400 && err.message.includes('2 MB'));
+});
+
+test('PDF berisi skrip ditolak di semua pintu unggah dan tidak tertinggal di penyimpanan', async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  doc.catalog.set(PDFName.of('OpenAction'), doc.context.obj({ S: 'JavaScript', JS: PDFString.of('app.alert(1)') }));
+  const scripted = Buffer.from(await doc.save());
+  const rejected = (err) => err.statusCode === 400 && err.message.includes('konten aktif yang dilarang');
+  await assert.rejects(withMockedUploadTx(() => upload(scripted, 'application/pdf', dummyUser, 'surat.pdf')), rejected);
+  const sizes = await Promise.all((await readdir(storageRoot, { withFileTypes: true })).filter(item => item.isFile())
+    .map(item => stat(path.join(storageRoot, item.name)).then(info => [item.name, info.size])));
+  for (const [name] of sizes.filter(([, size]) => size === scripted.length)) {
+    assert.notDeepEqual(await readFile(path.join(storageRoot, name)), scripted);
+  }
+  await assert.rejects(validateRegulationFile(scripted, 'aturan.pdf'), rejected);
+  await assert.rejects(validateServiceDocumentFile({ buffer: scripted, originalname: 'sop.pdf' }), rejected);
+});
+
+test('nama berkas berekstensi program ditambah ekstensi sesuai isinya', async () => {
+  const name = async (bytes, mime, original) => (await withMockedUploadTx(() => upload(bytes, mime, dummyUser, original))).file_name;
+  assert.equal(await name(makeValidPdf(), 'application/pdf', 'surat.hta'), 'surat.hta.pdf');
+  assert.equal(await name(makeValidPng(), 'image/png', 'logo.pdf.exe'), 'logo.pdf.exe.png');
+  assert.equal(await name(makeValidPdf(), 'application/pdf', 'Surat Permohonan.pdf'), 'Surat Permohonan.pdf');
+  assert.equal(await name(makeValidPdf(), 'application/pdf', 'surat'), 'surat');
+});
+
+test('regulasi hanya menerima dokumen dan gambar yang isinya cocok dengan ekstensinya', async () => {
+  const ole = Buffer.from('d0cf11e0a1b11ae1', 'hex');
+  const zip = Buffer.from('504b030414000000', 'hex');
+  for (const [bytes, original] of [[makeValidPdf(), 'aturan.PDF'], [ole, 'data.xls'], [zip, 'aturan.docx'], [makeValidPng(), 'alur.png'], [makeValidJpeg(), 'alur.jpeg']]) {
+    assert.equal(await validateRegulationFile(bytes, original), true, original);
+  }
+  const html = Buffer.from('<script>alert(1)</script>');
+  for (const [bytes, original] of [[Buffer.from('MZ program'), 'aturan.exe'], [html, 'aturan.html'], [html, 'aturan.pdf'], [zip, 'aturan.docm'], [zip, 'aturan'], [zip, undefined]]) {
+    await assert.rejects(validateRegulationFile(bytes, original), (err) => err.statusCode === 400 && err.message.includes('Jenis berkas tidak didukung'), String(original));
+  }
 });

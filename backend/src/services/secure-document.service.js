@@ -288,7 +288,7 @@ export async function scanPdfSecurity(bytes) {
   // Jika konten aktif ditemukan, tolak berkas!
   if (foundActiveContent.length > 0) {
     const uniqueMarkers = Array.from(new Set(foundActiveContent));
-    const err = new Error(`Berkas PDF memuat konten aktif yang dilarang (${uniqueMarkers.join(', ')}). Unggahan ditolak demi keamanan sistem.`);
+    const err = new Error(`Berkas PDF memuat konten aktif yang dilarang (${uniqueMarkers.join(', ')}). Unggahan ditolak demi keamanan sistem. Cetak ulang berkas ke PDF (menu Cetak, lalu Simpan sebagai PDF), lalu unggah kembali.`);
     err.statusCode = 400;
     err.code = 'FILE_ACTIVE_CONTENT';
     throw err;
