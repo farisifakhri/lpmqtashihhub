@@ -61,7 +61,7 @@ describe('RegulationInfoPage Public Component', () => {
     );
 
     expect(screen.getByText('Dokumen Regulasi Resmi')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Regulasi Penerbit Mushaf Al-Qur�an/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Regulasi Penerbit Mushaf Al-Qur’an/i })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText(/KMA No. 44 Tahun 2024/i)).toBeInTheDocument();
