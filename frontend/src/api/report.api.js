@@ -13,6 +13,14 @@ const dashboardReportEndpoints = {
   'official-documents': '/reports/official-documents',
   'stt-recap': '/reports/stt-recap',
   'physical-exemplar-receipts': '/reports/physical-exemplar-receipts',
+  'coaching-activities': '/reports/coaching-activities',
+  'coaching-participants': '/reports/coaching-participants',
+  'coaching-materials': '/reports/coaching-materials',
+  'supervision-activities': '/reports/supervision-activities',
+  'supervision-inspections': '/reports/supervision-inspections',
+  'supervision-findings': '/reports/supervision-findings',
+  'supervision-sanctions': '/reports/supervision-sanctions',
+  'supervision-inventory': '/reports/supervision-inventory',
 };
 
 const queryString = (params = {}) => {
@@ -75,6 +83,18 @@ export const reportApi = {
   getDashboardSummary: async (params = {}, options) => {
     const qs = queryString(params);
     const endpoint = qs ? `/reports/dashboard-summary?${qs}` : '/reports/dashboard-summary';
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
+  },
+
+  getCoachingDashboardSummary: async (params = {}, options) => {
+    const qs = queryString(params);
+    const endpoint = qs ? `/reports/coaching-summary?${qs}` : '/reports/coaching-summary';
+    return options ? apiClient(endpoint, options) : apiClient(endpoint);
+  },
+
+  getSupervisionDashboardSummary: async (params = {}, options) => {
+    const qs = queryString(params);
+    const endpoint = qs ? `/reports/supervision-summary?${qs}` : '/reports/supervision-summary';
     return options ? apiClient(endpoint, options) : apiClient(endpoint);
   },
 

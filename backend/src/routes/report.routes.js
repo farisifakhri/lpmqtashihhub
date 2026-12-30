@@ -3,11 +3,15 @@ import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import * as dashboardReportService from '../services/dashboard-report.service.js';
+import * as supervisionReportService from '../services/supervision-report.service.js';
 import { exportDashboardReport, exportMyTashihRecap, exportSlaDashboardReport } from '../services/dashboard-report-export.service.js';
 import { getMyTashihRecap, listMyActivityRows } from '../services/tashih-recap.service.js';
 import * as reportService from '../services/verification-report.service.js';
 import {
   assignmentReportQuerySchema,
+  coachingActivityReportQuerySchema,
+  coachingMaterialReportQuerySchema,
+  coachingParticipantReportQuerySchema,
   dashboardReportExportSchema,
   dashboardSummaryQuerySchema,
   exemplarReportQuerySchema,
@@ -20,6 +24,11 @@ import {
   registrationReportQuerySchema,
   slaReportExportSchema,
   slaSummaryQuerySchema,
+  supervisionActivityReportQuerySchema,
+  supervisionFindingReportQuerySchema,
+  supervisionInspectionReportQuerySchema,
+  supervisionInventoryReportQuerySchema,
+  supervisionSanctionReportQuerySchema,
   verificationReportQuerySchema,
 } from '../validators/dashboard-report.validator.js';
 import {
@@ -111,6 +120,26 @@ router.get('/reports/stt-recap', authenticate, reportAccess, validate(sttRecapRe
   action((req) => dashboardReportService.listSttRecap(req.query, req.user)));
 router.get('/reports/physical-exemplar-receipts', authenticate, reportAccess, validate(exemplarReportQuerySchema),
   action((req) => dashboardReportService.listPhysicalExemplarReceipts(req.query, req.user)));
+router.get('/reports/coaching-summary', authenticate, reportAccess, validate(dashboardSummaryQuerySchema),
+  action((req) => supervisionReportService.getCoachingReportSummary(req.query, req.user)));
+router.get('/reports/coaching-activities', authenticate, reportAccess, validate(coachingActivityReportQuerySchema),
+  action((req) => supervisionReportService.listCoachingActivities(req.query, req.user)));
+router.get('/reports/coaching-participants', authenticate, reportAccess, validate(coachingParticipantReportQuerySchema),
+  action((req) => supervisionReportService.listCoachingParticipants(req.query, req.user)));
+router.get('/reports/coaching-materials', authenticate, reportAccess, validate(coachingMaterialReportQuerySchema),
+  action((req) => supervisionReportService.listCoachingMaterials(req.query, req.user)));
+router.get('/reports/supervision-summary', authenticate, reportAccess, validate(dashboardSummaryQuerySchema),
+  action((req) => supervisionReportService.getSupervisionReportSummary(req.query, req.user)));
+router.get('/reports/supervision-activities', authenticate, reportAccess, validate(supervisionActivityReportQuerySchema),
+  action((req) => supervisionReportService.listSupervisionActivities(req.query, req.user)));
+router.get('/reports/supervision-inspections', authenticate, reportAccess, validate(supervisionInspectionReportQuerySchema),
+  action((req) => supervisionReportService.listSupervisionInspections(req.query, req.user)));
+router.get('/reports/supervision-findings', authenticate, reportAccess, validate(supervisionFindingReportQuerySchema),
+  action((req) => supervisionReportService.listSupervisionFindings(req.query, req.user)));
+router.get('/reports/supervision-sanctions', authenticate, reportAccess, validate(supervisionSanctionReportQuerySchema),
+  action((req) => supervisionReportService.listSupervisionSanctions(req.query, req.user)));
+router.get('/reports/supervision-inventory', authenticate, reportAccess, validate(supervisionInventoryReportQuerySchema),
+  action((req) => supervisionReportService.listSupervisionInventory(req.query, req.user)));
 router.get('/reports/user-activity/roles', authenticate, reportAccess,
   action((req) => getUserActivityRoles(req.user)));
 router.get('/reports/user-activity/users', authenticate, reportAccess, validate(userActivityUsersQuerySchema),

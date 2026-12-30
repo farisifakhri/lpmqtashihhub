@@ -79,6 +79,8 @@ const TrackComplaintPage = withSuspense(lazy(() => import('@/features/complaints
 const SurveyManagementPage = withSuspense(lazy(() => import('@/features/internal/survey/SurveyManagementPage').then(m => ({ default: m.SurveyManagementPage }))));
 const ReportDashboardPage = withSuspense(lazy(() => import('@/features/internal/reports/ReportDashboardPage').then(m => ({ default: m.ReportDashboardPage }))));
 const SlaReportDashboardPage = withSuspense(lazy(() => import('@/features/internal/reports/SlaReportDashboardPage').then(m => ({ default: m.SlaReportDashboardPage }))));
+const CoachingReportDashboardPage = withSuspense(lazy(() => import('@/features/internal/reports/CoachingReportDashboardPage').then(m => ({ default: m.CoachingReportDashboardPage }))));
+const SupervisionReportDashboardPage = withSuspense(lazy(() => import('@/features/internal/reports/SupervisionReportDashboardPage').then(m => ({ default: m.SupervisionReportDashboardPage }))));
 const TashihRecapPage = withSuspense(lazy(() => import('@/features/tashih/TashihRecapPage').then(m => ({ default: m.TashihRecapPage }))));
 const ActivityHomePage = withSuspense(lazy(() => import('@/features/supervision/ActivityHomePage').then(m => ({ default: m.ActivityHomePage }))));
 const ActivityDetailPage = withSuspense(lazy(() => import('@/features/supervision/ActivityDetailPage').then(m => ({ default: m.ActivityDetailPage }))));
@@ -533,6 +535,22 @@ const router = createBrowserRouter([{ errorElement: <ErrorFallback />, children:
         element: (
           <ProtectedRoute portalType="internal" allowedRoles={['ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN']}>
             <SlaReportDashboardPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'internal/reports/pembinaan',
+        element: (
+          <ProtectedRoute portalType="internal" allowedRoles={['ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN']}>
+            <CoachingReportDashboardPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'internal/reports/pengawasan',
+        element: (
+          <ProtectedRoute portalType="internal" allowedRoles={['ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN']}>
+            <SupervisionReportDashboardPage />
           </ProtectedRoute>
         ),
       },

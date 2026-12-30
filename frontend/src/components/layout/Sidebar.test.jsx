@@ -32,6 +32,9 @@ describe('menu pembinaan dan pengawasan', () => {
     show(role);
     expect(work.map(count)).toEqual([1, 1, 1, 1]);
     expect(reference.map(count)).toEqual(reference.map(() => (role === 'PENTASHIH' ? 0 : 1)));
+    const expectedReports = role === 'PENTASHIH' ? 0 : 1;
+    expect(['/internal/reports', '/internal/reports/sla', '/internal/reports/pembinaan', '/internal/reports/pengawasan'].map(count))
+      .toEqual([expectedReports, expectedReports, expectedReports, expectedReports]);
   });
 });
 
