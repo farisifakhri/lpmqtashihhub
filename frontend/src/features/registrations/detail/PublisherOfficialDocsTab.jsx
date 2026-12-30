@@ -17,7 +17,6 @@ import { Button } from '@/components/ui/Button';
 import { DocumentArchive } from '@/components/common/DocumentArchive';
 import { PrintingReportSection } from './PrintingReportSection';
 import { PublisherSurveyDialog, SURVEY_COMPLETED_EVENT } from '@/features/registrations/PublisherSurveyDialog';
-import { showToast } from '@/components/ui/toast';
 import { publisherSurveyApi } from '@/api/publisher-survey.api';
 import { registrationNoLabel } from '@/lib/registration-number';
 
@@ -252,10 +251,6 @@ export function SttIssuedBanner({ data, handleTabChange }) {
     return () => window.removeEventListener(SURVEY_COMPLETED_EVENT, unlock);
   }, [data.id]);
 
-  // Backend menolak unduhan STT (409) selama survei belum terisi; tampilkan pop-up survei lalu ulangi unduhan.
-  const downloadStt = () => fileApi.downloadDocument(issuedStt.id, `${issuedStt.document_no || 'STT-LPMQ'}.pdf`)
-    .catch((err) => (err.status === 409 && /survei/i.test(err.message) ? setSurveyOpen(true) : showToast(err.message, 'danger')));
-
   // Laporan cetak hanya tampil di sub-tab Dokumen Resmi (atau Semua); pindah dulu ke sana, baru gulir.
   const scrollToPrintingReport = () => {
     handleTabChange?.('dokumen', 'official');
@@ -263,8 +258,6 @@ export function SttIssuedBanner({ data, handleTabChange }) {
       document.getElementById('printing-report-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 50);
   };
-
-  const downloadLabel = (bentuk) => fileApi.downloadSttLabel(issuedStt.id, bentuk).catch((err) => showToast(err.message, 'danger'));
 
   const revokedStt = !isSttIssued && data.official_documents?.find((d) => d.document_type === 'SURAT_TANDA_TASHIH' && d.status === 'REVOKED');
   if (revokedStt) {
@@ -325,11 +318,11 @@ export function SttIssuedBanner({ data, handleTabChange }) {
               <Button
                 variant="primary"
                 size="md"
-                onClick={surveyLocked ? () => setSurveyOpen(true) : downloadStt}
+                onClick={() => setSurveyOpen(true)}
                 className="font-bold shrink-0 shadow-xs flex items-center gap-2"
               >
                 <ShieldCheck className="w-4 h-4 text-brand-100" />
-                <span>{surveyLocked ? 'Isi Survei untuk Membuka Surat Tanda Tashih' : 'Unduh Surat Tanda Tashih Resmi (PDF)'}</span>
+                <span>{surveyLocked ? 'Isi Survei untuk Membuka Surat Tanda Tashih' : 'Buka Dokumen Tanda Tashih'}</span>
               </Button>
             )}
           </div>
@@ -352,28 +345,6 @@ export function SttIssuedBanner({ data, handleTabChange }) {
               <span>•</span>
               <div>
                 Masa Berlaku: <strong className="text-ink">{issuedStt.valid_until ? new Date(issuedStt.valid_until).toLocaleDateString('id-ID') : '3 Tahun'}</strong>
-              </div>
-            </div>
-          )}
-
-          {!surveyLocked && (
-            <div className="p-4 bg-white/80 border border-line rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div>
-                <h3 className="text-ink font-bold">Label Tashih untuk Cover Mushaf</h3>
-                <p className="text-ink-muted mt-0.5 max-w-xl">
-                  Pilih salah satu bentuk, lalu cetak pada mushaf. Tersedia satu halaman per ukuran mushaf; cocokkan kodenya dengan STT.
-                  Ukuran file adalah ukuran terkecil: boleh diperbesar, jangan diperkecil agar QR tetap terbaca.
-                </p>
-              </div>
-              <div className="flex flex-col gap-2 shrink-0">
-                <Button variant="outline" size="sm" onClick={() => downloadLabel('portrait')} className="text-xs font-semibold">
-                  <Download className="w-3.5 h-3.5 mr-1" />
-                  Tegak, untuk punggung (22 × 32 mm)
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => downloadLabel('landscape')} className="text-xs font-semibold">
-                  <Download className="w-3.5 h-3.5 mr-1" />
-                  Mendatar, untuk pojok cover depan (42 × 22 mm)
-                </Button>
               </div>
             </div>
           )}

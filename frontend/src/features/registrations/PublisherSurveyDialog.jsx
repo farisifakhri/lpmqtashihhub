@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCircle2, Clock, Download, Eye, FileText, Lock, ShieldCheck } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Download, Eye, FileText, Lock, QrCode, ShieldCheck } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { showToast } from '@/components/ui/toast';
@@ -304,15 +304,16 @@ function SurveyForm({ survey, onSubmit, saving, respondent, withClosing = true }
 
 export const SURVEY_COMPLETED_EVENT = 'publisher-survey-completed';
 
-// Bagian yang muncul setelah survei selesai: penerbit memilih sendiri surat yang dibuka/diunduh.
+// Bagian yang muncul setelah survei selesai: kedua surat dan label cover dalam satu tempat.
 export function TashihDocumentsSection({ stt, dumiLetter }) {
   const fail = (err) => showToast(err?.message || 'Dokumen tidak dapat dibuka.', 'danger');
   const sttName = `${stt?.document_no || 'Surat-Tanda-Tashih'}.pdf`;
   const dumiName = `${dumiLetter?.document_no || 'Surat-Penerbitan-Surat-Tanda-Tashih'}.pdf`;
+  const downloadLabel = (bentuk) => fileApi.downloadSttLabel(stt.id, bentuk).catch(fail);
   return (
     <section aria-label="Dokumen Tanda Tashih" className="space-y-3">
       <h3 className="text-base font-bold text-ink">Dokumen Tanda Tashih</h3>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-white p-4">
           <div className="flex items-start gap-3">
             <FileText className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" />
@@ -343,13 +344,31 @@ export function TashihDocumentsSection({ stt, dumiLetter }) {
               onClick={() => fileApi.downloadDocument(stt.id, sttName).catch(fail)} icon={<Download className="h-3.5 w-3.5" />}>Unduh</Button>
           </div>
         </div>
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-white p-4 sm:col-span-2 lg:col-span-1">
+          <div className="flex items-start gap-3">
+            <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" />
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold text-ink">Label Tashih untuk Cover Mushaf</p>
+              <p className="text-xs text-ink-muted">
+                Pilih salah satu bentuk, lalu cetak pada mushaf. Tersedia satu halaman per ukuran mushaf; cocokkan kodenya dengan STT.
+                Ukuran file (tegak 22 × 32 mm, mendatar 42 × 22 mm) adalah ukuran terkecil: boleh diperbesar, jangan diperkecil agar QR tetap terbaca.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={!stt?.id}
+              onClick={() => downloadLabel('portrait')} icon={<Download className="h-3.5 w-3.5" />}>Tegak, untuk punggung</Button>
+            <Button type="button" variant="outline" size="sm" disabled={!stt?.id}
+              onClick={() => downloadLabel('landscape')} icon={<Download className="h-3.5 w-3.5" />}>Mendatar, untuk pojok cover depan</Button>
+          </div>
+        </div>
       </div>
     </section>
   );
 }
 
-// Pop-up survei: muncul saat penerbit menekan Unduh STT dan masih ada survei yang belum diisi.
-// Setelah seluruh survei terisi, dialog berganti menjadi bagian Dokumen Tanda Tashih (tidak langsung mengunduh);
+// Jendela dokumen: selama masih ada survei yang belum diisi, isinya survei.
+// Setelah seluruh survei terisi, atau memang tidak ada survei, isinya bagian Dokumen Tanda Tashih;
 // onCompleted() memberi tahu halaman bahwa STT sudah terbuka.
 export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompleted, stt, dumiLetter }) {
   const [surveys, setSurveys] = useState(null);
@@ -400,15 +419,14 @@ export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompl
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="2xl"
-      title={surveys?.length && !belum ? 'Dokumen Tanda Tashih' : 'Isi Survei Kepuasan Layanan'}
-      description={surveys?.length && !belum
-        ? 'Survei sudah terisi. Silakan buka atau unduh surat Anda.'
-        : 'Surat Tanda Tashih dapat dibuka setelah survei ini Anda isi. Jawaban dipakai untuk perbaikan mutu layanan.'}>
-      {!surveys ? <p className="text-sm text-ink-muted">Memuat survei…</p> : !surveys.length ? (
-        <p className="text-sm text-ink-muted">Tidak ada survei yang perlu diisi.</p>
-      ) : (
+      title={belum ? 'Isi Survei Kepuasan Layanan' : 'Dokumen Tanda Tashih'}
+      description={belum
+        ? 'Surat Tanda Tashih dapat dibuka setelah survei ini Anda isi. Jawaban dipakai untuk perbaikan mutu layanan.'
+        : 'Buka atau unduh surat dan label tashih Anda.'}>
+      {!surveys ? <p className="text-sm text-ink-muted">Memuat…</p> : (
         <div className="space-y-4">
           {/* Sapaan: ajakan, bukan peringatan. */}
+          {surveys.length > 0 && (
           <div className={`flex items-start gap-3 rounded-xl border p-4 ${belum
             ? 'border-brand-100 bg-brand-50'
             : 'border-civic-successLine bg-civic-successSoft'}`}>
@@ -430,6 +448,7 @@ export function PublisherSurveyDialog({ registrationId, isOpen, onClose, onCompl
               )}
             </div>
           </div>
+          )}
 
           {/* Langkah survei: diisi berurutan, survei berikutnya terkunci sampai yang sebelumnya terkirim.
               Setelah semua terisi, dialog khusus menampilkan surat; daftar survei tidak ditampilkan lagi. */}
