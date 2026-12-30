@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Camera, MapPin, RefreshCw } from 'lucide-react';
+import { Camera, Images, MapPin, RefreshCw } from 'lucide-react';
 import { supervisionApi } from '@/api/supervision.api';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -13,7 +13,14 @@ import { MushafFields, emptyMushaf, mushafPayload } from './MushafFields';
 import { listInspections, removeInspection, saveInspection, sendQueuedInspection } from './inspection-queue';
 import { formatTime, inputClass } from './supervision.constants';
 import { useLoad } from './useSupervision';
-import { Loaded, Select } from './parts';
+import { Loaded, Select, toReportPhoto } from './parts';
+
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // sama dengan batas server; foto yang ditolak menahan seluruh pemeriksaan di antrean
+const PHOTO_INPUTS = [
+  ['Ambil Foto', Camera, { accept: 'image/*', capture: 'environment' }],
+  ['Pilih dari Galeri', Images, { accept: PHOTO_TYPES.join(','), multiple: true }],
+];
 
 // crypto.randomUUID hanya ada pada HTTPS/localhost; getRandomValues selalu tersedia.
 const newKey = () => {
@@ -66,12 +73,33 @@ const emptyForm = activity => ({ place: activity.location || '', province: activ
 function InspectionForm({ activity, userId, queue }) {
   const [form, setForm] = useState(() => emptyForm(activity));
   const [saving, setSaving] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const provinces = useLoad(supervisionApi.provinces);
   // Provinsi kegiatan selalu tersedia walau daftar tidak termuat saat luring.
   const provinceNames = [...new Set([activity.province, ...(provinces.data || []).map(item => item.nama)].filter(Boolean))];
   const items = activity.instrument?.items || [];
   const patch = data => setForm(current => ({ ...current, ...data }));
   const answer = (id, data) => setForm(current => ({ ...current, answers: { ...current.answers, [id]: { ...current.answers[id], ...data } } }));
+
+  // Foto yang diterima server disimpan asli agar detail cetakan tidak hilang; hanya yang terlalu besar atau berformat lain yang diolah.
+  const accepted = file => PHOTO_TYPES.includes(file.type) && file.size <= MAX_PHOTO_BYTES;
+  const addPhotos = async event => {
+    const files = [...event.target.files];
+    event.target.value = '';
+    setPreparing(true);
+    const added = [];
+    for (const file of files) {
+      try {
+        const photo = accepted(file) ? file : await toReportPhoto(file, 4000);
+        if (!accepted(photo)) throw new Error(`Foto ${file.name} tidak dapat dipakai. Pilih foto lain.`);
+        added.push(photo);
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+    setForm(current => ({ ...current, photos: [...current.photos, ...added].slice(0, 20) }));
+    setPreparing(false);
+  };
 
   const locate = () => navigator.geolocation?.getCurrentPosition(
     ({ coords }) => patch({ coords: { latitude: Number(coords.latitude.toFixed(6)), longitude: Number(coords.longitude.toFixed(6)) } }),
@@ -139,10 +167,15 @@ function InspectionForm({ activity, userId, queue }) {
         </ol>
       </Card>
       <Card title="Foto dan Catatan">
-        <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-line-strong px-4 text-sm font-semibold text-ink focus-within:ring-2 focus-within:ring-brand-700">
-          <Camera className="h-4 w-4" aria-hidden="true" /> Ambil atau Pilih Foto
-          <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" multiple onChange={event => { const added = [...event.target.files]; event.target.value = ''; patch({ photos: [...form.photos, ...added].slice(0, 20) }); }} />
-        </label>
+        <div className="flex flex-wrap gap-2">
+          {PHOTO_INPUTS.map(([label, Icon, input]) => (
+            <label key={label} className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-line-strong px-4 text-sm font-semibold text-ink focus-within:ring-2 focus-within:ring-brand-700">
+              <Icon className="h-4 w-4" aria-hidden="true" /> {label}
+              <input type="file" className="sr-only" {...input} disabled={preparing} onChange={addPhotos} />
+            </label>
+          ))}
+        </div>
+        {preparing && <p role="status" className="mt-2 text-xs text-ink-muted">Menyiapkan foto…</p>}
         {form.photos.length > 0 && (
           <ul className="mt-3 space-y-1.5">
             {form.photos.map((photo, index) => (
@@ -153,7 +186,7 @@ function InspectionForm({ activity, userId, queue }) {
         )}
         <FormField label="Catatan" className="mt-4"><textarea rows={3} maxLength={5000} className={inputClass} value={form.notes} onChange={event => patch({ notes: event.target.value })} /></FormField>
       </Card>
-      <Button type="submit" size="lg" className="w-full" disabled={saving}>Simpan Pemeriksaan</Button>
+      <Button type="submit" size="lg" className="w-full" disabled={saving || preparing}>Simpan Pemeriksaan</Button>
     </form>
   );
 }
