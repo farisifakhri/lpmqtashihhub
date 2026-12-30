@@ -12,7 +12,7 @@ import {
 
 const router = Router();
 
-// Terima semua jenis berkas regulasi sampai 2 MB (in-memory).
+// Berkas regulasi sampai 2 MB (in-memory); jenisnya diperiksa di regulation.service.js.
 const uploadRegulationFile = multer({
   storage: multer.memoryStorage(),
   limits: {

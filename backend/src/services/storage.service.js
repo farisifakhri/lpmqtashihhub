@@ -6,6 +6,7 @@ import yauzl from 'yauzl';
 import { prisma } from '../config/database.js';
 import { fail, audit } from './workflow-utils.js';
 import { executeAntivirusScan } from './clamav.service.js';
+import { scanPdfSecurity } from './secure-document.service.js';
 
 const root = fileURLToPath(new URL('../../storage/private/', import.meta.url));
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB global body limit
@@ -121,6 +122,13 @@ function formatUploadSubject(fileName = null, fieldLabel = null) {
   if (fileName) return `Berkas (${fileName})`;
   if (fieldLabel) return `Berkas '${fieldLabel}'`;
   return 'Berkas';
+}
+
+// Ekstensi di luar daftar (mis. "surat.hta") ditambah ekstensi sesuai isinya, agar tidak dijalankan sebagai program setelah diunduh.
+function appendKnownExtension(fileName, detectedMime) {
+  const ext = NORMALIZED_IMAGE_EXT[detectedMime]
+    || Object.keys(EXPECTED_MIMES_BY_EXTENSION).find(key => EXPECTED_MIMES_BY_EXTENSION[key].includes(detectedMime));
+  return `${fileName.slice(0, 250)}${ext}`;
 }
 
 function normalizeImageFileName(safeFileName, detectedMime) {
@@ -391,7 +399,7 @@ export async function upload(bytesOrFile, mime, user, originalName = null, field
     fail(400, `${subject} tidak sesuai dengan isi berkasnya. Pilih ulang berkas asli dalam format PDF, PNG, JPEG, WEBP, Word (.doc/.docx), atau APK, lalu unggah kembali.`);
   }
 
-  const safeFileName = normalizeImageFileName(rawFileName, detected);
+  const safeFileName = ext && !allowedByExt ? appendKnownExtension(rawFileName, detected) : normalizeImageFileName(rawFileName, detected);
 
   // Validasi struktur berkas paket APK Android menggunakan daftar entri ZIP riil
   if (detected === MIME_APK) {
@@ -413,9 +421,11 @@ export async function upload(bytesOrFile, mime, user, originalName = null, field
   const targetPath = path.join(root, id);
   await writeFile(targetPath, bytes, { flag: 'wx' });
 
-  // Pemindaian malware menggunakan ClamAV clamd daemon (INSTREAM socket)
+  // Pemindaian malware menggunakan ClamAV clamd daemon (INSTREAM socket); PDF juga ditolak bila memuat skrip atau berkas tertanam.
   try {
-    const scanResult = await executeAntivirusScan(bytes);
+    const scanResult = detected === 'application/pdf'
+      ? { clean: (await scanPdfSecurity(bytes)).is_clean }
+      : await executeAntivirusScan(bytes);
     if (!scanResult.clean) {
       await unlink(targetPath).catch(() => {});
       fail(400, `Berkas terdeteksi mengandung malware (${scanResult.virus || 'ancaman terdeteksi'}) oleh pemindai ClamAV.`);

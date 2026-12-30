@@ -4,10 +4,21 @@ import path from 'node:path';
 import { prisma } from '../config/database.js';
 import { fail, audit } from './workflow-utils.js';
 import { executeAntivirusScan } from './clamav.service.js';
+import { scanPdfSecurity } from './secure-document.service.js';
 import { REGULATION_CATEGORIES } from '../validators/regulation.validator.js';
 import { normalizeSearch } from '../utils/search.js';
 
 export const MAX_REGULATION_FILE_SIZE = 2 * 1024 * 1024; // 2 MB
+
+// Berkas ini diunduh masyarakat dari situs resmi, jadi hanya jenis dokumen dan gambar; isinya harus cocok dengan ekstensinya.
+const OLE_SIGNATURE = 'd0cf11e0a1b11ae1';
+const ZIP_SIGNATURE = '504b0304';
+const REGULATION_FILE_SIGNATURES = {
+  '.pdf': '255044462d',
+  '.doc': OLE_SIGNATURE, '.xls': OLE_SIGNATURE, '.ppt': OLE_SIGNATURE,
+  '.docx': ZIP_SIGNATURE, '.xlsx': ZIP_SIGNATURE, '.pptx': ZIP_SIGNATURE,
+  '.jpg': 'ffd8ff', '.jpeg': 'ffd8ff', '.png': '89504e470d0a1a0a',
+};
 
 /**
  * Mendapatkan direktori absolut penyimpanan berkas regulasi
@@ -19,9 +30,9 @@ export function getRegulationStorageDirectory() {
 }
 
 /**
- * Validasi ukuran dan pemindaian malware untuk berkas regulasi apa pun.
+ * Validasi ukuran, jenis, dan pemindaian malware untuk berkas regulasi.
  */
-export async function validateRegulationFile(fileBuffer) {
+export async function validateRegulationFile(fileBuffer, originalName) {
   if (!Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
     fail(400, 'Berkas dokumen regulasi tidak boleh kosong.');
   }
@@ -30,7 +41,17 @@ export async function validateRegulationFile(fileBuffer) {
     fail(413, 'Ukuran berkas regulasi melebihi batas maksimal 2 MB.');
   }
 
-  // Pemindaian antivirus tetap dilakukan untuk semua jenis berkas.
+  const extension = path.extname(getSafeOriginalFileName(originalName)).toLowerCase();
+  const signature = REGULATION_FILE_SIGNATURES[extension];
+  if (!signature || !fileBuffer.subarray(0, signature.length / 2).equals(Buffer.from(signature, 'hex'))) {
+    fail(400, 'Jenis berkas tidak didukung atau isinya tidak sesuai. Unggah PDF, Word, Excel, PowerPoint, JPG, atau PNG.');
+  }
+
+  if (extension === '.pdf') {
+    await scanPdfSecurity(fileBuffer); // sudah termasuk antivirus
+    return true;
+  }
+
   const scanResult = await executeAntivirusScan(fileBuffer);
   if (!scanResult.clean) {
     fail(400, `Berkas regulasi terdeteksi mengandung ancaman malware (${scanResult.virus || 'terdeteksi'}). Unggahan ditolak.`);
@@ -307,7 +328,7 @@ export async function createRegulation({ file, data, user, req }) {
     fail(400, 'Berkas dokumen wajib diunggah.');
   }
 
-  await validateRegulationFile(file.buffer);
+  await validateRegulationFile(file.buffer, file.originalname);
 
   const fileInfo = await saveRegulationFile(file.buffer, file.originalname, file.mimetype);
 
@@ -349,7 +370,7 @@ export async function updateRegulation(id, { file, data, user, req }) {
 
   let newFileInfo = null;
   if (file && file.buffer) {
-    await validateRegulationFile(file.buffer);
+    await validateRegulationFile(file.buffer, file.originalname);
     newFileInfo = await saveRegulationFile(file.buffer, file.originalname, file.mimetype);
   }
 

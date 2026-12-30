@@ -46,6 +46,7 @@ const CATEGORIES = [
 ];
 
 const MAX_REGULATION_FILE_SIZE = 2 * 1024 * 1024;
+const REGULATION_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png';
 
 const MAIN_NAV_ITEMS = [
   { id: 'informasi', label: 'Informasi' },
@@ -965,6 +966,7 @@ export const LandingPageManagementPage = () => {
                   <input
                     type="file"
                     id="create-file-input"
+                    accept={REGULATION_ACCEPT}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) {
@@ -994,7 +996,7 @@ export const LandingPageManagementPage = () => {
                         <p className="font-semibold text-brand-700 hover:underline">
                           Pilih berkas dari komputer
                         </p>
-                        <p className="text-2xs text-ink-muted mt-0.5">Semua jenis berkas, maksimal 2 MB</p>
+                        <p className="text-2xs text-ink-muted mt-0.5">PDF, Word, Excel, PowerPoint, JPG, atau PNG, maksimal 2 MB</p>
                       </div>
                     )}
                   </label>
@@ -1198,6 +1200,7 @@ export const LandingPageManagementPage = () => {
                   <input
                     type="file"
                     id="edit-file-input"
+                    accept={REGULATION_ACCEPT}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) {
@@ -1220,7 +1223,7 @@ export const LandingPageManagementPage = () => {
                     <Upload className="h-3.5 w-3.5" />
                     <span>{editForm.file ? `Dipilih: ${editForm.file.name}` : 'Pilih Berkas Baru'}</span>
                   </label>
-                  <p className="mt-2 text-2xs text-ink-muted">Semua jenis berkas, maksimal 2 MB.</p>
+                  <p className="mt-2 text-2xs text-ink-muted">PDF, Word, Excel, PowerPoint, JPG, atau PNG, maksimal 2 MB.</p>
                 </div>
               </div>
 

@@ -5,6 +5,7 @@ import yauzl from 'yauzl';
 import { prisma } from '../config/database.js';
 import { fail, audit } from './workflow-utils.js';
 import { executeAntivirusScan } from './clamav.service.js';
+import { scanPdfSecurity } from './secure-document.service.js';
 
 export const MAX_SERVICE_DOCUMENT_SIZE = 2 * 1024 * 1024;
 export const MIME_PDF = 'application/pdf';
@@ -90,14 +91,14 @@ export async function validateServiceDocumentFile(file) {
     if (!buffer.subarray(Math.max(0, buffer.length - 1024)).includes(Buffer.from('%%EOF'))) {
       fail(400, 'Struktur berkas PDF rusak atau tidak lengkap.');
     }
+    await scanPdfSecurity(buffer); // sudah termasuk antivirus
     mimeType = MIME_PDF;
   } else {
     await validateDocxBuffer(buffer);
+    const scan = await executeAntivirusScan(buffer);
+    if (!scan.clean) fail(400, 'Berkas dokumen terdeteksi mengandung ancaman malware dan ditolak.');
     mimeType = MIME_DOCX;
   }
-
-  const scan = await executeAntivirusScan(buffer);
-  if (!scan.clean) fail(400, 'Berkas dokumen terdeteksi mengandung ancaman malware dan ditolak.');
 
   return { fileName: originalName, mimeType, ext };
 }
