@@ -137,7 +137,6 @@ export const getServiceTypes = async (filters = {}) => {
   if (search) {
     where.OR = [
       { name: { contains: search } },
-      { description: { contains: search } },
       { category: { name: { contains: search } } },
     ];
   }

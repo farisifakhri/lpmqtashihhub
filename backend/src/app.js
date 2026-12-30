@@ -12,6 +12,9 @@ const app = express();
 // Konfigurasi trust proxy untuk deployment di balik Nginx / reverse proxy / Cloudflare
 app.set('trust proxy', process.env.TRUST_PROXY ? (Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY) : true);
 
+// `?status[not]=x` tetap teks biasa, tidak menjadi objek yang bisa masuk sebagai operator ke filter Prisma.
+app.set('query parser', 'simple');
+
 // Disable ETag dan aktifkan no-store untuk mencegah kebocoran cache antar akun / sesi (P0 Tenant Isolation)
 app.set('etag', false);
 
@@ -41,6 +44,8 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
+// Token tautan perbaikan pendaftaran masih berlaku saat tercatat, jadi tidak ditulis ke log.
+morgan.token('url', req => req.originalUrl.replace(/(\/publisher-registrations\/revision\/)[^/?]+/, '$1***'));
 app.use(morgan('dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
