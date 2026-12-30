@@ -82,7 +82,15 @@ describe('RegulationInfoPage Public Component', () => {
 
     const header = screen.getByRole('banner');
     expect(header).toHaveClass('sticky', 'top-0', 'z-50', 'border-b', 'border-lpmq-border', 'bg-white');
-    expect(header.querySelector('img[alt="Logo Tashih LPMQ"]')).toHaveClass('h-10', 'w-auto');
+    const brandLogos = [...header.querySelectorAll('a[aria-label="LPMQ Kemenag RI"] img')];
+    expect(brandLogos.map((logo) => logo.alt)).toEqual([
+      'Lambang Kementerian Agama Republik Indonesia',
+      'Logo LPMQ Media Center',
+      'Logo Tashih LPMQ',
+    ]);
+    expect(brandLogos[0]).toHaveClass('h-5', 'w-auto', 'object-contain', 'sm:h-8');
+    expect(brandLogos[1]).toHaveClass('h-6', 'w-auto', 'object-contain', 'sm:h-9');
+    expect(brandLogos[2]).toHaveClass('h-6', 'w-auto', 'object-contain', 'sm:h-9');
     expect(within(header).getByRole('link', { name: 'LPMQ Kemenag RI' })).toHaveAttribute('href', '/');
     expect(within(header).getByRole('link', { name: /Hubungi Layanan Tashih Online melalui WhatsApp/ })).toHaveAttribute(
       'href',
