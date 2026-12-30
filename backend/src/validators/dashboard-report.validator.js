@@ -25,6 +25,14 @@ const reportIds = [
   'official-documents',
   'stt-recap',
   'physical-exemplar-receipts',
+  'coaching-activities',
+  'coaching-participants',
+  'coaching-materials',
+  'supervision-activities',
+  'supervision-inspections',
+  'supervision-findings',
+  'supervision-sanctions',
+  'supervision-inventory',
 ];
 
 export const dashboardReportExportSchema = {
@@ -166,3 +174,36 @@ export const exemplarReportQuerySchema = makeQuery([
   'WAIVED',
   'NOT_APPLICABLE',
 ]);
+
+const supervisionActivityStatuses = [
+  'DRAF',
+  'DIAJUKAN',
+  'DIKEMBALIKAN',
+  'DISETUJUI',
+  'BERLANGSUNG',
+  'MENUNGGU_LAPORAN',
+  'SELESAI',
+  'DIBATALKAN',
+];
+
+export const coachingActivityReportQuerySchema = makeQuery(supervisionActivityStatuses);
+export const coachingParticipantReportQuerySchema = makeQuery([
+  'DIUNDANG',
+  'KONFIRMASI',
+  'BERHALANGAN',
+  'HADIR',
+  'TIDAK_HADIR',
+]);
+export const coachingMaterialReportQuerySchema = makeQuery(['USULAN', 'BERLAKU', 'DITARIK']);
+
+export const supervisionActivityReportQuerySchema = makeQuery(supervisionActivityStatuses);
+export const supervisionInspectionReportQuerySchema = makeQuery();
+export const supervisionFindingReportQuerySchema = makeQuery([
+  'BARU',
+  'TERVERIFIKASI',
+  'MENUNGGU_PENERBIT',
+  'DIPERIKSA_ULANG',
+  'DITUTUP',
+]);
+export const supervisionSanctionReportQuerySchema = makeQuery(['MENUNGGU', 'DISETUJUI', 'DITOLAK']);
+export const supervisionInventoryReportQuerySchema = makeQuery(['DALAM_NEGERI', 'LUAR_NEGERI', 'DIGITAL']);

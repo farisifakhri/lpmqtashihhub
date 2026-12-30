@@ -52,6 +52,40 @@ import lpmqLogo from "@/assets/lpmq.png";
 
 const MATERIALS_MENU = { label: "Bank Materi", path: "/internal/materi-pembinaan", icon: <FolderCheck className="w-4 h-4 shrink-0" />, description: "Materi pembinaan yang berlaku" };
 
+const REPORT_SECTION = {
+    title: "LAPORAN",
+    items: [
+        {
+            label: "Dashboard Laporan",
+            path: "/internal/reports",
+            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
+            end: true,
+            description: "Rekap aktivitas pelayanan LPMQ",
+        },
+        {
+            label: "Dashboard Laporan SLA",
+            path: "/internal/reports/sla",
+            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
+            end: true,
+            description: "Capaian dan kepatuhan SLA layanan",
+        },
+        {
+            label: "Dashboard Laporan Pembinaan",
+            path: "/internal/reports/pembinaan",
+            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
+            end: true,
+            description: "Rekap kegiatan, peserta & materi pembinaan",
+        },
+        {
+            label: "Dashboard Laporan Pengawasan",
+            path: "/internal/reports/pengawasan",
+            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
+            end: true,
+            description: "Rekap pengawasan, pemeriksaan, temuan & sanksi",
+        },
+    ],
+};
+
 // Pentashih hanya melihat menu kerjanya; data acuan dan analisis dikelola admin dan dipantau pimpinan. Hak ubah data tetap diperiksa backend.
 const supervisionSections = (role) => [
     {
@@ -487,25 +521,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                     ],
                 },
                 ...supervisionSections(role),
-                {
-                    title: "LAPORAN",
-                    items: [
-                        {
-                            label: "Dashboard Laporan",
-                            path: "/internal/reports",
-                            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
-                            end: true,
-                            description: "Rekap aktivitas pelayanan LPMQ",
-                        },
-                        {
-                            label: "Dashboard Laporan SLA",
-                            path: "/internal/reports/sla",
-                            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
-                            end: true,
-                            description: "Capaian dan kepatuhan SLA layanan",
-                        },
-                    ],
-                },
+                REPORT_SECTION,
             ];
         }
 
@@ -600,25 +616,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                     ],
                 },
                 ...supervisionSections(role),
-                {
-                    title: "LAPORAN",
-                    items: [
-                        {
-                            label: "Dashboard Laporan",
-                            path: "/internal/reports",
-                            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
-                            end: true,
-                            description: "Rekap aktivitas pelayanan LPMQ",
-                        },
-                        {
-                            label: "Dashboard Laporan SLA",
-                            path: "/internal/reports/sla",
-                            icon: <BarChart3 className="w-4 h-4 shrink-0" />,
-                            end: true,
-                            description: "Capaian dan kepatuhan SLA layanan",
-                        },
-                    ],
-                },
+                REPORT_SECTION,
             ];
         }
 
@@ -763,25 +761,7 @@ export const Sidebar = ({ isOpen = true, onClose }) => {
                 ],
             },
             ...supervisionSections(role),
-            {
-                title: "LAPORAN",
-                items: [
-                    {
-                        label: "Dashboard Laporan",
-                        path: "/internal/reports",
-                        icon: <BarChart3 className="w-4 h-4 shrink-0" />,
-                        end: true,
-                        description: "Rekap aktivitas pelayanan LPMQ",
-                    },
-                    {
-                        label: "Dashboard Laporan SLA",
-                        path: "/internal/reports/sla",
-                        icon: <BarChart3 className="w-4 h-4 shrink-0" />,
-                        end: true,
-                        description: "Capaian dan kepatuhan SLA layanan",
-                    },
-                ],
-            },
+            REPORT_SECTION,
         ];
     };
 

@@ -11,7 +11,7 @@ import { dashboardReportExportSchema } from '../../src/validators/dashboard-repo
 
 test('export schema accepts only supported reports, formats, filters, and date ranges', () => {
   const reportIds = Object.keys(dashboardReportExportMetadata);
-  assert.equal(reportIds.length, 11);
+  assert.equal(reportIds.length, 19);
   for (const reportId of reportIds) {
     assert.equal(dashboardReportExportSchema.params.safeParse({ reportId }).success, true);
   }

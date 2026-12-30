@@ -3,13 +3,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { formatReportValue } from './report-dashboard.utils.js';
 
 const toneForStatus = (value) => {
-  if (['DISETUJUI', 'PASSED', 'VERIFIED', 'COMPLETED', 'ISSUED', 'RECEIVED'].includes(value)) {
+  if (['DISETUJUI', 'PASSED', 'VERIFIED', 'COMPLETED', 'ISSUED', 'RECEIVED', 'SELESAI', 'BERLAKU', 'HADIR', 'DITUTUP'].includes(value)) {
     return 'border-civic-successLine bg-civic-successSoft text-civic-success';
   }
-  if (['DITOLAK', 'REJECTED', 'CANCELLED', 'REVOKED', 'EXPIRED'].includes(value)) {
+  if (['DITOLAK', 'REJECTED', 'CANCELLED', 'REVOKED', 'EXPIRED', 'KRITIS', 'DIBATALKAN', 'TIDAK_HADIR', 'DITARIK', 'PENARIKAN_LARANGAN_EDAR', 'PENCABUTAN_IZIN'].includes(value)) {
     return 'border-civic-dangerLine bg-civic-dangerSoft text-civic-danger';
   }
-  if (['PERLU_PERBAIKAN', 'REVISION_REQUIRED', 'OVERDUE', 'IN_PROGRESS', 'PENDING'].includes(value)) {
+  if (['PERLU_PERBAIKAN', 'REVISION_REQUIRED', 'OVERDUE', 'IN_PROGRESS', 'PENDING', 'DIAJUKAN', 'MENUNGGU_LAPORAN', 'MENUNGGU_PENERBIT', 'MAYOR', 'BERHALANGAN', 'USULAN', 'MENUNGGU', 'BARU'].includes(value)) {
     return 'border-civic-warningLine bg-civic-warningSoft text-civic-warning';
   }
   return 'border-line bg-surface-subtle text-ink';
