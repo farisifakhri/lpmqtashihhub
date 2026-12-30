@@ -23,13 +23,23 @@ const respond = ({ page }) => Promise.resolve({
   pagination: { page, limit: 10, total: 25, totalPages: 3 },
 });
 
+const PAGES = [
+  ['FAQ', <FaqPage />, faqApi.listPublic],
+  ['Unduh Dokumen', <DownloadDocumentsPage />, serviceDocumentApi.listPublic],
+  ['Panduan', <InformationGuidePage tableLayout />, informationGuideApi.listPublic],
+  ['Regulasi', <RegulationInfoPage />, regulationApi.getPublicRegulations],
+];
+
 describe('pindah halaman menggulir ke awal daftar', () => {
   let targets;
+  let behaviors;
 
   beforeEach(() => {
     targets = [];
-    window.HTMLElement.prototype.scrollIntoView = function scrollIntoView() {
+    behaviors = [];
+    window.HTMLElement.prototype.scrollIntoView = function scrollIntoView(options) {
       targets.push(this.querySelector('table'));
+      behaviors.push(options.behavior);
     };
     faqApi.listCategories.mockResolvedValue({ success: true, data: [] });
   });
@@ -38,12 +48,7 @@ describe('pindah halaman menggulir ke awal daftar', () => {
     delete window.HTMLElement.prototype.scrollIntoView;
   });
 
-  it.each([
-    ['FAQ', <FaqPage />, faqApi.listPublic],
-    ['Unduh Dokumen', <DownloadDocumentsPage />, serviceDocumentApi.listPublic],
-    ['Panduan', <InformationGuidePage tableLayout />, informationGuideApi.listPublic],
-    ['Regulasi', <RegulationInfoPage />, regulationApi.getPublicRegulations],
-  ])('%s', async (_name, page, list) => {
+  it.each(PAGES)('%s', async (_name, page, list) => {
     list.mockImplementation(respond);
     render(<MemoryRouter>{page}</MemoryRouter>);
     await screen.findByText(item.title);
@@ -55,6 +60,33 @@ describe('pindah halaman menggulir ke awal daftar', () => {
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })));
 
     expect(targets).toEqual([expect.any(HTMLTableElement), expect.any(HTMLTableElement)]);
+    expect(behaviors).toEqual(['smooth', 'smooth']);
+  });
+
+  it.each(PAGES)('%s: baris lama tetap tampil selama halaman baru dimuat', async (_name, page, list) => {
+    list.mockImplementation(respond);
+    render(<MemoryRouter>{page}</MemoryRouter>);
+    const row = await screen.findByText(item.title);
+
+    let answer;
+    list.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    fireEvent.click(screen.getByRole('button', { name: /berikutnya/i }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })));
+    expect(row).toBeInTheDocument();
+
+    answer({ success: true, data: [{ ...item, id: 'x2', title: 'Baris baru', question: 'Baris baru' }], pagination: { page: 2, limit: 10, total: 25, totalPages: 3 } });
+    await screen.findByText('Baris baru');
+    expect(screen.queryByText(item.title)).not.toBeInTheDocument();
+  });
+
+  it('langsung melompat bila pengguna mematikan animasi', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    faqApi.listPublic.mockImplementation(respond);
+    render(<MemoryRouter><FaqPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /berikutnya/i }));
+    expect(behaviors).toEqual(['auto']);
+    vi.unstubAllGlobals();
+    await waitFor(() => expect(faqApi.listPublic).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })));
   });
 
   it('nomor halaman di Regulasi', async () => {

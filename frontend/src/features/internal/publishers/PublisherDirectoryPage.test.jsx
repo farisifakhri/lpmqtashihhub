@@ -114,6 +114,10 @@ describe('PublisherDirectoryPage', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /Berikutnya/ }));
       expect(scrollIntoView.mock.contexts[0]).toContainElement(screen.getByLabelText('Tampilkan'));
+      expect(scrollIntoView).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: 'smooth' }));
+      // Baris lama tetap ada selama memuat agar tabel tidak mengempis dan layar tidak berkedip.
+      expect(screen.getByText('abyan')).toBeInTheDocument();
+      expect(screen.queryByText(/Memuat direktori/)).not.toBeInTheDocument();
 
       fireEvent.click(await screen.findByRole('button', { name: /Sebelumnya/ }));
       expect(scrollIntoView).toHaveBeenCalledTimes(2);

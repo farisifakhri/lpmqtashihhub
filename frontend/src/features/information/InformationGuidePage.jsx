@@ -143,6 +143,10 @@ export function InformationGuidePage({
     if (path?.startsWith('/')) navigate(path);
   };
 
+  // Pindah halaman: baris lama tetap tampil sampai halaman baru datang.
+  const moving = loading && guides.length > 0 && page !== pagination.page;
+  const showLoading = loading && !moving;
+
   return (
     <div className="min-h-screen bg-canvas font-sans text-ink">
       <PublicHeader
@@ -270,7 +274,7 @@ export function InformationGuidePage({
               </label>
             </div>
 
-            {loading && <div className="space-y-3 rounded-2xl border border-line bg-surface p-5" aria-busy="true" aria-label={`Memuat daftar ${itemName}`}>{[1, 2, 3].map((row) => <div key={row} className="h-16 animate-pulse rounded-xl bg-surface-subtle" />)}</div>}
+            {showLoading && <div className="space-y-3 rounded-2xl border border-line bg-surface p-5" aria-busy="true" aria-label={`Memuat daftar ${itemName}`}>{[1, 2, 3].map((row) => <div key={row} className="h-16 animate-pulse rounded-xl bg-surface-subtle" />)}</div>}
             {!loading && error && (
               <div className="rounded-2xl border border-civic-dangerLine bg-civic-dangerSoft p-8 text-center">
                 <AlertCircle className="mx-auto h-6 w-6 text-civic-danger" />
@@ -278,15 +282,15 @@ export function InformationGuidePage({
                 <button type="button" onClick={fetchGuides} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-700 px-4 py-2 text-xs font-semibold text-white"><RefreshCw className="h-4 w-4" /> Muat ulang</button>
               </div>
             )}
-            {!loading && !error && guides.length === 0 && !tableLayout && (
+            {!showLoading && !error && guides.length === 0 && !tableLayout && (
               <div className="rounded-2xl border border-line bg-surface px-5 py-14 text-center">
                 <FileText className="mx-auto h-8 w-8 text-ink-muted" />
                 <h2 className="mt-3 text-base font-bold text-ink">{itemName} belum tersedia</h2>
                 <p className="mt-1 text-sm text-ink-muted">Silakan kembali lagi nanti untuk melihat {itemName.toLowerCase()}.</p>
               </div>
             )}
-            {!loading && !error && tableLayout && (
-              <div ref={listTopRef} className="scroll-mt-24 overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
+            {!showLoading && !error && tableLayout && (
+              <div ref={listTopRef} aria-busy={loading} className={`scroll-mt-24 overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm transition-opacity ${moving ? 'opacity-60 delay-200' : ''}`}>
                 <table className="w-full min-w-[560px] text-left text-sm">
                   <thead className="border-b border-line bg-surface-subtle text-xs font-bold uppercase tracking-wide text-ink-muted">
                     <tr>
@@ -327,8 +331,8 @@ export function InformationGuidePage({
                 </div>}
               </div>
             )}
-            {!loading && !error && guides.length > 0 && !tableLayout && (
-              <div ref={listTopRef} className="scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+            {!showLoading && !error && guides.length > 0 && !tableLayout && (
+              <div ref={listTopRef} aria-busy={loading} className={`scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-opacity ${moving ? 'opacity-60 delay-200' : ''}`}>
                 <div className="divide-y divide-line">
                   {guides.map((item) => (
                     <article key={item.id} className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:px-5 sm:py-4">
