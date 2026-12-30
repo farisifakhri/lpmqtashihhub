@@ -49,6 +49,7 @@ try {
     await run(process.execPath, ['tests/integration/clean-launch-data.integration.js']);
     await run(process.execPath, ['tests/integration/import-tashih-lama.integration.js']);
     await run(process.execPath, ['tests/integration/isi-titik-penerbit.integration.js']);
+    await run(process.execPath, ['tests/integration/import-petugas.integration.js']);
   }
 } catch (error) {
   console.error(error.message);

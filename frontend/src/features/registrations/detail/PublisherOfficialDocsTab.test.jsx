@@ -1,10 +1,9 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PublisherOfficialDocsTab, SttIssuedBanner, isReturnedForRevision } from './PublisherOfficialDocsTab';
 import { fileApi } from '@/api/file.api';
-import { ApiError } from '@/api/client';
 import { publisherSurveyApi } from '@/api/publisher-survey.api';
 
 vi.mock('@/components/common/DocumentArchive', () => ({
@@ -33,13 +32,15 @@ describe('SttIssuedBanner: banner STT terkunci survei', () => {
     expect(unduh).not.toHaveBeenCalled();
   });
 
-  it('setelah survei terisi, nomor STT tampil dan tombol langsung mengunduh', async () => {
+  it('setelah survei terisi, nomor STT tampil dan tombol membuka jendela dokumen', async () => {
     vi.spyOn(publisherSurveyApi, 'listForRegistration').mockResolvedValue({ data: [{ ...survei, answered: true }] });
     vi.spyOn(fileApi, 'downloadDocument').mockResolvedValue();
     renderTab();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Unduh Surat Tanda Tashih Resmi/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Buka Dokumen Tanda Tashih/ }));
     expect(screen.getByText('STT/1')).toBeInTheDocument();
+    const jendela = await screen.findByRole('region', { name: 'Dokumen Tanda Tashih' });
+    fireEvent.click(within(jendela).getAllByRole('button', { name: 'Unduh' })[1]);
     expect(fileApi.downloadDocument).toHaveBeenCalledWith('doc-1', 'STT/1.pdf');
   });
 
@@ -53,6 +54,7 @@ describe('SttIssuedBanner: banner STT terkunci survei', () => {
 
     publisherSurveyApi.listForRegistration.mockResolvedValue({ data: [{ ...survei, answered: true }] });
     renderTab();
+    fireEvent.click(await screen.findByRole('button', { name: /Buka Dokumen Tanda Tashih/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Tegak, untuk punggung/ }));
     fireEvent.click(screen.getByRole('button', { name: /Mendatar, untuk pojok cover depan/ }));
     expect(fileApi.downloadSttLabel.mock.calls).toEqual([['doc-1', 'portrait'], ['doc-1', 'landscape']]);
@@ -82,13 +84,13 @@ describe('SttIssuedBanner: banner STT terkunci survei', () => {
     expect(daftar).not.toHaveBeenCalled();
   });
 
-  it('bila backend tetap menolak karena survei (409), pop-up survei dibuka', async () => {
-    vi.spyOn(publisherSurveyApi, 'listForRegistration').mockResolvedValue({ data: [] });
-    vi.spyOn(fileApi, 'downloadDocument').mockRejectedValue(new ApiError('Isi survei kepuasan layanan terlebih dahulu sebelum mengunduh STT: X.', 409));
+  it('bila daftar survei gagal dimuat di banner, jendela memuat ulang dan tetap meminta survei', async () => {
+    vi.spyOn(publisherSurveyApi, 'listForRegistration').mockRejectedValueOnce(new Error('Jaringan terputus')).mockResolvedValue({ data: [survei] });
     renderTab();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Unduh Surat Tanda Tashih Resmi/ }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Buka Dokumen Tanda Tashih/ }));
+    expect(await screen.findByText('Isi Survei Kepuasan Layanan')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Dokumen Tanda Tashih' })).not.toBeInTheDocument();
   });
 });
 

@@ -354,7 +354,7 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
     });
   });
 
-  it('B18-FE-05: SttIssuedBanner menampilkan banner ucapan selamat dan tombol download STT resmi ber-QR', async () => {
+  it('B18-FE-05: SttIssuedBanner menampilkan banner ucapan selamat dan tombol pembuka jendela dokumen', async () => {
     // Rincian & tombol unduh STT tampil setelah seluruh survei terisi.
     vi.spyOn(publisherSurveyApi, 'listForRegistration').mockResolvedValue({ data: [] });
     const mockRegistration = {
@@ -384,8 +384,9 @@ describe('B-18 Frontend Workflow: Dokumentator, Paraf TU, Kepala LPMQ, dan Pener
     expect(screen.getByText(/Selamat! Naskah Anda Telah Resmi Memperoleh Tanda Tashih/i)).toBeInTheDocument();
     expect(await screen.findByText('042/LPMQ.01/TL.00/11/2026')).toBeInTheDocument();
 
-    // Tombol unduh STT resmi
-    expect(screen.getByRole('button', { name: /Unduh Surat Tanda Tashih Resmi \(PDF\)/i })).toBeInTheDocument();
+    // Jendela dokumen tetap berisi surat dan label walau tidak ada survei aktif
+    fireEvent.click(screen.getByRole('button', { name: /Buka Dokumen Tanda Tashih/i }));
+    expect(await screen.findByText('Label Tashih untuk Cover Mushaf')).toBeInTheDocument();
 
     // Peringatan kewajiban 5 eksemplar fisik
     expect(screen.getByText(/Kewajiban Pengiriman 5 Eksemplar Fisik \(Batas Waktu: 30 Hari Kalender\)/i)).toBeInTheDocument();
