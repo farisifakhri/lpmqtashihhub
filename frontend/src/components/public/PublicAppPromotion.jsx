@@ -33,7 +33,7 @@ export function PublicAppPromotion() {
               aria-label="Unduh Qur’an Kemenag di Google Play"
               className="inline-flex rounded-md focus-visible:ring-offset-brand-900"
             >
-              <img src={playstore} alt="Get it on Google Play" loading="lazy" className="h-11 w-auto object-contain" />
+              <img src={playstore} alt="Get it on Google Play" width={618} height={178} loading="lazy" decoding="async" className="h-11 w-auto object-contain" />
             </a>
             <a
               href="https://apps.apple.com/us/app/quran-kemenag/id1626953037"
@@ -42,14 +42,14 @@ export function PublicAppPromotion() {
               aria-label="Unduh Qur’an Kemenag di App Store"
               className="inline-flex rounded-md focus-visible:ring-offset-brand-900"
             >
-              <img src={appstore} alt="Download on the App Store" loading="lazy" className="h-11 w-auto object-contain" />
+              <img src={appstore} alt="Download on the App Store" width={618} height={176} loading="lazy" decoding="async" className="h-11 w-auto object-contain" />
             </a>
           </div>
         </div>
 
         <div className="flex flex-col items-center gap-3 md:justify-self-end lg:justify-self-center">
           <div className="flex items-center justify-center gap-3">
-            <img src={pilihanfitur} alt="" aria-hidden="true" loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
+            <img src={pilihanfitur} alt="" aria-hidden="true" width={108} height={108} loading="lazy" decoding="async" className="h-7 w-7 shrink-0 object-contain" />
             <p className="text-left text-sm font-bold leading-tight text-white">
               Banyak Pilihan
               <br />
@@ -63,7 +63,10 @@ export function PublicAppPromotion() {
             <img
               src={qrcodeapk}
               alt="Kode QR untuk mengunduh aplikasi Qur’an Kemenag"
+              width={151}
+              height={150}
               loading="lazy"
+              decoding="async"
               className="mx-auto h-32 w-32 object-contain sm:h-36 sm:w-36"
             />
           </div>
