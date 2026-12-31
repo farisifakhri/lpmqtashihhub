@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QrCode, Search, X } from 'lucide-react';
 import { publicApi } from '@/api/public.api';
@@ -8,6 +8,31 @@ const categories = [
   { value: 'mushaf', label: 'Nama Mushaf' },
   { value: 'number', label: 'Nomor Tanda Tashih' },
 ];
+
+// Dirender sebagai gambar: PDF di dalam iframe disambar aplikasi pengunduh (mis. IDM) dan kosong di banyak ponsel.
+// shortcut: hanya 10 halaman pertama; naikkan bila penerbit mengunggah contoh lebih panjang.
+function SamplePages({ url, title }) {
+  const [pages, setPages] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const blob = await publicApi.getSamplePage(url);
+      const { renderPdfPreview } = await import('@/lib/pdf-qr');
+      return renderPdfPreview(new Uint8Array(await blob.arrayBuffer()), { maxPages: 10 });
+    })()
+      .then((images) => { if (!cancelled) setPages(images); })
+      .catch((reason) => { if (!cancelled) setError(reason.status !== undefined ? reason.message : 'Contoh halaman naskah tidak dapat ditampilkan.'); });
+    return () => { cancelled = true; };
+  }, [url]);
+
+  if (error) return <p role="alert" className="m-4 rounded-lg border border-civic-dangerLine bg-civic-dangerSoft p-4 text-sm text-civic-danger">{error}</p>;
+  if (!pages) return <p role="status" className="m-4 rounded-lg bg-lpmq-soft p-4 text-sm text-lpmq-green">Memuat contoh halaman naskah…</p>;
+  return <div tabIndex={0} role="region" aria-label={title} className="min-h-0 flex-1 space-y-3 overflow-auto bg-canvas p-3">
+    {pages.map((page, index) => <img key={index} src={page} alt={`${title}, halaman ${index + 1}`} className="w-full rounded-md bg-white shadow-sm" />)}
+  </div>;
+}
 
 export default function PublicTashihSearch() {
   const [params] = useSearchParams();
@@ -62,6 +87,6 @@ export default function PublicTashihSearch() {
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm"><label className="flex items-center gap-2 text-ink-muted">Baris per halaman<select aria-label="Baris per halaman" value={limit} onChange={(e) => search(1, Number(e.target.value))} className="rounded border border-line bg-white px-2 py-1 text-ink">{[5,10,20].map((n) => <option key={n}>{n}</option>)}</select></label><div className="flex items-center gap-3"><span className="text-ink-muted">Halaman {page} dari {totalPages}</span><button type="button" disabled={page <= 1 || loading} onClick={() => search(page - 1)} className="rounded border border-line px-3 py-1.5 disabled:opacity-50">Sebelumnya</button><button type="button" disabled={page >= totalPages || loading} onClick={() => search(page + 1)} className="rounded border border-line px-3 py-1.5 disabled:opacity-50">Berikutnya</button></div></div>
       </>}
     </div>}
-    {preview && <div role="dialog" aria-modal="true" aria-label={`Contoh halaman naskah ${preview.document_no}`} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-3 sm:p-8" onMouseDown={(e) => { if (e.target === e.currentTarget) setPreview(null); }}><div className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white"><div className="flex items-center justify-between border-b border-line px-4 py-3"><h3 className="font-bold">Contoh Halaman Naskah · {preview.document_no}</h3><button type="button" aria-label="Tutup pratinjau" onClick={() => setPreview(null)} className="rounded p-2 hover:bg-surface-subtle"><X size={18}/></button></div><iframe title={`Contoh halaman naskah ${preview.document_no}`} src={preview.preview_url} className="min-h-0 flex-1" /></div></div>}
+    {preview && <div role="dialog" aria-modal="true" aria-label={`Contoh halaman naskah ${preview.document_no}`} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-3 sm:p-8" onMouseDown={(e) => { if (e.target === e.currentTarget) setPreview(null); }}><div className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white"><div className="flex items-center justify-between border-b border-line px-4 py-3"><h3 className="font-bold">Contoh Halaman Naskah · {preview.document_no}</h3><button type="button" aria-label="Tutup pratinjau" onClick={() => setPreview(null)} className="rounded p-2 hover:bg-surface-subtle"><X size={18}/></button></div><SamplePages url={preview.preview_url} title={`Contoh halaman naskah ${preview.document_no}`} /></div></div>}
   </section>;
 }

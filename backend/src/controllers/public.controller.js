@@ -152,6 +152,13 @@ const readOriginalStt = async (doc) => {
   return { bytes, checksum: file.checksum };
 };
 
+// Isi PDF dikirim sebagai JSON base64: aplikasi pengunduh (mis. IDM) menyambar setiap respons application/pdf
+// walau hanya dimuat di latar belakang, sehingga berkas terunduh sendiri dan halaman gagal memuatnya.
+const sendPdfAsJson = (res, bytes) => {
+  res.set({ 'Cache-Control': 'no-store' });
+  return res.json({ success: true, data: { pdf_base64: bytes.toString('base64') } });
+};
+
 export const getOriginalSttFile = async (req, res, next) => {
   try {
     const doc = await findPublicDocument(req.params.token);
@@ -162,14 +169,7 @@ export const getOriginalSttFile = async (req, res, next) => {
     }
     const original = await readOriginalStt(doc);
     if (!original) return unavailable(res);
-    const filename = `${(doc.document_no || 'STT').replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`;
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${filename}"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    return res.send(original.bytes);
+    return sendPdfAsJson(res, original.bytes);
   } catch (error) {
     return next(error);
   }
@@ -199,14 +199,7 @@ export const getPublicSamplePage = async (req, res, next) => {
       throw error;
     }
 
-    const filename = `Contoh-Halaman-${(doc.document_no || 'Naskah').replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`;
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${filename}"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    return res.send(bytes);
+    return sendPdfAsJson(res, bytes);
   } catch (error) {
     return next(error);
   }

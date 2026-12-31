@@ -30,11 +30,8 @@ const show = () => render(
     <Routes><Route path="/verify-documents/:token" element={<PublicDocumentVerification />} /></Routes>
   </MemoryRouter>,
 );
-const sttPdf = () => new Response('%PDF-stt', {
-  headers: {
-    'Content-Type': 'application/pdf',
-    'Content-Disposition': 'inline; filename="STT_LPMQ_2026_6C3E0E.pdf"',
-  },
+const sttPdf = () => new Response(JSON.stringify({ success: true, data: { pdf_base64: btoa('%PDF-stt') } }), {
+  headers: { 'Content-Type': 'application/json' },
 });
 
 describe('PublicDocumentVerification (tujuan QR STT)', () => {

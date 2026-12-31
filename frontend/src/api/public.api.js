@@ -12,6 +12,13 @@ const failWith = async (response, fallback) => {
 const send = (url, init) => fetch(url, init).catch(() => {
   throw new ApiError('Tidak dapat menghubungi server LPMQ. Periksa koneksi lalu coba lagi.', 0);
 });
+// Server mengirim isi PDF sebagai JSON base64 agar aplikasi pengunduh (mis. IDM) tidak menyambarnya.
+const fetchPdf = async (url, fallback) => {
+  const response = await send(url);
+  if (!response.ok) await failWith(response, fallback);
+  const { data } = await response.json();
+  return new Blob([Uint8Array.from(atob(data.pdf_base64), (char) => char.charCodeAt(0))], { type: 'application/pdf' });
+};
 
 // Setiap lebar di sini wajib diizinkan publicSlideImageSchema di backend; 2800 untuk layar beresolusi tinggi.
 const HERO_IMAGE_WIDTHS = [800, 1400, 2000, 2800];
@@ -20,12 +27,9 @@ export const publicApi = {
   verifyDocument: async (token) => {
     return apiClient(`/public/verify-document/${encodeURIComponent(token)}`);
   },
-  // PDF biner, jadi memakai fetch langsung (apiClient selalu mengirim JSON).
-  getOriginalSttFile: async (token) => {
-    const response = await send(sttUrl(token, 'file'));
-    if (!response.ok) await failWith(response, 'Berkas asli STT tidak tersedia.');
-    return response.blob();
-  },
+  getOriginalSttFile: (token) => fetchPdf(sttUrl(token, 'file'), 'Berkas asli STT tidak tersedia.'),
+  // `url` = preview_url dari hasil pencarian.
+  getSamplePage: (url) => fetchPdf(url, 'Contoh halaman naskah belum dapat dimuat.'),
   checkSttFile: async (token, file) => {
     const response = await send(sttUrl(token, 'check-file'), {
       method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file,
