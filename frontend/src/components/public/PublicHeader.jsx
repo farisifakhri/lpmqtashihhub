@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Menu, Minus, Phone, Plus, X } from 'lucide-react';
 import logoTashih from '@/assets/logo-lpmq1.webp';
 import logoLpmqMediaCenter from '@/assets/logo-lpmq-media-center.webp';
-import logoKemenag from '@/assets/logo-kemenag-new.png';
+import logoKemenag from '@/assets/logo-kemenag-new.webp';
 import { CONTACT } from '@/lib/contact';
 
 export const PUBLIC_NAV_ITEMS = [

@@ -13,6 +13,9 @@ const send = (url, init) => fetch(url, init).catch(() => {
   throw new ApiError('Tidak dapat menghubungi server LPMQ. Periksa koneksi lalu coba lagi.', 0);
 });
 
+// Setiap lebar di sini wajib diizinkan publicSlideImageSchema di backend; 2800 untuk layar beresolusi tinggi.
+const HERO_IMAGE_WIDTHS = [800, 1400, 2000, 2800];
+
 export const publicApi = {
   verifyDocument: async (token) => {
     return apiClient(`/public/verify-document/${encodeURIComponent(token)}`);
@@ -38,11 +41,15 @@ export const publicApi = {
     const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
     return {
       ...response,
-      data: (response.data || []).map((slide) => ({
-        ...slide,
-        src: `${base}/landing-page-slides/${encodeURIComponent(slide.id)}/image?v=${encodeURIComponent(slide.updated_at || '')}`,
-        alt: slide.alt_text,
-      })),
+      data: (response.data || []).map((slide) => {
+        const src = `${base}/landing-page-slides/${encodeURIComponent(slide.id)}/image?v=${encodeURIComponent(slide.updated_at || '')}`;
+        return {
+          ...slide,
+          src,
+          srcSet: HERO_IMAGE_WIDTHS.map((width) => `${src}&w=${width} ${width}w`).join(', '),
+          alt: slide.alt_text,
+        };
+      }),
     };
   },
   getLandingPageQuickLinks: () => apiClient('/landing-page-quick-links', { method: 'GET', silent: true }),

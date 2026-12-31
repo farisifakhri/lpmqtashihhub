@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import sharp from 'sharp';
 import { prisma } from '../../src/config/database.js';
 import {
+  getLandingPageSlideImage,
   listLandingPageSlides,
   MAX_LANDING_PAGE_SLIDE_SIZE,
   validateLandingPageSlideImage,
@@ -9,6 +14,7 @@ import {
 import {
   createLandingPageSlideSchema,
   landingPageSlideIdSchema,
+  publicSlideImageSchema,
   updateLandingPageSlideSchema,
 } from '../../src/validators/landing-page-slide.validator.js';
 import { sendImage } from '../../src/controllers/landing-page-slide.controller.js';
@@ -109,5 +115,73 @@ test('public slide listing excludes drafts and orders published slides for the h
   } finally {
     if (hadOwnModel) Object.defineProperty(prisma, 'landingPageSlide', { configurable: true, value: originalModel });
     else delete prisma.landingPageSlide;
+  }
+});
+
+test('lebar gambar slide dibatasi pada daftar tertutup dan versi cache tetap terbaca', () => {
+  for (const w of ['800', '1400', '2000', '2800']) {
+    assert.deepEqual(publicSlideImageSchema.query.parse({ v: 'x', w }), { v: 'x', w: Number(w) });
+  }
+  assert.deepEqual(publicSlideImageSchema.query.parse({ v: 'x' }), { v: 'x' });
+  for (const w of ['801', '99999', '', 'abc', ['800', '1400']]) {
+    assert.equal(publicSlideImageSchema.query.safeParse({ w }).success, false);
+  }
+});
+
+test('gambar slide dikecilkan sesuai lebar yang diminta, dan gambar asli dikirim bila tidak bisa atau tidak perlu', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'lpmq-slide-'));
+  const previousDirectory = process.env.LANDING_PAGE_SLIDES_STORAGE_DIR;
+  const hadOwnModel = Object.prototype.hasOwnProperty.call(prisma, 'landingPageSlide');
+  const originalModel = prisma.landingPageSlide;
+  const originalConsoleError = console.error;
+  const errors = [];
+  const save = async (digit, bytes) => {
+    const storagePath = `123e4567-e89b-42d3-a456-42661417400${digit}.webp`;
+    await writeFile(path.join(directory, storagePath), bytes);
+    return storagePath;
+  };
+  const noise = (width, height) => sharp({
+    create: { width, height, channels: 3, background: '#0f6b3f', noise: { type: 'gaussian', mean: 128, sigma: 20 } },
+  });
+  let stored;
+  try {
+    process.env.LANDING_PAGE_SLIDES_STORAGE_DIR = directory;
+    console.error = (...args) => errors.push(args.join(' '));
+    Object.defineProperty(prisma, 'landingPageSlide', {
+      configurable: true,
+      value: { findFirst: async () => ({ storage_path: stored.path, file_size: stored.bytes.length, mime_type: 'image/webp' }) },
+    });
+
+    const large = await noise(1600, 705).webp({ quality: 95 }).toBuffer();
+    stored = { path: await save(1, large), bytes: large };
+    const small = await getLandingPageSlideImage('id', true, 800);
+    const metadata = await sharp(small.bytes).metadata();
+    assert.deepEqual([metadata.format, metadata.width, small.file_size], ['webp', 800, small.bytes.length]);
+    assert.ok(small.bytes.length < large.length);
+    assert.equal((await getLandingPageSlideImage('id', true, 800)).bytes, small.bytes, 'hasil kedua dari memori');
+    assert.deepEqual((await getLandingPageSlideImage('id', true)).bytes, large, 'tanpa lebar: berkas asli');
+
+    const tiny = await noise(400, 176).webp({ quality: 40 }).toBuffer();
+    stored = { path: await save(2, tiny), bytes: tiny };
+    assert.deepEqual((await getLandingPageSlideImage('id', true, 1400)).bytes, tiny, 'gambar kecil tidak diperbesar');
+
+    const animated = await sharp([await noise(900, 396).png().toBuffer(), await noise(900, 396).png().toBuffer()], { join: { animated: true } })
+      .webp({ quality: 95 }).toBuffer();
+    assert.equal((await sharp(animated).metadata()).pages, 2);
+    stored = { path: await save(3, animated), bytes: animated };
+    assert.deepEqual((await getLandingPageSlideImage('id', true, 800)).bytes, animated, 'animasi tidak dibekukan');
+    assert.equal(errors.length, 0);
+
+    const broken = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP')]);
+    stored = { path: await save(4, broken), bytes: broken };
+    assert.deepEqual((await getLandingPageSlideImage('id', true, 800)).bytes, broken);
+    assert.equal(errors.length, 1);
+  } finally {
+    console.error = originalConsoleError;
+    if (previousDirectory === undefined) delete process.env.LANDING_PAGE_SLIDES_STORAGE_DIR;
+    else process.env.LANDING_PAGE_SLIDES_STORAGE_DIR = previousDirectory;
+    if (hadOwnModel) Object.defineProperty(prisma, 'landingPageSlide', { configurable: true, value: originalModel });
+    else delete prisma.landingPageSlide;
+    await rm(directory, { recursive: true, force: true });
   }
 });
