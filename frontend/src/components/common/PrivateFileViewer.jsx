@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getAuthToken, ApiError } from '@/api/client';
+import { fetchFile } from '@/api/fetch-file';
 import { FileText, Download, ExternalLink, RefreshCw, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { clsx } from 'clsx';
@@ -28,7 +29,7 @@ export const PrivateFileViewer = ({
 
     try {
       const token = getAuthToken();
-      const response = await fetch(`${baseApiUrl}${endpoint || `/uploads/${encodeURIComponent(fileId)}`}`, {
+      const response = await fetchFile(`${baseApiUrl}${endpoint || `/uploads/${encodeURIComponent(fileId)}`}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },

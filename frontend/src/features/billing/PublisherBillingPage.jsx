@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { paymentApi } from '@/api/payment.api';
 import { invalidateQueueCounts } from '@/api/queue.api';
 import { getAuthToken } from '@/api/client';
+import { fetchFile } from '@/api/fetch-file';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { formatRegistrationStatus, layananLabel } from '@/lib/glossary';
@@ -135,7 +136,7 @@ export const PublisherBillingPage = () => {
     setDownloadingDocId(docId);
     try {
       const base = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "/api/v1";
-      const response = await fetch(`${base}/verification-documents/${docId}/pdf`, {
+      const response = await fetchFile(`${base}/verification-documents/${docId}/pdf`, {
         headers: { Authorization: `Bearer ${getAuthToken()}` },
       });
       if (!response.ok) {

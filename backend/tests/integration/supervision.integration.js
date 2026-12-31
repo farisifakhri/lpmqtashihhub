@@ -127,7 +127,13 @@ export async function runSupervisionTests({ test, prisma, base, loginAs, adminTo
     const approved = await ok(`/kegiatan/${watch.id}/aksi/setujui`, head, 'POST', {});
     assert.match(approved.assignment_letter_no, /^B-\d{4}\//);
     assert.equal((await raw(`/kegiatan/${watch.id}/surat-tugas.pdf`, lead)).status, 200);
-    assert.equal((await raw(`/public/surat/${letterToken('surat-tugas', watch.id)}`)).status, 200);
+    const letter = await raw(`/public/surat/${letterToken('surat-tugas', watch.id)}`);
+    assert.equal(letter.status, 200);
+    // Bukan application/pdf: aplikasi pengunduh (mis. IDM) menyambar respons PDF.
+    assert.match(letter.headers.get('content-type'), /^application\/json/);
+    const { data: letterFile } = await letter.json();
+    assert.match(letterFile.filename, /\.pdf$/);
+    assert.equal(Buffer.from(letterFile.file_base64, 'base64').subarray(0, 5).toString(), '%PDF-');
     await ok(`/kegiatan/${watch.id}/aksi/mulai`, lead, 'POST', {});
   });
 

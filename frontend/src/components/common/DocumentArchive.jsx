@@ -3,6 +3,7 @@ import { FileText, Download, Eye, ShieldCheck } from 'lucide-react';
 import { registrationApi } from '@/api/registration.api';
 import { fileApi } from '@/api/file.api';
 import { getAuthToken } from '@/api/client';
+import { fetchFile } from '@/api/fetch-file';
 import { useOptionalAuth } from '@/features/auth/AuthContext';
 import { publisherSurveyApi } from '@/api/publisher-survey.api';
 import { PublisherSurveyDialog, SURVEY_COMPLETED_EVENT } from '@/features/registrations/PublisherSurveyDialog';
@@ -128,7 +129,7 @@ export function DocumentArchive({ registrationId, focusReturnLetter = false }) {
         : document.source === 'APPLICATION'
         ? `/uploads/${encodeURIComponent(document.file_id)}`
         : `/verification-documents/${document.id}/pdf`;
-      const response = await fetch(`${base}${path}`, {
+      const response = await fetchFile(`${base}${path}`, {
         headers: { Authorization: `Bearer ${getAuthToken()}`, Accept: 'application/pdf' },
       });
       if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) {

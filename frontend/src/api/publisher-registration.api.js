@@ -1,4 +1,5 @@
 import apiClient, { apiUpload, getAuthToken } from './client';
+import { fetchFile } from './fetch-file';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -110,7 +111,7 @@ export const publisherRegistrationApi = {
     const token = getAuthToken();
     const cleanBase = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
     const url = `${cleanBase}/admin/publisher-registrations/${encodeURIComponent(registrationId)}/documents/${encodeURIComponent(documentId)}`;
-    const response = await fetch(url, {
+    const response = await fetchFile(url, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -136,7 +137,7 @@ export const publisherRegistrationApi = {
     const token = getAuthToken();
     const cleanBase = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
     const url = `${cleanBase}/admin/publisher-registrations/${encodeURIComponent(registrationId)}/certificate`;
-    const response = await fetch(url, {
+    const response = await fetchFile(url, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -161,7 +162,7 @@ export const publisherRegistrationApi = {
   downloadPublicCertificate: async (idOrCode, fileName = 'sertifikat-penerbit.pdf') => {
     const cleanBase = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
     const url = `${cleanBase}/publisher-registrations/${encodeURIComponent(idOrCode)}/certificate`;
-    const response = await fetch(url);
+    const response = await fetchFile(url);
     if (!response.ok) {
       throw new Error('Gagal mengunduh sertifikat penerbit dari server.');
     }

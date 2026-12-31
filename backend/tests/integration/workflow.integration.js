@@ -383,7 +383,7 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
       // Bukan application/pdf: aplikasi pengunduh (mis. IDM) menyambar respons PDF.
       assert.match(original.headers.get('content-type'), /^application\/json/);
       assert.equal(original.headers.get('content-disposition'), null);
-      assert.ok(Buffer.from((await original.json()).data.pdf_base64, 'base64').equals(sttBytes));
+      assert.ok(Buffer.from((await original.json()).data.file_base64, 'base64').equals(sttBytes));
       const checkFile = body => fetch(`${sttBase}/check-file`, { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body });
       const check = async body => (await (await checkFile(body)).json()).data?.checked_file_integrity;
       assert.equal(await check(sttBytes), 'MATCH');

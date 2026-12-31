@@ -2,6 +2,7 @@ import { Router } from 'express';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import publicController from '../controllers/public.controller.js';
+import { sendFileAsJson } from '../middlewares/file-as-json.middleware.js';
 import { publicVerification, publicVerifiedPdf } from '../services/verification-document-pdf.service.js';
 import { openOriginalLetter } from '../services/letter-original.service.js';
 import { listPublisherMapPoints, verifyPublisherCertificate } from '../services/publisher-registration.service.js';
@@ -104,15 +105,7 @@ router.get('/verify-internal/:token', qrLimit, async (req, res, next) => {
   try { res.json({ success: true, data: await publicVerification(req.params.token) }); }
   catch (error) { next(error); }
 });
-const sendPdf = (res, { bytes, filename }) => {
-  res.set({
-    'Content-Type': 'application/pdf',
-    'Content-Disposition': `inline; filename="${filename}"`,
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-  });
-  res.send(bytes);
-};
+const sendPdf = (res, { bytes, filename }) => sendFileAsJson(res, bytes, { filename });
 // QR pada setiap surat membuka surat asli dari sistem.
 router.get('/surat/:token', qrLimit, async (req, res, next) => {
   try { sendPdf(res, await openOriginalLetter(req.params.token)); }

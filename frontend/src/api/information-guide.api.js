@@ -1,4 +1,5 @@
 import apiClient, { getAuthToken } from './client';
+import { fetchFile } from './fetch-file';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -9,7 +10,7 @@ function getApiUrl(endpoint) {
 
 async function fetchProtectedBlob(endpoint) {
   const token = getAuthToken();
-  const response = await fetch(getApiUrl(endpoint), {
+  const response = await fetchFile(getApiUrl(endpoint), {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     cache: 'no-store',
   });

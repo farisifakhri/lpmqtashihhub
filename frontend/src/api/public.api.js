@@ -1,4 +1,5 @@
 import apiClient, { ApiError } from './client';
+import { fetchFile } from './fetch-file';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 const sttUrl = (token, suffix) => `${API_BASE}/public/verify-document/${encodeURIComponent(token)}/${suffix}`;
@@ -9,15 +10,15 @@ const failWith = async (response, fallback) => {
   throw new ApiError(message, response.status, body);
 };
 // fetch langsung melempar TypeError berbahasa Inggris saat jaringan putus.
-const send = (url, init) => fetch(url, init).catch(() => {
+const send = (url, init, request = fetch) => request(url, init).catch(() => {
   throw new ApiError('Tidak dapat menghubungi server LPMQ. Periksa koneksi lalu coba lagi.', 0);
 });
-// Server mengirim isi PDF sebagai JSON base64 agar aplikasi pengunduh (mis. IDM) tidak menyambarnya.
-const fetchPdf = async (url, fallback) => {
-  const response = await send(url);
+/** PDF publik sebagai File (nama berkas dari server). */
+export const fetchPdf = async (url, fallback) => {
+  const response = await send(url, undefined, fetchFile);
   if (!response.ok) await failWith(response, fallback);
-  const { data } = await response.json();
-  return new Blob([Uint8Array.from(atob(data.pdf_base64), (char) => char.charCodeAt(0))], { type: 'application/pdf' });
+  const name = decodeURIComponent(response.headers.get('X-File-Name') || '') || 'dokumen.pdf';
+  return new File([await response.arrayBuffer()], name, { type: 'application/pdf' });
 };
 
 // Setiap lebar di sini wajib diizinkan publicSlideImageSchema di backend; 2800 untuk layar beresolusi tinggi.

@@ -4,6 +4,7 @@ import { COVER_IMAGE_MIMES, readStoredFile } from '../services/storage.service.j
 import { pendingSurveysForRegistration, registrationsWithPendingSurveys } from '../services/survey.service.js';
 import { getPublicLandingStatistics } from '../services/landing-statistics.service.js';
 import { kepalaSigner } from '../utils/officials.js';
+import { sendFileAsJson } from '../middlewares/file-as-json.middleware.js';
 
 export const getLandingStatistics = async (req, res, next) => {
   try {
@@ -152,13 +153,6 @@ const readOriginalStt = async (doc) => {
   return { bytes, checksum: file.checksum };
 };
 
-// Isi PDF dikirim sebagai JSON base64: aplikasi pengunduh (mis. IDM) menyambar setiap respons application/pdf
-// walau hanya dimuat di latar belakang, sehingga berkas terunduh sendiri dan halaman gagal memuatnya.
-const sendPdfAsJson = (res, bytes) => {
-  res.set({ 'Cache-Control': 'no-store' });
-  return res.json({ success: true, data: { pdf_base64: bytes.toString('base64') } });
-};
-
 export const getOriginalSttFile = async (req, res, next) => {
   try {
     const doc = await findPublicDocument(req.params.token);
@@ -169,7 +163,7 @@ export const getOriginalSttFile = async (req, res, next) => {
     }
     const original = await readOriginalStt(doc);
     if (!original) return unavailable(res);
-    return sendPdfAsJson(res, original.bytes);
+    return sendFileAsJson(res, original.bytes);
   } catch (error) {
     return next(error);
   }
@@ -199,7 +193,7 @@ export const getPublicSamplePage = async (req, res, next) => {
       throw error;
     }
 
-    return sendPdfAsJson(res, bytes);
+    return sendFileAsJson(res, bytes);
   } catch (error) {
     return next(error);
   }

@@ -1,10 +1,11 @@
 import apiClient from './client';
 import { getAuthToken } from './client';
+import { fetchFile } from './fetch-file';
 
 export const verificationApi = {
   getPhysicalReceiptPdf: async (registrationId) => {
     const base = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
-    const response = await fetch(`${base}/registrations/${registrationId}/physical-master/receipt-pdf`, {
+    const response = await fetchFile(`${base}/registrations/${registrationId}/physical-master/receipt-pdf`, {
       headers: { Authorization: `Bearer ${getAuthToken()}`, Accept: 'application/pdf' },
     });
     if (!response.ok) {

@@ -1,4 +1,5 @@
 import apiClient, { getAuthToken } from './client';
+import { fetchFile } from './fetch-file';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -18,7 +19,7 @@ async function downloadFile(id, fileName, admin = false) {
   const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
   const prefix = admin ? '/admin/service-documents' : '/service-documents';
   const token = getAuthToken();
-  const response = await fetch(
+  const response = await fetchFile(
     `${base}${prefix}/${encodeURIComponent(id)}/download`,
     { headers: token ? { Authorization: `Bearer ${token}` } : {} }
   );

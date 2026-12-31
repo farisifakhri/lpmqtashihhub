@@ -1,5 +1,6 @@
 import apiClient from './client';
 import { getAuthToken } from './client';
+import { fetchFile } from './fetch-file';
 
 export const handoverApi = {
   /**
@@ -50,7 +51,7 @@ export const handoverApi = {
   },
   downloadHandoverPdf: async (id, receiptNo) => {
     const base = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
-    const response = await fetch(`${base}/physical-master/handovers/${encodeURIComponent(id)}/pdf`, {
+    const response = await fetchFile(`${base}/physical-master/handovers/${encodeURIComponent(id)}/pdf`, {
       headers: { Authorization: `Bearer ${getAuthToken()}`, Accept: 'application/pdf' },
     });
     if (!response.ok) {

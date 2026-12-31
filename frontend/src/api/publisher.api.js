@@ -1,4 +1,5 @@
 import apiClient, { getAuthToken } from './client';
+import { fetchFile } from './fetch-file';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -31,7 +32,7 @@ export const publisherApi = {
     const token = getAuthToken();
     const cleanBase = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
     const url = `${cleanBase}/publishers/me/certificate`;
-    const response = await fetch(url, {
+    const response = await fetchFile(url, {
       headers: {
         Authorization: `Bearer ${token}`,
       },

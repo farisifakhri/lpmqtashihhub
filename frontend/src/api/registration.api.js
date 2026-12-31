@@ -1,4 +1,5 @@
 import apiClient, { getAuthToken } from './client';
+import { fetchFile } from './fetch-file';
 
 export const registrationApi = {
   listRegistrations: async (params = {}, options) => {
@@ -69,7 +70,7 @@ export const registrationApi = {
   deleteRegistration: async (id) => apiClient(`/registrations/${id}`, { method: 'DELETE' }),
     getReceiptPdf: async (id) => {
       const base = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
-      const response = await fetch(`${base}/registrations/${encodeURIComponent(id)}/receipt-pdf`, {
+      const response = await fetchFile(`${base}/registrations/${encodeURIComponent(id)}/receipt-pdf`, {
         headers: { Authorization: `Bearer ${getAuthToken()}` },
       });
       if (!response.ok) {
@@ -94,7 +95,7 @@ export const registrationApi = {
     if (variant) params.set('variant', variant);
     if (publisherAddress) params.set('publisher_address', publisherAddress);
     const qs = params.toString() ? `?${params}` : '';
-    const response = await fetch(`${base}/registrations/${encodeURIComponent(id)}/shipping-label-pdf${qs}`, {
+    const response = await fetchFile(`${base}/registrations/${encodeURIComponent(id)}/shipping-label-pdf${qs}`, {
       headers: { Authorization: `Bearer ${getAuthToken()}` },
     });
     if (!response.ok) {

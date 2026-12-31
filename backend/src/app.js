@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import apiRouter from './routes/index.js';
 import { errorHandler } from './middlewares/error.middleware.js';
+import { fileAsJson } from './middlewares/file-as-json.middleware.js';
 
 import { ENV } from './config/env.js';
 
@@ -25,7 +26,7 @@ app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.set('Expires', '0');
   res.set('Surrogate-Control', 'no-store');
-  res.set('Vary', 'Authorization, Accept-Encoding, X-Active-Role');
+  res.set('Vary', 'Authorization, Accept-Encoding, X-Active-Role, X-File-As-Json');
   next();
 });
 
@@ -40,7 +41,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'X-Active-Role', 'X-File-Name', 'X-File-Label'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'X-Active-Role', 'X-File-Name', 'X-File-Label', 'X-File-As-Json'],
 };
 
 app.use(cors(corsOptions));
@@ -54,6 +55,7 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/', (req, res) => res.redirect('/api/v1'));
 
 // Mount API v1
+app.use(fileAsJson);
 app.use('/api/v1', apiRouter);
 
 // 404 Not Found Handler
