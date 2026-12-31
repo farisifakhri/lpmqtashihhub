@@ -30,11 +30,8 @@ const show = () => render(
     <Routes><Route path="/verify-documents/:token" element={<PublicDocumentVerification />} /></Routes>
   </MemoryRouter>,
 );
-const sttPdf = () => new Response('%PDF-stt', {
-  headers: {
-    'Content-Type': 'application/pdf',
-    'Content-Disposition': 'inline; filename="STT_LPMQ_2026_6C3E0E.pdf"',
-  },
+const sttPdf = () => new Response(JSON.stringify({ success: true, data: { file_base64: btoa('%PDF-stt'), mime_type: 'application/pdf' } }), {
+  headers: { 'Content-Type': 'application/json' },
 });
 
 describe('PublicDocumentVerification (tujuan QR STT)', () => {
@@ -61,7 +58,7 @@ describe('PublicDocumentVerification (tujuan QR STT)', () => {
     vi.stubGlobal('fetch', fetchMock);
     const { container } = show();
     expect(await screen.findByLabelText('Unggah PDF surat untuk dibandingkan')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/public/verify-document/${TOKEN}/file$`)), undefined);
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/public/verify-document/${TOKEN}/file$`)), expect.anything());
     expect(screen.queryByRole('link', { name: /Buka|Unduh/ })).not.toBeInTheDocument();
     expect(container.querySelector('img, iframe, a[download]')).toBeNull();
   });

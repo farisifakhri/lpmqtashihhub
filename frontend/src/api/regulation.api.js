@@ -1,4 +1,5 @@
 import apiClient, { getAuthToken } from './client';
+import { fetchFile } from './fetch-file';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -51,7 +52,7 @@ export const regulationApi = {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const response = await fetch(url, { headers });
+    const response = await fetchFile(url, { headers });
     if (!response.ok) {
       throw new Error('Gagal memuat pratinjau berkas regulasi.');
     }
@@ -71,7 +72,7 @@ export const regulationApi = {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const response = await fetch(url, { headers });
+    const response = await fetchFile(url, { headers });
     if (!response.ok) {
       throw new Error('Gagal mengunduh dokumen regulasi.');
     }

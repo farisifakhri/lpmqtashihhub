@@ -1,4 +1,5 @@
 import apiClient, { ApiError } from './client';
+import { fetchFile } from './fetch-file';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 const sttUrl = (token, suffix) => `${API_BASE}/public/verify-document/${encodeURIComponent(token)}/${suffix}`;
@@ -9,9 +10,16 @@ const failWith = async (response, fallback) => {
   throw new ApiError(message, response.status, body);
 };
 // fetch langsung melempar TypeError berbahasa Inggris saat jaringan putus.
-const send = (url, init) => fetch(url, init).catch(() => {
+const send = (url, init, request = fetch) => request(url, init).catch(() => {
   throw new ApiError('Tidak dapat menghubungi server LPMQ. Periksa koneksi lalu coba lagi.', 0);
 });
+/** PDF publik sebagai File (nama berkas dari server). */
+export const fetchPdf = async (url, fallback) => {
+  const response = await send(url, undefined, fetchFile);
+  if (!response.ok) await failWith(response, fallback);
+  const name = decodeURIComponent(response.headers.get('X-File-Name') || '') || 'dokumen.pdf';
+  return new File([await response.arrayBuffer()], name, { type: 'application/pdf' });
+};
 
 // Setiap lebar di sini wajib diizinkan publicSlideImageSchema di backend; 2800 untuk layar beresolusi tinggi.
 const HERO_IMAGE_WIDTHS = [800, 1400, 2000, 2800];
@@ -20,12 +28,9 @@ export const publicApi = {
   verifyDocument: async (token) => {
     return apiClient(`/public/verify-document/${encodeURIComponent(token)}`);
   },
-  // PDF biner, jadi memakai fetch langsung (apiClient selalu mengirim JSON).
-  getOriginalSttFile: async (token) => {
-    const response = await send(sttUrl(token, 'file'));
-    if (!response.ok) await failWith(response, 'Berkas asli STT tidak tersedia.');
-    return response.blob();
-  },
+  getOriginalSttFile: (token) => fetchPdf(sttUrl(token, 'file'), 'Berkas asli STT tidak tersedia.'),
+  // `url` = preview_url dari hasil pencarian.
+  getSamplePage: (url) => fetchPdf(url, 'Contoh halaman naskah belum dapat dimuat.'),
   checkSttFile: async (token, file) => {
     const response = await send(sttUrl(token, 'check-file'), {
       method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file,

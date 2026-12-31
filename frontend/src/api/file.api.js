@@ -1,4 +1,5 @@
 import { ApiError, getAuthToken } from './client';
+import { fetchFile } from './fetch-file';
 
 const base = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -22,7 +23,7 @@ const errorMessage = async response => {
 };
 
 const fetchProtectedBlob = async (path, { requirePdf = false } = {}) => {
-  const response = await fetch(`${base}${path}`, {
+  const response = await fetchFile(`${base}${path}`, {
     headers: { Authorization: `Bearer ${getAuthToken()}` },
   });
   if (!response.ok) throw new ApiError(await errorMessage(response), response.status);

@@ -1,4 +1,5 @@
 import apiClient, { getAuthToken } from './client';
+import { fetchFile } from './fetch-file';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 const enc = encodeURIComponent;
@@ -15,7 +16,7 @@ export async function openProtectedPdf(path) {
     const activeRole = localStorage.getItem('lpmq_active_role');
     if (activeRole) headers['X-Active-Role'] = activeRole;
   } catch { /* localStorage tidak tersedia */ }
-  const response = await fetch(`${cleanBase}${path}`, { headers });
+  const response = await fetchFile(`${cleanBase}${path}`, { headers });
   if (!response.ok) {
     tab?.close();
     let message = 'Dokumen belum dapat dibuka.';

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, ExternalLink } from 'lucide-react';
+import { fetchPdf } from '@/api/public.api';
 
 /**
  * Menampilkan PDF surat asli dari endpoint publik (dipakai oleh semua tautan QR surat).
@@ -18,21 +19,15 @@ export function OriginalLetterViewer({ src, title = 'Surat asli dari sistem LPMQ
     let cancelled = false;
     setFile(null);
     setError('');
-    fetch(src)
-      .then(async (response) => {
-        if (!response.ok) {
-          const body = await response.json().catch(() => null);
-          throw new Error(body?.message || 'Surat tidak ditemukan atau kode QR tidak sah.');
-        }
-        const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || 'surat.pdf';
-        const blob = await response.blob();
+    fetchPdf(src, 'Surat tidak ditemukan atau kode QR tidak sah.')
+      .then(async (blob) => {
         // Gagal merender gambar tidak menggagalkan tampilan: jatuh ke iframe.
         const pages = await import('@/lib/pdf-qr')
           .then(async (lib) => lib.renderPdfPreview(new Uint8Array(await blob.arrayBuffer()), { maxPages: 10 }))
           .catch(() => []);
         url = URL.createObjectURL(blob);
         if (!cancelled) {
-          setFile({ url, name, pages });
+          setFile({ url, name: blob.name, pages });
           onLoadRef.current?.(blob);
         }
       })

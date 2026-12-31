@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation, useSearchParams } from 'react-rout
 import { useAuth } from '@/features/auth/AuthContext';
 import { verificationApi } from '@/api/verification.api';
 import { getAuthToken } from '@/api/client';
+import { fetchFile } from '@/api/fetch-file';
 import { handoverApi } from '@/api/handover.api';
 import { fileApi } from '@/api/file.api';
 import { DocumentArchive } from '@/components/common/DocumentArchive';
@@ -579,7 +580,7 @@ export const VerificationInspectionPage = () => {
 
   const getDocumentPdfUrl = async docId => {
     const base = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
-    const response = await fetch(`${base}/verification-documents/${docId}/pdf`, {
+    const response = await fetchFile(`${base}/verification-documents/${docId}/pdf`, {
       headers: { Authorization: `Bearer ${getAuthToken()}` },
     });
     if (!response.ok) {

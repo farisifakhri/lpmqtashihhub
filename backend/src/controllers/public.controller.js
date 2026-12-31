@@ -4,6 +4,7 @@ import { COVER_IMAGE_MIMES, readStoredFile } from '../services/storage.service.j
 import { pendingSurveysForRegistration, registrationsWithPendingSurveys } from '../services/survey.service.js';
 import { getPublicLandingStatistics } from '../services/landing-statistics.service.js';
 import { kepalaSigner } from '../utils/officials.js';
+import { sendFileAsJson } from '../middlewares/file-as-json.middleware.js';
 
 export const getLandingStatistics = async (req, res, next) => {
   try {
@@ -162,14 +163,7 @@ export const getOriginalSttFile = async (req, res, next) => {
     }
     const original = await readOriginalStt(doc);
     if (!original) return unavailable(res);
-    const filename = `${(doc.document_no || 'STT').replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`;
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${filename}"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    return res.send(original.bytes);
+    return sendFileAsJson(res, original.bytes);
   } catch (error) {
     return next(error);
   }
@@ -199,14 +193,7 @@ export const getPublicSamplePage = async (req, res, next) => {
       throw error;
     }
 
-    const filename = `Contoh-Halaman-${(doc.document_no || 'Naskah').replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`;
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${filename}"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    return res.send(bytes);
+    return sendFileAsJson(res, bytes);
   } catch (error) {
     return next(error);
   }

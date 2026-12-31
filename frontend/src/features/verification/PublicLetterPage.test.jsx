@@ -18,11 +18,8 @@ const show = () => render(
   </MemoryRouter>,
 );
 
-const pdfResponse = () => new Response('%PDF-asli', {
-  headers: {
-    'Content-Type': 'application/pdf',
-    'Content-Disposition': 'inline; filename="BAST-1.pdf"',
-  },
+const pdfResponse = () => new Response(JSON.stringify({ success: true, data: { file_base64: btoa('%PDF-asli'), mime_type: 'application/pdf', filename: 'BAST-1.pdf' } }), {
+  headers: { 'Content-Type': 'application/json' },
 });
 
 const uploadPdf = async (name = 'bast-diedit.pdf') => {
@@ -63,7 +60,7 @@ describe('PublicLetterPage (tujuan QR surat)', () => {
     show();
     expect(await screen.findByAltText('Surat asli dari sistem LPMQ, halaman 1')).toHaveAttribute('src', 'data:image/png;base64,SURAT');
     expect(screen.getByRole('link', { name: /Unduh/ })).toHaveAttribute('download', 'BAST-1.pdf');
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/public\/surat\/bast\.h1\.sig$/));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/public\/surat\/bast\.h1\.sig$/), expect.anything());
   });
 
   it('jatuh ke iframe bila halaman PDF gagal dirender menjadi gambar', async () => {
