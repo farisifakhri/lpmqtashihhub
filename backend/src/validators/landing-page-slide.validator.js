@@ -19,6 +19,13 @@ export const landingPageSlideIdSchema = {
   params: z.object({ id: z.string().uuid('ID slide tidak valid.') }),
 };
 
+// Daftar tertutup agar pengunjung tidak bisa menyuruh server mengolah ukuran sembarang.
+// Harus memuat semua lebar di HERO_IMAGE_WIDTHS (frontend/src/api/public.api.js).
+export const publicSlideImageSchema = {
+  ...landingPageSlideIdSchema,
+  query: z.looseObject({ w: z.enum(['800', '1400', '2000', '2800'], 'Lebar gambar tidak tersedia.').transform(Number).optional() }),
+};
+
 export const createLandingPageSlideSchema = {
   body: z.object(slideFields).strict(),
 };

@@ -550,6 +550,8 @@ export const LandingPage = ({ initialStatistics } = {}) => {
               >
                 {isHeroImageNeeded(slide.slideIndex) && (
                   <img
+                    sizes="(min-width: 1400px) 1304px, 100vw"
+                    srcSet={slide.srcSet}
                     src={slide.src}
                     alt={slide.alt}
                     loading="eager"

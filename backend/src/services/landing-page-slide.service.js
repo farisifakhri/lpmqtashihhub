@@ -109,13 +109,42 @@ async function resolveSlideImage(storagePath) {
   return targetRealPath;
 }
 
-export async function getLandingPageSlideImage(id, publishedOnly = false) {
+// shortcut: hasil disimpan di memori proses (di bawah 1 MB per slide), pindahkan ke berkas bila slide mencapai ratusan.
+const resizedImages = new Map();
+
+async function resizeSlideImage(original, width) {
+  // Dimuat saat dibutuhkan: bila sharp tidak didukung prosesor server, backend tetap menyala dan gambar asli yang dikirim.
+  const { default: sharp } = await import('sharp');
+  const image = sharp(original);
+  if ((await image.metadata()).pages > 1) return null; // WebP animasi akan menjadi gambar diam.
+  const bytes = await image
+    .resize({ width, withoutEnlargement: true })
+    .webp({ quality: 85, smartSubsample: true })
+    .toBuffer();
+  return bytes.length < original.length ? bytes : null;
+}
+
+// storage_path selalu baru setiap gambar diganti, jadi hasil lama tidak pernah terpakai untuk gambar baru.
+function resizedSlideImage(storagePath, original, width) {
+  const key = `${storagePath}:${width}`;
+  if (!resizedImages.has(key)) {
+    resizedImages.set(key, resizeSlideImage(original, width).catch((error) => {
+      console.error('[LandingPageSlideService] Gambar slide tidak dapat dikecilkan, gambar asli dikirim:', error.message);
+      return null;
+    }));
+  }
+  return resizedImages.get(key);
+}
+
+export async function getLandingPageSlideImage(id, publishedOnly = false, width = undefined) {
   const slide = await prisma.landingPageSlide.findFirst({
     where: { id, ...(publishedOnly ? { is_published: true } : {}) },
     select: { storage_path: true, file_size: true, mime_type: true },
   });
   if (!slide) fail(404, 'Gambar slide tidak ditemukan atau belum dipublikasikan.');
   const bytes = await readFile(await resolveSlideImage(slide.storage_path));
+  const resized = width ? await resizedSlideImage(slide.storage_path, bytes, width) : null;
+  if (resized) return { bytes: resized, mime_type: 'image/webp', file_size: resized.length };
   return { bytes, mime_type: slide.mime_type, file_size: slide.file_size || bytes.length };
 }
 

@@ -101,7 +101,7 @@ export async function runDistributorSlaTests({
   });
 
   await test('B23-T3: Distributor dicegah menetapkan due_at melebihi max_due (422 Unprocessable Entity)', async () => {
-    // 2026-12-30 jauh melebihi batas 15 hari kerja dari 16 Nov
+    // Tahun 2099 supaya tidak pernah jadi tanggal lampau: tanggal lampau ditolak lebih dulu dengan pesan lain
     const result = await call(
       `/registrations/${reg.id}/assignments`,
       distributor,
@@ -110,7 +110,7 @@ export async function runDistributorSlaTests({
         team_id: team.id,
         assignee_ids: [assignee.id],
         stage: 'INITIAL',
-        due_at: '2026-12-30',
+        due_at: '2099-12-30',
       }
     );
     assert.equal(result.status, 422);
@@ -147,7 +147,7 @@ export async function runDistributorSlaTests({
         team_id: team.id,
         assignee_ids: [assignee.id],
         stage: 'INITIAL',
-        due_at: '2026-12-30',
+        due_at: '2099-12-30',
         due_override_reason: 'Naskah kuno nusantara membutuhkan perbandingan ortografi ekstra hati-hati',
       },
       403

@@ -187,8 +187,8 @@ export const PublicHeader = ({
           <img
             src={logoKemenag}
             alt="Lambang Kementerian Agama Republik Indonesia"
-            width={143}
-            height={128}
+            width={107}
+            height={96}
             decoding="async"
             className="h-5 w-auto object-contain sm:h-8"
           />
