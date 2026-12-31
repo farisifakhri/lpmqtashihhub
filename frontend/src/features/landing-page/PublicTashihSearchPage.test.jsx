@@ -23,7 +23,7 @@ describe('PublicTashihSearchPage', () => {
     expect(breadcrumb).not.toHaveTextContent('Layanan Pentashihan');
     expect(screen.getByRole('heading', { level: 1, name: 'Cek Tanda Tashih' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Pencarian Data Cek Tanda Tashih' })).toBeInTheDocument();
-    const appPromotion = screen.getByRole('region', { name: /Yuk Download Aplikasi/ });
+    const appPromotion = screen.getByRole('region', { name: /Yuk, Unduh Aplikasi/ });
     const footer = screen.getByRole('contentinfo');
 
     expect(appPromotion.parentElement).toHaveClass('lpmq-app-footer-gradient');

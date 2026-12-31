@@ -95,7 +95,7 @@ describe('LandingPage sections and navigation', () => {
       'id',
       'layanan-pentashihan'
     );
-    const appPromotion = screen.getByRole('region', { name: /Yuk Download Aplikasi/ });
+    const appPromotion = screen.getByRole('region', { name: /Yuk, Unduh Aplikasi/ });
     const mapSection = mapHeading.closest('section');
     expect(
       mapSection.compareDocumentPosition(appPromotion) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -107,14 +107,14 @@ describe('LandingPage sections and navigation', () => {
     expect(footer).toHaveClass('bg-brand-950', 'text-white');
     expect(
       within(appPromotion).getByRole('heading', {
-        name: 'Yuk Download Aplikasi Qur’an Kemenag Sekarang!',
+        name: 'Yuk, Unduh Aplikasi Qur’an Kemenag Sekarang!',
       })
     ).toBeInTheDocument();
     expect(appPromotion).toHaveTextContent(
-      'Dapatkan kenyamanan dan kemudahan membaca kitab suci Al-Qur’an kapan dan di mana saja. Dengan aplikasi Qur’an Kemenag, siapapun dapat mengecek Surat Tanda Tashih pada mushaf yang beredar di Indonesia.'
+      'Dapatkan kenyamanan dan kemudahan membaca kitab suci Al-Qur’an kapan saja dan di mana saja. Dengan aplikasi Qur’an Kemenag, siapa pun dapat mengecek Surat Tanda Tashih pada mushaf yang beredar di Indonesia.'
     );
     const googlePlayLink = within(appPromotion).getByRole('link', {
-      name: 'Download Qur’an Kemenag di Google Play',
+      name: 'Unduh Qur’an Kemenag di Google Play',
     });
     expect(googlePlayLink).toHaveAttribute(
       'href',
@@ -122,19 +122,17 @@ describe('LandingPage sections and navigation', () => {
     );
     expect(googlePlayLink).toHaveAttribute('target', '_blank');
     const appStoreLink = within(appPromotion).getByRole('link', {
-      name: 'Download Qur’an Kemenag di App Store',
+      name: 'Unduh Qur’an Kemenag di App Store',
     });
     expect(appStoreLink).toHaveAttribute('href', 'https://apps.apple.com/us/app/quran-kemenag/id1626953037');
     expect(appStoreLink).toHaveAttribute('target', '_blank');
-    expect(within(appPromotion).getByAltText(/QR code untuk mengunduh aplikasi/).src).toContain(
+    expect(within(appPromotion).getByAltText(/Kode QR untuk mengunduh aplikasi/).src).toContain(
       'qrcodeapk.webp'
     );
-    expect(within(appPromotion).getByAltText(/Tampilan aplikasi Qur’an Kemenag/).src).toContain(
-      'mockup.webp'
-    );
+    expect(within(appPromotion).getByRole('group', { name: 'Pilih layar aplikasi' })).toBeInTheDocument();
     expect(appPromotion.querySelector('img[src*="pilihanfitur.webp"]')).toBeInTheDocument();
     expect(within(appPromotion).getByText('Banyak Pilihan', { exact: false })).toHaveClass(
-      'text-right'
+      'text-left'
     );
     expect(within(footer).getByRole('link', { name: 'Regulasi' })).toHaveAttribute(
       'href',
