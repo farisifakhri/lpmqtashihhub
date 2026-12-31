@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Menu, Minus, Phone, Plus, X } from 'lucide-react';
 import logoTashih from '@/assets/logo-lpmq1.webp';
 import logoLpmqMediaCenter from '@/assets/logo-lpmq-media-center.webp';
-import logoKemenag from '@/assets/logo-kemenag-new.png';
+import logoKemenag from '@/assets/logo-kemenag-new.webp';
 import { CONTACT } from '@/lib/contact';
 
 export const PUBLIC_NAV_ITEMS = [
@@ -184,9 +184,30 @@ export const PublicHeader = ({
           className="col-start-2 flex items-center gap-4 justify-self-center sm:gap-5"
           aria-label="LPMQ Kemenag RI"
         >
-          <img src={logoKemenag} alt="Lambang Kementerian Agama Republik Indonesia" className="h-5 w-auto object-contain sm:h-8" />
-          <img src={logoLpmqMediaCenter} alt="Logo LPMQ Media Center" className="h-6 w-auto object-contain sm:h-9" />
-          <img src={logoTashih} alt="Logo Tashih LPMQ" className="h-6 w-auto object-contain sm:h-9" />
+          <img
+            src={logoKemenag}
+            alt="Lambang Kementerian Agama Republik Indonesia"
+            width={143}
+            height={128}
+            decoding="async"
+            className="h-5 w-auto object-contain sm:h-8"
+          />
+          <img
+            src={logoLpmqMediaCenter}
+            alt="Logo LPMQ Media Center"
+            width={470}
+            height={144}
+            decoding="async"
+            className="h-6 w-auto object-contain sm:h-9"
+          />
+          <img
+            src={logoTashih}
+            alt="Logo Tashih LPMQ"
+            width={240}
+            height={104}
+            decoding="async"
+            className="h-6 w-auto object-contain sm:h-9"
+          />
         </a>
 
         <div className="col-start-3 hidden items-center justify-self-end gap-3 xl:flex">
