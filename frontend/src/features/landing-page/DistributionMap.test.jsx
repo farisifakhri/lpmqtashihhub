@@ -6,6 +6,9 @@ import { publicApi } from '@/api/public.api';
 
 vi.mock('@/api/public.api', () => ({ publicApi: { publisherMap: vi.fn() } }));
 
+// Klaster memakai Leaflet asli dan diuji di PublisherCluster.test.jsx.
+vi.mock('./PublisherCluster', () => ({ PublisherCluster: ({ children }) => children }));
+
 vi.mock('react-leaflet', async () => {
   const { createElement } = await import('react');
 

@@ -33,7 +33,7 @@ export async function getPublicSlideImage(req, res, next) {
     res.setHeader('Cache-Control', req.query.v ? 'public, max-age=31536000, immutable' : 'no-cache');
     return sendImage(
       res,
-      await landingPageSlideService.getLandingPageSlideImage(req.params.id, true),
+      await landingPageSlideService.getLandingPageSlideImage(req.params.id, true, req.query.w),
       { allowCrossOrigin: true }
     );
   } catch (error) {

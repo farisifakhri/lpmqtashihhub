@@ -7,6 +7,7 @@ import { validate } from '../middlewares/validate.middleware.js';
 import {
   createLandingPageSlideSchema,
   landingPageSlideIdSchema,
+  publicSlideImageSchema,
   updateLandingPageSlideSchema,
 } from '../validators/landing-page-slide.validator.js';
 
@@ -26,7 +27,7 @@ const uploadImage = multer({
 });
 
 router.get('/landing-page-slides', landingPageSlideController.listPublicSlides);
-router.get('/landing-page-slides/:id/image', validate(landingPageSlideIdSchema), landingPageSlideController.getPublicSlideImage);
+router.get('/landing-page-slides/:id/image', validate(publicSlideImageSchema), landingPageSlideController.getPublicSlideImage);
 router.get('/admin/landing-page-slides', ...adminAuth, landingPageSlideController.listAdminSlides);
 router.get('/admin/landing-page-slides/:id/image', ...adminAuth, validate(landingPageSlideIdSchema), landingPageSlideController.getAdminSlideImage);
 router.post(

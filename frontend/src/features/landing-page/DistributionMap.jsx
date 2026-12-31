@@ -5,6 +5,7 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { publicApi } from '@/api/public.api';
+import { PublisherCluster } from './PublisherCluster';
 
 const publisherMarkerIcon = new Icon({
   iconUrl: markerIcon,
@@ -50,7 +51,7 @@ export const DistributionMap = ({ publishers: providedPublishers }) => {
           Peta Persebaran Penerbit Mushaf Al-Qur’an
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-ink-muted sm:text-sm">
-          Lokasi penerbit mushaf Al-Qur’an yang telah terverifikasi LPMQ. Pilih penanda untuk melihat nama dan alamat. Sebagian titik adalah perkiraan dari kelurahan, kecamatan, atau kota pada alamat (data wilayah: GeoNames).
+          Lokasi penerbit mushaf Al-Qur’an yang telah terverifikasi LPMQ. Pilih penanda untuk melihat nama dan alamat. Angka menunjukkan jumlah penerbit yang berdekatan; pilih angka untuk memperbesar. Sebagian titik adalah perkiraan dari kelurahan, kecamatan, atau kota pada alamat (data wilayah: GeoNames).
         </p>
       </div>
 
@@ -77,21 +78,23 @@ export const DistributionMap = ({ publishers: providedPublishers }) => {
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          {publishers.map((publisher) => (
-            <Marker
-              key={publisher.id}
-              position={[publisher.latitude, publisher.longitude]}
-              icon={publisherMarkerIcon}
-              title={publisher.name}
-            >
-              <Popup>
-                <div className="space-y-1">
-                  <h3 className="font-semibold">{publisher.name}</h3>
-                  <p>{publisher.address}</p>
-                </div>
-              </Popup>
-            </Marker>
-          ))}
+          <PublisherCluster>
+            {publishers.map((publisher) => (
+              <Marker
+                key={publisher.id}
+                position={[publisher.latitude, publisher.longitude]}
+                icon={publisherMarkerIcon}
+                title={publisher.name}
+              >
+                <Popup>
+                  <div className="space-y-1">
+                    <h3 className="font-semibold">{publisher.name}</h3>
+                    <p>{publisher.address}</p>
+                  </div>
+                </Popup>
+              </Marker>
+            ))}
+          </PublisherCluster>
         </MapContainer>
       </div>
     </section>
