@@ -20,7 +20,7 @@ import { IDENTITY_SELECT, sealIdentity, withIdentity } from './complaint-identit
 import { notify } from './supervision-shared.js';
 import { verifyCaptcha } from './captcha.service.js';
 import { executeAntivirusScan } from './clamav.service.js';
-import { scanPdfSecurity, readSecurePublisherDocument } from './secure-document.service.js';
+import { scanPdfSecurity, readSecurePublisherDocument, getComplaintFilesDirectory, toStoragePath } from './secure-document.service.js';
 import {
   COMPLAINT_ASSIGNEE_ROLES,
   COMPLAINT_MAX_ERROR_ITEMS,
@@ -39,12 +39,6 @@ export const COMPLAINT_FILE_FIELDS = {
 
 const CODE_PREFIX = { KESALAHAN_CETAK: 'ADU-KC', PELAYANAN: 'ADU-PL' };
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-export function getComplaintFilesDirectory() {
-  return process.env.COMPLAINT_FILES_DIR
-    ? path.resolve(process.env.COMPLAINT_FILES_DIR)
-    : path.resolve('storage/private/complaints');
-}
 
 /** Kode pengaduan acak (40 bit) agar tidak dapat ditebak, mis. ADU-KC-20261111-7K3QX9AB */
 export function generateComplaintCode(type, date = new Date()) {
@@ -120,7 +114,7 @@ async function storeComplaintFile(inspected, originalName) {
   await writeFile(absolutePath, inspected.bytes, { flag: 'wx' });
   return {
     absolute_path: absolutePath,
-    storage_path: path.relative(process.cwd(), absolutePath).replace(/\\/g, '/'),
+    storage_path: toStoragePath(absolutePath),
     original_filename: path.basename(originalName || `lampiran${ext}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 200),
     file_size: inspected.bytes.length,
     file_hash: inspected.fileHash,

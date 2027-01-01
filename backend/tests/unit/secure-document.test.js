@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { unlink } from 'node:fs/promises';
+import { mkdtemp, rm, unlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { PDFDocument, PDFName, PDFString, PDFDict } from 'pdf-lib';
 import {
@@ -142,6 +144,33 @@ test('T-F05: scanPdfSecurity mengekstrak tautan /URI tanpa menolak dokumen sah',
   assert.equal(result.has_links, true);
   assert.ok(result.detected_links.some(link => link.includes('kemenag.go.id/lpmq')));
   assert.ok(result.file_hash.length === 64);
+});
+
+test('berkas tetap terbaca dari folder .env di luar storage/private dan dari folder kerja lain', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'lpmq-docs-'));
+  const pdf = await createBasePdf('Uji folder');
+  const cwd = process.cwd();
+  const inside = await saveSecurePublisherDocument(pdf, 'a.pdf', 'SURAT_PENDAFTARAN');
+  try {
+    process.chdir(tmpdir());
+    assert.equal(inside.storage_path, `storage/private/publisher-docs/${inside.file_id}.pdf`);
+    assert.equal((await readSecurePublisherDocument(inside.storage_path)).size, pdf.length);
+    for (const name of ['PUBLISHER_DOCS_DIR', 'COMPLAINT_FILES_DIR', 'MASTER_REQUEST_DOCS_DIR']) {
+      process.env[name] = dir;
+      const saved = await saveSecurePublisherDocument(pdf, 'b.pdf', 'SURAT_PENDAFTARAN', { directory: dir });
+      assert.equal((await readSecurePublisherDocument(saved.storage_path)).size, pdf.length, name);
+      // Folder bernama mirip dan folder induk tetap ditolak.
+      await assert.rejects(readSecurePublisherDocument(`${dir}-lain/x.pdf`), { statusCode: 403 });
+      await assert.rejects(readSecurePublisherDocument(path.join(dir, '..', 'x.pdf')), { statusCode: 403 });
+      delete process.env[name];
+      await assert.rejects(readSecurePublisherDocument(saved.storage_path), { statusCode: 403 }, name);
+    }
+  } finally {
+    process.chdir(cwd);
+    for (const name of ['PUBLISHER_DOCS_DIR', 'COMPLAINT_FILES_DIR', 'MASTER_REQUEST_DOCS_DIR']) delete process.env[name];
+    await unlink(inside.absolute_path).catch(() => {});
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('T-F05: saveSecurePublisherDocument & readSecurePublisherDocument menyimpan dengan nama acak dan mencegah traversal', async () => {
