@@ -1,4 +1,5 @@
 import apiClient from './client';
+import { fileApi } from './file.api';
 
 export const paymentApi = {
   /**
@@ -71,23 +72,7 @@ export const paymentApi = {
    * Mengunggah berkas bukti pembayaran (PDF / JPEG / PNG) ke storage aman
    * @param {File} file
    */
-  uploadReceipt: async (file) => {
-    const token = localStorage.getItem('lpmq_token');
-    const apiBase = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
-    const response = await fetch(`${apiBase}/uploads`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': file.type,
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: file,
-    });
-    const result = await response.json();
-    if (!response.ok) {
-      throw new Error(result.message || result.error?.message || 'Gagal mengunggah bukti pembayaran.');
-    }
-    return result.data;
-  },
+  uploadReceipt: (file) => fileApi.upload(file),
 };
 
 export default paymentApi;

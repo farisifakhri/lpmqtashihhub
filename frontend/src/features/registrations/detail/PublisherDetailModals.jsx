@@ -5,6 +5,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { fileApi } from '@/api/file.api';
+import { showToast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/Button';
 import { PrivateFileViewer } from '@/components/common/PrivateFileViewer';
 import { RegistrationReceiptDialog } from '../RegistrationReceiptDialog';
@@ -47,7 +48,7 @@ export function PublisherDetailModals({
                 <p className="text-xs text-ink-muted">Pratinjau berkas dokumen permohonan resmi.</p>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="outline" className="text-xs" onClick={() => fileApi.downloadPrivateFile(previewFile.id, previewFile.name)}>
+                <Button variant="outline" className="text-xs" onClick={() => fileApi.downloadPrivateFile(previewFile.id, previewFile.name).catch((error) => showToast(error.message, 'error'))}>
                   <Download className="w-3.5 h-3.5 mr-1 text-brand-700" /> Unduh Berkas
                 </Button>
                 <Button variant="outline" className="text-xs" onClick={() => setPreviewFile(null)}>Tutup</Button>

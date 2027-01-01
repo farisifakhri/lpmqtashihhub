@@ -82,7 +82,7 @@ describe('Step3Berkas saved attachments', () => {
     expect(screen.getByText(/sampel\.pdf/)).toBeInTheDocument();
     expect(screen.getAllByText(/^Dokumen sudah tersimpan/)).toHaveLength(3);
     fireEvent.click(screen.getAllByRole('button', { name: 'Lihat' })[0]);
-    expect(fileApi.viewPrivateFile).toHaveBeenCalledWith('file-surat');
+    expect(fileApi.viewPrivateFile).toHaveBeenCalledWith('file-surat', expect.objectContaining({ file_name: 'surat.pdf' }));
   });
 });
 

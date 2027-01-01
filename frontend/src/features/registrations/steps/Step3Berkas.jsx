@@ -12,7 +12,7 @@ function StoredAttachment({ fileId, info, inputId, label, onRemove }) {
   const fileName = info?.file_name || `${label} (${mime || 'berkas tersimpan'})`;
   const open = async () => {
     setError('');
-    try { await fileApi.viewPrivateFile(fileId); }
+    try { await fileApi.viewPrivateFile(fileId, info); }
     catch (err) { setError(err.message || 'Berkas tidak dapat dibuka.'); }
   };
   const download = async () => {

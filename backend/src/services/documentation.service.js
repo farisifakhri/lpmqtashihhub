@@ -134,6 +134,19 @@ export async function getDocumentationDetail(id, user) {
   if (!reg) fail(404, 'Pengajuan tidak ditemukan.');
   requireCoreTeamMember(reg, user);
 
+  // Berkas yang dilampirkan saat pendaftaran tidak menyalin ukuran dan jenisnya; ambil dari berkas aslinya.
+  const incomplete = (reg.manuscript_files || []).filter((file) => !file.mime_type);
+  if (incomplete.length) {
+    const stored = await prisma.storedFile.findMany({
+      where: { id: { in: incomplete.map((file) => file.file_id) } },
+      select: { id: true, mime_type: true, file_size: true },
+    });
+    for (const file of incomplete) {
+      const source = stored.find((item) => item.id === file.file_id);
+      if (source) Object.assign(file, { mime_type: source.mime_type, file_size: source.file_size });
+    }
+  }
+
   const metadata = parseMetadata(reg.foreign_metadata);
   const docArchive = metadata.documentation_archive || null;
   const printing = summarizePrintingState(reg, metadata);

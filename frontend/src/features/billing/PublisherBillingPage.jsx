@@ -5,6 +5,7 @@ import { paymentApi } from '@/api/payment.api';
 import { invalidateQueueCounts } from '@/api/queue.api';
 import { getAuthToken } from '@/api/client';
 import { fetchFile } from '@/api/fetch-file';
+import { downloadBlob } from '@/lib/blob-file';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { formatRegistrationStatus, layananLabel } from '@/lib/glossary';
@@ -147,15 +148,7 @@ export const PublisherBillingPage = () => {
         } catch (_) { }
         throw new Error(msg);
       }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Surat-Lolos-Billing-${regNo || docId}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      downloadBlob(await response.blob(), `Surat-Lolos-Billing-${regNo || docId}.pdf`);
     } catch (err) {
       setError(err.message || "Gagal mengunduh dokumen billing.");
     } finally {

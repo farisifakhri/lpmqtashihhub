@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { readVerifiedPdf, renderVerificationPdf } from '../services/verification-document-pdf.service.js';
 import { renderPhysicalMasterReceiptPdf } from '../services/physical-master-receipt-pdf.service.js';
-import { readStoredFile } from '../services/storage.service.js';
+import { appendKnownExtension, readStoredFile } from '../services/storage.service.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
@@ -64,7 +64,7 @@ router.post('/verification-assignments/:id/result-drafts', authenticate, authori
 router.get('/verification-documents/:documentId/attachments/:fileId', authenticate, validate(verificationAttachmentSchema), async (req, res, next) => {
   try {
     const file = await review.getVerificationAttachment(req.params.documentId, req.params.fileId, req.user);
-    res.set({ 'Content-Type': file.mime_type, 'Content-Disposition': `inline; filename="lampiran-${file.id}.pdf"`, 'Cache-Control': 'private, no-store' });
+    res.set({ 'Content-Type': file.mime_type, 'Content-Disposition': `inline; filename="${appendKnownExtension(`lampiran-${file.id}`, file.mime_type)}"`, 'Cache-Control': 'private, no-store' });
     res.send(await readStoredFile(file.id));
   } catch (error) { next(error); }
 });
