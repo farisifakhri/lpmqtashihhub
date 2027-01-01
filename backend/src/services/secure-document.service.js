@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString, PDFHexString, PDFRawStream, PDFObjectStreamParser, PDFXRefStreamParser } from 'pdf-lib';
 import { executeAntivirusScan } from './clamav.service.js';
@@ -66,14 +67,16 @@ export const FORBIDDEN_ACTIVE_CONTENT_MARKERS = [
   'XFA',
 ];
 
-/**
- * Direktori penyimpanan privat dokumen penerbit (di luar web root publik)
- */
-export function getPublisherDocsDirectory() {
-  return process.env.PUBLISHER_DOCS_DIR
-    ? path.resolve(process.env.PUBLISHER_DOCS_DIR)
-    : path.resolve('storage/private/publisher-docs');
-}
+// Folder backend, bukan process.cwd(): berkas tetap terbaca dari folder mana pun server dijalankan.
+const backendRoot = fileURLToPath(new URL('../../', import.meta.url));
+
+/** Lokasi berkas relatif terhadap folder backend, seperti yang disimpan di kolom storage_path. */
+export const toStoragePath = (absolutePath) => path.relative(backendRoot, absolutePath).replace(/\\/g, '/');
+
+// Direktori penyimpanan privat (di luar web root publik); masing-masing bisa dipindah lewat .env.
+export const getPublisherDocsDirectory = () => path.resolve(backendRoot, process.env.PUBLISHER_DOCS_DIR || 'storage/private/publisher-docs');
+export const getComplaintFilesDirectory = () => path.resolve(backendRoot, process.env.COMPLAINT_FILES_DIR || 'storage/private/complaints');
+export const getMasterRequestDocsDirectory = () => path.resolve(backendRoot, process.env.MASTER_REQUEST_DOCS_DIR || 'storage/private/master-requests');
 
 /**
  * Validasi magic bytes PDF
@@ -353,7 +356,7 @@ export async function saveSecurePublisherDocument(bytes, originalFilename, docTy
 
   return {
     file_id: fileId,
-    storage_path: path.relative(process.cwd(), absoluteFilePath).replace(/\\/g, '/'),
+    storage_path: toStoragePath(absoluteFilePath),
     absolute_path: absoluteFilePath,
     original_filename: sanitizedOriginalName,
     file_size: bytes.length,
@@ -374,18 +377,11 @@ export async function readSecurePublisherDocument(storagePath) {
     throw err;
   }
 
-  // Lindungi dari path traversal
-  const normalized = path.normalize(storagePath);
-  if (normalized.includes('..') || path.isAbsolute(storagePath)) {
+  // Lindungi dari path traversal: hasil akhirnya wajib berada di salah satu direktori privat.
+  const absolutePath = path.resolve(backendRoot, storagePath);
+  const allowed = [path.join(backendRoot, 'storage/private'), getPublisherDocsDirectory(), getComplaintFilesDirectory(), getMasterRequestDocsDirectory()];
+  if (!allowed.some((directory) => absolutePath.startsWith(directory + path.sep))) {
     const err = new Error('Akses jalur berkas tidak aman (path traversal terdeteksi).');
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const absolutePath = path.resolve(storagePath);
-  const baseDir = path.resolve('storage/private');
-  if (!absolutePath.startsWith(baseDir)) {
-    const err = new Error('Akses berkas di luar direktori penyimpanan privat dilarang.');
     err.statusCode = 403;
     throw err;
   }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getAuthToken, ApiError } from '@/api/client';
 import { fetchFile } from '@/api/fetch-file';
+import { withFileExtension } from '@/lib/stored-file-name';
 import { FileText, Download, ExternalLink, RefreshCw, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { clsx } from 'clsx';
@@ -86,14 +87,9 @@ export const PrivateFileViewer = ({
 
   const handleDownload = () => {
     if (!blobUrl) return;
-    let effectiveName = fileName;
-    if (isImage && effectiveName.toLowerCase().endsWith('.pdf')) {
-      const ext = detectedType.includes('png') ? '.png' : '.jpg';
-      effectiveName = effectiveName.replace(/\.pdf$/i, ext);
-    }
     const link = document.createElement('a');
     link.href = blobUrl;
-    link.download = effectiveName.replace(/[\\/:*?"<>|]/g, '-');
+    link.download = withFileExtension(fileName, detectedType).replace(/[\\/:*?"<>|]/g, '-');
     document.body.appendChild(link);
     link.click();
     link.remove();

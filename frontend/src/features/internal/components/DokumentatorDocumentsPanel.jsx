@@ -311,8 +311,7 @@ export const DokumentatorDocumentsPanel = ({ detail, onRevoked = null }) => {
               {manuscriptFiles.map((file) => {
                 const fileType = file.type || file.file_type || 'DOKUMEN';
                 const friendlyName = formatFileType(fileType);
-                const ext = file.mime_type?.includes('png') ? 'png' : file.mime_type?.includes('jpeg') ? 'jpg' : 'pdf';
-                const filename = `${regNo}-${fileType}-v${file.version || 1}.${ext}`;
+                const filename = `${regNo}-${fileType}-v${file.version || 1}`;
 
                 return (
                   <div key={file.id} className="p-2.5 border border-line rounded-xl flex items-center justify-between gap-2 hover:bg-surface-subtle/60 text-xs transition-colors">
@@ -327,7 +326,7 @@ export const DokumentatorDocumentsPanel = ({ detail, onRevoked = null }) => {
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => fileApi.viewPrivateFile(file.file_id).catch((err) => showToast(err.message || 'Gagal membuka berkas.', 'error'))}
+                        onClick={() => fileApi.viewPrivateFile(file.file_id, { file_name: filename, mime_type: file.mime_type }).catch((err) => showToast(err.message || 'Gagal membuka berkas.', 'error'))}
                         className="text-ink-muted hover:text-brand-fg p-1.5 rounded-lg cursor-pointer"
                         title="Lihat Berkas"
                         aria-label={`Lihat berkas ${friendlyName}`}

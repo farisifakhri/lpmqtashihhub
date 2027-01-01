@@ -6,6 +6,7 @@ import { AdminMasterIntakePage } from './AdminMasterIntakePage';
 import * as AuthContextModule from '@/features/auth/AuthContext';
 import * as RegistrationApiModule from '@/api/registration.api';
 import * as VerificationApiModule from '@/api/verification.api';
+import { documentationApi } from '@/api/documentation.api';
 
 describe('AdminMasterIntakePage Component', () => {
   beforeEach(() => {
@@ -200,6 +201,25 @@ describe('AdminMasterIntakePage Component', () => {
     await waitFor(() => {
       expect(screen.getByText('Antrean Naskah Menunggu Master Fisik')).toBeInTheDocument();
     });
+  });
+
+  it('membuka berkas lengkap di tempat, tanpa tautan ke halaman khusus penerbit', async () => {
+    const getDocuments = vi.spyOn(documentationApi, 'getDocumentationDetail').mockResolvedValue({
+      data: {
+        registration: { registration_no: 'REG-2026-001' },
+        physical_intake: { receipt_no: null, received_at: null },
+        manuscript_files: [{ id: 'm1', type: 'COVER', file_id: 'f1', version: 1 }, { id: 'm2', type: 'SURAT_PERMOHONAN', file_id: 'f2', version: 1 }],
+      },
+    });
+    const { container } = render(<MemoryRouter><AdminMasterIntakePage /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByText('Proses Penerimaan Fisik'))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buka berkas lengkap permohonan' }));
+    expect(await screen.findByRole('dialog', { name: 'Berkas lengkap permohonan' })).toBeInTheDocument();
+    expect(getDocuments).toHaveBeenCalledWith('reg-1');
+    expect(screen.getByRole('button', { name: 'Lihat berkas Sampul / Cover Naskah' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lihat berkas Surat Permohonan Resmi' })).toBeInTheDocument();
+    expect(screen.queryByText('Tanda Terima Master Fisik')).not.toBeInTheDocument();
+    expect(container.querySelector('a[href^="/publisher/"]')).toBeNull();
   });
 
   it('berhasil memproses pencarian ketika API backend mengembalikan res.data berupa array langsung', async () => {

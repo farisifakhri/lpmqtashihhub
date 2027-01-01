@@ -136,13 +136,15 @@ export const createDocument = (id, data, user, req = null) => prisma.$transactio
 }, { isolationLevel: 'ReadCommitted' });
 
 export async function getDocument(id, user) {
-  const document = await prisma.officialDocument.findUnique({ where: { id }, include: { registration: { select: { publisher_id: true, core_team_number: true, core_distributor_id: true, core_documenter_id: true } } } });
+  const document = await prisma.officialDocument.findUnique({ where: { id }, include: { registration: { select: { publisher_id: true, core_team_number: true, core_verifier_id: true, core_distributor_id: true, core_documenter_id: true } } } });
   if (!document) fail(404, 'Dokumen tidak ditemukan.');
-  requireRole(user, ['PENERBIT', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN']);
+  requireRole(user, ['PENERBIT', 'ADMIN_INTERNAL', 'DISTRIBUTOR', 'DOKUMENTATOR', 'KEPALA_LPMQ', 'SUPERADMIN', 'VERIFIKATOR']);
   if (user.roles.includes('PENERBIT') && !user.roles.some(role => ['ADMIN_INTERNAL', 'DOKUMENTATOR', 'SUPERADMIN'].includes(role))
     && (!user.publisherId || document.registration.publisher_id !== user.publisherId)) fail(403, 'Dokumen ini bukan milik penerbit Anda.');
-  if (document.registration.core_team_number && !user.roles.some(role => ['PENERBIT', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN'].includes(role))
-    && ![document.registration.core_distributor_id, document.registration.core_documenter_id].includes(user.id)) fail(403, 'Dokumen ini bukan tugas Anda.');
+  // Naskah tanpa tim inti (data lama) tetap terbuka bagi distributor/dokumentator, tetapi tidak bagi verifikator.
+  const teamOnly = document.registration.core_team_number || !user.roles.some(role => ['DISTRIBUTOR', 'DOKUMENTATOR'].includes(role));
+  if (teamOnly && !user.roles.some(role => ['PENERBIT', 'ADMIN_INTERNAL', 'KEPALA_LPMQ', 'SUPERADMIN'].includes(role))
+    && ![document.registration.core_verifier_id, document.registration.core_distributor_id, document.registration.core_documenter_id].includes(user.id)) fail(403, 'Dokumen ini bukan tugas Anda.');
   return document;
 }
 

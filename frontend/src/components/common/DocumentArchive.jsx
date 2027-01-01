@@ -261,7 +261,8 @@ export function DocumentArchive({ registrationId, focusReturnLetter = false }) {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => fileApi.downloadPrivateFile(selected.file_id, `${selected.document_no || 'Surat-Permohonan'}.pdf`)}
+              onClick={() => fileApi.downloadPrivateFile(selected.file_id, selected.document_no || 'Surat-Permohonan')
+                .catch((reason) => setError(reason.message || 'Dokumen tidak dapat diunduh.'))}
               className="text-xs font-semibold"
             >
               <Download className="w-3.5 h-3.5 mr-1.5" />

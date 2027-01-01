@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { fileApi } from "@/api/file.api";
+import { showToast } from "@/components/ui/toast";
 import {
     SuratPermohonanTemplateModal,
     buildSuratPermohonanDocHtml,
@@ -278,7 +279,7 @@ export function PublisherDigitalFilesTab({
                                                     onClick={() =>
                                                         setPreviewFile({
                                                             id: item.file_id,
-                                                            name: `${FILE_TYPES[item.type] || item.type}.pdf`,
+                                                            name: FILE_TYPES[item.type] || item.type,
                                                         })
                                                     }
                                                     className="inline-flex items-center gap-1 text-xs text-brand-800 hover:text-brand-900 font-semibold px-2 py-1 hover:bg-brand-50 rounded-lg cursor-pointer transition-colors"
@@ -292,8 +293,8 @@ export function PublisherDigitalFilesTab({
                                                     onClick={() =>
                                                         fileApi.downloadPrivateFile(
                                                             item.file_id,
-                                                            `${(FILE_TYPES[item.type] || item.type).replace(/[^a-zA-Z0-9_-]/g, "_")}-${data?.registration_no || "LPMQ"}.pdf`
-                                                        )
+                                                            `${(FILE_TYPES[item.type] || item.type).replace(/[^a-zA-Z0-9_-]/g, "_")}-${data?.registration_no || "LPMQ"}`
+                                                        ).catch((error) => showToast(error.message, 'error'))
                                                     }
                                                     className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-ink font-semibold px-2 py-1 hover:bg-surface-subtle rounded-lg cursor-pointer transition-colors"
                                                     title="Unduh Berkas"

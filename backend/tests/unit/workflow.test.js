@@ -27,6 +27,17 @@ test('unassigned internal users and other publishers cannot access manuscripts',
   await assert.rejects(assertManuscriptAccess({ ...reg, status: 'TASHIH_IN_PROGRESS' }, { id: 'u', publisherId: 'p', roles: ['PENERBIT'] }, true, db), error => error.statusCode === 409);
 });
 
+test('distributor dan dokumentator hanya membaca naskah tim intinya, tanpa hak tulis', async () => {
+  const db = { assignment: { findFirst: async () => null }, verificationAssignment: { findFirst: async () => null } };
+  const reg = { id: 'r', core_distributor_id: 'dist', core_documenter_id: 'dok' };
+  for (const [id, role] of [['dist', 'DISTRIBUTOR'], ['dok', 'DOKUMENTATOR']]) {
+    await assertManuscriptAccess(reg, { id, roles: [role] }, false, db);
+    await assert.rejects(assertManuscriptAccess(reg, { id, roles: [role] }, true, db), { statusCode: 403 });
+    await assert.rejects(assertManuscriptAccess(reg, { id: 'lain', roles: [role] }, false, db), { statusCode: 403 });
+  }
+  await assert.rejects(assertManuscriptAccess(reg, { id: 'dist', roles: ['PENTASHIH'] }, false, db), { statusCode: 403 });
+});
+
 test('active pentashih assignment grants read access but not manuscript writes', async () => {
   const db = { assignment: { findFirst: async () => ({ id: 'a' }) } };
   const user = { id: 'u', roles: ['PENTASHIH'] };

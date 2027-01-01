@@ -80,7 +80,7 @@ export function MaterialsPage() {
         {({ items, pagination }) => (
           <div className="space-y-3">
             <DataTable caption="Bank materi" rows={items} empty="Belum ada materi." columns={[
-              ['Materi', item => <><button type="button" className="text-left font-semibold text-brand-fg hover:underline" onClick={() => fileApi.viewPrivateFile(item.file_id).catch(error => showToast(error.message))}>{item.title}</button><span className="block text-xs text-ink-muted">Versi {item.version} · {item.created_by.name}</span></>],
+              ['Materi', item => <><button type="button" className="text-left font-semibold text-brand-fg hover:underline" onClick={() => fileApi.viewPrivateFile(item.file_id, item.file).catch(error => showToast(error.message))}>{item.title}</button><span className="block text-xs text-ink-muted">Versi {item.version} · {item.created_by.name}</span></>],
               ['Masa berlaku', item => `${formatDay(item.valid_from)} – ${item.valid_until ? formatDay(item.valid_until) : 'seterusnya'}`],
               ['Dipakai', item => `${item._count.activities} kegiatan`],
               ['Status', item => <Status map={REFERENCE_STATUS} value={item.status} />],

@@ -205,7 +205,7 @@ export const ReviewForm = ({
                         <button
                           type="button"
                           key={file.id}
-                          onClick={() => fileApi.downloadPrivateFile(file.file_id, `${formatFileType(file.type)}.pdf`)}
+                          onClick={() => fileApi.downloadPrivateFile(file.file_id, formatFileType(file.type)).catch((error) => showToast(error.message, 'error'))}
                           className="p-2.5 rounded-lg border border-line bg-white hover:border-brand-700 hover:bg-brand-50/30 transition-all flex items-center justify-between text-xs group text-left cursor-pointer"
                         >
                           <div className="flex items-center gap-2 truncate">

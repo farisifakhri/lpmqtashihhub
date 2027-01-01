@@ -1,5 +1,6 @@
 import { ApiError, getAuthToken } from './client';
 import { fetchFile } from './fetch-file';
+import { downloadBlob, isPreviewable, openBlobInTab } from '@/lib/blob-file';
 
 const base = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -31,24 +32,6 @@ const fetchProtectedBlob = async (path, { requirePdf = false } = {}) => {
     throw new Error('Server tidak mengembalikan PDF resmi. Silakan hubungi pengelola layanan.');
   }
   return response.blob();
-};
-
-const openBlobInNewTab = (blob) => {
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank', 'noopener,noreferrer');
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-  return url;
-};
-
-const triggerBlobDownload = (blob, filename) => {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename.replace(/[\\/:*?"<>|]/g, '-');
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 // Sebagian OS/browser mengirim File.type kosong untuk .doc/.docx; backend menolak content-type tak dikenal
@@ -106,9 +89,10 @@ export const fileApi = {
       return (await response.json()).data;
     }
   },
-  viewPrivateFile: async (id) => {
-    const blob = await fetchProtectedBlob(`/uploads/${encodeURIComponent(id)}?inline=true`);
-    return openBlobInNewTab(blob);
+  // file: { file_name, mime_type } bila diketahui, agar Word/APK langsung diunduh dengan nama aslinya.
+  viewPrivateFile: async (id, file) => {
+    if (file?.mime_type && !isPreviewable(file.mime_type)) return fileApi.downloadPrivateFile(id, file.file_name || undefined);
+    return openBlobInTab(() => fetchProtectedBlob(`/uploads/${encodeURIComponent(id)}?inline=true`), file?.file_name || undefined);
   },
   getPrivateImageUrl: async (id) => {
     if (!id) return null;
@@ -127,28 +111,26 @@ export const fileApi = {
   },
   downloadPrivateFile: async (id, filename = 'dokumen') => {
     const blob = await fetchProtectedBlob(`/uploads/${encodeURIComponent(id)}`);
-    triggerBlobDownload(blob, filename);
+    downloadBlob(blob, filename);
   },
   viewOfficialDocument: async (id) => {
-    const blob = await fetchProtectedBlob(`/official-documents/${encodeURIComponent(id)}/pdf`, { requirePdf: true });
-    return openBlobInNewTab(blob);
+    return openBlobInTab(() => fetchProtectedBlob(`/official-documents/${encodeURIComponent(id)}/pdf`, { requirePdf: true }));
   },
   downloadDocument: async (id, filename = 'Surat-Tanda-Tashih.pdf') => {
     // ?download=1 menandai permintaan unduhan; peninjauan PDF tidak memakai penanda ini.
     const blob = await fetchProtectedBlob(`/official-documents/${encodeURIComponent(id)}/pdf?download=1`, { requirePdf: true });
-    triggerBlobDownload(blob, filename);
+    downloadBlob(blob, filename);
   },
   // bentuk: 'portrait' (punggung mushaf) atau 'landscape' (pojok cover depan)
   downloadSttLabel: async (id, bentuk) => {
     const blob = await fetchProtectedBlob(`/official-documents/${encodeURIComponent(id)}/label?bentuk=${bentuk}`, { requirePdf: true });
-    triggerBlobDownload(blob, `Label-Tashih-${bentuk}.pdf`);
+    downloadBlob(blob, `Label-Tashih-${bentuk}.pdf`);
   },
   viewVerificationDocument: async (id) => {
-    const blob = await fetchProtectedBlob(`/verification-documents/${encodeURIComponent(id)}/pdf`, { requirePdf: true });
-    return openBlobInNewTab(blob);
+    return openBlobInTab(() => fetchProtectedBlob(`/verification-documents/${encodeURIComponent(id)}/pdf`, { requirePdf: true }));
   },
   downloadVerificationDocument: async (id, filename = 'Surat-Hasil-Verifikasi.pdf') => {
     const blob = await fetchProtectedBlob(`/verification-documents/${encodeURIComponent(id)}/pdf`, { requirePdf: true });
-    triggerBlobDownload(blob, filename);
+    downloadBlob(blob, filename);
   },
 };

@@ -1,32 +1,23 @@
 import apiClient, { getAuthToken } from './client';
 import { fetchFile } from './fetch-file';
+import { openBlobInTab } from '@/lib/blob-file';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 const enc = encodeURIComponent;
 
-/**
- * Buka PDF terproteksi (JWT) di tab baru. Tab dibuka lebih dulu secara sinkron dengan klik
- * agar tidak diblokir popup blocker, lalu diarahkan ke blob PDF setelah selesai diunduh.
- */
+/** Buka berkas terproteksi (JWT) di tab baru. */
 export async function openProtectedPdf(path) {
   const cleanBase = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
-  const tab = window.open('', '_blank');
   const headers = { Authorization: `Bearer ${getAuthToken()}` };
   try {
     const activeRole = localStorage.getItem('lpmq_active_role');
     if (activeRole) headers['X-Active-Role'] = activeRole;
   } catch { /* localStorage tidak tersedia */ }
-  const response = await fetchFile(`${cleanBase}${path}`, { headers });
-  if (!response.ok) {
-    tab?.close();
-    let message = 'Dokumen belum dapat dibuka.';
-    try { message = (await response.json())?.message || message; } catch { /* bukan JSON */ }
-    throw new Error(message);
-  }
-  const blobUrl = URL.createObjectURL(await response.blob());
-  if (tab) tab.location.href = blobUrl;
-  else window.location.assign(blobUrl);
-  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  await openBlobInTab(async () => {
+    const response = await fetchFile(`${cleanBase}${path}`, { headers });
+    if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || 'Dokumen belum dapat dibuka.');
+    return response.blob();
+  });
 }
 
 /** Permohonan Master Mushaf Al-Qur'an: penerbit -> admin -> Kepala (TTE) -> admin -> penerbit */

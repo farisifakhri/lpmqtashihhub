@@ -125,10 +125,10 @@ function formatUploadSubject(fileName = null, fieldLabel = null) {
 }
 
 // Ekstensi di luar daftar (mis. "surat.hta") ditambah ekstensi sesuai isinya, agar tidak dijalankan sebagai program setelah diunduh.
-function appendKnownExtension(fileName, detectedMime) {
+export function appendKnownExtension(fileName, detectedMime) {
   const ext = NORMALIZED_IMAGE_EXT[detectedMime]
     || Object.keys(EXPECTED_MIMES_BY_EXTENSION).find(key => EXPECTED_MIMES_BY_EXTENSION[key].includes(detectedMime));
-  return `${fileName.slice(0, 250)}${ext}`;
+  return `${fileName.slice(0, 250)}${ext || ''}`;
 }
 
 function normalizeImageFileName(safeFileName, detectedMime) {

@@ -18,6 +18,7 @@ import { renderMasterLetterPdf } from './master-letter-pdf.service.js';
 import {
   saveSecurePublisherDocument,
   readSecurePublisherDocument,
+  getMasterRequestDocsDirectory,
 } from './secure-document.service.js';
 import { requireParaf, recordParaf, clearParaf, parafProgress, ACTIVE_PEMARAF, resolveDesignatedPemaraf, openParafRequest } from './paraf.service.js';
 import { letterItemsFor, listFormChoices, resolveFormSelection } from './master-catalog.service.js';
@@ -41,12 +42,6 @@ export const STATUS_LABELS = {
   DIKIRIM: 'Surat Dikirim',
   DITOLAK: 'Ditolak',
 };
-
-export function getMasterRequestDocsDirectory() {
-  return process.env.MASTER_REQUEST_DOCS_DIR
-    ? path.resolve(process.env.MASTER_REQUEST_DOCS_DIR)
-    : path.resolve('storage/private/master-requests');
-}
 
 const firstFile = (raw) => (Array.isArray(raw) ? raw[0] : raw) || null;
 

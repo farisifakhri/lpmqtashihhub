@@ -85,7 +85,7 @@ export const FileList = ({ files, onRemove }) => (files.length ? (
     {files.map(item => (
       <li key={item.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-semibold text-brand-fg hover:underline"
-          onClick={() => fileApi.viewPrivateFile(item.file_id).catch(error => showToast(error.message))}>
+          onClick={() => fileApi.viewPrivateFile(item.file_id, item.file).catch(error => showToast(error.message))}>
           <FileText className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="truncate">{item.file?.file_name || 'Berkas'}</span>
         </button>
         {onRemove && (

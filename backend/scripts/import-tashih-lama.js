@@ -11,9 +11,7 @@ import { PrismaClient } from '@prisma/client';
 import { PDFDocument } from 'pdf-lib';
 import { executeAntivirusScan } from '../src/services/clamav.service.js';
 import { sealIdentity } from '../src/services/complaint-identity.service.js';
-import { getComplaintFilesDirectory } from '../src/services/complaint.service.js';
-import { getMasterRequestDocsDirectory } from '../src/services/master-request.service.js';
-import { getPublisherDocsDirectory, scanPdfSecurity } from '../src/services/secure-document.service.js';
+import { getComplaintFilesDirectory, getMasterRequestDocsDirectory, getPublisherDocsDirectory, scanPdfSecurity } from '../src/services/secure-document.service.js';
 import { COVER_IMAGE_MIMES, detectMime } from '../src/services/storage.service.js';
 import { LEGACY_SOURCE } from '../src/services/survey.service.js';
 

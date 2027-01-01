@@ -22,5 +22,8 @@ export async function assertManuscriptAccess(reg, user, write = false, db = pris
   const assignment = user.roles.includes('PENTASHIH') && await db.assignment.findFirst({
     where: { registration_id: reg.id, assignee_id: user.id, status: { in: ['ASSIGNED', 'IN_PROGRESS', 'OVERDUE'] } },
   });
-  if (!verification && !assignment) fail(403, 'Anda belum memiliki penugasan aktif untuk membaca naskah ini, atau tugas Anda sudah selesai. Hubungi pengelola penugasan jika Anda masih perlu mengaksesnya.');
+  // Distributor dan dokumentator membaca naskah tim intinya, sama dengan cakupan Arsip Dokumen.
+  const coreTeam = (user.roles.includes('DISTRIBUTOR') && reg.core_distributor_id === user.id)
+    || (user.roles.includes('DOKUMENTATOR') && reg.core_documenter_id === user.id);
+  if (!verification && !assignment && !coreTeam) fail(403, 'Anda belum memiliki penugasan aktif untuk membaca naskah ini, atau tugas Anda sudah selesai. Hubungi pengelola penugasan jika Anda masih perlu mengaksesnya.');
 }

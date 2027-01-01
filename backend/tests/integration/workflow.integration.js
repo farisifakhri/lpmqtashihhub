@@ -356,6 +356,25 @@ export async function runWorkflowTests({ test, prisma, base, loginAs, publisherT
     const pdf = await fetch(`${base}/official-documents/${doc.id}/pdf`, { headers: { Authorization: `Bearer ${dokumentatorToken}` } });
     assert.equal(pdf.status, 200);
     assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+    // Arsip: petugas tim inti membuka surat dan naskahnya; petugas di luar tim ditolak.
+    const statusOf = async (path, token) => (await fetch(`${base}${path}`, { headers: { Authorization: `Bearer ${token}` } })).status;
+    const { core_verifier_id, core_distributor_id, core_documenter_id } = await prisma.registration.findUnique({ where: { id: reg.id } });
+    const staffId = async (email) => (await prisma.user.findUnique({ where: { email: `${email}@lpmq.kemenag.go.id` } })).id;
+    const outsider = await staffId('kepala');
+    try {
+      for (const [column, token, id, path] of [
+        ['core_verifier_id', verifikatorToken, await staffId('verifikator'), `/official-documents/${doc.id}/pdf`],
+        ['core_distributor_id', distributor, await staffId('distributor'), `/uploads/${file.id}`],
+        ['core_documenter_id', dokumentatorToken, await staffId('dokumentator'), `/uploads/${file.id}`],
+      ]) {
+        await prisma.registration.update({ where: { id: reg.id }, data: { [column]: id } });
+        assert.equal(await statusOf(path, token), 200, column);
+        await prisma.registration.update({ where: { id: reg.id }, data: { [column]: outsider } });
+        assert.equal(await statusOf(path, token), 403, column);
+      }
+    } finally {
+      await prisma.registration.update({ where: { id: reg.id }, data: { core_verifier_id, core_distributor_id, core_documenter_id } });
+    }
     const publisherPdf = await fetch(`${base}/official-documents/${doc.id}/pdf`, { headers: { Authorization: `Bearer ${publisherToken}` } });
     assert.equal(publisherPdf.status, 200);
     assert.equal(Buffer.from(await publisherPdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');

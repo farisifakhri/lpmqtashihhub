@@ -13,6 +13,7 @@ import {
   ArrowDown,
 } from 'lucide-react';
 import { fileApi } from '@/api/file.api';
+import { showToast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/Button';
 import { DocumentArchive } from '@/components/common/DocumentArchive';
 import { PrintingReportSection } from './PrintingReportSection';
@@ -84,7 +85,7 @@ export function PublisherOfficialDocsTab({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setPreviewFile({ id: data.foreign_metadata.surat_permohonan_file_id, name: `Surat-Permohonan-${data.registration_no}.pdf` })}
+                  onClick={() => setPreviewFile({ id: data.foreign_metadata.surat_permohonan_file_id, name: `Surat-Permohonan-${data.registration_no}` })}
                   className="text-xs"
                 >
                   <Eye className="w-3.5 h-3.5 mr-1 text-brand-700" />
@@ -93,7 +94,7 @@ export function PublisherOfficialDocsTab({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => fileApi.downloadPrivateFile(data.foreign_metadata.surat_permohonan_file_id, `Surat-Permohonan-${data.registration_no}.pdf`)}
+                  onClick={() => fileApi.downloadPrivateFile(data.foreign_metadata.surat_permohonan_file_id, `Surat-Permohonan-${data.registration_no}`).catch((error) => showToast(error.message, 'error'))}
                   className="text-xs"
                 >
                   <Download className="w-3.5 h-3.5 mr-1 text-brand-700" />
@@ -121,7 +122,7 @@ export function PublisherOfficialDocsTab({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setPreviewFile({ id: data.foreign_metadata.surat_pernyataan_perubahan_file_id, name: `Surat-Pernyataan-${data.registration_no}.pdf` })}
+                  onClick={() => setPreviewFile({ id: data.foreign_metadata.surat_pernyataan_perubahan_file_id, name: `Surat-Pernyataan-${data.registration_no}` })}
                   className="text-xs"
                 >
                   <Eye className="w-3.5 h-3.5 mr-1 text-brand-700" />
@@ -130,7 +131,7 @@ export function PublisherOfficialDocsTab({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => fileApi.downloadPrivateFile(data.foreign_metadata.surat_pernyataan_perubahan_file_id, `Surat-Pernyataan-${data.registration_no}.pdf`)}
+                  onClick={() => fileApi.downloadPrivateFile(data.foreign_metadata.surat_pernyataan_perubahan_file_id, `Surat-Pernyataan-${data.registration_no}`).catch((error) => showToast(error.message, 'error'))}
                   className="text-xs"
                 >
                   <Download className="w-3.5 h-3.5 mr-1 text-brand-700" />
@@ -158,7 +159,7 @@ export function PublisherOfficialDocsTab({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setPreviewFile({ id: data.foreign_metadata.bukti_tashih_file_id, name: `Bukti-Tashih-Asal-${data.registration_no}.pdf` })}
+                  onClick={() => setPreviewFile({ id: data.foreign_metadata.bukti_tashih_file_id, name: `Bukti-Tashih-Asal-${data.registration_no}` })}
                   className="text-xs"
                 >
                   <Eye className="w-3.5 h-3.5 mr-1 text-brand-700" />
@@ -167,7 +168,7 @@ export function PublisherOfficialDocsTab({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => fileApi.downloadPrivateFile(data.foreign_metadata.bukti_tashih_file_id, `Bukti-Tashih-Asal-${data.registration_no}.pdf`)}
+                  onClick={() => fileApi.downloadPrivateFile(data.foreign_metadata.bukti_tashih_file_id, `Bukti-Tashih-Asal-${data.registration_no}`).catch((error) => showToast(error.message, 'error'))}
                   className="text-xs"
                 >
                   <Download className="w-3.5 h-3.5 mr-1 text-brand-700" />

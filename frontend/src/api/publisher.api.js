@@ -1,5 +1,6 @@
 import apiClient, { getAuthToken } from './client';
 import { fetchFile } from './fetch-file';
+import { downloadBlob, openBlobInTab } from '@/lib/blob-file';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -32,28 +33,13 @@ export const publisherApi = {
     const token = getAuthToken();
     const cleanBase = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
     const url = `${cleanBase}/publishers/me/certificate`;
-    const response = await fetchFile(url, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    if (!response.ok) {
-      throw new Error('Sertifikat penerbit belum tersedia atau pendaftaran belum disetujui.');
-    }
-    const blob = await response.blob();
-    const blobUrl = URL.createObjectURL(blob);
-    if (openInNewTab) {
-      window.open(blobUrl, '_blank', 'noopener,noreferrer');
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-    } else {
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = 'sertifikat-penerbit.pdf';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-    }
+    const load = async () => {
+      const response = await fetchFile(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error('Sertifikat penerbit belum tersedia atau pendaftaran belum disetujui.');
+      return response.blob();
+    };
+    if (openInNewTab) await openBlobInTab(load, 'sertifikat-penerbit.pdf');
+    else downloadBlob(await load(), 'sertifikat-penerbit.pdf');
   },
   updateMyProfile: async (payload) =>
     apiClient('/publishers/me', {

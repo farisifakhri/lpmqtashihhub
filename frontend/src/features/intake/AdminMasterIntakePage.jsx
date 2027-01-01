@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import { useAuth } from '@/features/auth/AuthContext';
 import { registrationApi } from '@/api/registration.api';
 import { verificationApi } from '@/api/verification.api';
+import { documentationApi } from '@/api/documentation.api';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -21,11 +22,12 @@ import {
   ArrowRight,
   ArrowLeft,
   UserCheck,
-  ExternalLink,
+  FolderOpen,
   Hourglass,
   QrCode,
   X,
 } from 'lucide-react';
+import { DokumentatorDocumentsPanel } from '@/features/internal/components/DokumentatorDocumentsPanel';
 import { AssignVerificationDialog } from '@/features/verification/AssignVerificationDialog';
 import { IntakeQueueList } from './IntakeQueueList';
 import { CopyButton, IntakeProgress, ShipmentDetails, formatDate } from './intake-parts';
@@ -106,6 +108,22 @@ export const AdminMasterIntakePage = () => {
   const [returnReason, setReturnReason] = useState('');
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [receiptPdfUrl, setReceiptPdfUrl] = useState(null);
+  const [documents, setDocuments] = useState(null);
+  const [documentsLoading, setDocumentsLoading] = useState(false);
+
+  const openDocuments = async () => {
+    setDocumentsLoading(true);
+    setError(null);
+    try {
+      const { data } = await documentationApi.getDocumentationDetail(selectedReg.id);
+      // Tanda terima dan laporan cetak tidak relevan di tahap penerimaan fisik.
+      setDocuments({ ...data, physical_intake: null, printing_summary: null });
+    } catch (reason) {
+      setError(reason.message || 'Berkas permohonan belum dapat dibuka.');
+    } finally {
+      setDocumentsLoading(false);
+    }
+  };
 
   useEffect(() => () => {
     if (receiptPdfUrl) URL.revokeObjectURL(receiptPdfUrl);
@@ -479,16 +497,15 @@ export const AdminMasterIntakePage = () => {
                   {selectedReg.publisher?.phone && <p className="font-mono text-ink-muted">Telp: {selectedReg.publisher.phone}</p>}
                 </div>
 
-                <Link
-                  to={`/publisher/registrations/${selectedReg.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-brand-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+                <button
+                  type="button"
+                  onClick={openDocuments}
+                  disabled={documentsLoading}
+                  className="inline-flex min-h-6 items-center gap-1.5 rounded-md text-xs font-semibold text-brand-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 disabled:opacity-60"
                 >
-                  Buka berkas lengkap permohonan
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="sr-only">(tab baru)</span>
-                </Link>
+                  {documentsLoading ? 'Memuat berkas…' : 'Buka berkas lengkap permohonan'}
+                  <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
               </div>
             </Panel>
 
@@ -789,6 +806,10 @@ export const AdminMasterIntakePage = () => {
           </form>
         </Modal>
       )}
+
+      <Modal isOpen={Boolean(documents)} onClose={() => setDocuments(null)} title="Berkas lengkap permohonan" size="xl">
+        {documents && <DokumentatorDocumentsPanel detail={documents} />}
+      </Modal>
 
       {assignDialogOpen && selectedReg && (
         <AssignVerificationDialog
