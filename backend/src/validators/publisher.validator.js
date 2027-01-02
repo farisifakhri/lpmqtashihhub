@@ -1,3 +1,4 @@
+import { PublisherVerificationStatus } from '@prisma/client';
 import { z } from 'zod';
 
 export const updatePublisherProfileSchema = {
@@ -22,7 +23,7 @@ export const publisherDirectorySchema = {
 
 export const listPublishersSchema = {
   query: z.object({
-    status: z.string().trim().max(40).optional(),
+    status: z.nativeEnum(PublisherVerificationStatus).optional(),
     search: z.string().trim().max(100).optional(),
     page: z.coerce.number().int().min(1).max(10000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(10),

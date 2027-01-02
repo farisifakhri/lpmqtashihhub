@@ -1,3 +1,4 @@
+import { RegistrationStatus } from '@prisma/client';
 import { z } from 'zod';
 
 const idParams = z.object({ id: z.string().uuid('ID pengajuan tidak valid.') });
@@ -49,7 +50,7 @@ export const verificationInboxSchema = {
       (val) => (val === 'NEED_APPROVAL' ? 'WAITING_APPROVAL' : val),
       z.enum(['ASSIGNED', 'IN_PROGRESS', 'WAITING_APPROVAL', 'WAITING_SIGNATURE', 'READY_TO_SEND', 'COMPLETED', 'REVOKED']).optional()
     ),
-    registration_status: z.string().trim().max(191).optional(),
+    registration_status: z.nativeEnum(RegistrationStatus).optional(),
     handover_ready: z.enum(['true']).optional(),
     // Riwayat lacak berkas: draf yang sudah disahkan Kepala (belum/sudah dikirim ke penerbit)
     history: z.enum(['true']).optional(),
