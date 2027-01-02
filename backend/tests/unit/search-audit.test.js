@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../../src/config/database.js';
 import { normalizeSearch, appendSearchFilter } from '../../src/utils/search.js';
+import { RegistrationStatus } from '@prisma/client';
+import { validate } from '../../src/middlewares/validate.middleware.js';
 import { listRegistrationsSchema } from '../../src/validators/registration.validator.js';
 import { listPublishersSchema } from '../../src/validators/publisher.validator.js';
 import { masterListQuerySchema } from '../../src/validators/master.validator.js';
@@ -36,6 +38,20 @@ test('normalizeSearch and appendSearchFilter trim whitespace and preserve existi
   appendSearchFilter(where, '  BAST-01  ', (q) => [{ receipt_no: { contains: q } }]);
   assert.equal(where.OR.length, 2);
   assert.deepEqual(where.AND, [{ OR: [{ receipt_no: { contains: 'BAST-01' } }] }]);
+});
+
+test('filter status permohonan menolak nilai asing dengan 400, bukan galat 500 dari Prisma', () => {
+  const query = (status) => {
+    const result = {};
+    const res = { status: (code) => { result.code = code; return res; }, json: (body) => { result.body = body; } };
+    validate(listRegistrationsSchema)({ query: { status } }, res, () => { result.next = true; });
+    return result;
+  };
+  const ditolak = query("' OR '1'='1");
+  assert.equal(ditolak.code, 400);
+  assert.match(ditolak.body.message, /belum sesuai/);
+  for (const status of Object.values(RegistrationStatus)) assert.equal(query(status).next, true, status);
+  assert.equal(query(undefined).next, true);
 });
 
 test('GET search validator schemas trim search keywords and coerce pagination safely', () => {

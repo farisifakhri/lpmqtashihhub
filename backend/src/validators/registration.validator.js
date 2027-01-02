@@ -1,3 +1,4 @@
+import { RegistrationStatus } from '@prisma/client';
 import { z } from 'zod';
 
 const draftSizeRowSchema = z.object({
@@ -254,7 +255,7 @@ export const registrationIdParamSchema = {
 export const listRegistrationsSchema = {
   query: z.object({
     my_tasks: z.enum(['true', 'false']).optional(),
-    status: z.string().trim().max(64).optional(),
+    status: z.nativeEnum(RegistrationStatus).optional(),
     search: z.string().trim().max(191).optional(),
     page: z.coerce.number().int().min(1).max(10000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
